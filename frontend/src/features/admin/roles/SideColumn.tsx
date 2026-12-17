@@ -7,8 +7,10 @@ import { plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { Segmented } from '../../editor/Segmented';
 import { engineLabel } from '../../workspace/data/dataModel';
-import type { DatabaseLevel } from './grants';
+import type { DatabaseLevel, Grants } from './grants';
 import { PersonMark } from './PersonMark';
+import { isProtected, ProtectedDatabase } from './ProtectedDatabase';
+import type { RoleDatabaseView } from './useRoleData';
 
 /** The people named beside the tree; the rest are counted, and the People page has them all. */
 const HOLDERS_SHOWN = 6;
@@ -27,7 +29,7 @@ function Section({ title, count, children }: { title: string; count?: string; ch
 
 export function DatabaseName({ database }: { database: WorkspaceDatabase }) {
   return (
-    <span className="min-w-0 text-control leading-snug">
+    <span className="min-w-0 text-control leading-snug [overflow-wrap:anywhere]">
       {database.name}
       <small className="block text-label-small text-muted">
         {engineLabel(database.kind)}
@@ -38,34 +40,39 @@ export function DatabaseName({ database }: { database: WorkspaceDatabase }) {
 }
 
 interface DatabasesProps {
-  databases: readonly WorkspaceDatabase[];
-  used: ReadonlySet<number>;
+  databases: readonly RoleDatabaseView[];
+  grants: Grants;
   /** Builds somewhere and uses nothing, so no query card can be made. */
   blind: boolean;
-  builderOnly: ReadonlySet<number>;
   onChange: (id: number, level: DatabaseLevel) => void;
 }
 
 const USE = ['no', 'builder', 'sql'] as const;
 const USE_LABEL = { no: 'roles.use_none', builder: 'roles.use_builder', sql: 'roles.use_it' } as const;
 
-function Databases({ databases, used, builderOnly, blind, onChange }: DatabasesProps) {
+function Databases({ databases, grants, blind, onChange }: DatabasesProps) {
+  const { databases: used, builderOnly } = grants;
   const on = databases.filter((database) => used.has(database.id)).length;
   return (
     <Section title={t('roles.databases')} count={`${String(on)}/${String(databases.length)}`}>
-      <p className="mt-2 text-label text-muted text-pretty">{databases.length === 0 ? t('roles.no_databases') : t('roles.db_hint')}</p>
+      {databases.length === 0 && <p className="mt-2 text-label text-muted">{t('roles.no_databases')}</p>}
+      {databases.some((db) => !isProtected(db, grants)) && <p className="mt-2 text-label text-muted text-pretty">{t('roles.db_hint')}</p>}
       <ul>
         {databases.map((database) => (
-          <li key={database.id} className="mt-2 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 max-phone:[&_button]:h-10">
+          <li key={database.id} className="mt-2 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 max-phone:[&_button]:min-h-11 max-phone:[&_button]:min-w-11 max-phone:[&_[role=group]]:flex-wrap">
             <DatabaseName database={database} />
-            <Segmented
-              label={fill(t('roles.use_name'), { name: database.name })}
-              hideLabel
-              value={!used.has(database.id) ? 'no' : builderOnly.has(database.id) ? 'builder' : 'sql'}
-              options={USE}
-              optionLabel={(option) => t(option === 'builder' && database.kind !== 'mysql' ? 'roles.use_browse' : USE_LABEL[option])}
-              onChange={(option) => onChange(database.id, option)}
-            />
+            {isProtected(database, grants) ? (
+              <ProtectedDatabase database={database} grants={grants} />
+            ) : (
+              <Segmented
+                label={fill(t('roles.use_name'), { name: database.name })}
+                hideLabel
+                value={!used.has(database.id) ? 'no' : builderOnly.has(database.id) ? 'builder' : 'sql'}
+                options={USE}
+                optionLabel={(option) => t(option === 'builder' && database.kind !== 'mysql' ? 'roles.use_browse' : USE_LABEL[option])}
+                onChange={(option) => onChange(database.id, option)}
+              />
+            )}
           </li>
         ))}
       </ul>

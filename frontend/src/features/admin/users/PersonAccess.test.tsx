@@ -89,3 +89,24 @@ test('a limited grant means visual questions for MySQL and browsing for other en
   expect(html).not.toContain(t('users.access_mysql'));
   expect(html).not.toContain(t('users.access_sql'));
 });
+
+test('selected fields never grant the builder, even with folder build access', () => {
+  const databases = DATABASES.map((db) => ({ ...db, field_scope: 'all' as const }));
+  const selected = { project_id: 1, builder_only: true, field_scope: 'selected' as const };
+  const folders = [{ folder_id: 1, can_build: true }];
+  for (const grants of [[], folders]) {
+    const html = show({ folders: grants, databases: [selected] }, true, databases);
+    expect(html).toContain('تصفّح الحقول المحددة وتصديرها فقط');
+    expect(html).not.toContain(t('users.access_builder'));
+    expect(html).not.toContain(t('users.access_mysql'));
+  }
+  expect(show({ folders, databases: [{ ...selected, field_scope: 'all' }] })).toContain(t('users.access_builder'));
+});
+
+test('suspension stops database actions even for an administrator', () => {
+  const databases = DATABASES.map((db) => ({ ...db, field_suspended: true }));
+  const html = show({ is_admin: true }, true, databases);
+  expect(html).toContain('الوصول غير متاح حاليًا');
+  expect(html).not.toContain(t('users.access_mysql'));
+  expect(html).not.toContain(t('users.access_sql'));
+});

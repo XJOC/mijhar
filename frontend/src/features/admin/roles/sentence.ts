@@ -1,9 +1,9 @@
-import type { WorkspaceDatabase } from '../../../api/types';
 import { plural, t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import { fill } from '../../dashboards/drill';
 import type { FolderIndex, FolderNode } from './folderIndex';
 import { accessMap, accessOf, normalized, type Grants } from './grants';
+import type { RoleDatabaseView } from './useRoleData';
 
 /** What a role lets its holders do, in three parts; an empty part is one they cannot. */
 export interface Sentence {
@@ -53,7 +53,7 @@ function buildPart(nodes: readonly FolderNode[]): string {
   return plural('roles.say.build_many', nodes.length, String(nodes.length));
 }
 
-function browsePart(databases: readonly WorkspaceDatabase[]): string {
+function browsePart(databases: readonly RoleDatabaseView[]): string {
   if (databases.length === 0) {
     return '';
   }
@@ -64,22 +64,41 @@ function browsePart(databases: readonly WorkspaceDatabase[]): string {
   return fill(t(key), { names: quotedList(databases.map((database) => database.name)) });
 }
 
+function databasePart(databases: readonly RoleDatabaseView[], grants: Grants): string {
+  const regular: RoleDatabaseView[] = [];
+  const limited: string[] = [];
+  const selected: string[] = [];
+  const suspended: string[] = [];
+  for (const db of databases) {
+    if (!grants.databases.has(db.id)) continue;
+    if (db.field_suspended) suspended.push(db.name);
+    else if (grants.scopes?.get(db.id) === 'selected') selected.push(db.name);
+    else {
+      regular.push(db);
+      if (grants.builderOnly.has(db.id)) limited.push(db.name);
+    }
+  }
+  const parts = [browsePart(regular)];
+  if (limited.length) parts.push(fill(t('roles.no_sql_on'), { names: limited.length > 2 ? String(limited.length) : quotedList(limited) }));
+  if (selected.length) parts.push(fill(t('fieldLabels.selectedOn'), { names: quotedList(selected) }));
+  if (suspended.length) parts.push(fill(t('fieldLabels.suspendedOn'), { names: quotedList(suspended) }));
+  return parts.filter(Boolean).join(t('roles.say.joiner'));
+}
+
 /** The highest granted folders are what is viewed; the granted builds are where one builds. */
-export function sentenceOf(index: FolderIndex, databases: readonly WorkspaceDatabase[], grants: Grants): Sentence {
+export function sentenceOf(index: FolderIndex, databases: readonly RoleDatabaseView[], grants: Grants): Sentence {
   const kept = normalized(index, grants);
   const access = accessMap(index, kept.folders);
-  const limited = databases.filter((db) => kept.builderOnly.has(db.id)).map((db) => db.name);
-  const uses = browsePart(databases.filter((db) => kept.databases.has(db.id)));
   const granted = index.ids.flatMap((id) => (kept.folders.has(id) ? (index.nodes.get(id) ?? []) : []));
   return {
     views: viewPart(granted.filter((node) => accessOf(access, node.id).above === 'no')),
     builds: buildPart(granted.filter((node) => kept.folders.get(node.id) === 'build')),
-    browses: limited.length ? [uses, fill(t('roles.no_sql_on'), { names: limited.length > 2 ? String(limited.length) : quotedList(limited) })].join(t('roles.say.joiner')) : uses,
+    browses: databasePart(databases, kept),
   };
 }
 
 /** The sentence as one line, for a list row and under a role select: a folder both viewed and built is named once. */
-export function oneLine(index: FolderIndex, databases: readonly WorkspaceDatabase[], grants: Grants): string {
+export function oneLine(index: FolderIndex, databases: readonly RoleDatabaseView[], grants: Grants): string {
   const kept = normalized(index, grants);
   const sentence = sentenceOf(index, databases, kept);
   const [only] = kept.folders.size === 1 ? [...kept.folders] : [];

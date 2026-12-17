@@ -47,7 +47,7 @@ function ProjectsTable({ projects }: { projects: Project[] }) {
   return (
     <ul className="flex flex-col divide-y divide-seam">
       {projects.map((project) => (
-        <li key={project.id} className="flex flex-wrap items-center gap-3 py-2">
+        <li key={project.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 wrap-anywhere">
           <Link to={`/settings/databases/${String(project.id)}`} className="font-medium text-accent-text">
             {project.name}
           </Link>
@@ -58,6 +58,15 @@ function ProjectsTable({ projects }: { projects: Project[] }) {
             {project.connection === null ? project.env_url_key : `${project.connection.host}:${String(project.connection.port)}`}
           </code>
           {!project.is_active && <span className="text-control text-down">{t('projects.inactive')}</span>}
+          {project.kind === 'mysql' && (
+            <Link
+              to={`/settings/databases/${String(project.id)}/fields`}
+              className="ms-auto inline-flex min-h-11 items-center text-control font-medium text-accent-text"
+            >
+              {t('fieldNav.title')}
+              <span className="sr-only"> {project.name}</span>
+            </Link>
+          )}
         </li>
       ))}
     </ul>

@@ -62,3 +62,17 @@ test('a builder-only database survives a role edit and differs from an original 
   expect(sameGrants(INDEX, read, grants({}, [1, 2]))).toBe(false);
   expect(sameGrants(INDEX, read, grantsOf(input))).toBe(true);
 });
+
+test('protected grants round trip with explicit levels alongside legacy grants', () => {
+  const databases = [
+    { project_id: 1, field_scope: 'selected' as const, builder_only: true },
+    { project_id: 2, field_scope: 'all' as const, builder_only: false },
+    { project_id: 3, field_scope: 'all' as const, builder_only: true },
+    { project_id: 4 },
+  ];
+  const read = grantsOf({ folders: [], databases });
+  expect(roleInput(INDEX, 'Sales', read).databases).toStrictEqual(databases);
+  expect(sameGrants(INDEX, read, { ...read, scopes: new Map(read.scopes).set(1, 'all') })).toBe(false);
+  expect(sameGrants(INDEX, read, { ...read, scopes: new Map() })).toBe(false);
+  expect(sameGrants(INDEX, read, grantsOf({ folders: [], databases: [...databases].reverse() }))).toBe(true);
+});

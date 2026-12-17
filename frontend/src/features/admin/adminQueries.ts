@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { apiGet } from '../../api/client';
-import { markSearchStale } from '../../api/search';
+import { SEARCH_INDEX_KEY } from '../../api/search';
+import { accessDenied, currentAccessKey } from '../../api/session';
 import type { Project, SignInSettings, User, WrittenRole } from '../../api/types';
 
 /** Every admin query key starts with "admin", so a prefix reaches all lists of one kind. */
@@ -65,10 +66,23 @@ export function useAdminMutation<TVariables, TResult>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => {
+    onMutate: () => {
+      const key = currentAccessKey(queryClient);
+      // Clearing the cache leaves pending promises alive, even across a change back to the same key.
+      function current(): boolean {
+        return key !== undefined && !accessDenied() && currentAccessKey(queryClient) === key
+          && queryClient.getMutationCache().find({ predicate: (entry) => entry.state.context === current }) !== undefined;
+      }
+      return current;
+    },
+    onSuccess: (_data, _variables, current) => {
+      if (!current()) return;
       before?.();
       // Not waited for: the index answers as slowly as the slowest database.
-      void markSearchStale(queryClient);
+      const search = { queryKey: SEARCH_INDEX_KEY };
+      void queryClient.cancelQueries(search).then(() => {
+        if (current()) return queryClient.invalidateQueries(search);
+      });
       return Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });

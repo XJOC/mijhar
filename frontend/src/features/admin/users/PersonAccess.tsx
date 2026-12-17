@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import type { User, WorkspaceDatabase, WrittenRole } from '../../../api/types';
+import type { User, WrittenRole } from '../../../api/types';
 import { Button } from '../../../components/Button';
 import { Dialog } from '../../../components/Dialog';
 import { t } from '../../../i18n';
@@ -13,17 +13,18 @@ import { SearchField } from '../roles/SearchField';
 import { quoted } from '../roles/sentence';
 import { DatabaseName } from '../roles/SideColumn';
 import { matchesName } from '../roles/treeRows';
+import type { RoleDatabaseView } from '../roles/useRoleData';
 
 interface Props {
   user: User;
   role: WrittenRole;
   index: FolderIndex;
-  databases: readonly WorkspaceDatabase[];
+  databases: readonly RoleDatabaseView[];
   onClose: () => void;
 }
 
 // Reuse the editor's inheritance rules. Ancestors on the way to a grant only reveal their names.
-function describe(index: FolderIndex, role: WrittenRole, databases: readonly WorkspaceDatabase[]) {
+function describe(index: FolderIndex, role: WrittenRole, databases: readonly RoleDatabaseView[]) {
   const grants = grantsOf(role);
   const access = accessMap(index, grants.folders);
   const folders = index.ids.flatMap((id) => {
@@ -39,7 +40,11 @@ function describe(index: FolderIndex, role: WrittenRole, databases: readonly Wor
   return {
     folders,
     builds: role.is_admin || folders.some((folder) => folder.level === 'build'),
-    databases: databases.filter((db) => role.is_admin || grants.databases.has(db.id)).map((db) => ({ ...db, builder_only: !role.is_admin && grants.builderOnly.has(db.id) })),
+    databases: databases.filter((db) => role.is_admin || grants.databases.has(db.id)).map((db) => ({
+      ...db,
+      selected: !role.is_admin && grants.scopes?.get(db.id) === 'selected',
+      builder_only: !role.is_admin && grants.builderOnly.has(db.id),
+    })),
   };
 }
 
@@ -72,7 +77,9 @@ function Folders({ folders }: Pick<Summary, 'folders'>) {
   );
 }
 
-function databaseActions(db: WorkspaceDatabase, builds: boolean) {
+function databaseActions(db: Summary['databases'][number], builds: boolean) {
+  if (db.field_suspended) return t('fieldLabels.suspended');
+  if (db.selected) return t('fieldLabels.selected');
   if (!builds) return t('users.access_tables');
   if (db.builder_only) return t(db.kind === 'mysql' ? 'users.access_builder' : 'users.access_tables');
   return t(db.kind === 'mysql' ? 'users.access_mysql' : 'users.access_sql');
@@ -86,7 +93,7 @@ function Databases({ databases, builds }: Pick<Summary, 'databases' | 'builds'>)
         {databases.map((db) => (
           <li key={db.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 wrap-anywhere">
             <DatabaseName database={db} />
-            {db.is_active && (
+            {(db.is_active || db.field_suspended) && (
               <span className="text-label text-ink-2">
                 {databaseActions(db, builds)}
               </span>
@@ -128,7 +135,7 @@ export function PersonAccess({ user, role, index, databases, onClose }: Props) {
           {user.name && <bdi dir="ltr" className="text-label text-muted">{user.email}</bdi>}
         </div>
         {!user.is_active && <p className="text-label text-warn">{t('users.access_inactive')}</p>}
-        {role.is_admin && <p>{t('users.access_admin')}</p>}
+        {role.is_admin && <p>{t(summary.databases.some((db) => db.field_suspended) ? 'fieldLabels.admin' : 'users.access_admin')}</p>}
         {(!role.is_admin || summary.folders.length > 0 || summary.databases.length > 0) && <Permissions summary={summary} />}
       </div>
     </Dialog>

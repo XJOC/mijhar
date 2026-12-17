@@ -13,12 +13,18 @@ export interface Grants {
   folders: ReadonlyMap<number, Level>;
   databases: ReadonlySet<number>;
   builderOnly: ReadonlySet<number>;
+  scopes?: ReadonlyMap<number, 'all' | 'selected'>;
 }
 
 export const NO_GRANTS: Grants = { folders: new Map(), databases: new Set(), builderOnly: new Set() };
 
 export function grantsOf(role: RoleGrants): Grants {
+  const scopes = new Map<number, 'all' | 'selected'>();
+  for (const grant of role.databases) {
+    if (grant.field_scope !== undefined) scopes.set(grant.project_id, grant.field_scope);
+  }
   return {
+    scopes,
     folders: new Map(role.folders.map((grant) => [grant.folder_id, grant.can_build ? 'build' : 'view'])),
     databases: new Set(role.databases.map((grant) => grant.project_id)),
     builderOnly: new Set(role.databases.filter((g) => g.builder_only).map((g) => g.project_id)),
@@ -88,7 +94,11 @@ export function sameGrants(index: FolderIndex, a: Grants, b: Grants): boolean {
     left.folders.size === right.folders.size &&
     [...left.folders].every(([id, level]) => right.folders.get(id) === level) &&
     left.databases.size === right.databases.size &&
-    [...left.databases].every((id) => right.databases.has(id) && left.builderOnly.has(id) === right.builderOnly.has(id))
+    [...left.databases].every((id) =>
+      right.databases.has(id) &&
+      left.builderOnly.has(id) === right.builderOnly.has(id) &&
+      left.scopes?.get(id) === right.scopes?.get(id)
+    )
   );
 }
 
@@ -97,6 +107,11 @@ export function roleInput(index: FolderIndex, name: string, grants: Grants): Rol
   return {
     name: name.trim(),
     folders: [...kept.folders].map(([folder_id, level]) => ({ folder_id, can_build: level === 'build' })),
-    databases: [...kept.databases].map((project_id) => kept.builderOnly.has(project_id) ? { project_id, builder_only: true } : { project_id }),
+    databases: [...kept.databases].map((project_id) => {
+      const field_scope = kept.scopes?.get(project_id);
+      const builder_only = kept.builderOnly.has(project_id);
+      if (field_scope !== undefined) return { project_id, field_scope, builder_only };
+      return builder_only ? { project_id, builder_only } : { project_id };
+    }),
   };
 }

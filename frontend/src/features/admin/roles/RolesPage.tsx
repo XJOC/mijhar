@@ -134,6 +134,9 @@ function Header({ count }: { count: number | null }) {
       <p className="max-w-[78ch] text-control text-muted text-pretty">{t('roles.lede')}</p>
       {count !== null && (
         <div className="flex flex-wrap items-center gap-2">
+          <Link to="/settings/databases" className="inline-flex min-h-11 items-center text-control font-medium text-accent-text">
+            {t('fieldNav.choose')}
+          </Link>
           {full && (
             <span id="roles-full" className="text-label text-muted">
               {t('roles.full')}

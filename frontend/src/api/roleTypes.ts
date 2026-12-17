@@ -10,6 +10,7 @@ export interface RoleFolder {
 
 /** Original grants include SQL. The limited level excludes handwritten sources. */
 export interface RoleDatabase {
+  field_scope?: 'all' | 'selected';
   builder_only?: boolean;
   project_id: number;
 }

@@ -12,7 +12,7 @@ import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { BuildGuard, SettingsGuard } from './features/admin/AdminGuard';
 import { LazyIdentityPage } from './features/admin/identity/lazyRoute';
-import { LazyAccessPage, LazyFoldersPage, LazyRoleEditorPage, LazyRolesPage, LazyUsersPage } from './features/admin/access/lazyRoute';
+import { LazyAccessPage, LazyFieldsPage, LazyFoldersPage, LazyRoleEditorPage, LazyRolesPage, LazyUsersPage } from './features/admin/access/lazyRoute';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { LazyMetabaseLayoutsPage } from './features/admin/layouts/lazyRoute';
@@ -123,6 +123,7 @@ const router = createBrowserRouter(
             <Route path="people/roles/:id" element={<LazyRoleEditorPage />} />
             <Route path="databases" element={<LazyProjectsPage />} />
             <Route path="databases/:id" element={<LazyProjectPage />} />
+            <Route path="databases/:id/fields" element={<LazyFieldsPage />} />
             <Route path="metabase-layouts" element={<LazyMetabaseLayoutsPage />} />
             <Route path="sign-in" element={<LazySignInPage />} />
             <Route path="public-links" element={<LazyPublicLinksPage />} />
