@@ -274,3 +274,40 @@
 - browser-cache مهمة مرئية في frontend/src/features/dashboards/{ValuePanelShell.tsx,ValuePanelShell.test.tsx,valuePanelPosition.ts,ValueListPanel.tsx} بالقدر اللازم. صحح تموضع القائمة بالكامل داخل مساحة المحتوى عند فتح الشريط وتغيير القياس والمحتوى في الاتجاهين. حافظ على ورقة الهاتف والتكبير. الاختبار لا يتطلب اعتماديات جديدة.
 - design-access يضيف في target/design-access/visual.py المؤقت وحده قياس الظهور الحقيقي وإمكان تلقي الحدث بمركز الزر والعناصر ذات الصلة، ويعيد المراجعة المستقلة بعد الفحص.
 - المرجع للملاحظات الفنية docs/reports/delivery-read-review.md وdocs/reports/delivery-write-review.md وdocs/reports/delivery-channel-review.md.
+## جولة ثبات الكتابة
+تعالج الشرائح التالية البند الثاني من docs/reports/delivery-write-review.md. يوفّر بند stamp دالة BuildUser::revision(&self) -> i64 ودالة عامة bi_store::repos::permissions::require_revision(conn: &mut SqliteConnection, expected: i64) -> Result<(), StoreError> تفشل بـ StoreError::Conflict عند الاختلاف. على كل كتابة من واجهة المستخدم مرّر user.revision() إلى دالة تخزين بمراجعة، افحصها داخل معاملة SQLite قبل أول تغيير بعد حيازة قفل الكتابة، لا تحقق منفصل قبل المعاملة. عامل المنح ومراجعة المحتوى والأقفال كقرار واحد. حافظ على استخدام الدوال السابقة في تجهيز المخازن، لا تكرر المنطق. اختبارات المعاملة ببيانات اصطناعية. في questions/mod.rs يملك stamp-questions وحده إعادة تصدير add_to_dashboard_at من place بنفس معلمات add_to_dashboard مع revision:i64 في النهاية، ويملك stamp-widgets تعريفها في place.rs.
+## stamp — تثبيت مراجعة الصلاحيات مع الكتابة
+الملفات المعتمدة فقط routes/build.rs وroutes/build_tests/field_access.rs وcrates/bi-store/src/repos/permissions.rs وcrates/bi-store/tests/field_write_revision.rs
+
+نفذ دالتي اتفاق الكتابة. أثبت أن تحميل الشجرة والمنح والمراجعة يجري في لقطة واحدة مع مطابقة هوية الحساب النشط حتى عند تغيّر الدور. ضمن القراءة عبر BuildUser::load إذا سبق للمتصل بدء معاملة. اختبر التعارض عند تغيير المراجعة بما فيه السحب والإعادة، والاستمرار حين لا تغيير. لا تغيّر تواقيع المستخدمين الحاليين.
+
+## stamp-tabs — ثبات التبويبات وترتيب البطاقات
+الملفات المعتمدة فقط routes/admin/{tabs.rs,arrangement.rs} وcrates/bi-store/src/repos/{tabs.rs,arrangement.rs} وcrates/bi-store/tests/field_tab_revision.rs
+
+افحص المراجعة داخل معاملة إنشاء وتعديل وحذف التبويبات وحفظ الترتيب فرادى. حافظ على مستخدمي save_in الحاليين للمعاملات والنموذج القديم لاختبارات التخزين. اختبر تغيّر المنحة أو القفل بين المعاينة والحفظ والتراجع الذري دون تغيير آخرين.
+
+## stamp-boards — ثبات كتابة اللوحة والمجلد
+الملفات المعتمدة فقط routes/admin/{dashboards.rs,folders.rs} وcrates/bi-store/src/repos/{dashboards.rs,folders.rs} وcrates/bi-store/tests/field_board_revision.rs
+
+ثبّت مراجعة الكتابة للوحة والمجلد عند الإنشاء والتعديل والنقل والحذف الفعلي للمجلد. لحذف لوحة إلى المهملات استدعِ trash::trash_dashboard_at(&state.pool,id,user.revision()) المتكفل به بند stamp-trash. اختبر السحب أثناء الكتابة.
+
+## stamp-questions — ثبات تحديث السؤال المشترك
+الملفات المعتمدة فقط routes/admin/{questions.rs,widgets/save.rs} وcrates/bi-store/src/repos/questions/{mod.rs,write.rs} وcrates/bi-store/tests/field_question_revision.rs
+
+افحص المراجعة للإنشاء وتحديث السؤال المشترك وحفظ البطاقة كسؤال لحماية المواضع والأقفال داخل المعاملة. عند الحذف استخدم trash::trash_question_at(&state.pool,id,user.revision()) المتكفل به بند stamp-trash. اختبر منع الكتابة المتأخرة وعدم توسيع الجمهور.
+
+## stamp-widgets — ثبات وضع البطاقات وتعديلها
+الملفات المعتمدة فقط routes/admin/{widgets.rs,widgets/place.rs} وcrates/bi-store/src/repos/{widgets/mod.rs,widgets/write.rs,questions/place.rs,questions/mod.rs} مع اقتصار questions/mod.rs على إعادة تصدير دالة place إن لزم بالتنسيق
+
+افحص المراجعة للبطاقات الخاصة ووضع السؤال المشترك وتعديل البطاقة وحذفها ضمن المعاملة. لا تلمس questions/mod.rs، زميل السؤال يتولى التصدير إذا لزم. ضع اختباراتك في crates/bi-store/tests/field_widget_revision.rs بدلاً منه. حافظ على الاستخدامات الحالية بالدوال ذات مراجعة مستقلة.
+
+## stamp-trash — حماية حذف العناصر المحجوبة بالتزامن
+الملفات المعتمدة فقط crates/bi-store/src/repos/trash.rs وcrates/bi-store/tests/field_trash_revision.rs وroutes/admin/trash.rs
+
+نفذ في المخزن trash_dashboard_at(pool: &SqlitePool, id:i64, revision:i64) وtrash_question_at بنفس التوقيع كدوال عامة تراعي المراجعة قبل التغيير داخل المعاملة. لا تغير تواقيع القديمة. استخدم user.revision() أيضًا عند استعادة ومسح عنصر في الخادم بدل أخذ المراجعة بعد تحميل الحقوق، واختبر التعارض.
+
+## lock-revision — تجديد المراجعة عند تغير الأقفال
+الملفات المعتمدة فقط crates/bi-store/migrations/028_field_lock_revision.sql وcrates/bi-store/tests/field_lock_revision.rs وcrates/bi-store/tests/field_lock_regression.rs
+
+أضف مشغلات مراجعة تغيّر الأقفال بمصدرها كإضافة أو حذف رابط عام أو تقرير أو تنبيه أو نقل موضع القفل لحماية الكتابة المتزامنة. لا تمس 027 ولا تكرر رفعًا قائمًا ولا تحدّث عند مجرد الاستخدام أو انتهاء التشغيل. راجع التوافق مع تحرير الحمل القديم، خصوصا الإيصالات واختبارات field_state. اكتب اختبارًا قبل التعديل يوضح إضافة قفل أثناء انتظار حفظ.
+
