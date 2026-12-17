@@ -4,6 +4,8 @@ mod access;
 mod admission;
 mod attempts;
 mod cookie;
+#[cfg(test)]
+mod delivery_tests;
 #[cfg(feature = "dev-login")]
 mod dev_login;
 mod flow;

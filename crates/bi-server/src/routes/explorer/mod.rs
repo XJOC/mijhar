@@ -8,9 +8,7 @@ mod params;
 mod schema;
 
 use axum::Json;
-use axum::body::Body;
 use axum::extract::State;
-use axum::http::header;
 use axum::http::{HeaderName, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use bi_engine::explorer;
@@ -18,7 +16,6 @@ use bi_engine::source::ProjectSource;
 use bi_store::models::{Project, QuerySource, User};
 use bi_store::repos::permissions;
 use bi_store::repos::recent_views::Kind;
-use futures_util::{StreamExt, stream};
 
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
@@ -109,42 +106,23 @@ async fn execution_slot(
     Ok(slot)
 }
 
-// Before headers we can still return 401/403. Once headers are committed,
-// abort the stream on a changed review, including before its first chunk.
 async fn deliver(
     state: AppState,
     access: BrowserAccess,
-    mut response: Response,
+    response: Response,
     visit: Option<String>,
 ) -> Result<Response, AppError> {
-    access.recheck(&state.pool).await?;
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    );
-    Ok(response.map(move |body| {
-        let pending = (body.into_data_stream(), state, access, visit);
-        Body::from_stream(stream::try_unfold(
-            pending,
-            |(mut data, state, access, visit)| async move {
-                let Some(chunk) = data.next().await else {
-                    // A partially denied page must not enter recent views.
-                    if let Some(target) = visit
-                        && access.recheck(&state.pool).await.is_ok()
-                    {
-                        me::note_view(&state, access.user.id, Kind::Table, &target).await;
-                    }
-                    return Ok::<_, std::io::Error>(None);
-                };
-                let chunk = chunk.map_err(std::io::Error::other)?;
-                access
-                    .recheck(&state.pool)
-                    .await
-                    .map_err(|_| std::io::Error::other("access ended"))?;
-                Ok(Some((chunk, (data, state, access, visit))))
-            },
-        ))
-    }))
+    let Some(target) = visit else {
+        return access.deliver(&state.pool, response).await;
+    };
+    let user_id = access.user.id;
+    let pool = state.pool.clone();
+    let record = async move {
+        me::note_view(&state, user_id, Kind::Table, &target).await;
+    };
+    access
+        .deliver_with_completion(&pool, response, Some(record))
+        .await
 }
 
 /// RFC 6266 `filename*`: a table name may hold any character, so every byte
@@ -197,3 +175,47 @@ mod live_tests;
 
 #[cfg(test)]
 mod revision_tests;
+
+#[cfg(test)]
+mod delivery_tests {
+    use super::*;
+    use crate::test_support::{self, api_request, signed_in};
+    use axum::body::Body;
+    use axum::extract::FromRequestParts;
+    use axum::http::Method;
+    use bi_store::models::Role;
+    use bi_store::repos::recent_views;
+    use futures_util::{StreamExt, stream};
+
+    #[tokio::test]
+    async fn dropped_or_failed_page_does_not_record_a_visit() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (user, cookie) = signed_in(&state.pool, "reader@example.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        for read_error in [false, true] {
+            let request = api_request(Method::GET, "/", Some(&cookie), None);
+            let access = BrowserAccess::from_request_parts(&mut request.into_parts().0, &state)
+                .await
+                .unwrap();
+            let chunks = stream::iter([Ok("[1,"), Err(std::io::Error::other("read failed"))]);
+            let page = Response::new(Body::from_stream(chunks));
+            let response = deliver(state.clone(), access, page, Some("1/orders".into()))
+                .await
+                .unwrap();
+            let mut data = response.into_body().into_data_stream();
+            assert_eq!(data.next().await.unwrap().unwrap(), "[1,");
+            if read_error {
+                assert!(data.next().await.unwrap().is_err());
+                assert!(data.next().await.is_none());
+            }
+            drop(data);
+            assert!(
+                recent_views::list(&state.pool, user.id)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+    }
+}

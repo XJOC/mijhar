@@ -10,26 +10,18 @@ use sqlx::SqlitePool;
 use crate::error::AppError;
 use crate::rbac::{self, FolderAccess};
 
-/// The one read of grants and of the tree a request needs, however many
-/// dashboards or cards it asks about.
+/// Resolve inherited access from grants and folder ancestry in the same snapshot.
 pub async fn grants_and_folders(
     pool: &SqlitePool,
     role: Role,
     user_id: i64,
 ) -> Result<(UserPermissions, FolderAccess), AppError> {
-    let perms = permissions::for_user(pool, user_id).await?;
-    let tree = folders::tree(pool).await?;
+    let mut tx = pool.begin().await.map_err(StoreError::from)?;
+    let perms = permissions::for_user_in(&mut tx, user_id).await?;
+    let tree = folders::tree(&mut *tx).await?;
+    tx.commit().await.map_err(StoreError::from)?;
     let access = FolderAccess::new(role, &perms, &tree);
     Ok((perms, access))
-}
-
-/// `grants_and_folders` for a route that asks about folders alone.
-pub async fn folder_access(
-    pool: &SqlitePool,
-    role: Role,
-    user_id: i64,
-) -> Result<FolderAccess, AppError> {
-    Ok(grants_and_folders(pool, role, user_id).await?.1)
 }
 
 /// The folders with a place in the user's tree, as the tree and the search

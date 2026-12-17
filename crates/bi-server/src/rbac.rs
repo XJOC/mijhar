@@ -4,13 +4,14 @@
 //! * A grant on a folder shows it and everything under it, dashboards
 //!   included. The folders above a granted one show their names only, as the
 //!   way to it.
-//! * A card runs when its dashboard shows and its database is on. No grant on
-//!   the database is needed.
+//! * A card runs when its dashboard shows and its database is on. Protected sources also
+//!   require full field access through `content`.
 //! * Using a database takes a grant on it, and the database on. Its tables
 //!   are browsed and used in the builder. Writing SQL takes the full grant.
 //! * A build grant of a role holds for its folder and everything under it.
 //!   SQL is read and written by admins and builders with the full database grant.
 
+pub(crate) mod content;
 pub(crate) mod locks;
 
 use std::collections::HashSet;

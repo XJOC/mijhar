@@ -157,10 +157,11 @@ async fn only_complete_pages_count_as_visits() {
     use futures_util::StreamExt;
 
     let (_dir, state) = test_support::state().await.unwrap();
-    let (user, cookie) = signed_in(&state.pool, "a@example.com", Role::Admin, 3600)
-        .await
-        .unwrap();
-    for step in 0..=2 {
+    let project = fixtures::project(&state.pool, "orders", true).await;
+    let readers = role(&state.pool, "Readers", &[], &[project.id]).await;
+    let (user, cookie) = holder(&state.pool, "reader@example.com", readers).await;
+    let target = format!("{}/orders", project.id);
+    for step in 0..=3 {
         let request = api_request(Method::GET, "/", Some(&cookie), None);
         let access = BrowserAccess::from_request_parts(&mut request.into_parts().0, &state)
             .await
@@ -169,7 +170,7 @@ async fn only_complete_pages_count_as_visits() {
         if step == 0 {
             advance(&state).await;
         }
-        let result = deliver(state.clone(), access, page, Some("1/orders".into())).await;
+        let result = deliver(state.clone(), access, page, Some(target.clone())).await;
         if step == 0 {
             assert!(matches!(result, Err(crate::error::AppError::Forbidden)));
         } else {
@@ -180,15 +181,57 @@ async fn only_complete_pages_count_as_visits() {
                 assert!(body.next().await.unwrap().is_err());
             } else {
                 assert_eq!(body.next().await.unwrap().unwrap(), "2]");
+                assert!(
+                    recent_views::list(&state.pool, user.id)
+                        .await
+                        .unwrap()
+                        .is_empty()
+                );
+                if step == 2 {
+                    advance(&state).await;
+                }
                 assert!(body.next().await.is_none());
             }
         }
-        assert_eq!(
-            recent_views::list(&state.pool, user.id)
-                .await
-                .unwrap()
-                .len(),
-            usize::from(step == 2)
-        );
+        let visits = recent_views::list(&state.pool, user.id).await.unwrap();
+        assert_eq!(visits.len(), usize::from(step == 3));
+        if step == 3 {
+            assert_eq!(visits[0].kind, recent_views::Kind::Table);
+            assert_eq!(visits[0].target, target);
+        }
     }
+}
+
+#[tokio::test]
+async fn missing_and_forbidden_projects_leave_no_visit() {
+    use crate::routes::me::note_view;
+    use bi_store::repos::recent_views::{self, Kind};
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let project = fixtures::project(pool, "private", true).await;
+    let (viewer, _) = signed_in(pool, "viewer@example.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    note_view(
+        &state,
+        viewer.id,
+        Kind::Table,
+        &format!("{}/orders", project.id),
+    )
+    .await;
+    assert!(
+        recent_views::list(pool, viewer.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // Admin access isolates the existence check from the grant check.
+    let (admin, _) = signed_in(pool, "admin@example.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let missing = project.id + 1;
+    note_view(&state, admin.id, Kind::Table, &format!("{missing}/orders")).await;
+    assert!(recent_views::list(pool, admin.id).await.unwrap().is_empty());
 }
