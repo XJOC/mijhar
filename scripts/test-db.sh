@@ -4,8 +4,8 @@
 # Docker, and the PostgreSQL ones against PostgreSQL 17, then removes the
 # containers.
 #
-# The tests connect as `reader`, who may only SELECT, so a write that gets
-# through must be refused by the server itself.
+# Engine queries use the SELECT-only reader. Schema race tests use a
+# separate account limited to projection_race for their setup and DDL.
 #
 # Usage: scripts/test-db.sh [extra cargo test args]
 set -euo pipefail
@@ -100,6 +100,7 @@ CREATE DATABASE other_db;
 CREATE TABLE other_db.secret (id INT PRIMARY KEY);
 GRANT SELECT ON other_db.* TO 'reader'@'%';
 SQL
+  cat scripts/test-projection.sql
 }
 
 # The client in the image would read the Arabic text as latin1 otherwise.
@@ -175,6 +176,7 @@ seed_postgres | "${COMPOSE[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -q -U p
 run_tests() {
   echo "test-db: $1"
   MIJHAR_TEST_URL="mysql://reader:reader@127.0.0.1:$2/mijhar_test" \
+  MIJHAR_TEST_DDL_URL="mysql://projection_ddl:projection_ddl@127.0.0.1:$2/projection_race" \
     cargo test -p bi-engine -p bi-server \
     --features bi-engine/live-db,bi-server/live-db "${@:3}"
 }
