@@ -173,17 +173,33 @@ pub struct CheckRecord {
     pub events: Vec<NewEvent>,
 }
 
-/// Writes the outcome of a check and its events in one transaction. A check
-/// that did not fail resets the retries.
+/// Unversioned checks can change retries only on installations without field protection.
 pub async fn record(pool: &SqlitePool, id: i64, check: &CheckRecord) -> Result<(), StoreError> {
+    save_check(pool, id, check, None).await
+}
+
+/// Save the check and its events even if the original access revision expired.
+pub async fn record_at(
+    pool: &SqlitePool,
+    id: i64,
+    check: &CheckRecord,
+    revision: i64,
+) -> Result<(), StoreError> {
+    save_check(pool, id, check, Some(revision)).await
+}
+
+async fn save_check(
+    pool: &SqlitePool,
+    id: i64,
+    check: &CheckRecord,
+    revision: Option<i64>,
+) -> Result<(), StoreError> {
     let mut tx = pool.begin().await?;
-    let (retry_at, attempt) = check.retry.map_or((None, 0), |(at, n)| (Some(at), n));
     let done = sqlx::query(
         "UPDATE alerts SET state = ?2, \
          state_since = CASE WHEN ?3 THEN ?4 ELSE state_since END, \
          last_value_text = COALESCE(?5, last_value_text), last_checked_at = ?4, \
-         last_error_code = ?6, last_sent_at = COALESCE(?7, last_sent_at), \
-         retry_at = ?8, retry_attempt = ?9 WHERE id = ?1",
+         last_error_code = ?6, last_sent_at = COALESCE(?7, last_sent_at) WHERE id = ?1",
     )
     .bind(id)
     .bind(check.state)
@@ -192,8 +208,6 @@ pub async fn record(pool: &SqlitePool, id: i64, check: &CheckRecord) -> Result<(
     .bind(&check.value)
     .bind(check.error_code)
     .bind(check.sent_at)
-    .bind(retry_at)
-    .bind(attempt)
     .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
@@ -217,6 +231,19 @@ pub async fn record(pool: &SqlitePool, id: i64, check: &CheckRecord) -> Result<(
         .execute(&mut *tx)
         .await?;
     }
+    let (retry_at, attempt) = check.retry.map_or((None, 0), |(at, n)| (Some(at), n));
+    sqlx::query(
+        "UPDATE alerts SET retry_at = ?2, retry_attempt = ?3 \
+         WHERE id = ?1 AND paused_at IS NULL AND ( \
+             ?4 = (SELECT revision FROM field_state WHERE id = 1) \
+             OR (?4 IS NULL AND NOT EXISTS (SELECT 1 FROM field_sources)))",
+    )
+    .bind(id)
+    .bind(retry_at)
+    .bind(attempt)
+    .bind(revision)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(())
 }

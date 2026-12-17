@@ -207,3 +207,134 @@ async fn delivery_rechecks_the_recipient_and_revision_before_each_message() {
         .unwrap();
     assert!(matches!(check().await, Err(AppError::RecipientForbidden)));
 }
+
+#[tokio::test]
+async fn queued_run_finishes_without_clearing_a_newer_retry() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let admin = fixtures::user(pool, "admin@example.test", "Admin", Role::Admin)
+        .await
+        .unwrap();
+    let folder = fixtures::folder(pool, "Folder", 0).await.id;
+    let board = fixtures::dashboard(pool, folder, "Board").await.id;
+    let report = schedule(pool, admin.id, board, vec![]).await;
+    let trigger = RunTrigger::Schedule;
+    let run = begin(&state, &report, trigger, at(DUE)).await.unwrap();
+    let mail = MailConfig::parse(
+        Some("smtp://mail.invalid"),
+        None,
+        None,
+        Some("sender@example.test"),
+    )
+    .unwrap()
+    .unwrap();
+    let held = state.mail_turn.take().await.unwrap();
+    let queued = async {
+        let turn = state.mail_turn.take().await.unwrap();
+        execute(&state, &mail, &turn, &report, (run, trigger), at(DUE)).await
+    };
+    let change = async {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("UPDATE field_state SET revision = revision + 1 WHERE id = 1")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE report_schedules SET retry_at = ?, retry_attempt = 2 WHERE id = ?")
+            .bind(at(DUE))
+            .bind(report.id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        drop(held);
+    };
+    let (result, ()) = tokio::join!(biased; queued, change);
+    result.unwrap();
+    let saved = stored::run(pool, report.id, run).await.unwrap();
+    assert!(saved.finished_at.is_some());
+    assert_eq!(saved.error_code.as_deref(), Some("forbidden"));
+    assert_eq!((saved.sent_count, saved.recipient_count), (0, 0));
+    let after = stored::get(pool, report.id).await.unwrap();
+    assert_eq!((after.retry_at, after.retry_attempt), (Some(at(DUE)), 2));
+}
+
+async fn assert_widget_hit(
+    state: &crate::state::AppState,
+    cookie: &str,
+    widget_id: i64,
+    values: &crate::query::filters::FilterValues,
+) {
+    use serde_json::json;
+    let uri = format!("/api/v1/widgets/{widget_id}/run");
+    let response = call(
+        state,
+        Method::POST,
+        &uri,
+        cookie,
+        Some(json!({"filters": values})),
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.body["rows"], json!([[731]]));
+}
+
+#[tokio::test]
+async fn report_shares_a_filtered_widget_result_only_within_the_same_revision() {
+    use crate::query::cache::Owner;
+    use crate::query::filters::FilterValues;
+    use crate::reports::blocks::{Body, Section};
+    use crate::reports::gather::gather;
+    use bi_engine::limits::Output;
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "reader@example.test", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let folder = fixtures::folder(pool, "Folder", 0).await.id;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    let project_id = fixtures::project(pool, "report-cache", true).await.id;
+    let dashboard_id =
+        fixtures::dashboard_with_filters(pool, folder, vec![fixtures::text_filter("city")])
+            .await
+            .id;
+    let widget_id = fixtures::widget(pool, dashboard_id, project_id, "Orders", 0)
+        .await
+        .id;
+    let loaded = load(pool, dashboard_id, &[]).await.unwrap();
+    let values = FilterValues::from([("city".into(), vec!["sample".into()])]);
+    let owner = Owner {
+        widget_id,
+        dashboard_id,
+        project_id,
+    };
+    let output = Output {
+        chunks: vec![br#"{"columns":["n"],"rows":[[731]],"truncated":false}"#.to_vec()],
+        rows: 1,
+        truncated: false,
+    };
+    let (revision, key) = test_support::warm_widget(&state, owner, values.clone(), output).await;
+    assert_eq!(revision, loaded.revision);
+    assert_widget_hit(&state, &cookie, widget_id, &values).await;
+    let report = gather(&state, &loaded, &values).await;
+    assert!(matches!(report.sections.as_slice(),
+        [Section::Card { body: Body::Table(table), .. }] if table.rows == [["731"]]
+    ));
+
+    fixtures::revoke_folder(pool, viewer.id, folder).await;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    let stale = gather(&state, &loaded, &values).await;
+    assert!(stale.all_failed());
+    assert_eq!(stale.failed[0].code, "forbidden");
+    let fresh = load(pool, dashboard_id, &[]).await.unwrap();
+    assert_ne!(fresh.revision, revision);
+    assert!(state.cache.get_at(revision, widget_id, &key).is_some());
+    assert!(
+        state
+            .cache
+            .get_at(fresh.revision, widget_id, &key)
+            .is_none()
+    );
+    assert!(fixtures::query_logs(pool).await.is_empty());
+}

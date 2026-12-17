@@ -191,3 +191,35 @@ async fn revision_change_while_waiting_blocks_slot_and_late_delivery() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_revision_change_at_check_save_preserves_the_newer_retry() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let admin = fixtures::user(pool, "admin@example.test", "Admin", Role::Admin)
+        .await
+        .unwrap();
+    let project = fixtures::project(pool, "inactive", false).await;
+    let alert = on_project(&state, project.id, admin.id, admin.id).await;
+    // Force the interleaving after the channel check, before the retry update.
+    sqlx::query(
+        "CREATE TRIGGER change_access AFTER UPDATE OF last_checked_at ON alerts
+         BEGIN
+            UPDATE field_state SET revision = revision + 1 WHERE id = 1;
+            UPDATE alerts SET retry_at = '2026-12-09 11:00:00', retry_attempt = 2
+            WHERE id = NEW.id;
+         END",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let turn = state.mail_turn.take().await.unwrap();
+    let now = at("2026-12-09 10:30:00");
+    check(&state, &config(), &turn, alert.id, Trigger::Scheduled, now)
+        .await
+        .unwrap();
+    let after = alerts::get(pool, alert.id).await.unwrap();
+    assert_eq!(after.last_checked_at, Some(now));
+    assert_eq!(after.retry_at, Some(at("2026-12-09 11:00:00")));
+    assert_eq!(after.retry_attempt, 2);
+}

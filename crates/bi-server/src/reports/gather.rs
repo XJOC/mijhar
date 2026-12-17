@@ -101,8 +101,9 @@ async fn read(
         code: "internal",
         retryable: false,
     };
+    let key = target.cache_values(values)?;
     loaded.recheck(&state.pool).await?;
-    if let Some(chunks) = state.cache.get(widget.id, values) {
+    if let Some(chunks) = state.cache.get_at(loaded.revision, widget.id, &key) {
         return rows::body_of(&chunks, kind, config).ok_or(unreadable);
     }
     // The result is held in memory until it is read, like any run.
@@ -110,8 +111,10 @@ async fn read(
     loaded.recheck(&state.pool).await?;
     let wanted = rows::rows_wanted(kind, config);
     let output = unattended::run(state, &target, QuerySource::Schedule, values, wanted).await?;
-    loaded.unchanged(&state.pool).await?;
-    let chunks = state.cache.keep(target.owner(), values.clone(), output);
+    loaded.recheck(&state.pool).await?;
+    let chunks = state
+        .cache
+        .keep_at(loaded.revision, target.owner(), key, output);
     let read = rows::body_of(&chunks, kind, config).ok_or(unreadable);
     drop(slot);
     read

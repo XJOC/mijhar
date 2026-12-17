@@ -1,4 +1,4 @@
-use super::send::Delivery;
+use super::send::{Delivery, deliver};
 use super::*;
 use crate::log_capture::Capture;
 use crate::mail::config::{Login, Security, SmtpPassword};
@@ -306,4 +306,71 @@ async fn the_mail_turn_lets_one_job_in_and_a_request_gives_up_waiting() {
             .await
             .is_ok()
     );
+}
+
+#[tokio::test]
+async fn withdrawal_preserves_counts_and_channel_denial_stops_batch() {
+    let targets = (1..=6).map(|id| target(id, "a@example.invalid")).collect();
+    let mut audience = audience::Audience {
+        members: 6,
+        targets,
+    };
+    let mut batch = Delivery::default();
+    let result = batch
+        .send_to(&mut audience, |target| async move {
+            match target.user_id {
+                2 => Err(AppError::RecipientForbidden),
+                3 => Ok(Delivery {
+                    sent: 0,
+                    rejected: vec![3],
+                }),
+                5 => Err(AppError::Forbidden),
+                6 => panic!("continued after revocation"),
+                _ => Ok(Delivery {
+                    sent: 1,
+                    rejected: vec![],
+                }),
+            }
+        })
+        .await;
+    assert!(matches!(result, Err(AppError::Forbidden)));
+    assert_eq!(
+        (batch.sent, audience.members, batch.rejected),
+        (2, 5, vec![3])
+    );
+}
+
+#[tokio::test]
+async fn draft_revocation_stops_before_connecting() {
+    use crate::test_support::{fixtures, state};
+    use bi_store::models::Role;
+
+    let (_dir, state) = state().await.unwrap();
+    let pool = &state.pool;
+    let admin = fixtures::user(pool, "admin@example.invalid", "Admin", Role::Admin)
+        .await
+        .unwrap();
+    let recipient = target(admin.id, &admin.email);
+    let config = config::MailConfig {
+        // An invalid host also prevents name resolution if the guard regresses.
+        host: "\0".into(),
+        port: 0,
+        security: Security::Implicit,
+        login: None,
+        from: "sender@example.invalid".parse().unwrap(),
+    };
+    recipient.check_admin(pool).await.unwrap();
+    sqlx::query("UPDATE users SET is_active = 0 WHERE id = ?")
+        .bind(admin.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    let checks = std::cell::Cell::new(0);
+    let result = deliver_checked(&config, &recipient, &content(), || {
+        checks.set(checks.get() + 1);
+        recipient.check_admin(pool)
+    })
+    .await;
+    assert!(matches!(result, Err(AppError::Forbidden)));
+    assert_eq!(checks.get(), 1);
 }

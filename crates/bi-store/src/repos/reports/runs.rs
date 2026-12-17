@@ -215,13 +215,33 @@ pub struct RunEnd {
     pub retry: Option<(NaiveDateTime, i64)>,
 }
 
-/// Writes how the run ended and the report's retry in one transaction. A
-/// manual run leaves the report's own retry as it is.
+/// Unversioned runs can change retries only on installations without field protection.
 pub async fn finish_run(
     pool: &SqlitePool,
     run_id: i64,
     end: &RunEnd,
     touches_retry: bool,
+) -> Result<(), StoreError> {
+    save_run(pool, run_id, end, touches_retry, None).await
+}
+
+/// Pass the original access revision for scheduled sends and retries.
+/// Manual runs and runs missing their revision finish without touching the schedule.
+pub async fn finish_run_at(
+    pool: &SqlitePool,
+    run_id: i64,
+    end: &RunEnd,
+    retry_revision: Option<i64>,
+) -> Result<(), StoreError> {
+    save_run(pool, run_id, end, retry_revision.is_some(), retry_revision).await
+}
+
+async fn save_run(
+    pool: &SqlitePool,
+    run_id: i64,
+    end: &RunEnd,
+    touches_retry: bool,
+    revision: Option<i64>,
 ) -> Result<(), StoreError> {
     let mut tx = pool.begin().await?;
     let schedule_id: Option<i64> = sqlx::query_scalar(
@@ -242,12 +262,18 @@ pub async fn finish_run(
     let schedule_id = schedule_id.ok_or(StoreError::NotFound)?;
     if touches_retry {
         let (retry_at, attempt) = end.retry.map_or((None, 0), |(at, n)| (Some(at), n));
-        sqlx::query("UPDATE report_schedules SET retry_at = ?2, retry_attempt = ?3 WHERE id = ?1")
-            .bind(schedule_id)
-            .bind(retry_at)
-            .bind(attempt)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "UPDATE report_schedules SET retry_at = ?2, retry_attempt = ?3 \
+             WHERE id = ?1 AND paused_at IS NULL AND ( \
+                 ?4 = (SELECT revision FROM field_state WHERE id = 1) \
+                 OR (?4 IS NULL AND NOT EXISTS (SELECT 1 FROM field_sources)))",
+        )
+        .bind(schedule_id)
+        .bind(retry_at)
+        .bind(attempt)
+        .bind(revision)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

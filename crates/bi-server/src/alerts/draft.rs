@@ -108,7 +108,11 @@ pub async fn send_test(
         name: admin.name.clone(),
         email: admin.email.clone(),
     };
-    let delivery = channel.deliver(state, config, &target, &content).await?;
+    let delivery = mail::deliver_checked(config, &target, &content, || async {
+        target.check_admin(&state.pool).await?;
+        channel.recheck(state).await
+    })
+    .await?;
     if delivery.sent == 0 {
         return Err(AppError::SmtpRecipientRejected);
     }

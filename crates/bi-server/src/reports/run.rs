@@ -5,7 +5,6 @@
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
 
 use bi_store::json_fields::{FailedWidget, PublicFilters};
 use bi_store::models::User;
@@ -138,7 +137,8 @@ pub(crate) async fn execute(
     (run_id, trigger): (i64, RunTrigger),
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
-    let outcome = match take_revision(state, run_id, report.id) {
+    let revision = take_revision(state, run_id, report.id);
+    let outcome = match revision {
         Some(revision) => {
             let mut outcome = attempt(state, mail, report, now, revision)
                 .await
@@ -161,7 +161,8 @@ pub(crate) async fn execute(
         retry = end.retry.is_some(),
         "report sent"
     );
-    reports::finish_run(&state.pool, run_id, &end, trigger != RunTrigger::Manual).await?;
+    let retry_revision = revision.filter(|_| trigger != RunTrigger::Manual);
+    reports::finish_run_at(&state.pool, run_id, &end, retry_revision).await?;
     Ok(())
 }
 
@@ -180,7 +181,7 @@ async fn attempt(
     let recipients = reports::recipients(&state.pool, report.id)
         .await
         .map_err(AppError::from)?;
-    let audience = mail::audience::audience(state, &loaded.cards, &recipients).await?;
+    let mut audience = mail::audience::audience(state, &loaded.cards, &recipients).await?;
     if audience.targets.is_empty() {
         return Ok(nobody(audience.members));
     }
@@ -203,24 +204,22 @@ async fn attempt(
         html: rendered.html,
         unsubscribe_url: leave_url,
     };
-    let batch = async {
-        let mut delivery = mail::Delivery::default();
-        for target in &audience.targets {
-            if let Err(error) = check_recipient(state, report, &loaded, target).await {
-                let mut stopped = Outcome::failed(error.code(), false, audience.members);
-                stopped.sent = delivery.sent;
-                stopped.rejected = delivery.rejected;
-                return Ok(stopped);
-            }
-            let one = mail::deliver(config, std::slice::from_ref(target), &content).await?;
-            delivery.sent += one.sent;
-            delivery.rejected.extend(one.rejected);
-        }
-        Ok(delivered(failed, delivery, audience.members))
-    };
-    tokio::time::timeout(Duration::from_secs(300), batch)
-        .await
-        .map_err(|_| Failure::from(mail::MailError::Unavailable))?
+    let mut delivery = mail::Delivery::default();
+    let loaded = &loaded;
+    let result = delivery
+        .send_to(&mut audience, |target| {
+            mail::deliver_checked(config, target, &content, move || {
+                check_recipient(state, report, loaded, target)
+            })
+        })
+        .await;
+    let mut outcome = delivered(failed, delivery, audience.members);
+    if let Err(error) = result {
+        outcome.status = RunStatus::Failed;
+        outcome.error_code = Some(error.code());
+        outcome.retryable = matches!(error, AppError::SmtpUnavailable);
+    }
+    Ok(outcome)
 }
 
 async fn check_report(state: &AppState, report: &Report, revision: i64) -> Result<(), AppError> {
@@ -240,13 +239,19 @@ pub(super) async fn check_recipient(
     let recipient = recipients
         .iter()
         .find(|r| r.user_id == target.user_id && r.email == target.email)
-        .ok_or(AppError::RecipientForbidden)?;
+        .ok_or(AppError::Forbidden)?;
+    if recipient.left_at.is_some() {
+        return Err(AppError::RecipientForbidden);
+    }
     let current =
         mail::audience::audience(state, &loaded.cards, std::slice::from_ref(recipient)).await?;
     if current.targets.is_empty() {
-        return Err(AppError::RecipientForbidden);
+        return Err(AppError::Forbidden);
     }
-    check_report(state, report, loaded.revision).await
+    check_report(state, report, loaded.revision).await?;
+    mail::Subscription::Report(report.id)
+        .verify(&state.pool, target, loaded.revision)
+        .await
 }
 
 pub(crate) fn about<'a>(report: &'a Report, author: &'a User, leave_url: String) -> About<'a> {

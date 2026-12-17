@@ -80,7 +80,7 @@ pub async fn check(
         events = record.events.len(),
         "alert checked"
     );
-    alerts::record(&state.pool, id, &record).await?;
+    alerts::record_at(&state.pool, id, &record, revision).await?;
     Ok(())
 }
 
@@ -140,7 +140,8 @@ async fn send(
     let recipients = alerts::recipients(&state.pool, alert.id)
         .await
         .map_err(AppError::from)?;
-    let audience = mail::audience::audience(state, std::slice::from_ref(card), &recipients).await?;
+    let mut audience =
+        mail::audience::audience(state, std::slice::from_ref(card), &recipients).await?;
     let author = users::get(&state.pool, alert.created_by)
         .await
         .map_err(AppError::from)?;
@@ -173,17 +174,12 @@ async fn send(
         html: rendered.html,
         unsubscribe_url: about.leave_url,
     };
-    let delivery = tokio::time::timeout(std::time::Duration::from_secs(300), async {
-        let mut delivery = mail::Delivery::default();
-        for target in &audience.targets {
-            let one = channel.deliver(state, config, target, &content).await?;
-            delivery.sent += one.sent;
-            delivery.rejected.extend(one.rejected);
-        }
-        Ok::<_, AppError>(delivery)
-    })
-    .await
-    .map_err(|_| MailError::Unavailable)??;
+    let mut delivery = mail::Delivery::default();
+    delivery
+        .send_to(&mut audience, |target| {
+            channel.deliver(state, config, target, &content)
+        })
+        .await?;
     Ok(Sent {
         members: audience.members,
         delivered: delivery.sent,

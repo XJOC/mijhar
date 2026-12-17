@@ -158,3 +158,91 @@ async fn a_previously_checked_draft_expires_on_revision_change() {
     assert!(matches!(result, Err(crate::error::AppError::Forbidden)));
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
+
+#[tokio::test]
+async fn suspended_report_hides_history_and_recipients_but_still_allows_leaving() {
+    let (_dir, state, cookie, mut draft, safe, source) = setup().await;
+    draft["name"] = json!("Private schedule");
+    let recipient = format!("mijhar_session=test-session-{}", draft["recipients"][0]);
+    let id = save(&state, &cookie, &draft).await;
+    let other = save(&state, &cookie, &safe).await;
+    let values = bi_store::json_fields::PublicFilters(
+        [("area".into(), vec!["Private value".into()])].into(),
+    );
+    reports::start_run(
+        &state.pool,
+        id,
+        RunTrigger::Schedule,
+        crate::dates::now(),
+        &values,
+    )
+    .await
+    .unwrap();
+    protect(&state, source).await;
+    sqlx::query("UPDATE field_sources SET suspended = 1 WHERE project_id = ?")
+        .bind(source)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    denied(&state, &cookie, Method::GET, &format!("{ROOT}/{id}"), None).await;
+    let listed = call(&state, Method::GET, ROOT, &cookie, None)
+        .await
+        .unwrap();
+    let detail = call(
+        &state,
+        Method::GET,
+        &format!("{ROOT}/{other}"),
+        &cookie,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(detail.status, StatusCode::OK);
+    assert_eq!(detail.body["id"], other);
+    let mut visible = detail.body;
+    visible.as_object_mut().unwrap().remove("runs");
+    assert_eq!(listed.body, json!([visible]));
+    let path = format!("/api/v1/schedules/{id}/leave");
+    let name = call(&state, Method::GET, &path, &recipient, None)
+        .await
+        .unwrap();
+    assert_eq!(name.body, json!({"name":""}));
+    let left = call(&state, Method::POST, &path, &recipient, None)
+        .await
+        .unwrap();
+    assert_eq!(left.status, StatusCode::NO_CONTENT);
+    assert!(
+        reports::recipients(&state.pool, id).await.unwrap()[0]
+            .left_at
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn protection_before_the_first_body_chunk_blocks_pending_report_responses() {
+    use crate::test_support::api_request;
+    use tower::ServiceExt;
+
+    let (_dir, state, cookie, draft, _, source) = setup().await;
+    let id = save(&state, &cookie, &draft).await;
+    let recipient = format!("mijhar_session=test-session-{}", draft["recipients"][0]);
+    let mut pending = Vec::new();
+    for (url, session) in [
+        (ROOT.to_owned(), &cookie),
+        (format!("{ROOT}/{id}"), &cookie),
+        (format!("/api/v1/schedules/{id}/leave"), &recipient),
+    ] {
+        let req = api_request(Method::GET, &url, Some(session), None);
+        let response = crate::routes::router(state.clone())
+            .oneshot(req)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["cache-control"], "private, no-store");
+        pending.push(response.into_body());
+    }
+    protect(&state, source).await;
+    for response in pending {
+        assert!(axum::body::to_bytes(response, 65536).await.is_err());
+    }
+}

@@ -15,6 +15,7 @@ mod tests;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use bi_store::repos::reports::{self as stored, Report, RunTrigger};
 use serde::Serialize;
 
@@ -36,32 +37,44 @@ const STUCK_AFTER_SECONDS: i64 = 3600;
 
 pub async fn list(
     _admin: AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
-) -> Result<Json<Vec<ReportBody>>, AppError> {
-    let found = stored::list(&state.pool).await?;
-    let last = stored::last_runs(&state.pool).await?;
+) -> Result<Response, AppError> {
+    let mut found = stored::list(&state.pool).await?;
+    let protected = bi_store::repos::permissions::content::dependencies(&state.pool).await?;
+    found.retain(|report| !protected.dashboards.contains_key(&report.dashboard_id));
+    let last = if found.is_empty() {
+        Vec::new()
+    } else {
+        stored::last_runs(&state.pool).await?
+    };
     let mut out = Vec::with_capacity(found.len());
     for report in found {
         let latest = last.iter().find(|run| run.schedule_id == report.id);
         let recipients = stored::recipients(&state.pool, report.id).await?;
         out.push(ReportBody::new(report, recipients, latest));
     }
-    Ok(Json(out))
+    access.deliver(&state.pool, Json(out).into_response()).await
 }
 
 pub async fn get(
     _admin: AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<Json<ScheduleDetail>, AppError> {
+) -> Result<Response, AppError> {
     let report = stored::get(&state.pool, id).await?;
+    require_unprotected(&state, report.dashboard_id).await?;
     let runs = stored::runs(&state.pool, id, RUNS_SHOWN).await?;
     let recipients = stored::recipients(&state.pool, id).await?;
     let body = ReportBody::new(report, recipients, runs.first());
-    Ok(Json(ScheduleDetail {
+    let detail = ScheduleDetail {
         report: body,
         runs: runs.into_iter().map(Into::into).collect(),
-    }))
+    };
+    access
+        .deliver(&state.pool, Json(detail).into_response())
+        .await
 }
 
 async fn require_unprotected(state: &AppState, dashboard_id: i64) -> Result<(), AppError> {
@@ -77,13 +90,13 @@ pub async fn create(
     access: BrowserAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
-) -> Result<(StatusCode, Json<ReportBody>), AppError> {
+) -> Result<Response, AppError> {
     require_mail(&state)?;
     let checked = draft.check_rule(&state, dates::now()).await?;
     checked.check_recipients(&state).await?;
     access.recheck(&state.pool).await?;
     let report = stored::create(&state.pool, &checked.input, admin.id).await?;
-    Ok((StatusCode::CREATED, Json(saved(&state, report).await?)))
+    saved(&state, access, report, StatusCode::CREATED).await
 }
 
 pub async fn update(
@@ -92,7 +105,7 @@ pub async fn update(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
-) -> Result<Json<ReportBody>, AppError> {
+) -> Result<Response, AppError> {
     require_mail(&state)?;
     // A missing report is a 404 before the body is judged.
     let current = stored::get(&state.pool, id).await?;
@@ -101,7 +114,7 @@ pub async fn update(
     checked.check_recipients(&state).await?;
     access.recheck(&state.pool).await?;
     let report = stored::update(&state.pool, id, &checked.input).await?;
-    Ok(Json(saved(&state, report).await?))
+    saved(&state, access, report, StatusCode::OK).await
 }
 
 pub async fn delete(
@@ -175,8 +188,17 @@ fn require_mail(state: &AppState) -> Result<&MailConfig, AppError> {
         .ok_or(AppError::MailNotConfigured)
 }
 
-async fn saved(state: &AppState, report: Report) -> Result<ReportBody, AppError> {
+async fn saved(
+    state: &AppState,
+    access: BrowserAccess,
+    report: Report,
+    status: StatusCode,
+) -> Result<Response, AppError> {
+    require_unprotected(state, report.dashboard_id).await?;
     let recipients = stored::recipients(&state.pool, report.id).await?;
     let last = stored::runs(&state.pool, report.id, 1).await?;
-    Ok(ReportBody::new(report, recipients, last.first()))
+    let body = ReportBody::new(report, recipients, last.first());
+    access
+        .deliver(&state.pool, (status, Json(body)).into_response())
+        .await
 }

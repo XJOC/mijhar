@@ -58,6 +58,17 @@ pub async fn preview_draft(
     compose_draft(state, input, loaded, added_by, now).await
 }
 
+impl mail::Target {
+    // Drafts go only to the requesting admin and have no saved subscription.
+    pub(crate) async fn check_admin(&self, pool: &sqlx::SqlitePool) -> Result<(), AppError> {
+        let current = users::get(pool, self.user_id).await?;
+        if !current.is_active || current.email != self.email {
+            return Err(AppError::Forbidden);
+        }
+        crate::rbac::require_admin(current.role)
+    }
+}
+
 /// Sends the draft to `admin` alone, whoever the report's recipients are.
 pub async fn send_test(
     state: &AppState,
@@ -79,8 +90,11 @@ pub async fn send_test(
         name: admin.name.clone(),
         email: admin.email.clone(),
     };
-    loaded.recheck(&state.pool).await?;
-    let delivery = mail::deliver(config, &[target], &content).await?;
+    let delivery = mail::deliver_checked(config, &target, &content, || async {
+        target.check_admin(&state.pool).await?;
+        loaded.recheck(&state.pool).await
+    })
+    .await?;
     if delivery.sent == 0 {
         return Err(AppError::SmtpRecipientRejected);
     }

@@ -92,3 +92,39 @@ async fn open_alert_stays_visible_and_cannot_move_to_a_protected_dashboard() {
     let hidden = send(&state, Method::GET, &filtered, &cookie, None).await;
     assert_eq!(hidden.body, json!([]));
 }
+
+#[tokio::test]
+async fn suspended_source_hides_alert_and_leave_name_without_blocking_other_alerts() {
+    let (_dir, state, cookie, _, open, id) = mixed().await;
+    sqlx::query("UPDATE field_sources SET suspended = 1")
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    let made = create(&state, &cookie, open).await;
+    assert_eq!(made.status, StatusCode::CREATED);
+    let hidden = send(&state, Method::GET, &format!("{ROOT}/{id}"), &cookie, None).await;
+    assert_eq!(hidden.status, StatusCode::NOT_FOUND);
+    assert_eq!(hidden.body, json!({"code":"not_found"}));
+    let listed = send(&state, Method::GET, ROOT, &cookie, None).await;
+    assert_eq!(listed.body, json!([made.body]));
+    let visible = send(
+        &state,
+        Method::GET,
+        &format!("{ROOT}/{}", made.body["id"]),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(visible.status, StatusCode::OK);
+    assert_eq!(visible.body["recipients"], made.body["recipients"]);
+    let path = format!("/api/v1/alerts/{id}/leave");
+    let name = send(&state, Method::GET, &path, &cookie, None).await;
+    assert_eq!(name.body, json!({"name":""}));
+    let left = send(&state, Method::POST, &path, &cookie, None).await;
+    assert_eq!(left.status, StatusCode::NO_CONTENT);
+    assert!(
+        alerts::recipients(&state.pool, id).await.unwrap()[0]
+            .left_at
+            .is_some()
+    );
+}

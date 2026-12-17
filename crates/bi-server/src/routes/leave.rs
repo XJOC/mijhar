@@ -7,31 +7,31 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use bi_store::repos::{alerts, reports};
 use serde::Serialize;
 
-use crate::auth::CurrentUser;
+use crate::auth::{BrowserAccess, CurrentUser};
 use crate::error::AppError;
-use crate::reports::Loaded;
+use crate::rbac::content::unprotected_dashboard;
 use crate::routes::input::PathParams;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
-pub struct Named {
+struct Named {
     name: String,
 }
 
 pub async fn name(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<Json<Named>, AppError> {
-    let revision = Loaded::revision(&state.pool).await?;
-    let name = alerts::name_for_recipient(&state.pool, id, user.id).await?;
+) -> Result<Response, AppError> {
+    let name = alerts::name_for_recipient(&state.pool, id, access.user.id).await?;
     let board = alerts::get(&state.pool, id)
         .await
         .map(|item| item.dashboard_id);
-    Ok(visible_name(&state, board.ok(), revision, name).await)
+    visible_name(&state, access, board.ok(), name).await
 }
 
 pub async fn leave(
@@ -44,16 +44,15 @@ pub async fn leave(
 }
 
 pub async fn schedule_name(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<Json<Named>, AppError> {
-    let revision = Loaded::revision(&state.pool).await?;
-    let name = reports::name_for_recipient(&state.pool, id, user.id).await?;
+) -> Result<Response, AppError> {
+    let name = reports::name_for_recipient(&state.pool, id, access.user.id).await?;
     let board = reports::get(&state.pool, id)
         .await
         .map(|item| item.dashboard_id);
-    Ok(visible_name(&state, board.ok(), revision, name).await)
+    visible_name(&state, access, board.ok(), name).await
 }
 
 pub async fn schedule_leave(
@@ -68,17 +67,21 @@ pub async fn schedule_leave(
 // A failed dependency lookup must not prevent a recipient from opting out.
 async fn visible_name(
     state: &AppState,
+    access: BrowserAccess,
     board: Option<i64>,
-    revision: i64,
     mut name: String,
-) -> Json<Named> {
+) -> Result<Response, AppError> {
     let visible = if let Some(id) = board {
-        Loaded::check(&state.pool, id, revision).await.is_ok()
+        unprotected_dashboard(&state.pool, id)
+            .await
+            .unwrap_or(false)
     } else {
         false
     };
     if !visible {
         name.clear();
     }
-    Json(Named { name })
+    access
+        .deliver(&state.pool, Json(Named { name }).into_response())
+        .await
 }

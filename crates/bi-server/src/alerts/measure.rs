@@ -79,29 +79,25 @@ impl<'a> Channel<'a> {
         target: &mail::Target,
         content: &mail::Content,
     ) -> Result<mail::Delivery, AppError> {
-        if let Some(alert) = self.saved {
-            let recipients = alerts::recipients(&state.pool, alert.id).await?;
-            if !recipients.iter().any(|recipient| {
-                recipient.user_id == target.user_id
-                    && recipient.is_active
-                    && recipient.left_at.is_none()
-                    && recipient.email == target.email
-            }) {
-                return Err(AppError::Forbidden);
+        let check = || async {
+            self.recheck(state).await?;
+            if let Some(alert) = self.saved {
+                mail::Subscription::Alert(alert.id)
+                    .verify(&state.pool, target, self.revision)
+                    .await?;
             }
-        }
-        self.recheck(state).await?;
+            Ok(())
+        };
         #[cfg(test)]
-        if super::tests::fields::SENT
-            .try_with(|count| count.set(count.get() + 1))
-            .is_ok()
-        {
+        if super::tests::fields::SENT.try_with(|_| ()).is_ok() {
+            check().await?;
+            super::tests::fields::SENT.with(|count| count.set(count.get() + 1));
             return Ok(mail::Delivery {
                 sent: 1,
                 rejected: Vec::new(),
             });
         }
-        Ok(mail::deliver(config, std::slice::from_ref(target), content).await?)
+        mail::deliver_checked(config, target, content, check).await
     }
 }
 

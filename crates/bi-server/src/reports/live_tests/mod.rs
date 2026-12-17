@@ -153,6 +153,12 @@ async fn a_second_send_reads_the_cards_from_the_cache_and_asks_the_database_only
     // Five results were whole and kept; only the broken query ran again.
     assert_eq!(fixtures::query_logs(&w.state.pool).await.len(), 7);
     assert_eq!(run.status, RunStatus::Partial);
+    // Even when permissions return to their prior state, all six cards must run again.
+    fixtures::revoke_folder(&w.state.pool, w.viewers[0].id, w.folder).await;
+    fixtures::grant_folder(&w.state.pool, w.viewers[0].id, w.folder).await;
+    let fresh = send_now(&w, &report, "2026-12-13 09:00:20").await;
+    assert_eq!(fresh.status, RunStatus::Partial);
+    assert_eq!(fixtures::query_logs(&w.state.pool).await.len(), 13);
     // A manual send neither moved the next time nor left a retry.
     let after = w.get(report.id).await;
     assert_eq!(
