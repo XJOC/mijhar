@@ -584,3 +584,22 @@ F ضمن frontend/src/features. اقرأ docs/reports/field-discovery-map.md. ت
 
 ## browse-find — اختبار حدود البحث
 أُضيف S routes/search/limit_tests.rs ضمن المهمة نفسها لتحديث vec![database] إلى vec![(database,false)] حسب العقد السابق، بلا أي تغيير لتوقعات الاختبار.
+
+## التحقق من الفهرس قبل معاينة الأثر
+E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer::selected نوعين بملكية نصية pub struct ChoiceTable { pub name: String, pub columns: Vec<ChoiceColumn> } وpub struct ChoiceColumn { pub name:String, pub column_type:String } وpub async fn choices(sources:&Sources,slot:&tokio::sync::SemaphorePermit<'_>,project:&ProjectSource)->Result<Vec<ChoiceTable>,EngineError>؛ إعادة تصدير من explorer/selected/catalog.rs. نتيجة مستقلة مُرتبة حديثة عبر فهرس information_schema فقط وبدفعات محدودة لا N+1، بمهلة واحدة على اتصال جديد. نفس فحوص الجلسة والمحرك وInnoDB والاسم والحقول الفعلية فقط ونسخة MySQL8 أو MariaDB11. احترم ١٠٠٠ جدول و٢٠٠٠٠ عمود مع حد إجمالي ٨ ميغابايت. استعمل descriptor::selectable(data:&str,physical:&str) الجاري إعداده. لا تحديث لملفات يكتبها الزملاء عدا إضافة تسجيل الوحدة وإعادة تصديرها بآخر الأسطر في ملفات الربط بعد التأكد من خلو الموضع. لا cargo أو تجارب فعلية من المحادثات. لا مسار تفعيل.
+
+## field-catalog — فهرس الحقول القابلة للاختيار
+الملفات المعتمدة فقط E mysql/projection/metadata.rs وE mysql/projection/metadata/choices.rs وE mysql/projection.rs وE explorer/selected.rs وE explorer/selected/catalog.rs وcrates/bi-engine/tests/live_field_catalog.rs
+
+أضف مدخل فهرس مسؤول آمن جديد حسب التوقيع أدناه، بدون بيانات صفوف. لا تعتمد على ذاكرة الفهرس القديمة، لا تعديل لمسارات التصفح. سطر الربط فقط مع mod choices في metadata.rs بعد آخر تعديل للزملاء دون استبدال تغييراتهم. اختبر نسخة كل محرك وغياب العرض والخفي والمولّد والمنع على المصدر غير المناسب وحدود العمل.
+
+## scope-review — توافق حفظ الدور القديم
+الملفات المعتمدة فقط docs/reports/field-role-plan.md فقط
+
+مراجعة ساكنة مستقلة بلا كود. هل ردود أدوار الإدارة وحفظها من شاشة قديمة أو متزامنة مع التفعيل تحقق العقد؟ خطط أقل تغييرات ملفات مع تمييز field_scope وbuilder_only وعرض المحمي دون فرصة زيادة أو ضياع، خصوصا مدير لا يملك الوصول المعتاد عند التعليق.
+
+## browse-coverage — تدقيق آثار الدور السابق في المخرجات
+الملفات المعتمدة فقط docs/reports/field-client-check.md فقط
+
+مراجعة ساكنة لمخرجات المحمي لا يعدلها المنفذون في batch13. ركّز على الاستجابة المؤجلة للمرفقات والاستعادة والمهملات وأسماء وقرارات القفز المحجوبة. ميّز الإثبات عن التخمين ولا تكرر تقارير عولجت.
+
