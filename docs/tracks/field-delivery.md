@@ -507,3 +507,40 @@
 
 ## descriptor — تشخيص وصف الأنواع
 يجوز كتابة برنامج قراءة وصف الأنواع المؤقت في target/qa-tmp/probe.rs دون تشغيله. لا يقرأ إلا types في بيانات المدير المولّدة على محرك الاختبار. لا أسماء أو قيم. يزيله المدير مع مخرجات المسار.
+
+## ربط المستعرض داخل الاختبارات بعد بدء اختبارات الإسقاط
+السماح التجريبي فقط، لا تفعيل. اقرأ docs/reports/field-discovery-map.md. اعتمد field_scope كما في القسم ٨ وحافظ على القديم. S ضمن crates/bi-server/src وD ضمن crates/bi-store/src/repos. ملفات tests/selection وlive_tests/selected سبق إعدادها لا تغيّرها.
+- يملك browse-schema تعريف pub(crate) async fn selected_catalog(state:&AppState,browser:&BrowserAccess,project:&Project,selection:&bi_store::repos::permissions::selection::Selection)->Result<bi_engine::explorer::Catalog,AppError> في crate::routes::explorer::discovery. يأخذ خانة المحرك فقط ويفحص الجلسة بعدها وقبل الاتصال، ويفرض تطابق هوية المشروع ونسخته. يدير تحويل قائمة الحقول للمخطط داخليًا. يستدعيها browse-direct وbrowse-find وbrowse-recent. اختيار جديد دائماً عبر rbac::browse::load، لا قبول UNKNOWN حتى للمحدّد.
+- يملك browse-tree تعريف pub(crate) async fn discovery_databases(pool:&SqlitePool,user:&User,perms:&UserPermissions)->Result<Vec<(Project,bool)>,AppError> في crate::routes::access بدل used_databases يستعملها الشجرة والبحث. العلم true للمحدّد فقط. يستعمل browse-find هذا الزوج في read_all ثم يعيد تحميل صلاحية المحدد عبر rbac::browse::load قبل selected_catalog. علم الحماية موجود في perms.field_sources. لا يتغير شكل الاستجابة غير المحمية، للمحمي field_scope يساوي all أو selected مع builder_only صريح true للمحدّد. ابقِ اختبارات عدد الاستعلامات دون إضعاف ولا توسع مسارات التأليف. 
+- يستعمل browse-direct دالة rbac::browse::load، ويُتاح له أيضًا ضبط S rbac/browse.rs إذا كان resolve غير مستعمل في الإنتاج فخصّصه للاختبار ولا تغير أي قرار. عدد الملفات في المهمة لا يتجاوز الستة. لا cargo من المحادثات.
+
+## browse-direct — تسليم صفوف وملفات الحقول المحددة
+الملفات المعتمدة فقط S routes/explorer/{mod.rs,params.rs,selected.rs,revision_tests.rs,selected/tests.rs}
+
+اربط schema وrows وexport للمحدّد مع recheck قبل التنفيذ وبعد انتظار كل خانة وdeliver والمراقبة كما هو، طبّق 403 بلا تفاصيل قبل أي استعلام بيانات ولو كان المصدر مفصولاً إذا طلب اسما غير مصرح به. لا تخل بسلوك الكامل. اقرأ اختبارات live_tests/selected وtests/selection أولاً وحقّقها بلا تعديل عليها. سجّل pub(crate) mod discovery; يتولى ملفه browse-schema.
+
+## browse-schema — فهرس محدود وتسميات سليمة
+الملفات المعتمدة فقط S routes/explorer/{discovery.rs,names.rs,schema.rs,discovery/tests.rs}
+
+نفّذ selected_catalog واتفاق الربط وفحص المصادر الحديثة على اتصال واحد، طابق labels بقاعدة فهرس محدد فقط قبل التسلسل، ولا تتصل على مسار labels الكامل، اختبارات المنع وتسميات محذوفة بلا ظهور للقديم. لا تكتب ملف mod.rs.
+
+## browse-tree — السماح بالتصفح في شجرة المشاريع
+الملفات المعتمدة فقط S routes/{access.rs,workspace.rs,workspace/nav_tests.rs,workspace/selection_tests.rs}
+
+عرّف discovery_databases واستخدمه في الشجرة وأعد field_scope وbuilder_only صريحين للمحمي فقط. حافظ على اختيار اسم وقاعدة القديم وسلامة SQL وعدم زيادة عدد الاستعلامات مع عدد اللوحات. اختبر شجرة الدورين والمدير ولا توسّع عدادات المحتوى.
+
+## browse-find — تصفية بحث الجداول حسب الدور
+الملفات المعتمدة فقط S routes/{search.rs,search/tables.rs,search/database_tests.rs,search/selection_tests.rs}
+
+حوّل البحث إلى discovery_databases بالتواقيع المتفق عليها وأدخل selected_catalog بحدود التوازي والمهلة وإسقاط الفشل وعدم تسريب معلومات المصدر، واختبر عدم فتح الكامل مع تبديل الدور. لا N+1 حسب الجداول.
+
+## browse-recent — تنقية الزيارات الحديثة قبل العد
+الملفات المعتمدة فقط S routes/{me.rs,me/field_tests.rs,me/selected.rs,me/selected_tests.rs} وD recent_views.rs
+
+حسب تقرير اكتشاف الجداول. للمحدّد تحقق من الجدول الحرفي والفهرس المثبت للمصادر المعنية بدفعات قبل العد وعند تسجيل الزيارة من الطلب المكتمل فقط. لا فتح مصادر أثناء معاملة SQLite، لا توسيع للمفضلة، ولا محو مشروع لزيارة جدول بسبب فتح لوحة. يمكن تحميل الفهرس المسموح مع recheck عند قراءة القائمة. عند تسجيل الزيارة بعد نجاح الجسم استعمل قراراً محلياً فقط وأعد فحص المنحة والمصدر والنشاط. لا تستخدم نسخة أوسع أو تالفة.
+
+## review-engine — مراجعة مستقلة لأمان إسقاط الأعمدة
+الملفات المعتمدة فقط docs/reports/field-engine-verification.md فقط
+
+مراجعة ساكنة مستقلة للإسقاط الفعلي الجديد من crates/bi-engine/src، قارنه بعقد التصميم وخطة الإسقاط في ضوء حدود MySQL وMariaDB. ركز على ثغرة قابلة للإثبات لا احتمالات مجردة. هل فحص العينات والتثبيت والمهلة ووصف النتائج والمفتاح ومنع الفشل والبيانات مسند بالكود؟ سجل أي فجوة حاسمة وطرق إثباتها دون cargo أو شبكة.
+
