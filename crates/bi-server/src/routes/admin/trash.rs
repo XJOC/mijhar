@@ -88,9 +88,9 @@ pub async fn restore(
     State(state): State<AppState>,
     PathParams((kind, id)): PathParams<(Kind, i64)>,
 ) -> Result<StatusCode, AppError> {
-    let revision = require_manageable(&user, &state, kind, id).await?;
+    require_manageable(&user, &state, kind, id).await?;
     browser.recheck(&state.pool).await?;
-    stored::restore_at(&state.pool, kind, id, revision).await?;
+    stored::restore_at(&state.pool, kind, id, user.revision()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -100,9 +100,9 @@ pub async fn purge(
     State(state): State<AppState>,
     PathParams((kind, id)): PathParams<(Kind, i64)>,
 ) -> Result<StatusCode, AppError> {
-    let revision = require_manageable(&user, &state, kind, id).await?;
+    require_manageable(&user, &state, kind, id).await?;
     browser.recheck(&state.pool).await?;
-    stored::purge_at(&state.pool, kind, id, revision).await?;
+    stored::purge_at(&state.pool, kind, id, user.revision()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -113,8 +113,7 @@ async fn require_manageable(
     state: &AppState,
     kind: Kind,
     id: i64,
-) -> Result<i64, AppError> {
-    let revision = stored::access_revision(&state.pool).await?;
+) -> Result<(), AppError> {
     user.require_folder(stored::folder_of(&state.pool, kind, id).await?)?;
     let access = ContentAccess::load(&state.pool, user.user.role, user.perms()).await?;
     if !visible(&access, kind, id) {
@@ -129,7 +128,7 @@ async fn require_manageable(
         let set = user.locks(&state.pool, id).await?;
         require_unlocked(delete_lock(user.user.role, &set).is_some())?;
     }
-    Ok(revision)
+    Ok(())
 }
 
 #[cfg(test)]

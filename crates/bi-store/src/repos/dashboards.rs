@@ -6,6 +6,7 @@ use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
 use crate::models::{Dashboard, DashboardRow, DashboardSummary};
 use crate::repos::arrangement::Spot;
+use crate::repos::permissions::require_revision;
 use crate::repos::tabs::{self, TabError};
 use crate::repos::widgets::{self, WidgetInput};
 
@@ -24,6 +25,19 @@ pub async fn create(
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
     insert(pool, folder_id, input).await?.try_into()
+}
+
+pub async fn create_at(
+    pool: &SqlitePool,
+    folder_id: i64,
+    input: &DashboardInput,
+    revision: i64,
+) -> Result<Dashboard, StoreError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    require_revision(&mut tx, revision).await?;
+    let dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
+    tx.commit().await?;
+    Ok(dashboard)
 }
 
 /// Writes a dashboard and all its widgets in one transaction, so a failing
@@ -108,6 +122,29 @@ pub async fn update(
     folder_id: i64,
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
+    update_in(pool, id, folder_id, input).await
+}
+
+pub async fn update_at(
+    pool: &SqlitePool,
+    id: i64,
+    folder_id: i64,
+    input: &DashboardInput,
+    revision: i64,
+) -> Result<Dashboard, StoreError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    require_revision(&mut tx, revision).await?;
+    let dashboard = update_in(&mut *tx, id, folder_id, input).await?;
+    tx.commit().await?;
+    Ok(dashboard)
+}
+
+async fn update_in<'e>(
+    executor: impl SqliteExecutor<'e>,
+    id: i64,
+    folder_id: i64,
+    input: &DashboardInput,
+) -> Result<Dashboard, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row: Option<DashboardRow> = sqlx::query_as(
         "UPDATE dashboards_all SET folder_id = ?, title = ?, description = ?, filters_json = ?, \
@@ -118,7 +155,7 @@ pub async fn update(
     .bind(&input.description)
     .bind(filters)
     .bind(id)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
     row.ok_or(StoreError::NotFound)?.try_into()
 }

@@ -1,14 +1,14 @@
 //! Making and changing saved questions, and saving a card's own question as
 //! one. Deleting one is `repos::trash`'s.
 
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use super::content::{self, Content};
 use crate::builder::BuilderDef;
 use crate::error::{self, StoreError};
 use crate::json_fields::{self, DashboardFilter, VisualConfig};
 use crate::models::{ChartType, Question, QuestionRow};
-use crate::repos::widgets::begin_save;
+use crate::repos::{permissions, widgets};
 
 /// Saved questions one installation holds.
 pub const MAX_SAVED: i64 = 5000;
@@ -44,7 +44,21 @@ impl QuestionInput {
 /// A missing folder or project is `NotFound`, and a question past
 /// `MAX_SAVED` is `Conflict`.
 pub async fn create(pool: &SqlitePool, input: &QuestionInput) -> Result<Question, StoreError> {
-    let mut tx = begin_save(pool).await?;
+    create_in(widgets::begin_save(pool).await?, input).await
+}
+
+pub async fn create_at(
+    pool: &SqlitePool,
+    input: &QuestionInput,
+    revision: i64,
+) -> Result<Question, StoreError> {
+    create_in(begin_at(pool, revision).await?, input).await
+}
+
+async fn create_in(
+    mut tx: Transaction<'_, Sqlite>,
+    input: &QuestionInput,
+) -> Result<Question, StoreError> {
     let id = insert(&mut tx, input).await?;
     let question = read(&mut tx, id).await?;
     tx.commit().await?;
@@ -72,7 +86,23 @@ pub async fn update(
     id: i64,
     input: &QuestionInput,
 ) -> Result<(Question, Vec<i64>), StoreError> {
-    let mut tx = begin_save(pool).await?;
+    update_in(widgets::begin_save(pool).await?, id, input).await
+}
+
+pub async fn update_at(
+    pool: &SqlitePool,
+    id: i64,
+    input: &QuestionInput,
+    revision: i64,
+) -> Result<(Question, Vec<i64>), StoreError> {
+    update_in(begin_at(pool, revision).await?, id, input).await
+}
+
+async fn update_in(
+    mut tx: Transaction<'_, Sqlite>,
+    id: i64,
+    input: &QuestionInput,
+) -> Result<(Question, Vec<i64>), StoreError> {
     read(&mut tx, id).await?;
     let folder = Some(input.folder_id);
     content::update(&mut tx, id, folder, &input.filters, &input.content()).await?;
@@ -94,7 +124,37 @@ pub async fn save_card(
     folder_id: i64,
     filters: &[DashboardFilter],
 ) -> Result<(), StoreError> {
-    let mut tx = begin_save(pool).await?;
+    save_card_in(
+        widgets::begin_save(pool).await?,
+        widget_id,
+        folder_id,
+        filters,
+    )
+    .await
+}
+
+pub async fn save_card_at(
+    pool: &SqlitePool,
+    widget_id: i64,
+    folder_id: i64,
+    filters: &[DashboardFilter],
+    revision: i64,
+) -> Result<(), StoreError> {
+    save_card_in(
+        begin_at(pool, revision).await?,
+        widget_id,
+        folder_id,
+        filters,
+    )
+    .await
+}
+
+async fn save_card_in(
+    mut tx: Transaction<'_, Sqlite>,
+    widget_id: i64,
+    folder_id: i64,
+    filters: &[DashboardFilter],
+) -> Result<(), StoreError> {
     let found: Option<(Option<i64>, Option<i64>)> = sqlx::query_as(
         "SELECT w.question_id, q.folder_id FROM widgets w \
          LEFT JOIN questions q ON q.id = w.question_id WHERE w.id = ?",
@@ -120,6 +180,15 @@ pub async fn save_card(
     .map_err(error::invalid_reference)?;
     tx.commit().await?;
     Ok(())
+}
+
+async fn begin_at(
+    pool: &SqlitePool,
+    revision: i64,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    let mut tx = widgets::begin_save(pool).await?;
+    permissions::require_revision(&mut tx, revision).await?;
+    Ok(tx)
 }
 
 /// Those in the trash count too, so a restore is never refused.

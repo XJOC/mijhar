@@ -6,13 +6,13 @@
 use std::future::poll_fn;
 
 use serde::{Deserialize, Serialize};
-use sqlx::sqlite::SqliteQueryResult;
 use sqlx::types::chrono::NaiveDateTime;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::json_fields;
 use crate::repos::locks::{AlertCard, DashboardLocks};
+use crate::repos::permissions::require_revision;
 use crate::repos::widgets::begin_save;
 
 /// What the trash holds.
@@ -78,14 +78,18 @@ impl TryFrom<EntryRow> for Entry {
 /// Moves a dashboard to the trash. `updated_at` stays, so a restored one is as
 /// it was. A missing dashboard, and one there already, is `NotFound`.
 pub async fn trash_dashboard(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let done = sqlx::query(
-        "UPDATE dashboards_all SET trashed_at = datetime('now') \
-         WHERE id = ? AND trashed_at IS NULL",
-    )
-    .bind(id)
-    .execute(pool)
-    .await?;
-    one(&done)
+    trash_dashboard_at(pool, id, access_revision(pool).await?).await
+}
+
+/// Move only if the access decision still holds.
+pub async fn trash_dashboard_at(
+    pool: &SqlitePool,
+    id: i64,
+    revision: i64,
+) -> Result<(), StoreError> {
+    let sql = "UPDATE dashboards_all SET trashed_at = datetime('now') \
+               WHERE id = ? AND trashed_at IS NULL";
+    write_one(pool, id, revision, sql).await
 }
 
 /// Moves a saved question to the trash. One that any card shows, on a
@@ -93,8 +97,16 @@ pub async fn trash_dashboard(pool: &SqlitePool, id: i64) -> Result<(), StoreErro
 /// question in the trash never has a card. A missing question, a card's own
 /// and one there already are `NotFound`.
 pub async fn trash_question(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    // The write lock first, so no card is added between the check and the move.
-    let mut tx = begin_save(pool).await?;
+    trash_question_at(pool, id, access_revision(pool).await?).await
+}
+
+/// The write lock also prevents a card being added between the check and the move.
+pub async fn trash_question_at(
+    pool: &SqlitePool,
+    id: i64,
+    revision: i64,
+) -> Result<(), StoreError> {
+    let mut tx = begin_checked(pool, revision).await?;
     let shown: Option<bool> = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM widgets w WHERE w.question_id = q.id) \
          FROM questions q WHERE q.id = ? AND q.folder_id IS NOT NULL",
@@ -154,20 +166,15 @@ pub async fn restore_at(
     id: i64,
     revision: i64,
 ) -> Result<(), StoreError> {
-    let query = match kind {
-        Kind::Dashboard => sqlx::query(
-            "UPDATE dashboards_all SET trashed_at = NULL
-             WHERE id = ? AND trashed_at IS NOT NULL
-               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
-        ),
-        Kind::Question => sqlx::query(
-            "UPDATE questions_all SET trashed_at = NULL
-             WHERE id = ? AND trashed_at IS NOT NULL
-               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
-        ),
+    let sql = match kind {
+        Kind::Dashboard => {
+            "UPDATE dashboards_all SET trashed_at = NULL WHERE id = ? AND trashed_at IS NOT NULL"
+        }
+        Kind::Question => {
+            "UPDATE questions_all SET trashed_at = NULL WHERE id = ? AND trashed_at IS NOT NULL"
+        }
     };
-    let done = query.bind(id).bind(revision).execute(pool).await?;
-    one(&done)
+    write_one(pool, id, revision, sql).await
 }
 
 /// Deletes it for good. A dashboard takes its tabs, its cards with their own
@@ -185,20 +192,11 @@ pub async fn purge_at(
     id: i64,
     revision: i64,
 ) -> Result<(), StoreError> {
-    let query = match kind {
-        Kind::Dashboard => sqlx::query(
-            "DELETE FROM dashboards_all
-             WHERE id = ? AND trashed_at IS NOT NULL
-               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
-        ),
-        Kind::Question => sqlx::query(
-            "DELETE FROM questions_all
-             WHERE id = ? AND trashed_at IS NOT NULL
-               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
-        ),
+    let sql = match kind {
+        Kind::Dashboard => "DELETE FROM dashboards_all WHERE id = ? AND trashed_at IS NOT NULL",
+        Kind::Question => "DELETE FROM questions_all WHERE id = ? AND trashed_at IS NOT NULL",
     };
-    let done = query.bind(id).bind(revision).execute(pool).await?;
-    one(&done)
+    write_one(pool, id, revision, sql).await
 }
 
 /// The newest `limit` entries of the folders, the last trashed first, with
@@ -300,9 +298,26 @@ pub async fn questions(pool: &SqlitePool) -> Result<Vec<TrashedQuestion>, StoreE
     Ok(questions)
 }
 
-fn one(done: &SqliteQueryResult) -> Result<(), StoreError> {
+async fn begin_checked(
+    pool: &SqlitePool,
+    revision: i64,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    let mut tx = begin_save(pool).await?;
+    require_revision(&mut tx, revision).await?;
+    Ok(tx)
+}
+
+async fn write_one(
+    pool: &SqlitePool,
+    id: i64,
+    revision: i64,
+    sql: &'static str,
+) -> Result<(), StoreError> {
+    let mut tx = begin_checked(pool, revision).await?;
+    let done = sqlx::query(sql).bind(id).execute(&mut *tx).await?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);
     }
+    tx.commit().await?;
     Ok(())
 }

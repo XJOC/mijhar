@@ -21,6 +21,21 @@ pub(crate) async fn advance_revision(tx: &mut Transaction<'_, Sqlite>) -> Result
     Ok(())
 }
 
+/// Check the authorizing snapshot after taking the SQLite writer lock and
+/// before making any changes in the same transaction.
+pub async fn require_revision(
+    conn: &mut SqliteConnection,
+    expected: i64,
+) -> Result<(), StoreError> {
+    let current: i64 = sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+        .fetch_one(conn)
+        .await?;
+    if current != expected {
+        return Err(StoreError::Conflict);
+    }
+    Ok(())
+}
+
 /// General grants and independent source protection in one snapshot.
 pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions, StoreError> {
     for_user_in(&mut *pool.acquire().await?, user_id).await

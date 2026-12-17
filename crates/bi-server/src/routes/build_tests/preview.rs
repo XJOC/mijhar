@@ -83,3 +83,56 @@ async fn a_previews_values_query_follows_its_database() {
         .await;
     assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
 }
+
+#[tokio::test]
+async fn restoring_sql_while_a_preview_waits_does_not_start_execution() {
+    use crate::auth::BrowserAccess;
+    use crate::query::{runnable_source, slot::Slots};
+    use axum::extract::FromRequestParts;
+    use bi_engine::executor::{Format, Query};
+
+    let mut w = world().await;
+    w.state.slots = Slots::new(1);
+    let pool = &w.state.pool;
+    let project = bi_store::repos::projects::get(pool, w.sales).await.unwrap();
+    let source = runnable_source(&w.state, &project).unwrap();
+    let request =
+        test_support::api_request(Method::POST, &preview_uri(w.sales), Some(&w.builder), None);
+    let (mut parts, _) = request.into_parts();
+    let access = BrowserAccess::from_request_parts(&mut parts, &w.state)
+        .await
+        .unwrap();
+    let query = Query {
+        sql: "SELECT 1",
+        vars: &[],
+        format: Format::Json,
+    };
+
+    let held = w.state.slots.take().await.unwrap();
+    let pending = crate::routes::preview::run(&w.state, access, &source, &query);
+    tokio::pin!(pending);
+    tokio::select! {
+        biased;
+        _ = &mut pending => panic!("preview did not wait for the occupied slot"),
+        _ = std::future::ready(()) => {}
+    }
+    let uri = format!("/api/v1/admin/roles/{}", w.builder_role);
+    for limited in [true, false] {
+        let body = json!({
+            "name": "Builders",
+            "folders": [
+                {"folder_id": w.root, "can_build": false},
+                {"folder_id": w.sales_folder, "can_build": true}
+            ],
+            "databases": [{"project_id": w.sales, "builder_only": limited}]
+        });
+        let sent = w.send(&w.admin, Method::PUT, &uri, Some(body)).await;
+        assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    }
+    drop(held);
+    assert!(matches!(
+        pending.await,
+        Err(crate::error::AppError::Forbidden)
+    ));
+    assert!(fixtures::query_logs(pool).await.is_empty());
+}

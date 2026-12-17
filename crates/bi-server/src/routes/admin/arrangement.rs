@@ -35,9 +35,15 @@ pub async fn save(
 ) -> Result<StatusCode, AppError> {
     user.dashboard(&state.pool, dashboard_id).await?;
     user.require_editable(&state.pool, dashboard_id).await?;
-    arrangement::save(&state.pool, dashboard_id, body.tab_id, &body.widgets)
-        .await
-        .map_err(tabs_route::refused)?;
+    arrangement::save_at(
+        &state.pool,
+        dashboard_id,
+        body.tab_id,
+        &body.widgets,
+        user.revision(),
+    )
+    .await
+    .map_err(tabs_route::refused)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

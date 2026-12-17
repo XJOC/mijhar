@@ -15,7 +15,7 @@ use bi_store::models::{Dashboard, Folder, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
 use futures_util::TryStreamExt;
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{Connection, SqliteConnection, SqlitePool};
 use tokio::sync::OnceCell;
 
 use crate::auth::CurrentUser;
@@ -31,6 +31,7 @@ use crate::state::AppState;
 #[derive(Debug)]
 pub struct BuildUser {
     pub user: User,
+    revision: i64,
     perms: UserPermissions,
     tree: FolderTree,
     access: FolderAccess,
@@ -49,19 +50,38 @@ impl FromRequestParts<AppState> for BuildUser {
 
 impl BuildUser {
     pub(crate) async fn load(conn: &mut SqliteConnection, user: User) -> Result<Self, AppError> {
-        let perms = permissions::for_user_in(conn, user.id).await?;
-        let tree = folders::tree(conn).await?;
+        // SQLx uses a savepoint when a review already owns the transaction.
+        let mut tx = conn.begin().await.map_err(StoreError::from)?;
+        let revision = sqlx::query_scalar(
+            "SELECT s.revision FROM field_state s JOIN user_accounts u ON u.id = ?
+             WHERE s.id = 1 AND u.is_active AND u.role_id = ? AND u.role = ?",
+        )
+        .bind(user.id)
+        .bind(user.role_id)
+        .bind(user.role)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(StoreError::from)?
+        .ok_or(AppError::Forbidden)?;
+        let perms = permissions::for_user_in(&mut tx, user.id).await?;
+        let tree = folders::tree(&mut *tx).await?;
+        tx.commit().await.map_err(StoreError::from)?;
         let access = FolderAccess::new(user.role, &perms, &tree);
         if !access.builds_somewhere() {
             return Err(AppError::Forbidden);
         }
         Ok(Self {
             user,
+            revision,
             perms,
             tree,
             access,
             content: OnceCell::new(),
         })
+    }
+
+    pub(crate) fn revision(&self) -> i64 {
+        self.revision
     }
 
     pub fn is_admin(&self) -> bool {

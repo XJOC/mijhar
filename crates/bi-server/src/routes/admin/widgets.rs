@@ -218,7 +218,7 @@ async fn create_own(state: &AppState, user: &BuildUser, body: NewWidget) -> Resu
     if let Some(project_id) = input.project_id {
         project_must_exist(state, project_id).await?;
     }
-    let widget = widgets::create(&state.pool, dashboard_id, &input)
+    let widget = widgets::create_at(&state.pool, dashboard_id, &input, user.revision())
         .await
         .map_err(tabs_route::refused)?;
     Ok(widget.id)
@@ -270,7 +270,7 @@ async fn update_own(
     if let Some(project_id) = input.project_id {
         project_must_exist(state, project_id).await?;
     }
-    widgets::update(&state.pool, id, &input)
+    widgets::update_at(&state.pool, id, &input, user.revision())
         .await
         .map_err(tabs_route::refused)?;
     state.cache.forget_widget(id);
@@ -288,7 +288,7 @@ pub async fn delete(
     if !user.is_admin() {
         build::require_unlocked_card(&state, &user, &card).await?;
     }
-    widgets::delete(&state.pool, id).await?;
+    widgets::delete_at(&state.pool, id, user.revision()).await?;
     state.cache.forget_widget(id);
     Ok(StatusCode::NO_CONTENT)
 }

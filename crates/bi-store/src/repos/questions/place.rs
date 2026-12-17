@@ -7,7 +7,7 @@ use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
 use crate::models::Widget;
 use crate::repos::tabs::TabError;
-use crate::repos::widgets::{WidgetInput, begin_save, create_in};
+use crate::repos::widgets::{WidgetInput, begin_widget_write, create_in};
 
 /// Adds the card `input`, which names the question, and appends each of
 /// `filters` the dashboard has no filter named as (`json_fields::with_filters`).
@@ -18,7 +18,27 @@ pub async fn add_to_dashboard(
     input: &WidgetInput,
     filters: &[DashboardFilter],
 ) -> Result<Widget, TabError> {
-    let mut tx = begin_save(pool).await?;
+    add_to_dashboard_with_revision(pool, dashboard_id, input, filters, None).await
+}
+
+pub async fn add_to_dashboard_at(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    input: &WidgetInput,
+    filters: &[DashboardFilter],
+    revision: i64,
+) -> Result<Widget, TabError> {
+    add_to_dashboard_with_revision(pool, dashboard_id, input, filters, Some(revision)).await
+}
+
+async fn add_to_dashboard_with_revision(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    input: &WidgetInput,
+    filters: &[DashboardFilter],
+    revision: Option<i64>,
+) -> Result<Widget, TabError> {
+    let mut tx = begin_widget_write(pool, revision).await?;
     let card = create_in(&mut tx, dashboard_id, input).await?;
     copy_filters(&mut tx, dashboard_id, filters).await?;
     tx.commit().await?;

@@ -11,8 +11,8 @@ use crate::error::StoreError;
 use crate::json_fields::VisualConfig;
 use crate::models::{ChartType, Widget, WidgetInFolder, WidgetInFolderRow, WidgetRow};
 
-pub(crate) use write::{begin_save, create_in, insert};
-pub use write::{create, delete, update};
+pub(crate) use write::{begin_save, begin_widget_write, create_in, insert};
+pub use write::{create, create_at, delete, delete_at, update, update_at};
 
 /// The editable fields of a widget, for both create and update.
 #[derive(Debug, Clone)]

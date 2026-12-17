@@ -114,7 +114,7 @@ pub async fn create(
     JsonBody(body): JsonBody<FolderFields>,
 ) -> Result<(StatusCode, Json<FolderBody>), AppError> {
     user.require_parent(body.parent_id)?;
-    let folder = folders::create(&state.pool, &body.checked()?)
+    let folder = folders::create_at(&state.pool, &body.checked()?, user.revision())
         .await
         .map_err(refused)?;
     Ok((StatusCode::CREATED, Json(folder.into())))
@@ -131,7 +131,7 @@ pub async fn update(
     if body.parent_id != parent {
         user.require_movable(&state.pool, id).await?;
     }
-    let folder = folders::update(&state.pool, id, &body.checked()?)
+    let folder = folders::update_at(&state.pool, id, &body.checked()?, user.revision())
         .await
         .map_err(refused)?;
     Ok(Json(folder.into()))
@@ -143,7 +143,7 @@ pub async fn delete(
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
     user.managed_folder(id)?;
-    folders::delete(&state.pool, id).await?;
+    folders::delete_at(&state.pool, id, user.revision()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

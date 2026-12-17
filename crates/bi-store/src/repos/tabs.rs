@@ -1,27 +1,18 @@
-//! Dashboard tabs and the one rule that governs them: a dashboard has no
-//! tabs or two or more, and on a dashboard with tabs no widget is outside
-//! them. Every operation keeps that true in a single transaction, so this
-//! file is the only writer of `dashboard_tabs` and of the tab a widget is in
-//! when a tab changes. Adding and deleting take the write lock before
-//! reading the current tabs so a pending writer cannot invalidate that read.
-//!
-//! A name's length (1 to 60) and its uniqueness within a dashboard are the
-//! schema's checks; callers validate the length first to answer with a clear
-//! code, and a repeated name is `StoreError::Conflict`.
+//! A dashboard has no tabs or at least two, with every widget assigned.
+//! Take the write lock before checking access or reading tabs so neither
+//! decision can go stale before the change commits.
+//! The schema enforces name length and uniqueness within a dashboard.
 
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::models::Tab;
-use crate::repos::{arrangement, widgets};
+use crate::repos::{arrangement, permissions, widgets};
 
-/// Why a change to a dashboard's tabs, or to a card on one of them, did not
-/// happen.
+/// Why a tab or card change failed.
 #[derive(Debug, thiserror::Error)]
 pub enum TabError {
-    /// The request is well formed but breaks the tabs rule, or a rule of
-    /// `repos::arrangement`. Nothing was written. The text says which part,
-    /// for the log.
+    /// A tab or arrangement rule failed. The reason is for logs only.
     #[error("breaks a board rule: {0}")]
     Refused(&'static str),
     #[error(transparent)]
@@ -55,6 +46,15 @@ pub async fn dashboard_of(pool: &SqlitePool, id: i64) -> Result<i64, StoreError>
     found.ok_or(StoreError::NotFound)
 }
 
+pub(super) async fn begin_at(
+    pool: &SqlitePool,
+    revision: i64,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    let mut tx = widgets::begin_save(pool).await?;
+    permissions::require_revision(&mut tx, revision).await?;
+    Ok(tx)
+}
+
 /// Adds a tab at the end of a dashboard that has tabs. On a dashboard
 /// without tabs it makes two together: `first_name` first, taking every
 /// widget the dashboard has, then `name`. The tab returned is `name`'s.
@@ -67,7 +67,27 @@ pub async fn add(
     name: &str,
     first_name: Option<&str>,
 ) -> Result<Tab, TabError> {
-    let mut tx = widgets::begin_save(pool).await?;
+    let tx = widgets::begin_save(pool).await?;
+    add_in_tx(tx, dashboard_id, name, first_name).await
+}
+
+pub async fn add_at(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    name: &str,
+    first_name: Option<&str>,
+    revision: i64,
+) -> Result<Tab, TabError> {
+    let tx = begin_at(pool, revision).await?;
+    add_in_tx(tx, dashboard_id, name, first_name).await
+}
+
+async fn add_in_tx(
+    mut tx: Transaction<'static, Sqlite>,
+    dashboard_id: i64,
+    name: &str,
+    first_name: Option<&str>,
+) -> Result<Tab, TabError> {
     let found: Option<i64> = sqlx::query_scalar("SELECT id FROM dashboards WHERE id = ?")
         .bind(dashboard_id)
         .fetch_optional(&mut *tx)
@@ -118,7 +138,25 @@ pub async fn update(
     name: &str,
     position: usize,
 ) -> Result<Tab, StoreError> {
-    let mut tx = pool.begin().await?;
+    update_in_tx(widgets::begin_save(pool).await?, id, name, position).await
+}
+
+pub async fn update_at(
+    pool: &SqlitePool,
+    id: i64,
+    name: &str,
+    position: usize,
+    revision: i64,
+) -> Result<Tab, StoreError> {
+    update_in_tx(begin_at(pool, revision).await?, id, name, position).await
+}
+
+async fn update_in_tx(
+    mut tx: Transaction<'static, Sqlite>,
+    id: i64,
+    name: &str,
+    position: usize,
+) -> Result<Tab, StoreError> {
     let dashboard_id: Option<i64> = sqlx::query_scalar(
         "UPDATE dashboard_tabs SET name = ? WHERE id = ? RETURNING dashboard_id",
     )
@@ -146,7 +184,23 @@ pub async fn update(
 /// widgets stay with no tab. `move_to` must be another tab of the same
 /// dashboard, or the call is `Refused`.
 pub async fn delete(pool: &SqlitePool, id: i64, move_to: Option<i64>) -> Result<i64, TabError> {
-    let mut tx = widgets::begin_save(pool).await?;
+    delete_in_tx(widgets::begin_save(pool).await?, id, move_to).await
+}
+
+pub async fn delete_at(
+    pool: &SqlitePool,
+    id: i64,
+    move_to: Option<i64>,
+    revision: i64,
+) -> Result<i64, TabError> {
+    delete_in_tx(begin_at(pool, revision).await?, id, move_to).await
+}
+
+async fn delete_in_tx(
+    mut tx: Transaction<'static, Sqlite>,
+    id: i64,
+    move_to: Option<i64>,
+) -> Result<i64, TabError> {
     let tab: Option<Tab> = sqlx::query_as("SELECT * FROM dashboard_tabs WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
@@ -177,10 +231,7 @@ pub async fn delete(pool: &SqlitePool, id: i64, move_to: Option<i64>) -> Result<
     Ok(tab.dashboard_id)
 }
 
-/// Checks the tab a widget is saved with against the dashboard's tabs: one
-/// of them when it has tabs, none when it has none. It reads on the
-/// connection of the transaction that saves the widget, so a change to the
-/// tabs cannot come between the check and the save.
+/// Check membership inside the widget write transaction to prevent a concurrent tab change.
 pub(crate) async fn check_card_tab(
     conn: &mut SqliteConnection,
     dashboard_id: i64,
@@ -261,9 +312,7 @@ async fn renumber(conn: &mut SqliteConnection, order: &[i64]) -> Result<(), Stor
     Ok(())
 }
 
-/// Moves every widget of `tab` to the end of `target`, keeping their order.
-/// Widget positions order a whole dashboard, so "the end" is after the
-/// largest position among the target's widgets.
+/// Append after the target’s last position, preserving source order.
 async fn move_widgets(conn: &mut SqliteConnection, tab: &Tab, target: i64) -> Result<(), TabError> {
     let sibling: Option<i64> =
         sqlx::query_scalar("SELECT id FROM dashboard_tabs WHERE id = ? AND dashboard_id = ?")

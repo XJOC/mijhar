@@ -55,7 +55,7 @@ pub async fn save_as_question(
     require(!card.chart_type.is_text())?;
     // A period whose other end the SQL does not name is no period.
     let filters = with_filters(&[], &named);
-    questions::save_card(&state.pool, id, body.folder_id, &filters).await?;
+    questions::save_card_at(&state.pool, id, body.folder_id, &filters, user.revision()).await?;
     saved(&state, &user, id).await
 }
 

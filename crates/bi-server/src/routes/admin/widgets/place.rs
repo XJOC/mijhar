@@ -78,9 +78,15 @@ pub(super) async fn add(
         body.width,
         body.height,
     );
-    let card = questions::add_to_dashboard(&state.pool, dashboard.id, &input, &question.filters)
-        .await
-        .map_err(tabs_route::refused)?;
+    let card = questions::add_to_dashboard_at(
+        &state.pool,
+        dashboard.id,
+        &input,
+        &question.filters,
+        user.revision(),
+    )
+    .await
+    .map_err(tabs_route::refused)?;
     if filters.len() > dashboard.filters.len() {
         state.cache.forget_dashboard(dashboard.id);
     }
@@ -142,7 +148,7 @@ pub(super) async fn move_card(
         body.width,
         body.height,
     );
-    widgets::update(&state.pool, id, &input)
+    widgets::update_at(&state.pool, id, &input, user.revision())
         .await
         .map_err(tabs_route::refused)?;
     Ok(())

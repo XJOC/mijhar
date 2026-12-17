@@ -194,3 +194,77 @@ async fn all_fields_does_not_unlock_a_scheduled_dashboard() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn builder_reads_grants_tree_and_revision_from_the_callers_snapshot() {
+    use crate::routes::build::BuildUser;
+    let w = world().await;
+    let pool = &w.state.pool;
+    let (user, _) = roles::holder(pool, "snapshot@example.test", w.builder_role).await;
+    let mut reader = pool.begin().await.unwrap();
+    let before: i64 = sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+        .fetch_one(&mut *reader)
+        .await
+        .unwrap();
+
+    // A second WAL connection changes both effective grants and inheritance.
+    let mut writer = pool.begin().await.unwrap();
+    sqlx::query("UPDATE folders SET parent_id = ? WHERE id = ?")
+        .bind(w.people)
+        .bind(w.shops)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(w.sales)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    writer.commit().await.unwrap();
+
+    let old = BuildUser::load(&mut reader, user.clone()).await.unwrap();
+    assert_eq!(old.revision(), before);
+    assert!(old.uses(w.sales));
+    assert!(old.require_folder(w.shops).is_ok());
+    reader.rollback().await.unwrap();
+
+    let mut conn = pool.acquire().await.unwrap();
+    let fresh = BuildUser::load(&mut conn, user).await.unwrap();
+    assert!(fresh.revision() > before);
+    assert!(!fresh.uses(w.sales));
+    assert!(fresh.require_folder(w.shops).is_err());
+}
+
+#[tokio::test]
+async fn builder_rejects_stale_admin_reassigned_builder_and_disabled_account() {
+    use crate::error::AppError;
+    use crate::routes::build::BuildUser;
+    use bi_store::repos::users;
+
+    let w = world().await;
+    let pool = &w.state.pool;
+    let (admin, _) = signed_in(pool, "former@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let other = roles::role(pool, "Other builders", &[(w.people, true)], &[]).await;
+    let builder = users::update(pool, admin.id, w.builder_role, true)
+        .await
+        .unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    assert!(matches!(
+        BuildUser::load(&mut conn, admin).await,
+        Err(AppError::Forbidden)
+    ));
+    let current = users::update(pool, builder.id, other, true).await.unwrap();
+    assert!(matches!(
+        BuildUser::load(&mut conn, builder).await,
+        Err(AppError::Forbidden)
+    ));
+    let fresh = BuildUser::load(&mut conn, current.clone()).await.unwrap();
+    assert!(fresh.require_folder(w.people).is_ok());
+    users::update(pool, current.id, other, false).await.unwrap();
+    assert!(matches!(
+        BuildUser::load(&mut conn, current).await,
+        Err(AppError::Forbidden)
+    ));
+}

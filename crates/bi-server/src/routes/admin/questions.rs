@@ -175,7 +175,7 @@ pub async fn create(
         content = written_card(&user, content, database.as_ref(), None)?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
-    let question = questions::create(&state.pool, &input).await?;
+    let question = questions::create_at(&state.pool, &input, user.revision()).await?;
     Ok((StatusCode::CREATED, answer(&state, &user, question).await?))
 }
 
@@ -196,7 +196,7 @@ pub async fn update(
         (filters, content) = edited(&state, &user, &saved, folder_id, filters, content).await?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
-    let (question, cards) = questions::update(&state.pool, id, &input).await?;
+    let (question, cards) = questions::update_at(&state.pool, id, &input, user.revision()).await?;
     state.cache.forget_widgets(cards);
     answer(&state, &user, question).await
 }
@@ -247,6 +247,6 @@ pub async fn delete(
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
     writable(&state, &user, id).await?;
-    trash::trash_question(&state.pool, id).await?;
+    trash::trash_question_at(&state.pool, id, user.revision()).await?;
     Ok(StatusCode::NO_CONTENT)
 }

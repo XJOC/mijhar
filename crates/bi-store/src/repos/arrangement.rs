@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, SqliteConnection, SqlitePool};
+use sqlx::{FromRow, Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::models::{ChartType, Place};
@@ -52,7 +52,27 @@ pub async fn save(
     tab_id: Option<i64>,
     cards: &[Placement],
 ) -> Result<(), TabError> {
-    let mut tx = widgets::begin_save(pool).await?;
+    let tx = widgets::begin_save(pool).await?;
+    save_in_tx(tx, dashboard_id, tab_id, cards).await
+}
+
+pub async fn save_at(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    tab_id: Option<i64>,
+    cards: &[Placement],
+    revision: i64,
+) -> Result<(), TabError> {
+    let tx = tabs::begin_at(pool, revision).await?;
+    save_in_tx(tx, dashboard_id, tab_id, cards).await
+}
+
+async fn save_in_tx(
+    mut tx: Transaction<'static, Sqlite>,
+    dashboard_id: i64,
+    tab_id: Option<i64>,
+    cards: &[Placement],
+) -> Result<(), TabError> {
     save_in(&mut tx, dashboard_id, tab_id, cards).await?;
     tx.commit().await?;
     Ok(())

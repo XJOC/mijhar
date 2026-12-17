@@ -120,7 +120,8 @@ pub async fn create(
     keep_values_queries(&builder, &mut body.filters, &[])?;
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
-    let dashboard = dashboards::create(&state.pool, body.folder_id, &input).await?;
+    let dashboard =
+        dashboards::create_at(&state.pool, body.folder_id, &input, builder.revision()).await?;
     let answer = DashboardBody::new(dashboard, |id| builder.reads_sql(Some(id)));
     Ok((StatusCode::CREATED, Json(answer)))
 }
@@ -149,7 +150,8 @@ pub async fn update(
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     folder_must_exist(&state, body.folder_id).await?;
-    let dashboard = dashboards::update(&state.pool, id, body.folder_id, &input).await?;
+    let dashboard =
+        dashboards::update_at(&state.pool, id, body.folder_id, &input, builder.revision()).await?;
     state.cache.forget_dashboard(id);
     Ok(Json(DashboardBody::new(dashboard, |id| {
         builder.reads_sql(Some(id))
@@ -165,7 +167,7 @@ pub async fn delete(
     builder.dashboard(&state.pool, id).await?;
     let set = builder.locks(&state.pool, id).await?;
     require_unlocked(delete_lock(builder.user.role, &set).is_some())?;
-    trash::trash_dashboard(&state.pool, id).await?;
+    trash::trash_dashboard_at(&state.pool, id, builder.revision()).await?;
     state.cache.forget_dashboard(id);
     Ok(StatusCode::NO_CONTENT)
 }

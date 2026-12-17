@@ -98,11 +98,12 @@ pub async fn create(
     builder.dashboard(&state.pool, dashboard_id).await?;
     builder.require_editable(&state.pool, dashboard_id).await?;
     require(name_is_valid(&body.name) && body.first_name.as_deref().is_none_or(name_is_valid))?;
-    let tab = tabs::add(
+    let tab = tabs::add_at(
         &state.pool,
         dashboard_id,
         &body.name,
         body.first_name.as_deref(),
+        builder.revision(),
     )
     .await
     .map_err(refused)?;
@@ -117,7 +118,14 @@ pub async fn update(
 ) -> Result<Json<TabBody>, AppError> {
     editable_tab(&builder, &state, id).await?;
     require(name_is_valid(&body.name))?;
-    let tab = tabs::update(&state.pool, id, &body.name, body.position).await?;
+    let tab = tabs::update_at(
+        &state.pool,
+        id,
+        &body.name,
+        body.position,
+        builder.revision(),
+    )
+    .await?;
     Ok(Json(tab.into()))
 }
 
@@ -132,7 +140,7 @@ pub async fn delete(
     if query.move_to.is_none() {
         require_unlocked(tab_delete_locked(builder.user.role, &set, id))?;
     }
-    let dashboard_id = tabs::delete(&state.pool, id, query.move_to)
+    let dashboard_id = tabs::delete_at(&state.pool, id, query.move_to, builder.revision())
         .await
         .map_err(refused)?;
     state.cache.forget_dashboard(dashboard_id);

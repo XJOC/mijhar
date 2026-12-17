@@ -8,7 +8,7 @@ use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 use crate::error::{StoreError, restricted};
 use crate::folder_tree::{FolderTree, MAX_DEPTH, MAX_FOLDERS};
 use crate::models::Folder;
-use crate::repos::permissions::advance_revision;
+use crate::repos::permissions::{advance_revision, require_revision};
 
 /// The editable fields of a folder, for both create and move.
 #[derive(Debug, Clone)]
@@ -39,7 +39,23 @@ impl From<sqlx::Error> for FolderError {
 /// A missing parent, a tree already holding `MAX_FOLDERS`, or a place deeper
 /// than `MAX_DEPTH` is `Refused`.
 pub async fn create(pool: &SqlitePool, input: &FolderInput) -> Result<Folder, FolderError> {
-    let mut tx = begin_save(pool).await?;
+    create_with_revision(pool, input, None).await
+}
+
+pub async fn create_at(
+    pool: &SqlitePool,
+    input: &FolderInput,
+    revision: i64,
+) -> Result<Folder, FolderError> {
+    create_with_revision(pool, input, Some(revision)).await
+}
+
+async fn create_with_revision(
+    pool: &SqlitePool,
+    input: &FolderInput,
+    revision: Option<i64>,
+) -> Result<Folder, FolderError> {
+    let mut tx = begin_save(pool, revision).await?;
     let tree = read_tree(&mut *tx).await?;
     if tree.len() >= MAX_FOLDERS {
         return Err(FolderError::Refused("the folder limit is reached"));
@@ -65,7 +81,25 @@ pub async fn update(
     id: i64,
     input: &FolderInput,
 ) -> Result<Folder, FolderError> {
-    let mut tx = begin_save(pool).await?;
+    update_with_revision(pool, id, input, None).await
+}
+
+pub async fn update_at(
+    pool: &SqlitePool,
+    id: i64,
+    input: &FolderInput,
+    revision: i64,
+) -> Result<Folder, FolderError> {
+    update_with_revision(pool, id, input, Some(revision)).await
+}
+
+async fn update_with_revision(
+    pool: &SqlitePool,
+    id: i64,
+    input: &FolderInput,
+    revision: Option<i64>,
+) -> Result<Folder, FolderError> {
+    let mut tx = begin_save(pool, revision).await?;
     let tree = read_tree(&mut *tx).await?;
     let previous = tree.get(id).ok_or(StoreError::NotFound)?;
     if let Some(parent) = input.parent_id
@@ -105,8 +139,15 @@ fn check_place(tree: &FolderTree, parent: Option<i64>, height: usize) -> Result<
 
 // The write lock is taken before the tree is read, so two admins cannot move
 // two folders into each other.
-async fn begin_save(pool: &SqlitePool) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
-    pool.begin_with("BEGIN IMMEDIATE").await
+async fn begin_save(
+    pool: &SqlitePool,
+    revision: Option<i64>,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(expected) = revision {
+        require_revision(&mut tx, expected).await?;
+    }
+    Ok(tx)
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Folder, StoreError> {
@@ -140,7 +181,19 @@ async fn read_tree<'e>(executor: impl SqliteExecutor<'e>) -> Result<FolderTree, 
 /// A folder that still has folders or dashboards in it is `NotEmpty`. Grants
 /// on it go with it.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let mut tx = begin_save(pool).await?;
+    delete_with_revision(pool, id, None).await
+}
+
+pub async fn delete_at(pool: &SqlitePool, id: i64, revision: i64) -> Result<(), StoreError> {
+    delete_with_revision(pool, id, Some(revision)).await
+}
+
+async fn delete_with_revision(
+    pool: &SqlitePool,
+    id: i64,
+    revision: Option<i64>,
+) -> Result<(), StoreError> {
+    let mut tx = begin_save(pool, revision).await?;
     let done = sqlx::query("DELETE FROM folders WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)

@@ -8,6 +8,7 @@ use super::{WidgetInput, read};
 use crate::error::StoreError;
 use crate::models::{ChartType, Widget};
 use crate::repos::arrangement::{self, Spot};
+use crate::repos::permissions::require_revision;
 use crate::repos::questions::content::{self, Content};
 use crate::repos::tabs::{self, TabError};
 
@@ -31,7 +32,25 @@ pub async fn create(
     dashboard_id: i64,
     input: &WidgetInput,
 ) -> Result<Widget, TabError> {
-    let mut tx = begin_save(pool).await?;
+    create_with_revision(pool, dashboard_id, input, None).await
+}
+
+pub async fn create_at(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    input: &WidgetInput,
+    revision: i64,
+) -> Result<Widget, TabError> {
+    create_with_revision(pool, dashboard_id, input, Some(revision)).await
+}
+
+async fn create_with_revision(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    input: &WidgetInput,
+    revision: Option<i64>,
+) -> Result<Widget, TabError> {
+    let mut tx = begin_widget_write(pool, revision).await?;
     let widget = create_in(&mut tx, dashboard_id, input).await?;
     tx.commit().await?;
     Ok(widget)
@@ -58,6 +77,17 @@ pub(crate) async fn begin_save(
     pool: &SqlitePool,
 ) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
     pool.begin_with("BEGIN IMMEDIATE").await
+}
+
+pub(crate) async fn begin_widget_write(
+    pool: &SqlitePool,
+    revision: Option<i64>,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    let mut tx = begin_save(pool).await?;
+    if let Some(expected) = revision {
+        require_revision(&mut tx, expected).await?;
+    }
+    Ok(tx)
 }
 
 /// Writes the card at `spot`, so a dashboard and its widgets can be written
@@ -104,7 +134,25 @@ pub(crate) async fn insert(
 /// arrives there as a new card does; kept on an arranged tab its place and
 /// position stay, and a size that no longer fits there is `Refused`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, TabError> {
-    let mut tx = begin_save(pool).await?;
+    update_with_revision(pool, id, input, None).await
+}
+
+pub async fn update_at(
+    pool: &SqlitePool,
+    id: i64,
+    input: &WidgetInput,
+    revision: i64,
+) -> Result<Widget, TabError> {
+    update_with_revision(pool, id, input, Some(revision)).await
+}
+
+async fn update_with_revision(
+    pool: &SqlitePool,
+    id: i64,
+    input: &WidgetInput,
+    revision: Option<i64>,
+) -> Result<Widget, TabError> {
+    let mut tx = begin_widget_write(pool, revision).await?;
     let saved = arrangement::saved_card(&mut tx, id).await?;
     let (text_kind, body) = match input.question_id {
         Some(_) => (None, None),
@@ -148,16 +196,30 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
 /// question of its own goes with it; a saved one stays. A card of a dashboard
 /// in the trash is `NotFound`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    delete_with_revision(pool, id, None).await
+}
+
+pub async fn delete_at(pool: &SqlitePool, id: i64, revision: i64) -> Result<(), StoreError> {
+    delete_with_revision(pool, id, Some(revision)).await
+}
+
+async fn delete_with_revision(
+    pool: &SqlitePool,
+    id: i64,
+    revision: Option<i64>,
+) -> Result<(), StoreError> {
+    let mut tx = begin_widget_write(pool, revision).await?;
     let done = sqlx::query(
         "DELETE FROM widgets WHERE id = ? \
          AND EXISTS (SELECT 1 FROM dashboards d WHERE d.id = widgets.dashboard_id)",
     )
     .bind(id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);
     }
+    tx.commit().await?;
     Ok(())
 }
 
