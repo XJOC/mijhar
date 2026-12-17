@@ -83,11 +83,23 @@ pub async fn used_project(
     perms: &UserPermissions,
     project_id: i64,
 ) -> Result<Project, AppError> {
+    permitted_project(pool, role, project_id, |id| {
+        rbac::uses_database(role, perms, id)
+    })
+    .await
+}
+
+pub(super) async fn permitted_project(
+    pool: &SqlitePool,
+    role: Role,
+    project_id: i64,
+    allowed: impl FnOnce(i64) -> bool,
+) -> Result<Project, AppError> {
     let project = match projects::get(pool, project_id).await {
         Err(StoreError::NotFound) if !rbac::is_admin(role) => return Err(AppError::Forbidden),
         found => found?,
     };
-    if !rbac::uses_database(role, perms, project.id) {
+    if !allowed(project.id) {
         return Err(AppError::Forbidden);
     }
     Ok(project)
