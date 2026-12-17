@@ -17,7 +17,7 @@ fn input(w: &World) -> Value {
 }
 
 /// A saved question made by the admin.
-async fn made(w: &World) -> i64 {
+pub(super) async fn made(w: &World) -> i64 {
     let uri = "/api/v1/admin/questions";
     let sent = call(&w.state, Method::POST, uri, &w.admin_cookie, Some(input(w)))
         .await
@@ -160,7 +160,7 @@ async fn one_in_the_trash_is_gone_from_every_route_and_comes_back() {
     assert!(left.is_empty());
 }
 
-async fn protect(w: &World, project: i64) {
+pub(super) async fn protect(w: &World, project: i64) {
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
         .bind(project)
         .execute(&w.state.pool)

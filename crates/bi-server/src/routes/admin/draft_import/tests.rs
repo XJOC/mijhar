@@ -177,11 +177,7 @@ async fn refuses_wrong_formats_unmatched_references_and_invalid_sql() {
 
 mod multiple;
 
-#[tokio::test]
-async fn protected_second_source_binds_viewers_and_revision_even_on_retry() {
-    let w = World::new().await;
-    let pool = &w.state.pool;
-    let second = fixtures::project(pool, "refunds", true).await.id;
+fn mixed_draft(w: &World, second: i64) -> Value {
     let mut body = w.draft();
     body.as_object_mut().unwrap().remove("engine");
     body["version"] = json!(2);
@@ -197,6 +193,15 @@ async fn protected_second_source_binds_viewers_and_revision_even_on_retry() {
     placement["question_ref"] = json!("refunds");
     placement["position"] = json!(1);
     body["placements"].as_array_mut().unwrap().push(placement);
+    body
+}
+
+#[tokio::test]
+async fn protected_second_source_binds_viewers_and_revision_even_on_retry() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let second = fixtures::project(pool, "refunds", true).await.id;
+    let body = mixed_draft(&w, second);
     let role = roles::role(pool, "Reader", &[(w.folder, false)], &[second]).await;
     roles::holder(pool, "read@example.org", role).await;
     sqlx::query("INSERT INTO field_sources(project_id,source_revision) VALUES (?,1)")
@@ -266,4 +271,59 @@ async fn retry_checks_current_dashboard_dependencies_before_returning_ids() {
     let retry = w.post(&writer, &path, w.draft()).await;
     assert!(!retry.status.is_success());
     assert!(retry.body.get("question_ids").is_none());
+}
+
+async fn reviewed_path(w: &World, writer: &str, body: Value) -> String {
+    let review = w.post(writer, PREVIEW, body).await;
+    assert_eq!(review.status, StatusCode::OK, "{review:?}");
+    format!(
+        "/api/v1/admin/drafts/import/{}",
+        review.body["fingerprint"].as_str().unwrap()
+    )
+}
+
+#[tokio::test]
+async fn selected_second_source_blocks_a_reviewed_import_but_not_the_first_source_alone() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let second = fixtures::project(pool, "refunds", true).await.id;
+    let body = mixed_draft(&w, second);
+    let role = roles::role(pool, "Authors", &[(w.folder, true)], &[w.project, second]).await;
+    let (_, writer) = roles::holder(pool, "author@example.test", role).await;
+    sqlx::query("INSERT INTO field_sources(project_id,source_revision) VALUES (?,1)")
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO role_field_scopes VALUES (?,?,'all',NULL)")
+        .bind(role)
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    let path = reviewed_path(&w, &writer, body.clone()).await;
+    sqlx::query("UPDATE role_projects SET builder_only=1 WHERE role_id=? AND project_id=?")
+        .bind(role)
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE role_field_scopes SET mode='selected', selection_json=? WHERE role_id=? AND project_id=?")
+        .bind(json!([{"name":"orders","columns":[{"name":"city","column_type":"varchar(80)"}]}]).to_string())
+        .bind(role)
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    for url in [PREVIEW, &path] {
+        let sent = w.post(&writer, url, body.clone()).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{sent:?}");
+        assert_eq!(sent.body, json!({"code":"forbidden"}));
+        assert_eq!(w.counts().await, (0, 0, 0));
+    }
+    let independent = reviewed_path(&w, &writer, w.draft()).await;
+    let saved = w.post(&writer, &independent, w.draft()).await;
+    assert_eq!(saved.status, StatusCode::OK, "{saved:?}");
+    assert_eq!(w.counts().await, (1, 1, 1));
+    assert!(fixtures::query_logs(pool).await.is_empty());
 }

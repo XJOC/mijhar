@@ -268,3 +268,40 @@ async fn builder_rejects_stale_admin_reassigned_builder_and_disabled_account() {
         Err(AppError::Forbidden)
     ));
 }
+
+mod expressions;
+mod queries;
+
+async fn select_amount(w: &World) {
+    set_level(w, true).await;
+    protect(w, w.sales).await;
+    sqlx::query("INSERT INTO role_field_scopes VALUES (?, ?, 'selected', ?)")
+        .bind(w.builder_role)
+        .bind(w.sales)
+        .bind(
+            json!([{"name":"sales_orders","columns":[{"name":"amount","column_type":"int"}]}])
+                .to_string(),
+        )
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+}
+
+async fn allow_all(w: &World) {
+    let changed = sqlx::query(
+        "UPDATE role_field_scopes SET mode='all', selection_json=NULL WHERE role_id=? AND project_id=?",
+    )
+    .bind(w.builder_role)
+    .bind(w.sales)
+    .execute(&w.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(changed.rows_affected(), 1);
+}
+
+async fn content_counts(w: &World) -> (i64, i64) {
+    sqlx::query_as("SELECT (SELECT count(*) FROM questions), (SELECT count(*) FROM widgets)")
+        .fetch_one(&w.state.pool)
+        .await
+        .unwrap()
+}

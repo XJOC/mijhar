@@ -205,3 +205,88 @@ async fn late_lists_cannot_cross_source_sql_or_protection_changes() {
     late(&previous);
     assert_eq!(read().await.status, REACHED_THE_ENGINE);
 }
+
+#[tokio::test]
+async fn both_cache_fill_orders_keep_the_first_list_and_card_private_after_protection() {
+    use crate::routes::widgets::Target as CardTarget;
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "reader@example.test", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let (admin, admin_cookie) = signed_in(pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let (b, card_id) = sales_board(pool, viewer.id).await;
+    let uri = format!("/api/v1/widgets/{card_id}/run");
+    let run = async |session: &str| {
+        call(
+            &state,
+            Method::POST,
+            &uri,
+            session,
+            Some(json!({"filters":{}})),
+        )
+        .await
+        .unwrap()
+    };
+    let seed = async |user: &User| {
+        prefill(&state, user, b.dashboard, "city").await;
+        let target = CardTarget::open(&state, user, card_id).await.unwrap();
+        let output = Output {
+            chunks: vec![br#"{"rows":[[220]]}"#.to_vec()],
+            rows: 1,
+            truncated: false,
+        };
+        test_support::warm_widget(&state, target.owner(), Default::default(), output).await;
+    };
+    for (writer, reader) in [(&admin, &cookie), (&viewer, &admin_cookie)] {
+        state.cache.forget_dashboard(b.dashboard);
+        seed(writer).await;
+        assert_eq!(
+            values(&state, reader, b.dashboard, "city").await.body["rows"],
+            json!([["cached"]])
+        );
+        assert_eq!(run(reader).await.body["rows"], json!([[220]]));
+    }
+    protect(pool, b.beta).await;
+    for (reader, expected) in [
+        (&cookie, StatusCode::FORBIDDEN),
+        (&admin_cookie, REACHED_THE_ENGINE),
+        (&cookie, StatusCode::FORBIDDEN),
+    ] {
+        seed(&admin).await;
+        for sent in [
+            values(&state, reader, b.dashboard, "city").await,
+            run(reader).await,
+        ] {
+            assert_eq!(sent.status, expected);
+            assert!(sent.body.get("rows").is_none());
+        }
+    }
+    assert_eq!(fixtures::query_logs(pool).await.len(), 2);
+}
+
+async fn sales_board(pool: &SqlitePool, user_id: i64) -> (Board, i64) {
+    let b = board(pool, "SELECT 'A'", false).await;
+    fixtures::grant_folder(pool, user_id, b.folder).await;
+    let filters = vec![
+        fixtures::values_filter("city", b.alpha, "SELECT 'A'"),
+        fixtures::values_filter("region", b.beta, "SELECT 'B'"),
+    ];
+    dashboards::update(
+        pool,
+        b.dashboard,
+        b.folder,
+        &dashboards::DashboardInput {
+            title: "Sales".into(),
+            description: String::new(),
+            filters,
+        },
+    )
+    .await
+    .unwrap();
+    let card = fixtures::sql_widget(pool, b.dashboard, b.alpha, "SELECT 220").await;
+    (b, card.id)
+}

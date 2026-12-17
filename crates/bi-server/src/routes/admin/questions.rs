@@ -4,9 +4,13 @@
 //! SQL on the databases they use (`widgets::build`), under the question's
 //! lock.
 
-use axum::Json;
+mod delivery;
+#[cfg(test)]
+mod delivery_tests;
+
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::Response;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::{DashboardFilter, VisualConfig};
 use bi_store::models::{ChartType, Question};
@@ -14,6 +18,7 @@ use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::{locks, trash};
 use serde::Deserialize;
 
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::rbac::content::ContentAccess;
 use crate::rbac::locks::{question_filters_locked, question_lock, require_unlocked};
@@ -26,7 +31,6 @@ use crate::routes::admin::widgets::build::{
 use crate::routes::admin::widgets::{WidgetUpdate, project_must_exist};
 use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, require};
-use crate::routes::questions::{QuestionView, view};
 use crate::state::AppState;
 
 /// The body of both create and update.
@@ -107,16 +111,6 @@ pub(super) fn validated_fields(
     })
 }
 
-/// The saved question as the routes answer it to whoever saved it.
-async fn answer(
-    state: &AppState,
-    user: &BuildUser,
-    question: Question,
-) -> Result<Json<QuestionView>, AppError> {
-    let reader = (user.user.role, user.perms(), user.access());
-    Ok(Json(view(state, reader, question).await?))
-}
-
 pub(super) fn require_admin_sources(
     user: &BuildUser,
     project: i64,
@@ -159,10 +153,11 @@ async fn writable(state: &AppState, user: &BuildUser, id: i64) -> Result<Questio
 }
 
 pub async fn create(
+    browser: BrowserAccess,
     user: BuildUser,
     State(state): State<AppState>,
     JsonBody(body): JsonBody<QuestionBody>,
-) -> Result<(StatusCode, Json<QuestionView>), AppError> {
+) -> Result<(StatusCode, Response), AppError> {
     let project_id = body.project_id;
     require_protected_sources(&user, project_id, &body.filters)?;
     let (folder_id, mut filters, mut content) = body.split();
@@ -175,16 +170,21 @@ pub async fn create(
         content = written_card(&user, content, database.as_ref(), None)?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
+    delivery::check_writer(&state, &browser, &user).await?;
     let question = questions::create_at(&state.pool, &input, user.revision()).await?;
-    Ok((StatusCode::CREATED, answer(&state, &user, question).await?))
+    Ok((
+        StatusCode::CREATED,
+        delivery::answer(state, browser, question.id).await?,
+    ))
 }
 
 pub async fn update(
+    browser: BrowserAccess,
     user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<QuestionBody>,
-) -> Result<Json<QuestionView>, AppError> {
+) -> Result<Response, AppError> {
     let saved = writable(&state, &user, id).await?;
     let project_id = body.project_id;
     require_protected_sources(&user, project_id, &body.filters)?;
@@ -196,9 +196,10 @@ pub async fn update(
         (filters, content) = edited(&state, &user, &saved, folder_id, filters, content).await?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
+    delivery::check_writer(&state, &browser, &user).await?;
     let (question, cards) = questions::update_at(&state.pool, id, &input, user.revision()).await?;
     state.cache.forget_widgets(cards);
-    answer(&state, &user, question).await
+    delivery::answer(state, browser, question.id).await
 }
 
 /// A change of `saved` by someone who is not an admin: building in its folder

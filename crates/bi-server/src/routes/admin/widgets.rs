@@ -10,8 +10,10 @@ mod place;
 mod save;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{FromRequestParts, State};
 use axum::http::StatusCode;
+use axum::http::request::Parts;
+use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::VisualConfig;
@@ -24,7 +26,9 @@ use serde::Deserialize;
 pub use self::body::WidgetBody;
 use self::place::{NewPlacement, Placing};
 pub use self::save::save_as_question;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, require};
@@ -165,30 +169,63 @@ pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Res
     }
 }
 
-/// The saved widget as the routes answer it to whoever saved it.
-async fn saved(state: &AppState, user: &BuildUser, id: i64) -> Result<Json<WidgetBody>, AppError> {
-    let widget = widgets::get_with_builder(&state.pool, id).await?.widget;
-    let reads_sql = user.reads_sql(widget.project_id);
-    let sees = |folder_id| user.access().sees(folder_id);
-    Ok(Json(WidgetBody::new(
-        widget,
-        user.reader(),
-        reads_sql,
-        sees,
-    )))
+pub(crate) struct WidgetWriter(BrowserAccess, BuildUser);
+
+impl FromRequestParts<AppState> for WidgetWriter {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        let access = BrowserAccess::from_request_parts(parts, state).await?;
+        let user = builder(state, &access).await?;
+        Ok(Self(access, user))
+    }
+}
+
+async fn builder(state: &AppState, access: &BrowserAccess) -> Result<BuildUser, AppError> {
+    let mut conn = state.pool.acquire().await.map_err(StoreError::from)?;
+    BuildUser::load(&mut conn, access.user.clone()).await
+}
+
+async fn saved(
+    state: &AppState,
+    access: BrowserAccess,
+    writer: &BuildUser,
+    id: i64,
+    status: StatusCode,
+) -> Result<Response, AppError> {
+    let pool = &state.pool;
+    let access = access.after_write(pool).await?;
+    let user = builder(state, &access).await?;
+    let found = widgets::get_with_builder(pool, id).await?;
+    user.require_folder(found.folder_id)?;
+    writer.require_folder(found.folder_id)?;
+    let widget = found.widget;
+    let content = ContentAccess::load(pool, user.user.role, user.perms()).await?;
+    if !content.dashboard(widget.dashboard_id)
+        || widget
+            .question
+            .as_ref()
+            .is_some_and(|q| !content.question(q.id))
+    {
+        return Err(AppError::Forbidden);
+    }
+    // A concurrent grant must not expand the answer to the original request.
+    let reads_sql = user.reads_sql(widget.project_id) && writer.reads_sql(widget.project_id);
+    let sees = |folder| user.access().sees(folder) && writer.access().sees(folder);
+    let body = Json(WidgetBody::new(widget, user.reader(), reads_sql, sees));
+    access.deliver(pool, (status, body).into_response()).await
 }
 
 pub async fn create(
-    user: BuildUser,
+    WidgetWriter(access, user): WidgetWriter,
     State(state): State<AppState>,
     JsonBody(body): JsonBody<NewCard>,
-) -> Result<(StatusCode, Json<WidgetBody>), AppError> {
+) -> Result<Response, AppError> {
     let id = match body {
         NewCard::Question(placement) => place::add(&state, &user, placement).await?,
         NewCard::Own(card) => create_own(&state, &user, *card).await?,
     };
-    let body = saved(&state, &user, id).await?;
-    Ok((StatusCode::CREATED, body))
+    saved(&state, access, &user, id, StatusCode::CREATED).await
 }
 
 /// Admins bypass builder locks, but suspension applies to both the stored
@@ -225,16 +262,16 @@ async fn create_own(state: &AppState, user: &BuildUser, body: NewWidget) -> Resu
 }
 
 pub async fn update(
-    user: BuildUser,
+    WidgetWriter(access, user): WidgetWriter,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<CardUpdate>,
-) -> Result<Json<WidgetBody>, AppError> {
+) -> Result<Response, AppError> {
     match body {
         CardUpdate::Question(placing) => place::move_card(&state, &user, id, placing).await?,
         CardUpdate::Own(fields) => update_own(&state, &user, id, *fields).await?,
     }
-    saved(&state, &user, id).await
+    saved(&state, access, &user, id, StatusCode::OK).await
 }
 
 async fn update_own(
@@ -295,3 +332,6 @@ pub async fn delete(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod delivery_tests;

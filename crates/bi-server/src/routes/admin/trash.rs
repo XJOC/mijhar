@@ -6,6 +6,8 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use bi_store::StoreError;
 use bi_store::repos::trash::{self as stored, Entry, Kind};
 use serde::Serialize;
 
@@ -22,7 +24,7 @@ use crate::state::AppState;
 const SHOWN: usize = 500;
 
 #[derive(Debug, Serialize)]
-pub struct TrashBody {
+struct TrashBody {
     items: Vec<ItemBody>,
     /// There are more than `SHOWN`.
     truncated: bool,
@@ -61,9 +63,13 @@ fn visible(access: &ContentAccess, kind: Kind, id: i64) -> bool {
 
 pub async fn list(
     browser: BrowserAccess,
-    user: BuildUser,
     State(state): State<AppState>,
-) -> Result<Json<TrashBody>, AppError> {
+) -> Result<Response, AppError> {
+    // Derive folder grants from the same identity that guards the response.
+    let user = {
+        let mut conn = state.pool.acquire().await.map_err(StoreError::from)?;
+        BuildUser::load(&mut conn, browser.user.clone()).await?
+    };
     // One more than is shown says whether there are more.
     let limit = i64::try_from(SHOWN + 1).unwrap_or(i64::MAX);
     let access = ContentAccess::load(&state.pool, user.user.role, user.perms()).await?;
@@ -79,7 +85,8 @@ pub async fn list(
         .into_iter()
         .map(|entry| ItemBody::new(entry, &user))
         .collect();
-    Ok(Json(TrashBody { items, truncated }))
+    let response = Json(TrashBody { items, truncated }).into_response();
+    browser.deliver(&state.pool, response).await
 }
 
 pub async fn restore(

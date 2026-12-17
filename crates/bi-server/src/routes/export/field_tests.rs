@@ -188,3 +188,145 @@ async fn protect_for_selected(pool: &SqlitePool, role_id: i64, project: i64) {
     sqlx::query(r#"INSERT INTO role_field_scopes VALUES (?, ?, 'selected', '[{"name":"orders","columns":["total"]}]')"#)
         .bind(role_id).bind(project).execute(pool).await.unwrap();
 }
+
+async fn set_sales_scope(pool: &SqlitePool, role: i64, project: i64, all: bool) {
+    let city = r#"[{"name":"orders","columns":["city"]}]"#;
+    let changed = sqlx::query(
+        "UPDATE role_field_scopes SET mode = ?, selection_json = ? WHERE role_id = ? AND project_id = ?",
+    )
+    .bind(if all { "all" } else { "selected" })
+    .bind((!all).then_some(city))
+    .bind(role)
+    .bind(project)
+    .execute(pool)
+    .await
+    .unwrap();
+    assert_eq!(changed.rows_affected(), 1);
+}
+
+fn write_summary(work: &mut Work) {
+    use bi_engine::xlsx::Overview;
+    use sha2::{Digest, Sha256};
+
+    // Distinct generated values keep the zipped file larger than a single chunk.
+    let facts = (0..2400_u32)
+        .map(|i| {
+            (
+                i.to_string(),
+                format!("{:x}", Sha256::digest(i.to_le_bytes())),
+            )
+        })
+        .collect();
+    work.book
+        .write_overview(&Overview {
+            title: "Sales".into(),
+            facts,
+            head: ["City", "Amount", "Rows", "Note"].map(str::to_owned),
+            rows: vec![],
+            footnote: "Generated".into(),
+        })
+        .unwrap();
+}
+
+#[tokio::test]
+async fn losing_amount_between_sheets_invalidates_the_file_even_after_restoration() {
+    check_workbook_revocation(false).await;
+}
+
+#[tokio::test]
+async fn restoring_amount_after_the_first_chunk_does_not_release_the_next_chunk() {
+    check_workbook_revocation(true).await;
+}
+
+async fn check_workbook_revocation(streaming: bool) {
+    use super::super::open;
+
+    let (_dir, state, exports) = state().await;
+    let pool = &state.pool;
+    let (board, project, viewer, access) = sales_workbook(&state).await;
+    let (_, _, scope) = open(&state, &access.user, board.dashboard, None)
+        .await
+        .unwrap();
+    assert_eq!(scope.cards.len(), 2);
+    let permit = state.exports.try_take().unwrap();
+    let slot = state.slots.take().await.unwrap();
+    let mut work = Work::new(&state).unwrap();
+    work.book.start_overview("Summary").unwrap();
+    let first = work.book.sheet("Amount").unwrap();
+    work.book.add(first);
+    assert_eq!(leftovers(&exports), 1);
+
+    let restrict_and_restore = async || {
+        set_sales_scope(pool, viewer.role_id, project, false).await;
+        assert!(matches!(
+            open(&state, &viewer, board.dashboard, None).await,
+            Err(AppError::Forbidden)
+        ));
+        set_sales_scope(pool, viewer.role_id, project, true).await;
+        open(&state, &viewer, board.dashboard, None).await.unwrap();
+    };
+    if !streaming {
+        restrict_and_restore().await;
+    }
+    let second = work.book.sheet("City").unwrap();
+    work.book.add(second);
+    write_summary(&mut work);
+    let saved = work.save().await.unwrap();
+    let result = saved
+        .deliver(
+            &state,
+            access,
+            slot,
+            HeaderMap::new(),
+            "attachment",
+            Some(permit),
+        )
+        .await;
+    if streaming {
+        assert_stream_stops(result.unwrap(), restrict_and_restore()).await;
+    } else {
+        assert!(matches!(result, Err(AppError::Forbidden)));
+    }
+    assert_eq!(leftovers(&exports), 0);
+    assert!(state.exports.try_take().is_ok());
+}
+
+async fn assert_stream_stops(
+    response: axum::response::Response,
+    restrict_and_restore: impl Future<Output = ()>,
+) {
+    let length: usize = response.headers()[header::CONTENT_LENGTH]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let mut body = response.into_body().into_data_stream();
+    let first = body.next().await.unwrap().unwrap();
+    assert!(first.starts_with(b"PK") && first.len() < length);
+    restrict_and_restore.await;
+    assert!(matches!(body.next().await, Some(Err(_))));
+    drop(body);
+}
+
+async fn sales_workbook(state: &AppState) -> (Board, i64, bi_store::models::User, BrowserAccess) {
+    let pool = &state.pool;
+    let board = board(pool, 2).await;
+    let project = widgets::get(pool, board.cards[0])
+        .await
+        .unwrap()
+        .widget
+        .project_id
+        .unwrap();
+    let (viewer, cookie) = signed_in(pool, "sales@example.test", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    fixtures::grant_folder(pool, viewer.id, board.folder).await;
+    let viewer = bi_store::repos::users::get(pool, viewer.id).await.unwrap();
+    protect_for_selected(pool, viewer.role_id, project).await;
+    set_sales_scope(pool, viewer.role_id, project, true).await;
+    let (mut parts, _) = api_request(Method::POST, "/", Some(&cookie), None).into_parts();
+    let access = BrowserAccess::from_request_parts(&mut parts, state)
+        .await
+        .unwrap();
+    (board, project, viewer, access)
+}

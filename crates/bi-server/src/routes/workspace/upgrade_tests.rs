@@ -2,6 +2,9 @@
 //! as the server opens it: the admin's tree is whole, a written role shows and
 //! builds what it did, and a grant of one's own shows nothing.
 
+mod legacy;
+mod permissions;
+
 use std::path::Path;
 use std::time::Duration;
 

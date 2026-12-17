@@ -4,6 +4,7 @@
 //! for good.
 
 mod board;
+mod delivery;
 mod gone;
 mod holds;
 mod list;
