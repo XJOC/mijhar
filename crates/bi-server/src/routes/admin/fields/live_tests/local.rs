@@ -1,3 +1,5 @@
+mod unreachable;
+
 use super::*;
 
 #[tokio::test]
@@ -66,28 +68,7 @@ async fn engine_catalog_rejection_with_key_keeps_local_removal_and_suspend_avail
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO field_sources VALUES(?,7,0)")
-        .bind(live.project)
-        .execute(pool)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE role_projects SET builder_only=1 WHERE project_id=?")
-        .bind(live.project)
-        .execute(pool)
-        .await
-        .unwrap();
-    let tables = json!([{"name":"sales_orders","columns":[
-        {"name":"city","column_type":"varchar(80)"},{"name":"amount","column_type":"int"}
-    ]}]);
-    sqlx::query(
-        "INSERT INTO role_field_scopes SELECT role_id,project_id,'selected',?
-         FROM role_projects WHERE project_id=?",
-    )
-    .bind(tables.to_string())
-    .bind(live.project)
-    .execute(pool)
-    .await
-    .unwrap();
+    seed_selected(&live).await;
 
     let revision = live.get("").await["revision"].as_i64().unwrap();
     assert_eq!(columns(&live).await, ["city", "amount"]);
@@ -114,6 +95,32 @@ async fn engine_catalog_rejection_with_key_keeps_local_removal_and_suspend_avail
         )
         .await;
     }
+}
+
+async fn seed_selected(live: &Live) {
+    let pool = &live.state.pool;
+    sqlx::query("INSERT INTO field_sources VALUES(?,7,0)")
+        .bind(live.project)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE role_projects SET builder_only=1 WHERE project_id=?")
+        .bind(live.project)
+        .execute(pool)
+        .await
+        .unwrap();
+    let tables = json!([{"name":"sales_orders","columns":[
+        {"name":"city","column_type":"varchar(80)"},{"name":"amount","column_type":"int"}
+    ]}]);
+    sqlx::query(
+        "INSERT INTO role_field_scopes SELECT role_id,project_id,'selected',?
+         FROM role_projects WHERE project_id=?",
+    )
+    .bind(tables.to_string())
+    .bind(live.project)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 async fn catalog_rejected(live: &Live) {

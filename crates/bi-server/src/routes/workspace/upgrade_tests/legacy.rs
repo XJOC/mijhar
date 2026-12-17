@@ -3,15 +3,16 @@ use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection};
 use std::path::Path;
 
-const CONTENT: &str = "
+const CONTENT: &str = r#"
 INSERT INTO projects(id,name,slug,kind,env_url_key,db_name)
     VALUES(1,'Orders','orders','sqlite','MIJHAR_LEGACY_TEST_ORDERS','main');
 INSERT INTO folders(id,parent_id,name) VALUES
     (1,NULL,'Retail'),(2,1,'Sales'),(3,1,'People'),(4,2,'Daily');
 INSERT INTO dashboards_all(id,folder_id,title) VALUES
     (1,1,'Overview'),(3,3,'Team'),(4,4,'Revenue');
-INSERT INTO questions_all(id,project_id,title,chart_type,sql_query)
-    SELECT id,1,'Orders','table','SELECT amount FROM orders ORDER BY amount' FROM dashboards_all;
+INSERT INTO questions_all(id,project_id,title,chart_type,sql_query,visual_config_json)
+    SELECT id,1,'Orders','table','SELECT amount FROM orders ORDER BY amount',
+           '{"x":null,"y":[],"money":[]}' FROM dashboards_all;
 INSERT INTO widgets(id,dashboard_id,question_id) VALUES(1,1,1),(3,3,3),(4,4,4);
 INSERT INTO roles(id,name) VALUES(10,'Readers'),(11,'Analysts'),(12,'Source only');
 INSERT INTO role_folders(role_id,folder_id,can_build) VALUES(10,2,0),(11,2,1);
@@ -21,7 +22,7 @@ INSERT INTO users(id,email,is_active) VALUES
     (4,'source@example.test',1),(5,'disabled@example.test',0);
 INSERT INTO user_roles SELECT 1,id FROM roles WHERE is_admin=1;
 INSERT INTO user_roles(user_id,role_id) VALUES(2,10),(3,11),(4,12),(5,11);
-";
+"#;
 
 #[tokio::test]
 async fn inherited_board_runs_on_both_opens() -> TestResult<()> {

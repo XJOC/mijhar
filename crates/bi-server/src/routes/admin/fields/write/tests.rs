@@ -1,3 +1,5 @@
+mod rollback;
+
 use super::*;
 use crate::test_support;
 use bi_store::repos::permissions::selection::{SelectedColumn, SelectedTable};
