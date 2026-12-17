@@ -98,6 +98,10 @@ function useLink() {
     return () => { secret.current = null; };
   }, [delivering, issued, reset]);
   function take() {
+    // A refetch can start before React renders its pending state.
+    const state = client.getQueryState<Options | null>(linkKey);
+    if (!issued || state?.fetchStatus !== 'idle' || state.status !== 'success' ||
+      state.data?.expired || state.data?.grant?.generation !== issued) return null;
     const token = secret.current;
     secret.current = null;
     return token;
@@ -121,13 +125,27 @@ function useLink() {
 
 type Link = ReturnType<typeof useLink>;
 
-function PrivateFile({ link }: { link: Link }) {
-  const field = useRef<HTMLTextAreaElement>(null);
+function usePrivateField(checking: boolean, reset: () => void, take: Link['take']) {
   const [visible, show] = useState(false);
-  const { reset } = link.create;
-  useEffect(() => {
+  const field = useRef<HTMLTextAreaElement>(null);
+  // Keep the open file out of the DOM during checks without consuming another reveal.
+  const withheld = useRef('');
+  useLayoutEffect(() => {
+    const area = field.current;
+    if (!area || !visible) return;
+    if (checking) {
+      withheld.current = area.value;
+      area.value = '';
+    } else if (withheld.current) {
+      area.value = withheld.current;
+      withheld.current = '';
+      if (document.activeElement === area) area.select();
+    }
+  }, [checking, visible]);
+  useLayoutEffect(() => {
     const area = field.current;
     function clear() {
+      withheld.current = '';
       if (area) area.value = '';
     }
     function leave() {
@@ -141,11 +159,19 @@ function PrivateFile({ link }: { link: Link }) {
     if (visible) field.current?.focus();
   }, [visible]);
   function reveal() {
-    const token = link.take();
-    if (!field.current || !token) return;
+    if (checking || !field.current) return;
+    const token = take();
+    if (!token) return;
     field.current.value = JSON.stringify({ origin: window.location.origin, token }, null, 2);
     show(true);
   }
+  return { field, visible, reveal };
+}
+
+function PrivateFile({ link }: { link: Link }) {
+  const { reset } = link.create;
+  const checking = link.query.fetchStatus !== 'idle';
+  const { field, visible, reveal } = usePrivateField(checking, reset, link.take);
   return (
     <Dialog title={t('assistant.file')} onClose={reset} onSubmit={reset}
       actions={<>
@@ -154,8 +180,13 @@ function PrivateFile({ link }: { link: Link }) {
       </>}>
       <p className="text-body text-ink-2">{t('assistant.config')}</p>
       <p className="text-body text-ink-2">{t('assistant.private_file')}</p>
-      {!visible && <Button variant="primary" className={actionClass} onClick={reveal}>{t('assistant.show')}</Button>}
+      {!visible && (
+        <Button variant="primary" className={actionClass} aria-disabled={checking} onClick={reveal}>
+          {t(checking ? 'assistant.checking' : 'assistant.show')}
+        </Button>
+      )}
       <textarea ref={field} hidden={!visible} dir="ltr" autoComplete="off" spellCheck={false} readOnly rows={6}
+        aria-busy={checking} placeholder={checking ? t('assistant.checking') : undefined}
         aria-label={t('assistant.file')} className={`${inputClass} min-h-30 field-sizing-content font-mono text-body!`}
         onFocus={e => e.currentTarget.select()} />
     </Dialog>
@@ -283,7 +314,7 @@ export function Assistant(props: Navigation | { children: ReactNode }) {
   const [reviewing, review] = useState<string>();
   const open = () => review(link.active?.generation);
   const end = () => review(undefined);
-  const dialog = link.delivering ? <PrivateFile link={link} /> : reviewing && reviewing === link.active?.generation
+  const dialog = link.delivering ? <PrivateFile key={link.create.data} link={link} /> : reviewing && reviewing === link.active?.generation
     ? <Review key={reviewing} back={end} close={navigation?.close ?? end} /> : null;
   if ('children' in props) return <><Content link={link} setup={props.children} review={open} />{dialog}</>;
   const { back, close } = props;
