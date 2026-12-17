@@ -2,14 +2,13 @@
 //! account. The token itself is never stored; a row holds its SHA-256, and
 //! the server decides how a token becomes that hash.
 
-use sqlx::FromRow;
-use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
+use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::folder_tree::FolderTree;
 use crate::json_fields::{self, PublicFilters};
-use crate::repos::folders;
+use crate::repos::{folders, permissions::content, widgets};
 
 /// Links one dashboard may have.
 pub const MAX_PER_DASHBOARD: i64 = 20;
@@ -133,6 +132,20 @@ macro_rules! listing_sql {
     };
 }
 
+/// All delivery channels must check both ends of a move under the same
+/// write lock as the save. Even an unknown dependency blocks delivery.
+pub(super) async fn require_unprotected(
+    tx: &mut Transaction<'_, Sqlite>,
+    destination: i64,
+    previous: Option<i64>,
+) -> Result<(), StoreError> {
+    let blocked = content::dependencies_in(tx).await?.dashboards;
+    if blocked.contains_key(&destination) || previous.is_some_and(|id| blocked.contains_key(&id)) {
+        return Err(StoreError::NotFound);
+    }
+    Ok(())
+}
+
 /// Stores a link for `token_hash` unless the dashboard already has 20 links
 /// or the instance 200: then nothing is written and the answer is `None`.
 /// The counts and the insert are one statement, so two requests at once
@@ -145,6 +158,8 @@ pub async fn create(
     created_by: i64,
 ) -> Result<Option<PublicLinkListing>, StoreError> {
     let filters_json = json_fields::encode(filters)?;
+    let mut tx = widgets::begin_save(pool).await?;
+    require_unprotected(&mut tx, dashboard_id, None).await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO public_links (dashboard_id, token_hash, filters_json, created_by) \
          SELECT ?1, ?2, ?3, ?4 \
@@ -158,8 +173,9 @@ pub async fn create(
     .bind(created_by)
     .bind(MAX_PER_DASHBOARD)
     .bind(MAX_TOTAL)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?;
+    tx.commit().await?;
     match id {
         None => Ok(None),
         Some(id) => listing(pool, id).await.map(Some),

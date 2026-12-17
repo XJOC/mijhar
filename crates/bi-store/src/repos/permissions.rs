@@ -2,6 +2,8 @@
 //! and databases. What they open is decided by the caller (`rbac.rs` in
 //! `bi-server`).
 
+pub mod content;
+
 use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use crate::error::StoreError;

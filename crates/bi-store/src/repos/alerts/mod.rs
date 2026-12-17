@@ -13,8 +13,9 @@ pub use recipients::*;
 
 use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::NaiveDateTime;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 
+use super::{public_links::require_unprotected, widgets};
 use crate::error::StoreError;
 use crate::json_fields::{self, AlertValue, DashboardFilter, PublicFilters};
 
@@ -197,6 +198,28 @@ pub struct AlertInput {
     pub recipients: Vec<i64>,
 }
 
+async fn begin_save(
+    pool: &SqlitePool,
+    input: &AlertInput,
+    id: Option<i64>,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    if input.recipients.len() > MAX_RECIPIENTS {
+        return Err(StoreError::Conflict);
+    }
+    let mut tx = widgets::begin_save(pool).await?;
+    let (destination, previous) = sqlx::query_as(
+        "SELECT dashboard_id, (SELECT w.dashboard_id FROM alerts a
+         JOIN widgets w ON w.id = a.widget_id WHERE a.id = ?)
+         FROM widgets WHERE id = ?",
+    )
+    .bind(id)
+    .bind(input.widget_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    require_unprotected(&mut tx, destination, previous).await?;
+    Ok(tx)
+}
+
 /// Stores an alert and its recipients in one transaction. A missing card or
 /// user is `NotFound`; the 201st alert, or more than 50 recipients, is
 /// `Conflict`.
@@ -205,10 +228,7 @@ pub async fn create(
     input: &AlertInput,
     created_by: i64,
 ) -> Result<Alert, StoreError> {
-    if input.recipients.len() > MAX_RECIPIENTS {
-        return Err(StoreError::Conflict);
-    }
-    let mut tx = pool.begin().await?;
+    let mut tx = begin_save(pool, input, None).await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO alerts (widget_id, name, value_json, op, limit_text, filters_json, \
          frequency, hour, repeat, paused_at, next_check_at, created_by) \
@@ -243,10 +263,7 @@ pub async fn create(
 /// keeps their `left_at`: the admin does not bring back a user who stopped
 /// the alert. The state and the history stay; the next check is the new one.
 pub async fn update(pool: &SqlitePool, id: i64, input: &AlertInput) -> Result<Alert, StoreError> {
-    if input.recipients.len() > MAX_RECIPIENTS {
-        return Err(StoreError::Conflict);
-    }
-    let mut tx = pool.begin().await?;
+    let mut tx = begin_save(pool, input, Some(id)).await?;
     let done = sqlx::query(
         "UPDATE alerts SET widget_id = ?1, name = ?2, value_json = ?3, op = ?4, limit_text = ?5, \
          filters_json = ?6, frequency = ?7, hour = ?8, repeat = ?9, \

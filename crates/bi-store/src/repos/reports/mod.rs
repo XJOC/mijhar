@@ -14,7 +14,7 @@ use sqlx::types::chrono::NaiveDateTime;
 use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use super::alerts::{MAX_RECIPIENTS, Recipient};
-use super::widgets;
+use super::{public_links::require_unprotected, widgets};
 use crate::error::StoreError;
 use crate::json_fields::{self, PublicFilters};
 
@@ -114,15 +114,21 @@ pub struct ReportInput {
 async fn begin_save(
     pool: &SqlitePool,
     input: &ReportInput,
+    id: Option<i64>,
 ) -> Result<Transaction<'static, Sqlite>, StoreError> {
     if input.recipients.len() > MAX_RECIPIENTS {
         return Err(StoreError::Conflict);
     }
     let mut tx = widgets::begin_save(pool).await?;
-    sqlx::query("SELECT 1 FROM dashboards WHERE id = ?")
-        .bind(input.dashboard_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let previous = sqlx::query_scalar(
+        "SELECT (SELECT dashboard_id FROM report_schedules WHERE id = ?)
+         FROM dashboards WHERE id = ?",
+    )
+    .bind(id)
+    .bind(input.dashboard_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    require_unprotected(&mut tx, input.dashboard_id, previous).await?;
     Ok(tx)
 }
 
@@ -134,7 +140,7 @@ pub async fn create(
     input: &ReportInput,
     created_by: i64,
 ) -> Result<Report, StoreError> {
-    let mut tx = begin_save(pool, input).await?;
+    let mut tx = begin_save(pool, input, None).await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO report_schedules (dashboard_id, name, cadence, weekdays, month_day, hour, \
          filters_json, hidden_widgets_json, paused_at, next_run_at, created_by) \
@@ -167,7 +173,7 @@ pub async fn create(
 /// the report. The runs stay; the next send is the new one, and a pending
 /// retry of the old definition is dropped.
 pub async fn update(pool: &SqlitePool, id: i64, input: &ReportInput) -> Result<Report, StoreError> {
-    let mut tx = begin_save(pool, input).await?;
+    let mut tx = begin_save(pool, input, Some(id)).await?;
     let done = sqlx::query(
         "UPDATE report_schedules SET dashboard_id = ?1, name = ?2, cadence = ?3, weekdays = ?4, \
          month_day = ?5, hour = ?6, filters_json = ?7, hidden_widgets_json = ?8, \
