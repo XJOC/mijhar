@@ -229,6 +229,12 @@ components:
 
 # Design System: مِجهَر (Mijhar)
 
+## Simplicity, beauty and clarity
+
+Make the main task obvious at first glance. Use a readable body size and a prominent, comfortably sized button labelled with its outcome. Give related controls a shared alignment and enough room to breathe. Remove duplicate choices and reveal infrequent options on demand. Keep the consequences of changing permissions visible before confirmation.
+
+On a narrow screen, stack controls and wrap labels. Preserve the type scale, generous touch targets and visible focus. Use the existing tokens for body text, controls and spacing. Check the actual task with long labels and enlarged text. An independent design reviewer records the evidence and verifies fixes on the working screen before a visual change merges, as specified in section 4 of PROJECT_PLAN.md.
+
 ## Overview
 
 **Creative North Star: "The Working Console"**
