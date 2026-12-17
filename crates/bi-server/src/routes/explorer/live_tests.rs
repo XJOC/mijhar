@@ -1,5 +1,7 @@
 //! Explorer requests against the database `just test-db` starts.
 
+mod selected;
+
 use axum::body::to_bytes;
 use axum::http::{HeaderMap, Method, StatusCode};
 use bi_store::models::Role;
