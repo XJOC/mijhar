@@ -322,3 +322,30 @@
 ## مصادقة تجربة البريد والكاش
 - mail-delivery خطوة لاحقة في reports/draft.rs وalerts/draft.rs وmail/tests.rs تمنع تسليم رسائل التجربة عند تغيّر الأهلية حتى آخر انتظار.
 - cache-revision وpublic وmail-run ستُفصل شرائح مسارات الكاش في الجولة التالية. لا تتغير قراءة الكاش مطلقاً في اختبارات cfg(test) عن الإنتاج. حظر أي مسار بديل يعيد نتائج دون بصمة ومعرّف مراجعة.
+## عقد الكاش في الجولة الختامية
+لا مسار اختباري يتجاوز توقيع المراجعة، تُقرأ المدخلات دائمًا بالمفتاح الحقيقي نفسه. يوفر cache-revision في crate::test_support مساعد اختبار pub(crate) async fn warm_widget(state: &AppState, owner: crate::query::cache::Owner, values: crate::query::filters::FilterValues, output: bi_engine::limits::Output) -> (i64, crate::query::filters::FilterValues) يقرأ المراجعة الحالية ويفتح Card::load وTarget::of ويستعمل target.cache_values(&values) ثم keep_at ويعيد (revision, key) لفحص الإزالة عند الحاجة. تستدعيه الشرائح بـcrate::test_support::warm_widget(...).await. لا إنشاء صلاحية وهمية إذا كانت العينة تحتاج مصدرًا حقيقيًا، صحّح إعداد العينة الاصطناعية. للفلتر تسخين بمراجعة وبصمة مستقلة.
+## cache-revision — حماية النسخ المخزنة بعد السحب
+الملفات المعتمدة فقط query/{cache.rs,cache/revision_tests.rs} وroutes/{widgets.rs,widget_field_tests.rs} وtest_support/mod.rs إن كان موجودًا وإلا test_support.rs
+
+أرفض fallback عبر self.fixture(key) وأرفض اختلاف التنفيذ تحت cfg(test). أزل هذا التفريع ودالتي get/keep الصورتين الإنتاجيتين اللتين لا تفعلان شيئًا. أصلح تسخين اختبارات widgets ونفّذ مساعد warm_widget في test_support كما في عقد الجولة الأخيرة، واستعمله حيث يجب. لا تغيّر توقيع get_at/keep_at ولا طريقة حساب بصمة Target::cache_values. اختبارات الوحدات المنعزلة للكاش في revision_tests وحدها يجوز أن تستخدم رقم مراجعة ثابتًا دون تعديل منطق البحث عن عنصر أو تحميله مطلقًا. لا تخفِ أي اختبار.
+
+## warm-read — مطابقة نسخ الاختبار لمسار النتائج
+الملفات المعتمدة فقط query/slot.rs وroutes/{drill_tests.rs,questions/tests/runs.rs,questions/tests/boards.rs}
+
+استبدل كل تسخين اختباري للبطاقات يستخدم cache.keep الوهمية في هذه الملفات باستدعاء warm_widget بحسب عقد الجولة وتابع إثبات الكاش السابق قبل الإبطال بمفتاحه الصحيح بما فيه اختبار لوحة مشتركة. لا تغيير إنتاجي.
+
+## warm-values — مطابقة اختبارات فلاتر القيم
+الملفات المعتمدة فقط routes/filter_values.rs وroutes/filter_values/{tests.rs,field_tests.rs,tests/live.rs}
+
+اجعل تسخين اختبارات الفلاتر مطابقًا لمفتاح الإنتاج بالضبط عبر keep_values_at وget_values_at باستعمال مراجعة المخزن الحالية وبصمة التعريف نفسها، دون إعادة بناء منطق بديل. تأكد من أن اختبارات الإبطال تلتقط المفتاح قبل التغيير وتتحقق من إزالته فعليًا.
+
+## public — حظر الروابط العامة والنتائج المخزنة
+الملفات المعتمدة فقط routes/public/{run.rs,tests.rs,field_tests.rs,relative_tests.rs,delivery.rs}
+
+أزل الاعتماد على cache.keep الاختبارية في cached. استعمل warm_widget في test_support وفق اتفاق آخر ملف المسار في كل حالات التسخين. حافظ على نفس الاختبارات والتخزين الفعلي مع المطابقة التامة بعد الحماية. تأكد من مطابقة مفتاح إنتاج الزائر ومفتاح المستخدم وإعادة التحقق قبل كل دفعة.
+
+## mail-run — منع إرسال التقارير المحمية
+الملفات المعتمدة فقط reports/{gather.rs,field_tests.rs,live_tests/mod.rs}
+
+انقل التقارير من get/keep إلى get_at/keep_at مع loaded.revision وtarget.cache_values(values)? كالمستخدم، مع إمرار values الأصلية للتنفيذ. أعد التحقق قبل القراءة والتخزين. اختبر التوافق وتسخين فعلي واستبعاد الإذن القديم دون تعطيل اختبارات.
+
