@@ -928,3 +928,40 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 ## ضبط النصوص للوسم
 - release-support وrelease-readme وrelease-copy كلّ في ملفاته السابقة فقط، استخدم وصفًا مرتبطًا برقم النسخة v2.11.0 بدل عبارة «نسخة مرشحة» أو «قيد التحقق» في تعليمات النسخة وملاحظات الإصدار المقصودة للوسم، لا تدّعِ النشر أو النجاح أو تغيير المستقر ولا تلبس على مستعمل نسخة أقدم. لا تغيير للحقائق التاريخية ولا الميزات ولا القياسات.
 - ui-picker نفس ملفاته والترجمات التابعة لشريحته، أصلح مخالفة عربـية النمط بتوحيد تحديد اسم الهاتف العربي والإنجليزي دون إلغاء الحماية أو تجاهل الفحص أو جعل السلوك معتمدًا على لغة الواجهة. أضف تغطية اختبارية للاسم العربي.
+## استكمال أدلة القبول ٣ و٦ و١١ و١٣ و١٤ و١٥
+العمل على الاختبارات فقط، لا إنتاج أو خفض مستوى التحقق. S = crates/bi-server/src وA = S routes/admin/fields. يصرح فقط عند تشغيل المدير بمحرك مولّد معزول على localhost وصندوق SMTP اختباري محلي لا يخرج من العملية أو الجهاز. راجع docs/reports/field-acceptance-recheck.md. حافظ على ٣٥٠ سطرًا للملف و٦٠ للدالة. لا تشغّل Cargo أو المتصفح، المدير يتولّى التشغيل.
+## verify-discovery — اختبار إكمال الأسماء بعد التضييق
+الملفات المعتمدة فقط S routes/explorer/live_tests/selected.rs وS routes/explorer/live_tests/selected/narrow.rs وfrontend/src/features/editor/completion.test.ts
+
+تحقّق من الشرطين ٣ و٦ في تقرير field-acceptance-recheck. أضف اختبارات للأسماء المقتبسة والمتشابهة، ظهور طرفي علاقة ثم تقييد طرف واختفائه وعدم إتاحة قفزة أو إكمال بعد التضييق. لا افتراض لأسماء غير مزروعة.
+
+## verify-aggregate — مجموع فعلي في لوحة محمية
+الملفات المعتمدة فقط S routes/field_dashboard_tests.rs وS routes/field_dashboard_tests/aggregate.rs
+
+اختبر ١١ بلوحة محمية من بيانات مثال مولدة تحسب ١٥٠ و٧٠ فعليًا لا كاش محقون، وقارن بحجب كامل للمحدّد، يفضّل عبر مسار التشغيل الحقيقي.
+
+## verify-public — عدم إحياء رابط اللوحة الثاني
+الملفات المعتمدة فقط S routes/public/field_tests.rs وS routes/public/field_tests/removal.rs
+
+أثبت شرط ١٣ للصفحة والتشغيل بعد إضافة التبعية وإزالتها بالرمز الثاني نفسه وغياب أي أثر قراءة.
+
+## verify-alert — رصد محاولة تنبيه بعد التقييد
+الملفات المعتمدة فقط S alerts/field_tests.rs وS alerts/field_tests/late.rs وS alerts/live_tests/{protected.rs,mod.rs} وS alerts/live_tests.rs
+
+أثبت شرط ١٣ للتنبيهات عبر صندوق الاختبار المعزول المحلي الموجود وغياب أي قياس وتسليم ومحاولة متأخرة بعد الحماية.
+
+## verify-mail — رصد محاولة تقرير بعد التقييد
+الملفات المعتمدة فقط S reports/field_tests.rs وS reports/field_tests/late.rs وS reports/live_tests/{protected.rs,mod.rs} وS reports/live_tests.rs
+
+أثبت شرط ١٣ للتقارير عبر صندوق الاختبار المعزول المحلي الموجود وغياب أي قياس وتسليم ومحاولة متأخرة بعد الحماية.
+
+## verify-assistant — اختبار منع تسليم ملف ربط قديم
+الملفات المعتمدة فقط frontend/src/features/assistant/{Assistant.test.tsx,AssistantPage.test.tsx,AssistantDelivery.test.tsx,deliveryFixture.tsx} وS routes/admin/assistant/grant_tests.rs وS routes/admin/assistant/grant_tests/stale.rs
+
+تحقق من ١٤ في تقرير field-acceptance-recheck. اختبر مدخلي الربط ومنع تسليم ملف الربط القديم عند الاستبدال والانتهاء والسحب واستعادة المنحة بما فيها التسليم المتأخر قدر الإمكان. أبلغني فورًا بأي خلل مثبت.
+
+## verify-outage — تعليق وسحب عند تعذّر الاتصال
+الملفات المعتمدة فقط A live_tests/local.rs وA live_tests/local/unreachable.rs
+
+أثبت شرط ١٥ بانقطاع فهرس صحيح الإعداد مع مفتاح صالح، لا خطأ اسم. منفذ loopback معزول نحجزه للاختبار فقط. تأكد من إمكان السحب والتعليق دون وصول خارجي.
+
