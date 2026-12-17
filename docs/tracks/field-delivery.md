@@ -968,3 +968,9 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 ## fields-write — استكمال الحالة ١٥
 يضاف A write/tests/rollback.rs وA write/tests.rs للاختبارات فقط، برهن تراجع المنح كاملة بعد محاولة تقليص فعلية وفشل في منتصف الحفظ، والمراجعة والقنوات أيضًا دون استثناء. ضمن اختبارات الوحدة القائمة ببيانات مولدة. لا تغييرات إنتاج ولا تشغيل Cargo.
+
+## verify-scope — تعريف وحدات اختبار المحركات الحية
+الملفات المعتمدة فقط crates/bi-engine/src/mysql/projection.rs وcrates/bi-server/src/routes/admin/fields.rs وcrates/bi-engine/tests/{live_field_catalog.rs,live_projection.rs,live_projection_drift.rs}
+
+في فحص clippy11.log الإضافي كل الملاحظات عن unwrap وpanic داخل مساعدات الاختبارات التي لم يتعرف عليها Clippy. اجعل وحدات الاختبار الحية مستثناة صراحة من بناء الإنتاج بإضافة #[cfg(test)] مستقلة بجانب #[cfg(feature = "live-db")] بدلا من جمعهما في all، و#![cfg(test)] في جذور اختبارات التكامل الثلاثة أيضًا إذا كان مفيدًا كما في سوابق المشروع. التزم بـclippy.toml. لا تعدّل الاختبارات ولا تحذف أو تخف أيًا منها ولا تغيّر أية lint أو allow، ولا تغيّر شروط إتاحة الاختبارات، لا تعديل إنتاج. إن كان لا يصح ذلك اذكر الدليل. سأتحقق من الإتاحة بعد التعديل.
+
