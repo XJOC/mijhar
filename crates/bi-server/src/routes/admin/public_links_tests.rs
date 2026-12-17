@@ -222,3 +222,42 @@ async fn disabling_the_maker_leaves_the_link_working() {
     let sent = test_support::send(&state, request).await.unwrap();
     assert_eq!(sent.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn a_protected_filter_hides_links_and_blocks_creation_before_validation() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let cookie = admin(&state).await;
+    let pool = &state.pool;
+    let source = fixtures::project(pool, "cards", true).await;
+    let other = fixtures::project(pool, "values", true).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
+    let filter = fixtures::values_filter("city", other.id, "SELECT 1");
+    let dashboard = fixtures::dashboard_with_filters(pool, folder.id, vec![filter])
+        .await
+        .id;
+    fixtures::sql_widget(pool, dashboard, source.id, "SELECT 1").await;
+    let made = create(&state, &cookie, dashboard, json!({})).await;
+    assert_eq!(made.status, StatusCode::CREATED);
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(other.id)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    for filters in [json!({}), json!({"unknown": ["x"]})] {
+        let sent = create(&state, &cookie, dashboard, filters).await;
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+        assert_eq!(sent.body, json!({"code":"not_found"}));
+    }
+    let all = list(&state, &cookie, "").await;
+    assert_eq!(all.body, json!([]));
+    let scoped = list(&state, &cookie, &format!("?dashboard_id={dashboard}")).await;
+    assert_eq!(scoped.status, StatusCode::NOT_FOUND);
+    assert_eq!(scoped.body, json!({"code":"not_found"}));
+    let uri = format!("/api/v1/admin/public-links/{}", made.body["id"]);
+    let sent = call(&state, Method::DELETE, &uri, &cookie, None)
+        .await
+        .unwrap();
+    assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    assert_eq!(sent.body, json!({"code":"not_found"}));
+}

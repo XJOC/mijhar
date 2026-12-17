@@ -8,12 +8,13 @@ use std::time::Duration;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use bi_store::repos::reports as stored;
 use serde::Serialize;
 
 use super::body::ScheduleDraft;
-use super::require_mail;
-use crate::auth::AdminUser;
+use super::{require_mail, require_unprotected};
+use crate::auth::{AdminUser, BrowserAccess};
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::frame::Rendered;
@@ -42,17 +43,25 @@ impl From<Rendered> for PreviewBody {
 
 pub async fn preview(
     AdminUser(admin): AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
-) -> Result<Json<PreviewBody>, AppError> {
+) -> Result<Response, AppError> {
     let now = dates::now();
     let checked = draft.check_rule(&state, now).await?;
+    access.recheck(&state.pool).await?;
     let rendered = preview_draft(&state, &checked.input, &checked.loaded, &admin.name, now).await?;
-    Ok(Json(rendered.into()))
+    access
+        .deliver(
+            &state.pool,
+            Json(PreviewBody::from(rendered)).into_response(),
+        )
+        .await
 }
 
 pub async fn test(
     AdminUser(admin): AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
 ) -> Result<StatusCode, AppError> {
@@ -60,6 +69,7 @@ pub async fn test(
     let now = dates::now();
     let checked = draft.check_rule(&state, now).await?;
     let turn = state.mail_turn.take_within(TURN_WAIT).await?;
+    access.recheck(&state.pool).await?;
     send_test(&state, mail, &checked.input, &checked.loaded, &admin, now).await?;
     drop(turn);
     Ok(StatusCode::NO_CONTENT)
@@ -68,11 +78,19 @@ pub async fn test(
 /// One run's message with its saved dates and today's numbers.
 pub async fn run_html(
     _admin: AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams((id, run_id)): PathParams<(i64, i64)>,
-) -> Result<Json<PreviewBody>, AppError> {
+) -> Result<Response, AppError> {
     let report = stored::get(&state.pool, id).await?;
+    require_unprotected(&state, report.dashboard_id).await?;
     let run = stored::run(&state.pool, id, run_id).await?;
+    access.recheck(&state.pool).await?;
     let rendered = how_it_arrived(&state, &report, &run).await?;
-    Ok(Json(rendered.into()))
+    access
+        .deliver(
+            &state.pool,
+            Json(PreviewBody::from(rendered)).into_response(),
+        )
+        .await
 }

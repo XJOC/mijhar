@@ -9,7 +9,7 @@ use tokio::sync::OwnedSemaphorePermit;
 
 use super::email::{self, Previous};
 use super::machine::{self, Decision, Found};
-use super::measure::{self, Measured};
+use super::measure::{self, Channel, Measured};
 use super::notify::{self, About, Scope};
 use super::value::Reading;
 use super::{Failure, Rule};
@@ -63,8 +63,14 @@ pub async fn check(
     trigger: Trigger,
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
+    let revision = measure::revision(state).await?;
     let alert = alerts::get(&state.pool, id).await?;
-    let evaluated = evaluate(state, mail, &alert, trigger, now).await;
+    if trigger != Trigger::Manual && alert.paused_at.is_some() {
+        return Err(AppError::Forbidden);
+    }
+    let channel = Channel::open(state, alert.dashboard_id, Some(&alert), revision).await?;
+    let evaluated = evaluate(state, mail, &alert, trigger, now, &channel).await;
+    channel.recheck(state).await?;
     let record = record_of(&alert, trigger, now, evaluated);
     tracing::info!(
         alert_id = id,
@@ -84,11 +90,12 @@ async fn evaluate(
     alert: &Alert,
     trigger: Trigger,
     now: NaiveDateTime,
+    channel: &Channel<'_>,
 ) -> Result<Evaluated, Failure> {
     let card = Card::load(&state.pool, alert.widget_id).await?;
     let target = Target::of(state, &card).await?;
     let rule = Rule::of(alert);
-    let measured = measure::measure(state, &rule, &target, now).await?;
+    let measured = measure::measure(channel, state, &rule, &target, now).await?;
     let holds = measured.reading.holds(alert.op, alert.limit.as_deref());
     let decision = machine::decide(Found {
         state: alert.state,
@@ -101,7 +108,16 @@ async fn evaluate(
     let sent = match decision.send {
         None => None,
         Some(_) => {
-            let sent = send(state, mail, alert, (&card, &target), &measured, now).await?;
+            let sent = send(
+                state,
+                mail,
+                alert,
+                (&card, &target),
+                &measured,
+                now,
+                channel,
+            )
+            .await?;
             Some(sent)
         }
     };
@@ -119,6 +135,7 @@ async fn send(
     (card, target): (&Card, &Target),
     measured: &Measured,
     now: NaiveDateTime,
+    channel: &Channel<'_>,
 ) -> Result<Sent, Failure> {
     let recipients = alerts::recipients(&state.pool, alert.id)
         .await
@@ -156,7 +173,17 @@ async fn send(
         html: rendered.html,
         unsubscribe_url: about.leave_url,
     };
-    let delivery = mail::deliver(config, &audience.targets, &content).await?;
+    let delivery = tokio::time::timeout(std::time::Duration::from_secs(300), async {
+        let mut delivery = mail::Delivery::default();
+        for target in &audience.targets {
+            let one = channel.deliver(state, config, target, &content).await?;
+            delivery.sent += one.sent;
+            delivery.rejected.extend(one.rejected);
+        }
+        Ok::<_, AppError>(delivery)
+    })
+    .await
+    .map_err(|_| MailError::Unavailable)??;
     Ok(Sent {
         members: audience.members,
         delivered: delivery.sent,

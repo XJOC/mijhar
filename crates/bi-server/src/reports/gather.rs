@@ -46,7 +46,7 @@ pub(crate) async fn gather(state: &AppState, loaded: &Loaded, values: &FilterVal
         let section = match item {
             Item::Heading(text) => Section::Heading(text.clone()),
             Item::Card(at) => match loaded.cards.get(*at) {
-                Some(card) => section_of(state, card, values, &mut gathered).await,
+                Some(card) => section_of(state, loaded, card, values, &mut gathered).await,
                 None => continue,
             },
         };
@@ -57,12 +57,13 @@ pub(crate) async fn gather(state: &AppState, loaded: &Loaded, values: &FilterVal
 
 async fn section_of(
     state: &AppState,
+    loaded: &Loaded,
     card: &Card,
     values: &FilterValues,
     gathered: &mut Gathered,
 ) -> Section {
     let widget = &card.found.widget;
-    let (money, body) = match read(state, card, values).await {
+    let (money, body) = match read(state, loaded, card, values).await {
         Ok(Read { body, money }) => (money, body),
         Err(failure) => {
             tracing::info!(
@@ -86,7 +87,13 @@ async fn section_of(
     }
 }
 
-async fn read(state: &AppState, card: &Card, values: &FilterValues) -> Result<Read, Failure> {
+async fn read(
+    state: &AppState,
+    loaded: &Loaded,
+    card: &Card,
+    values: &FilterValues,
+) -> Result<Read, Failure> {
+    loaded.unchanged(&state.pool).await?;
     let target = Target::of(state, card).await?;
     let widget = &target.widget;
     let (kind, config) = (widget.chart_type, &widget.visual_config);
@@ -94,13 +101,16 @@ async fn read(state: &AppState, card: &Card, values: &FilterValues) -> Result<Re
         code: "internal",
         retryable: false,
     };
+    loaded.recheck(&state.pool).await?;
     if let Some(chunks) = state.cache.get(widget.id, values) {
         return rows::body_of(&chunks, kind, config).ok_or(unreadable);
     }
     // The result is held in memory until it is read, like any run.
     let slot = state.slots.take().await?;
+    loaded.recheck(&state.pool).await?;
     let wanted = rows::rows_wanted(kind, config);
     let output = unattended::run(state, &target, QuerySource::Schedule, values, wanted).await?;
+    loaded.unchanged(&state.pool).await?;
     let chunks = state.cache.keep(target.owner(), values.clone(), output);
     let read = rows::body_of(&chunks, kind, config).ok_or(unreadable);
     drop(slot);

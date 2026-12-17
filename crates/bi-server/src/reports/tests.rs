@@ -286,3 +286,6 @@ async fn a_manual_send_leaves_the_next_time_and_a_pending_retry_alone() {
     // It is not retried either: the admin is looking at it.
     assert_eq!(w.get(report.id).await.retry_attempt, 1);
 }
+
+#[path = "field_tests.rs"]
+mod field_tests;

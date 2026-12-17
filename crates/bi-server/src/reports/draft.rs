@@ -27,8 +27,10 @@ async fn compose_draft(
     added_by: &str,
     now: NaiveDateTime,
 ) -> Result<Rendered, AppError> {
+    loaded.recheck(&state.pool).await?;
     let values = compose::resolve(state, &loaded.dashboard.filters, &input.filters, now)?;
     let gathered = gather(state, loaded, &values).await;
+    loaded.recheck(&state.pool).await?;
     let about = About {
         name: &input.name,
         time: ReportTime {
@@ -77,6 +79,7 @@ pub async fn send_test(
         name: admin.name.clone(),
         email: admin.email.clone(),
     };
+    loaded.recheck(&state.pool).await?;
     let delivery = mail::deliver(config, &[target], &content).await?;
     if delivery.sent == 0 {
         return Err(AppError::SmtpRecipientRejected);
@@ -98,6 +101,7 @@ pub async fn how_it_arrived(
     let author = users::get(&state.pool, report.created_by).await?;
     let leave_url = compose::page_url(state, &format!("schedules/{}/leave", report.id));
     let about = about(report, &author, leave_url);
+    loaded.recheck(&state.pool).await?;
     Ok(compose::compose(
         state,
         &loaded,

@@ -396,3 +396,29 @@ async fn the_page_takes_its_layout_from_the_organization_setting() {
         .unwrap();
     assert_eq!(open(&state, &token).await.body["layout"], json!("spaced"));
 }
+
+#[tokio::test]
+async fn protection_while_waiting_for_a_shared_slot_stops_the_engine() {
+    let (_dir, mut state) = test_support::state().await.unwrap();
+    state.slots = crate::query::slot::Slots::new(1);
+    let (project, dashboard, widget) = board(&state).await;
+    let (_, token) = make_link(&state, dashboard, json!({})).await;
+    let slot = state.slots.take().await.unwrap();
+    let waiting = run(&state, &token, widget);
+    tokio::pin!(waiting);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
+            .await
+            .is_err()
+    );
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(project)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    drop(slot);
+    let sent = waiting.await;
+    assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    assert_eq!(sent.body, json!({"code":"public_link_not_found"}));
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}

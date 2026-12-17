@@ -1,7 +1,6 @@
 //! `/public/*`: a dashboard and its cards for someone with no account. The
 //! link's token is the only credential. None of these handlers takes
-//! `CurrentUser`, so the session cookie is never read here, and none checks
-//! permissions: the link is the permission its admin gave.
+//! `CurrentUser`. A token never grants access to a protected dashboard.
 //!
 //! Every public answer carries the headers that keep the token out of other
 //! sites' logs and out of search engines (`headers`), and nothing here logs
@@ -17,6 +16,7 @@ use bi_store::repos::public_links;
 
 use crate::auth::stored_id;
 use crate::error::AppError;
+use crate::rbac::content::unprotected_dashboard;
 use crate::state::AppState;
 
 pub(crate) use headers::{is_public_path, public_headers};
@@ -47,13 +47,23 @@ async fn open_link(state: &AppState, token: &str) -> Result<public_links::Public
     if !has_token_shape(token) {
         return Err(AppError::PublicLinkNotFound);
     }
-    let link = public_links::find_by_hash(&state.pool, &stored_id(token))
-        .await?
-        .ok_or(AppError::PublicLinkNotFound)?;
+    let link = checked_link(state, &stored_id(token)).await?;
     state
         .link_rates
         .begin(link.id)
         .map_err(|retry_after| AppError::RateLimited { retry_after })?;
+    Ok(link)
+}
+
+// A second lookup also catches a token revoked while the request was waiting.
+// Only open_link charges the rate limit.
+async fn checked_link(state: &AppState, hash: &str) -> Result<public_links::PublicLink, AppError> {
+    let link = public_links::find_by_hash(&state.pool, hash)
+        .await?
+        .ok_or(AppError::PublicLinkNotFound)?;
+    if !unprotected_dashboard(&state.pool, link.dashboard_id).await? {
+        return Err(AppError::PublicLinkNotFound);
+    }
     Ok(link)
 }
 

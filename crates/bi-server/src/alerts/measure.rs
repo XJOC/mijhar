@@ -3,10 +3,13 @@
 //! slots as any run, but never through the cache (a cached number is up to
 //! a minute old, and an alert is about the number now).
 
+use crate::mail::{self, config::MailConfig};
+use crate::query::slot::Slot;
+use crate::rbac::content::unprotected_dashboard;
 use bi_engine::EngineError;
 use bi_store::json_fields::{AlertValue, KpiMode, PublicFilters};
 use bi_store::models::{ChartType, QuerySource};
-use bi_store::repos::alerts::Op;
+use bi_store::repos::alerts::{self, Alert, Op};
 use sqlx::types::chrono::NaiveDateTime;
 
 use super::value::{self, Reading, SAMPLE_ROWS, Shape};
@@ -16,6 +19,91 @@ use crate::query::filters::{self, FilterValues};
 use crate::query::unattended;
 use crate::routes::widgets::Target;
 use crate::state::AppState;
+
+pub(super) async fn revision(state: &AppState) -> Result<i64, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+            .fetch_one(&state.pool)
+            .await
+            .map_err(bi_store::StoreError::from)?,
+    )
+}
+
+/// Keep the original revision even if access is revoked and restored during a wait.
+pub(super) struct Channel<'a> {
+    dashboard: i64,
+    revision: i64,
+    saved: Option<&'a Alert>,
+}
+
+impl<'a> Channel<'a> {
+    pub(super) async fn open(
+        state: &AppState,
+        dashboard: i64,
+        saved: Option<&'a Alert>,
+        revision: i64,
+    ) -> Result<Self, AppError> {
+        let channel = Self {
+            dashboard,
+            revision,
+            saved,
+        };
+        channel.recheck(state).await?;
+        Ok(channel)
+    }
+
+    pub(super) async fn recheck(&self, state: &AppState) -> Result<(), AppError> {
+        if let Some(alert) = self.saved
+            && alerts::get(&state.pool, alert.id).await? != *alert
+        {
+            return Err(AppError::Forbidden);
+        }
+        if !unprotected_dashboard(&state.pool, self.dashboard).await?
+            || revision(state).await? != self.revision
+        {
+            return Err(AppError::Forbidden);
+        }
+        Ok(())
+    }
+
+    pub(super) async fn slot(&self, state: &AppState) -> Result<Slot, AppError> {
+        let slot = state.slots.take().await?;
+        self.recheck(state).await?;
+        Ok(slot)
+    }
+
+    pub(super) async fn deliver(
+        &self,
+        state: &AppState,
+        config: &MailConfig,
+        target: &mail::Target,
+        content: &mail::Content,
+    ) -> Result<mail::Delivery, AppError> {
+        if let Some(alert) = self.saved {
+            let recipients = alerts::recipients(&state.pool, alert.id).await?;
+            if !recipients.iter().any(|recipient| {
+                recipient.user_id == target.user_id
+                    && recipient.is_active
+                    && recipient.left_at.is_none()
+                    && recipient.email == target.email
+            }) {
+                return Err(AppError::Forbidden);
+            }
+        }
+        self.recheck(state).await?;
+        #[cfg(test)]
+        if super::tests::fields::SENT
+            .try_with(|count| count.set(count.get() + 1))
+            .is_ok()
+        {
+            return Ok(mail::Delivery {
+                sent: 1,
+                rejected: Vec::new(),
+            });
+        }
+        Ok(mail::deliver(config, std::slice::from_ref(target), content).await?)
+    }
+}
 
 /// What a read of the card found.
 #[derive(Debug)]
@@ -27,19 +115,23 @@ pub struct Measured {
 
 /// Reads the number of `rule` from the card at `now`. Any failure is
 /// returned as its code, ready to be written on the alert.
-pub async fn measure(
+pub(super) async fn measure(
+    channel: &Channel<'_>,
     state: &AppState,
     rule: &Rule<'_>,
     target: &Target,
     now: NaiveDateTime,
 ) -> Result<Measured, AppError> {
+    #[cfg(test)]
+    let _ = super::tests::fields::READS.try_with(|count| count.set(count.get() + 1));
     let values = filters::resolve_saved(
         &target.filters,
         &as_values(rule.filters),
         now,
         state.config.utc_offset,
     )?;
-    let output = run(state, target, rule, &values).await?;
+    let output = run(channel, state, target, rule, &values).await?;
+    channel.recheck(state).await?;
     let shape = shape(rule, target);
     let reading = value::read(&output, shape).map_err(AppError::AlertValue)?;
     Ok(Measured { reading, values })
@@ -50,6 +142,7 @@ fn as_values(filters: &PublicFilters) -> FilterValues {
 }
 
 async fn run(
+    channel: &Channel<'_>,
     state: &AppState,
     target: &Target,
     rule: &Rule<'_>,
@@ -58,7 +151,7 @@ async fn run(
     // The result is held in memory until it is read, like any run. One
     // number needs one row, and a table needs its first few: the read stops
     // there instead of at the project's limit.
-    let _slot = state.slots.take().await?;
+    let _slot = channel.slot(state).await?;
     let rows = rows_wanted(rule, target);
     unattended::run(state, target, QuerySource::Alert, values, rows).await
 }
@@ -105,11 +198,12 @@ impl From<AppError> for Failure {
     fn from(err: AppError) -> Self {
         let retryable = matches!(
             err,
-            AppError::Engine(
-                EngineError::QueryTimeout
-                    | EngineError::SourceUnavailable
-                    | EngineError::Unavailable
-            )
+            AppError::SmtpUnavailable
+                | AppError::Engine(
+                    EngineError::QueryTimeout
+                        | EngineError::SourceUnavailable
+                        | EngineError::Unavailable
+                )
         );
         Self {
             code: err.code(),

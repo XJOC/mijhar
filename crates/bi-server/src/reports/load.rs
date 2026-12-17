@@ -7,6 +7,7 @@ use bi_store::repos::{dashboards, tabs, widgets};
 use sqlx::SqlitePool;
 
 use crate::error::AppError;
+use crate::rbac::content::unprotected_dashboard;
 use crate::routes::access::project_name;
 use crate::routes::card::Card;
 
@@ -21,11 +22,46 @@ pub(crate) enum Item {
 #[derive(Debug)]
 pub(crate) struct Loaded {
     pub dashboard: Dashboard,
+    pub(super) revision: i64,
     /// The name of the project the dashboard is in.
     pub project_name: String,
     /// The cards that run a query, each with its database.
     pub cards: Vec<Card>,
     pub items: Vec<Item>,
+}
+
+impl Loaded {
+    pub(crate) async fn revision(pool: &SqlitePool) -> Result<i64, AppError> {
+        Ok(
+            sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+                .fetch_one(pool)
+                .await
+                .map_err(bi_store::StoreError::from)?,
+        )
+    }
+
+    pub(crate) async fn check(
+        pool: &SqlitePool,
+        dashboard: i64,
+        revision: i64,
+    ) -> Result<(), AppError> {
+        if !unprotected_dashboard(pool, dashboard).await? || Self::revision(pool).await? != revision
+        {
+            return Err(AppError::Forbidden);
+        }
+        Ok(())
+    }
+
+    pub(super) async fn unchanged(&self, pool: &SqlitePool) -> Result<(), AppError> {
+        if Self::revision(pool).await? != self.revision {
+            return Err(AppError::Forbidden);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn recheck(&self, pool: &SqlitePool) -> Result<(), AppError> {
+        Self::check(pool, self.dashboard.id, self.revision).await
+    }
 }
 
 /// A missing dashboard is `NotFound`. `hidden` are ids of cards to leave out.
@@ -34,6 +70,8 @@ pub(crate) async fn load(
     dashboard_id: i64,
     hidden: &[i64],
 ) -> Result<Loaded, AppError> {
+    let revision = Loaded::revision(pool).await?;
+    Loaded::check(pool, dashboard_id, revision).await?;
     let dashboard = dashboards::get(pool, dashboard_id).await?;
     let mut found = widgets::list(pool, dashboard_id).await?;
     // Tabs come in their own order, and a card of no tab comes first.
@@ -58,10 +96,13 @@ pub(crate) async fn load(
             }
         }
     }
-    Ok(Loaded {
+    let loaded = Loaded {
+        revision,
         project_name: project_name(pool, dashboard.folder_id).await?,
         dashboard,
         cards,
         items,
-    })
+    };
+    loaded.recheck(pool).await?;
+    Ok(loaded)
 }

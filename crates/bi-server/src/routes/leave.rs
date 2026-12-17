@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
+use crate::reports::Loaded;
 use crate::routes::input::PathParams;
 use crate::state::AppState;
 
@@ -25,8 +26,12 @@ pub async fn name(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Json<Named>, AppError> {
+    let revision = Loaded::revision(&state.pool).await?;
     let name = alerts::name_for_recipient(&state.pool, id, user.id).await?;
-    Ok(Json(Named { name }))
+    let board = alerts::get(&state.pool, id)
+        .await
+        .map(|item| item.dashboard_id);
+    Ok(visible_name(&state, board.ok(), revision, name).await)
 }
 
 pub async fn leave(
@@ -43,8 +48,12 @@ pub async fn schedule_name(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Json<Named>, AppError> {
+    let revision = Loaded::revision(&state.pool).await?;
     let name = reports::name_for_recipient(&state.pool, id, user.id).await?;
-    Ok(Json(Named { name }))
+    let board = reports::get(&state.pool, id)
+        .await
+        .map(|item| item.dashboard_id);
+    Ok(visible_name(&state, board.ok(), revision, name).await)
 }
 
 pub async fn schedule_leave(
@@ -54,4 +63,22 @@ pub async fn schedule_leave(
 ) -> Result<StatusCode, AppError> {
     reports::leave(&state.pool, id, user.id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// A failed dependency lookup must not prevent a recipient from opting out.
+async fn visible_name(
+    state: &AppState,
+    board: Option<i64>,
+    revision: i64,
+    mut name: String,
+) -> Json<Named> {
+    let visible = if let Some(id) = board {
+        Loaded::check(&state.pool, id, revision).await.is_ok()
+    } else {
+        false
+    };
+    if !visible {
+        name.clear();
+    }
+    Json(Named { name })
 }

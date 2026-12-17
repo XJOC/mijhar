@@ -3,6 +3,10 @@
 //! it went. The scheduler calls it for each due report and the admin's "send
 //! now" calls it by hand; both hold the mail turn while it runs.
 
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+
 use bi_store::json_fields::{FailedWidget, PublicFilters};
 use bi_store::models::User;
 use bi_store::repos::dashboards;
@@ -13,7 +17,7 @@ use tokio::sync::OwnedSemaphorePermit;
 
 use super::compose::{self, About};
 use super::gather::{Gathered, gather};
-use super::load;
+use super::load::{self, Loaded};
 use crate::alerts::Failure;
 use crate::dates::{self, ReportTime};
 use crate::error::AppError;
@@ -67,6 +71,39 @@ pub(crate) fn time_of(report: &Report) -> ReportTime {
     }
 }
 
+// Only the numeric run id crosses the mail queue. Keep one-use revisions
+// scoped to the server instance. A missing or evicted entry never authorizes a send.
+struct Pending {
+    server: Weak<crate::config::Config>,
+    run: i64,
+    report: i64,
+    revision: i64,
+}
+
+static PENDING: Mutex<VecDeque<Pending>> = Mutex::new(VecDeque::new());
+
+fn remember(state: &AppState, run: i64, report: i64, revision: i64) {
+    let mut pending = PENDING.lock().unwrap_or_else(|err| err.into_inner());
+    if pending.len() >= 1024 {
+        pending.pop_front();
+    }
+    pending.push_back(Pending {
+        server: Arc::downgrade(&state.config),
+        run,
+        report,
+        revision,
+    });
+}
+
+fn take_revision(state: &AppState, run: i64, report: i64) -> Option<i64> {
+    let server = Arc::downgrade(&state.config);
+    let mut pending = PENDING.lock().unwrap_or_else(|err| err.into_inner());
+    let at = pending
+        .iter()
+        .position(|p| p.run == run && p.report == report && p.server.ptr_eq(&server))?;
+    Some(pending.remove(at)?.revision)
+}
+
 /// Opens the run as `sending`, with the dates the relative filters come to
 /// at `now`, and returns its id.
 pub(crate) async fn begin(
@@ -75,12 +112,19 @@ pub(crate) async fn begin(
     trigger: RunTrigger,
     now: NaiveDateTime,
 ) -> Result<i64, AppError> {
+    if trigger != RunTrigger::Manual && report.paused_at.is_some() {
+        return Err(AppError::Forbidden);
+    }
+    let revision = Loaded::revision(&state.pool).await?;
+    Loaded::check(&state.pool, report.dashboard_id, revision).await?;
     let dashboard = dashboards::get(&state.pool, report.dashboard_id).await?;
     // A filter that cannot be resolved fails the send itself, with its code.
     let values =
         compose::resolve(state, &dashboard.filters, &report.filters, now).unwrap_or_default();
+    check_report(state, report, revision).await?;
     let id =
         reports::start_run(&state.pool, report.id, trigger, now, &PublicFilters(values)).await?;
+    remember(state, id, report.id, revision);
     Ok(id)
 }
 
@@ -94,9 +138,18 @@ pub(crate) async fn execute(
     (run_id, trigger): (i64, RunTrigger),
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
-    let outcome = match attempt(state, mail, report, now).await {
-        Ok(outcome) => outcome,
-        Err(failure) => failure.into(),
+    let outcome = match take_revision(state, run_id, report.id) {
+        Some(revision) => {
+            let mut outcome = attempt(state, mail, report, now, revision)
+                .await
+                .unwrap_or_else(Outcome::from);
+            if outcome.retryable && check_report(state, report, revision).await.is_err() {
+                outcome.retryable = false;
+                outcome.error_code = Some("forbidden");
+            }
+            outcome
+        }
+        None => Outcome::failed("forbidden", false, 0),
     };
     let end = end_of(report, trigger, outcome, (now, dates::now()));
     tracing::info!(
@@ -117,8 +170,13 @@ async fn attempt(
     config: &MailConfig,
     report: &Report,
     now: NaiveDateTime,
+    revision: i64,
 ) -> Result<Outcome, Failure> {
+    check_report(state, report, revision).await?;
     let loaded = load::load(&state.pool, report.dashboard_id, &report.hidden_widgets).await?;
+    if loaded.revision != revision {
+        return Err(AppError::Forbidden.into());
+    }
     let recipients = reports::recipients(&state.pool, report.id)
         .await
         .map_err(AppError::from)?;
@@ -128,6 +186,7 @@ async fn attempt(
     }
     let values = compose::resolve(state, &loaded.dashboard.filters, &report.filters, now)?;
     let gathered = gather(state, &loaded, &values).await;
+    loaded.recheck(&state.pool).await?;
     if gathered.queried == 0 || gathered.all_failed() {
         return Ok(all_failed(gathered, audience.members));
     }
@@ -144,8 +203,50 @@ async fn attempt(
         html: rendered.html,
         unsubscribe_url: leave_url,
     };
-    let delivery = mail::deliver(config, &audience.targets, &content).await?;
-    Ok(delivered(failed, delivery, audience.members))
+    let batch = async {
+        let mut delivery = mail::Delivery::default();
+        for target in &audience.targets {
+            if let Err(error) = check_recipient(state, report, &loaded, target).await {
+                let mut stopped = Outcome::failed(error.code(), false, audience.members);
+                stopped.sent = delivery.sent;
+                stopped.rejected = delivery.rejected;
+                return Ok(stopped);
+            }
+            let one = mail::deliver(config, std::slice::from_ref(target), &content).await?;
+            delivery.sent += one.sent;
+            delivery.rejected.extend(one.rejected);
+        }
+        Ok(delivered(failed, delivery, audience.members))
+    };
+    tokio::time::timeout(Duration::from_secs(300), batch)
+        .await
+        .map_err(|_| Failure::from(mail::MailError::Unavailable))?
+}
+
+async fn check_report(state: &AppState, report: &Report, revision: i64) -> Result<(), AppError> {
+    if reports::get(&state.pool, report.id).await? != *report {
+        return Err(AppError::Forbidden);
+    }
+    Loaded::check(&state.pool, report.dashboard_id, revision).await
+}
+
+pub(super) async fn check_recipient(
+    state: &AppState,
+    report: &Report,
+    loaded: &Loaded,
+    target: &mail::Target,
+) -> Result<(), AppError> {
+    let recipients = reports::recipients(&state.pool, report.id).await?;
+    let recipient = recipients
+        .iter()
+        .find(|r| r.user_id == target.user_id && r.email == target.email)
+        .ok_or(AppError::RecipientForbidden)?;
+    let current =
+        mail::audience::audience(state, &loaded.cards, std::slice::from_ref(recipient)).await?;
+    if current.targets.is_empty() {
+        return Err(AppError::RecipientForbidden);
+    }
+    check_report(state, report, loaded.revision).await
 }
 
 pub(crate) fn about<'a>(report: &'a Report, author: &'a User, leave_url: String) -> About<'a> {

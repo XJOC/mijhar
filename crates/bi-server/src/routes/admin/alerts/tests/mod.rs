@@ -62,6 +62,7 @@ fn invalid() -> Value {
 }
 
 mod fields;
+mod protection;
 mod rules;
 
 #[tokio::test]

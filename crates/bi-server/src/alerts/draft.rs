@@ -8,7 +8,7 @@ use sqlx::types::chrono::NaiveDateTime;
 
 use super::Rule;
 use super::email::{self, Rendered};
-use super::measure::{self, Measured};
+use super::measure::{self, Channel, Measured};
 use super::notify::{self, About, Scope};
 use super::value::Reading;
 use crate::error::AppError;
@@ -34,14 +34,24 @@ async fn compose(
     card: &Card,
     added_by: &str,
     now: NaiveDateTime,
-) -> Result<(Rendered, Measured), AppError> {
+) -> Result<(Rendered, Measured, Channel<'static>), AppError> {
+    let revision = measure::revision(state).await?;
+    let channel = Channel::open(state, card.dashboard.id, None, revision).await?;
+    // The caller can have waited for the mail turn with an older card.
+    let current = Card::load(&state.pool, input.widget_id).await?;
+    if current.found != card.found
+        || current.dashboard != card.dashboard
+        || current.database != card.database
+    {
+        return Err(AppError::Forbidden);
+    }
     let target = Target::of(state, card).await?;
     let rule = Rule {
         op: input.op,
         value: &input.value,
         filters: &input.filters,
     };
-    let measured = measure::measure(state, &rule, &target, now).await?;
+    let measured = measure::measure(&channel, state, &rule, &target, now).await?;
     let about = About {
         name: &input.name,
         op: input.op,
@@ -58,7 +68,7 @@ async fn compose(
         project_name: &project_name,
     };
     let message = notify::compose(&scope, &rule, &about, &measured, None, now);
-    Ok((email::render(&message), measured))
+    Ok((email::render(&message), measured, channel))
 }
 
 pub async fn preview_draft(
@@ -68,11 +78,12 @@ pub async fn preview_draft(
     added_by: &str,
     now: NaiveDateTime,
 ) -> Result<Preview, AppError> {
-    let (rendered, measured) = compose(state, input, card, added_by, now).await?;
+    let (rendered, measured, channel) = compose(state, input, card, added_by, now).await?;
     let value = match measured.reading {
         Reading::Number(text) => text,
         Reading::Rows(sample) => sample.count.to_string(),
     };
+    channel.recheck(state).await?;
     Ok(Preview { rendered, value })
 }
 
@@ -85,7 +96,7 @@ pub async fn send_test(
     admin: &User,
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
-    let (rendered, _) = compose(state, input, card, &admin.name, now).await?;
+    let (rendered, _, channel) = compose(state, input, card, &admin.name, now).await?;
     let content = Content {
         subject: rendered.subject.replace(['\r', '\n'], " "),
         text: rendered.text,
@@ -97,7 +108,7 @@ pub async fn send_test(
         name: admin.name.clone(),
         email: admin.email.clone(),
     };
-    let delivery = mail::deliver(config, &[target], &content).await?;
+    let delivery = channel.deliver(state, config, &target, &content).await?;
     if delivery.sent == 0 {
         return Err(AppError::SmtpRecipientRejected);
     }

@@ -273,3 +273,6 @@ async fn the_clock_is_read_in_one_place() {
     let second = dates::now();
     assert!(dates::seconds_between(first, second) < 60);
 }
+
+#[path = "field_tests.rs"]
+pub(super) mod fields;

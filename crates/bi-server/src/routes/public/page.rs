@@ -13,10 +13,10 @@ use bi_store::repos::public_links;
 use bi_store::repos::{dashboards, settings, tabs, widgets};
 use serde::Serialize;
 
+use super::{checked_link, open_link};
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::routes::input::PathParams;
-use crate::routes::public::open_link;
 use crate::routes::public::run::saved_filters;
 use crate::state::AppState;
 
@@ -149,7 +149,7 @@ pub async fn get(
         &dashboard.filters,
         &saved_filters(&link, &dashboard.filters),
     )?;
-    Ok(Json(PublicDashboard::new(
-        &shown, layout, dashboard, tabs, widgets,
-    )))
+    let page = PublicDashboard::new(&shown, layout, dashboard, tabs, widgets);
+    checked_link(&state, &link.token_hash).await?;
+    Ok(Json(page))
 }

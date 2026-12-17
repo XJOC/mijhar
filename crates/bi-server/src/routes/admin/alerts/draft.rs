@@ -2,22 +2,20 @@
 //! once. The preview returns the message as it would be written; the test
 //! sends it to the admin who asked and to nobody else.
 
-use std::time::Duration;
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use sqlx::types::chrono::NaiveDateTime;
 
-use super::body::AlertDraft;
+use super::body::{AlertDraft, Checked};
 use crate::alerts::{Preview, preview_draft, send_test};
-use crate::auth::AdminUser;
+use crate::auth::{AdminUser, BrowserAccess};
 use crate::dates;
 use crate::error::AppError;
 use crate::routes::input::JsonBody;
 use crate::state::AppState;
-
-const TURN_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Serialize)]
 pub struct PreviewBody {
@@ -41,29 +39,51 @@ impl From<Preview> for PreviewBody {
 
 pub async fn preview(
     AdminUser(admin): AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<AlertDraft>,
-) -> Result<Json<PreviewBody>, AppError> {
+) -> Result<Response, AppError> {
     let now = dates::now();
-    let checked = draft.check_rule(&state, now).await?;
+    let checked = check_draft(&state, draft, now).await?;
+    access.recheck(&state.pool).await?;
     let preview = preview_draft(&state, &checked.input, &checked.card, &admin.name, now).await?;
-    Ok(Json(preview.into()))
+    super::require_unprotected(&state, checked.card.dashboard.id).await?;
+    access
+        .deliver(
+            &state.pool,
+            Json(PreviewBody::from(preview)).into_response(),
+        )
+        .await
 }
 
 pub async fn test(
     AdminUser(admin): AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<AlertDraft>,
 ) -> Result<StatusCode, AppError> {
-    let mail = state
-        .config
-        .mail
-        .as_ref()
-        .ok_or(AppError::MailNotConfigured)?;
+    let mail = super::require_mail(&state)?;
     let now = dates::now();
-    let checked = draft.check_rule(&state, now).await?;
-    let turn = state.mail_turn.take_within(TURN_WAIT).await?;
+    let checked = check_draft(&state, draft, now).await?;
+    let turn = state.mail_turn.take_within(super::TURN_WAIT).await?;
+    access.recheck(&state.pool).await?;
+    super::require_unprotected(&state, checked.card.dashboard.id).await?;
     send_test(&state, mail, &checked.input, &checked.card, &admin, now).await?;
     drop(turn);
     Ok(StatusCode::NO_CONTENT)
+}
+
+// Reject before validation can reveal the card type or dashboard filters.
+pub(super) async fn check_draft(
+    state: &AppState,
+    draft: AlertDraft,
+    now: NaiveDateTime,
+) -> Result<Checked, AppError> {
+    let dashboard_id = sqlx::query_scalar("SELECT dashboard_id FROM widgets WHERE id = ?")
+        .bind(draft.widget_id)
+        .fetch_one(&state.pool)
+        .await
+        .map_err(bi_store::StoreError::from)?;
+    super::require_unprotected(state, dashboard_id).await?;
+    draft.check_rule(state, now).await
 }

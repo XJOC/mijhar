@@ -6,6 +6,8 @@
 mod body;
 mod draft;
 #[cfg(test)]
+mod field_tests;
+#[cfg(test)]
 mod rules_tests;
 #[cfg(test)]
 mod tests;
@@ -18,7 +20,7 @@ use serde::Serialize;
 
 use self::body::{ReportBody, ScheduleDetail, ScheduleDraft};
 pub use self::draft::{preview, run_html, test};
-use crate::auth::AdminUser;
+use crate::auth::{AdminUser, BrowserAccess};
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
@@ -62,29 +64,42 @@ pub async fn get(
     }))
 }
 
+async fn require_unprotected(state: &AppState, dashboard_id: i64) -> Result<(), AppError> {
+    if crate::rbac::content::unprotected_dashboard(&state.pool, dashboard_id).await? {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
+    }
+}
+
 pub async fn create(
     AdminUser(admin): AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
 ) -> Result<(StatusCode, Json<ReportBody>), AppError> {
     require_mail(&state)?;
     let checked = draft.check_rule(&state, dates::now()).await?;
     checked.check_recipients(&state).await?;
+    access.recheck(&state.pool).await?;
     let report = stored::create(&state.pool, &checked.input, admin.id).await?;
     Ok((StatusCode::CREATED, Json(saved(&state, report).await?)))
 }
 
 pub async fn update(
     _admin: AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
 ) -> Result<Json<ReportBody>, AppError> {
     require_mail(&state)?;
     // A missing report is a 404 before the body is judged.
-    stored::get(&state.pool, id).await?;
+    let current = stored::get(&state.pool, id).await?;
+    require_unprotected(&state, current.dashboard_id).await?;
     let checked = draft.check_rule(&state, dates::now()).await?;
     checked.check_recipients(&state).await?;
+    access.recheck(&state.pool).await?;
     let report = stored::update(&state.pool, id, &checked.input).await?;
     Ok(Json(saved(&state, report).await?))
 }
@@ -107,16 +122,19 @@ pub struct Started {
 /// when the mail turn is free, and does not move the next scheduled time.
 pub async fn send(
     _admin: AdminUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<(StatusCode, Json<Started>), AppError> {
     require_mail(&state)?;
     let report = stored::get(&state.pool, id).await?;
+    require_unprotected(&state, report.dashboard_id).await?;
     let now = dates::now();
     let since = dates::plus_seconds(now, -STUCK_AFTER_SECONDS);
     if stored::is_sending(&state.pool, id, since).await? {
         return Err(AppError::Conflict);
     }
+    access.recheck(&state.pool).await?;
     let run_id = reports::begin(&state, &report, RunTrigger::Manual, now).await?;
     tokio::spawn(background(state, report, run_id, now));
     Ok((StatusCode::ACCEPTED, Json(Started { run_id })))
