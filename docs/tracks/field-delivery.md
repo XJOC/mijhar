@@ -544,3 +544,36 @@
 
 مراجعة ساكنة مستقلة للإسقاط الفعلي الجديد من crates/bi-engine/src، قارنه بعقد التصميم وخطة الإسقاط في ضوء حدود MySQL وMariaDB. ركز على ثغرة قابلة للإثبات لا احتمالات مجردة. هل فحص العينات والتثبيت والمهلة ووصف النتائج والمفتاح ومنع الفشل والبيانات مسند بالكود؟ سجل أي فجوة حاسمة وطرق إثباتها دون cargo أو شبكة.
 
+
+## حماية مدخلات التصفح في واجهة الاختبار
+F ضمن frontend/src/features. اقرأ docs/reports/field-discovery-map.md. تجاهل توصية browse_only واستعمل field_scope?: 'all' | 'selected' وفق PROJECT_PLAN.md القسم ٨ في WorkspaceDatabase حصرًا مع builder_only صريح للمنحة المحمية، true للمحدّد. يعرّف authorable الدالة المصدّرة authorable(database: Pick<WorkspaceDatabase,'field_scope'>): boolean في questions/access.ts. لا تترك طريق تأليف للمحدّد. وفق قواعد بساطة وجمال ووضوح التصميم، لا تضف عناصر عند عدم الحاجة إليها. لا تشغيل للمتصفح أو لمس النوافذ أو أي بيانات حقيقية. بيانات مولدة فقط، اترك npm ومراجعة التكامل للمدير.
+## authorable — فصل التصفح عن مصادر التأليف
+الملفات المعتمدة فقط frontend/src/api/types.ts وF questions/{access.ts,access.test.ts} وF editor/{cardAccess.ts,CardList.tsx,cardAccess.test.ts}
+
+وسّع نوع WorkspaceDatabase وفق العقد، وعرّف export function authorable(database: Pick<WorkspaceDatabase,'field_scope'>): boolean في questions/access.ts. استبعد selected من usesDatabase ومجموعات اختيار المصادر للتأليف وفق تقرير الاكتشاف، حافظ على فتح DatabasePage للتصفح واجعل الواجهات المحرومة مغلقة حتى مع مدخل محفوظ. اختبر فصل المصادر مع مصدر آخر.
+
+## new-entry — إخفاء إجراءات الإنشاء غير المتاحة
+الملفات المعتمدة فقط F create/{NewButton.tsx,NewButton.test.tsx,newChoices.ts} وF explorer/{TableAdminActions.tsx,TableAdminActions.test.tsx} وF workspace/data/DatabasePage.tsx
+
+استعمل authorable من questions/access قبل اختيار قاعدة في جديد والإنشاء من الجدول وفق التقرير. ابقِ استعراض المصدر المتاح، لا توجّه إجراءً لقاعدة أخرى بالخطأ. أضف اختبارات سلبية وإيجابية.
+
+## history-trail — حماية الرجوع بعد تبديل الأدوار
+الملفات المعتمدة فقط F explorer/{trail.ts,trail.test.ts,useTableState.ts,TableView.tsx,TableView.test.tsx,useTableState.test.tsx}
+
+سجل انتقال التصفح مرتبطًا بمراجعة الوصول والجلسة والمشروع الكامل. تجاهل المسار المفقود والمتقادم والمحدد ولو معه عنوان أو استعلام، لا تخزّن بيانات إضافية. حافظ على تجربة القفز المسموح. راجع اختبار القديم دون حذف أو إضعاف.
+
+## history-detail — إخفاء تفاصيل قديمة عند الرجوع
+الملفات المعتمدة فقط F dashboards/{rowsLink.ts,useShowRows.ts,rows/RowsScreen.tsx,rows/RowsHeader.tsx,rows/RowsScreen.test.tsx,rowsLink.test.ts}
+
+احم تفاصيل القفزة من حالة قديمة عند تبديل الحساب أو فقد الصلاحية. لا تعرض بيانات أو عنوان فلاتر على الفشل، وافصل الرابط المباشر المشروع عن الحالة القديمة. اختبارات الحالتين ومستوى الوضوح والبساطة دون عناصر إضافية.
+
+## favorite-response — إبطال ردود البحث والمفضلة المتأخرة
+الملفات المعتمدة فقط F find/{useSearchIndex.ts,useSearchIndex.test.tsx} وF browse/{useFavorite.ts,useFavorite.test.tsx} وfrontend/src/api/{search.ts,search.test.ts}
+
+اربط إلغاء طلب البحث بتغير الوصول وتراجع النجمة بشرط الجلسة والمراجعة والحالة المتوقعة. لا استعادة لشجرة قديمة. اختبر تبديل الدور والخروج وبقاء طلب لنفس الجلسة عند إغلاق الشريط حسب السلوك القائم.
+
+## review-visual-browse — مراجع تصميم التصفح بعد تقييد الدور
+الملفات المعتمدة فقط docs/reports/field-browse-design.md وملفات QA مؤقتة تحت target/design-browse/ داخل هذا المسار فقط
+
+أنت مراجع مستقل. جهّز سكربت فحص Python Playwright بلا واجهة تحت target/design-browse/visual.py على نمط target/design-review/visual.py ونفس العزل بلا شبكة وعلى أصول frontend/dist، بيانات مولدة فقط. اختبر صفحة القاعدة والجدول ومهمة «جديد» للمنحة selected مع مصدر آخر كامل وبدونه وظهور زر CSV واختفاء التأليف، وعدم حجب العناصر أو ازدحام. ar/en light/dark 390 و1440 ومحاكاة إعادة تدفق مضاعف، لوحة المفاتيح والحالات الأربع. أبلغني حين يكتمل السكربت دون تشغيل متصفح بنفسك؛ سأشغله بعد البناء، ثم أعيد إليك المراجعة على الصور والأدلة. لا قبول قبلها. لا تأثير للواجهة على تصفح المستخدم.
+
