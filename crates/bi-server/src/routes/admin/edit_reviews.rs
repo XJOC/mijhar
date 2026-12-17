@@ -7,6 +7,8 @@ mod tests;
 
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::StatusCode;
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use axum_extra::extract::cookie::CookieJar;
@@ -51,14 +53,39 @@ struct Discard {
     review_id: String,
 }
 
-struct Reviewer {
-    tx: Transaction<'static, Sqlite>,
-    user: BuildUser,
+pub(super) use review::{Audience, revision};
+
+pub(super) struct Reviewer {
+    pub(super) tx: Transaction<'static, Sqlite>,
+    pub(super) user: BuildUser,
     session_id: String,
 }
 
 impl Reviewer {
-    async fn begin(
+    pub(super) async fn deliver(
+        mut self,
+        state: &AppState,
+        body: impl Serialize,
+    ) -> Result<Response, AppError> {
+        // The import itself may advance the content revision.
+        let revision = review::revision(&mut self.tx).await?;
+        let response = ([(header::CACHE_CONTROL, "private, no-store")], Json(body)).into_response();
+        self.tx.commit().await.map_err(StoreError::from)?;
+        let current = sessions::find_active_access(&state.pool, &self.session_id)
+            .await?
+            .ok_or(AppError::Unauthenticated)?;
+        let user = current.session.user;
+        if current.revision != revision
+            || user.id != self.user.user.id
+            || user.role_id != self.user.user.role_id
+            || user.role != self.user.user.role
+        {
+            return Err(AppError::Forbidden);
+        }
+        Ok(response)
+    }
+
+    pub(super) async fn begin(
         state: &AppState,
         jar: &CookieJar,
         builder: BuildUser,
@@ -85,13 +112,9 @@ async fn preview(
     State(state): State<AppState>,
     jar: CookieJar,
     JsonBody(edit): JsonBody<Edit>,
-) -> Result<Json<Preview>, AppError> {
-    let Reviewer {
-        mut tx,
-        user,
-        session_id,
-    } = Reviewer::begin(&state, &jar, builder).await?;
-    let review = edit.review(&mut tx, &user).await?;
+) -> Result<Response, AppError> {
+    let mut reviewer = Reviewer::begin(&state, &jar, builder).await?;
+    let review = edit.review(&mut reviewer.tx, &reviewer.user).await?;
     require(review.valid)?;
     let before = review.before;
     let changed =
@@ -100,21 +123,25 @@ async fn preview(
         let id = new_session_id()?;
         let key = ReviewKey {
             id_hash: &stored_id(&id),
-            user_id: user.user.id,
-            session_id: &session_id,
+            user_id: reviewer.user.user.id,
+            session_id: &reviewer.session_id,
             request_hash: &digest(&edit)?,
         };
-        edit_reviews::issue(&mut tx, &key, &review.state_hash).await?;
+        edit_reviews::issue(&mut reviewer.tx, &key, &review.state_hash).await?;
         Some(id)
     } else {
         None
     };
-    tx.commit().await.map_err(StoreError::from)?;
-    Ok(Json(Preview {
-        review_id,
-        before,
-        edit,
-    }))
+    reviewer
+        .deliver(
+            &state,
+            Preview {
+                review_id,
+                before,
+                edit,
+            },
+        )
+        .await
 }
 
 async fn apply(
@@ -136,10 +163,10 @@ async fn apply(
         request_hash: &digest(&edit)?,
     };
     let receipt = edit_reviews::find(&mut tx, &key).await?;
+    let review = edit.review(&mut tx, &user).await?;
     if receipt.applied {
         return Ok(StatusCode::NO_CONTENT);
     }
-    let review = edit.review(&mut tx, &user).await?;
     if receipt.state_hash != review.state_hash {
         return Err(AppError::Conflict);
     }

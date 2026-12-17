@@ -1,3 +1,6 @@
+#[path = "audience.rs"]
+mod audience;
+
 use super::{Access, digest, grant, policy, proposal::Proposal};
 use crate::auth::{CurrentUser, new_session_id};
 use crate::error::AppError;
@@ -9,7 +12,7 @@ use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::ChartType;
 use bi_store::repos::dashboards::DashboardInput;
 use bi_store::repos::draft_import::{DraftCard, Imported};
-use bi_store::repos::{assistant, draft_import, folders, permissions};
+use bi_store::repos::{assistant, draft_import, folders};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]
@@ -56,12 +59,7 @@ async fn check(auth: &mut Access, request: Request) -> Result<Checked, AppError>
     let showing = rbac::grants_that_show(&tree, id);
     let mut folder: Vec<_> = tree.path(id).map(|f| f.name.to_owned()).collect();
     folder.reverse();
-    let viewers: Vec<_> = permissions::active_users_holding(&mut *auth.tx, &showing)
-        .await?
-        .into_iter()
-        .filter(|&(_, role, holds)| rbac::sees_holding(role, holds))
-        .map(|(id, _, _)| id)
-        .collect();
+    let viewers = audience::load(&mut auth.tx, &showing, binding.policy.project_id).await?;
     let fingerprint = digest(&(
         &auth.session,
         &binding.scope,
@@ -75,7 +73,7 @@ async fn check(auth: &mut Access, request: Request) -> Result<Checked, AppError>
     Ok(Checked {
         folder,
         database: binding.db.name,
-        viewers: viewers.len(),
+        viewers: viewers.count,
         cards,
         board,
         fingerprint,

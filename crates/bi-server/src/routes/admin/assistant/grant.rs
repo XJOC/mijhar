@@ -55,16 +55,69 @@ pub(super) struct Issued {
     generation: String,
 }
 
-async fn allowed(auth: &mut Access) -> Result<Option<(Policy, Project)>, AppError> {
-    let Some(p) = assistant::policy(&mut *auth.tx, auth.user.user.role_id).await? else {
+pub(super) struct Eligible {
+    policy: Policy,
+    db: Project,
+    state: LinkState,
+    revision: String,
+}
+
+// BuildUser cannot be constructed after the last build grant is lost.
+pub(super) async fn lost_build(
+    conn: &mut sqlx::SqliteConnection,
+    role: i64,
+) -> Result<(), AppError> {
+    let policy = assistant::policy(&mut *conn, role)
+        .await?
+        .ok_or(AppError::Forbidden)?;
+    if policy::rights(conn, role, policy.project_id)
+        .await?
+        .source_revision
+        .is_none()
+    {
+        return Err(AppError::Forbidden);
+    }
+    assistant::replace(conn, role, None).await?;
+    Ok(())
+}
+
+pub(super) async fn allowed(
+    conn: &mut sqlx::SqliteConnection,
+    user: &crate::routes::build::BuildUser,
+    session: &str,
+) -> Result<Option<Eligible>, AppError> {
+    let role = user.user.role_id;
+    let Some(policy) = assistant::policy(&mut *conn, role).await? else {
         return Ok(None);
     };
-    policy::validate(&p)?;
-    if !auth.user.writes_sql(p.project_id) || !auth.user.access().builds(p.folder_id) {
+    policy::validate(&policy)?;
+    let rights = policy::rights(conn, role, policy.project_id).await?;
+    let db = projects::get(&mut *conn, policy.project_id).await?;
+    if !db.is_active
+        || !rights.permits_sql()
+        || !user.writes_sql(policy.project_id)
+        || !user.access().builds(policy.folder_id)
+    {
+        if rights.source_revision.is_some() {
+            // The policy trigger clears every session's selection and review for this role.
+            assistant::replace(conn, role, None).await?;
+        }
         return Ok(None);
     }
-    let db = projects::get(&mut *auth.tx, p.project_id).await?;
-    Ok(db.is_active.then_some((p, db)))
+    let revision = digest(&(role, &policy, rights.mode, rights.source_revision))?;
+    let mut state = assistant::scope(conn, session).await?;
+    if let LinkState::Active { scope, .. } = &state
+        && validate_scope(scope, &policy, role, &revision).is_err()
+    {
+        assistant::revoke(conn, session).await?;
+        state = LinkState::Inactive;
+    }
+    Ok(Some(Eligible {
+        state,
+        policy,
+        db,
+        revision,
+    }))
 }
 
 pub(super) async fn options(
@@ -72,13 +125,18 @@ pub(super) async fn options(
     State(state): State<AppState>,
     jar: CookieJar,
 ) -> Result<Json<Option<Options>>, AppError> {
-    let mut auth = Access::browser(&state, &jar).await?;
-    let Some((p, _)) = allowed(&mut auth).await? else {
+    let Some(mut auth) =
+        Access::open(edit_reviews::begin(&state.pool).await?, session(&jar)?).await?
+    else {
         return Ok(Json(None));
     };
-    let role_id = auth.user.user.role_id;
-    let revision = digest(&(role_id, &p))?;
-    let state = assistant::scope(&mut auth.tx, &auth.session).await?;
+    let Eligible {
+        policy: p,
+        revision,
+        state,
+        ..
+    } = auth.eligible.take().ok_or(AppError::Forbidden)?;
+    auth.commit().await?;
     let expired = matches!(state, LinkState::Expired);
     let grant = if let LinkState::Active {
         scope,
@@ -86,7 +144,6 @@ pub(super) async fn options(
         catalog_used,
     } = state
     {
-        validate_scope(&scope, &p, role_id, &revision)?;
         Some(Grant {
             generation: digest(&scope.link)?,
             remaining_seconds,
@@ -129,10 +186,17 @@ pub(super) async fn issue(
     jar: CookieJar,
     JsonBody(input): JsonBody<Selection>,
 ) -> Result<Json<Issued>, AppError> {
-    let mut auth = Access::browser(&state, &jar).await?;
-    let (p, _) = allowed(&mut auth).await?.ok_or(AppError::Forbidden)?;
+    let mut auth = Access::open(edit_reviews::begin(&state.pool).await?, session(&jar)?)
+        .await?
+        .ok_or(AppError::Forbidden)?;
+    let Eligible {
+        policy: p,
+        revision,
+        ..
+    } = auth.eligible.take().ok_or(AppError::Forbidden)?;
     let role_id = auth.user.user.role_id;
-    if digest(&(role_id, &p))? != input.revision {
+    if revision != input.revision {
+        auth.commit().await?;
         return Err(AppError::Conflict);
     }
     selected(&p, &input.fields)?;
@@ -178,14 +242,33 @@ fn validate_scope(
     selected(policy, &scope.fields)
 }
 
+pub(super) async fn linked(
+    tx: sqlx::Transaction<'static, sqlx::Sqlite>,
+    session: String,
+) -> Result<Access, AppError> {
+    let auth = Access::open(tx, session)
+        .await?
+        .ok_or(AppError::Forbidden)?;
+    if !matches!(
+        auth.eligible.as_ref().map(|e| &e.state),
+        Some(LinkState::Active { .. })
+    ) {
+        auth.commit().await?;
+        return Err(AppError::Forbidden);
+    }
+    Ok(auth)
+}
+
 pub(super) async fn bound(auth: &mut Access) -> Result<Bound, AppError> {
-    let LinkState::Active { scope, .. } = assistant::scope(&mut auth.tx, &auth.session).await?
+    let Some(Eligible {
+        policy,
+        db,
+        state: LinkState::Active { scope, .. },
+        ..
+    }) = auth.eligible.take()
     else {
         return Err(AppError::Forbidden);
     };
-    let (policy, db) = allowed(auth).await?.ok_or(AppError::Forbidden)?;
-    let role_id = auth.user.user.role_id;
-    validate_scope(&scope, &policy, role_id, &digest(&(role_id, &policy))?)?;
     Ok(Bound { scope, policy, db })
 }
 
@@ -206,7 +289,7 @@ pub(super) async fn catalog(
     if calls > 60 {
         return Err(AppError::RateLimited { retry_after: 60 });
     }
-    let mut auth = Access::load(tx, id).await?;
+    let mut auth = linked(tx, id).await?;
     let Bound { scope, policy, .. } = bound(&mut auth).await?;
     let fields = scope
         .fields

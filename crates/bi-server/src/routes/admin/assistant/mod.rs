@@ -1,5 +1,7 @@
 //! The one bearer endpoint returns a projection. All other operations require a browser.
 mod grant;
+#[cfg(test)]
+mod grant_tests;
 mod policy;
 mod proposal;
 mod review;
@@ -86,20 +88,51 @@ struct Access {
     tx: Transaction<'static, Sqlite>,
     session: String,
     user: BuildUser,
+    eligible: Option<grant::Eligible>,
 }
 
 impl Access {
     async fn browser(state: &AppState, jar: &CookieJar) -> Result<Self, AppError> {
-        Self::load(edit_reviews::begin(&state.pool).await?, session(jar)?).await
+        grant::linked(edit_reviews::begin(&state.pool).await?, session(jar)?).await
     }
 
-    async fn load(mut tx: Transaction<'static, Sqlite>, session: String) -> Result<Self, AppError> {
-        let current = sessions::find_active(&mut *tx, &session)
+    async fn identity(
+        tx: &mut Transaction<'static, Sqlite>,
+        session: &str,
+    ) -> Result<bi_store::models::User, AppError> {
+        let current = sessions::find_active(&mut **tx, session)
             .await?
             .ok_or(AppError::Unauthenticated)?;
-        let user = BuildUser::load(&mut tx, current.user).await?;
-        audit(&user.user);
-        Ok(Self { tx, session, user })
+        audit(&current.user);
+        Ok(current.user)
+    }
+
+    async fn open(
+        mut tx: Transaction<'static, Sqlite>,
+        session: String,
+    ) -> Result<Option<Self>, AppError> {
+        let current = Self::identity(&mut tx, &session).await?;
+        let role = current.role_id;
+        let user = match BuildUser::load(&mut tx, current).await {
+            Ok(user) => user,
+            Err(AppError::Forbidden) => {
+                grant::lost_build(&mut tx, role).await?;
+                tx.commit().await.map_err(bi_store::StoreError::from)?;
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        };
+        let Some(eligible) = grant::allowed(&mut tx, &user, &session).await? else {
+            // A denied request must still persist removal of an ineligible policy.
+            tx.commit().await.map_err(bi_store::StoreError::from)?;
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            tx,
+            session,
+            user,
+            eligible: Some(eligible),
+        }))
     }
 
     async fn commit(self) -> Result<(), AppError> {

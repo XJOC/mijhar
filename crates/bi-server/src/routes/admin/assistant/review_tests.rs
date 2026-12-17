@@ -159,3 +159,116 @@ async fn same_size_different_audience_and_expired_or_replaced_review_require_a_f
         .unwrap();
     assert_eq!(count, 0);
 }
+
+async fn protected_audience() -> (World, Value, i64) {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let (reader, _) = signed_in(pool, "reader@example.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    fixtures::grant_folder(pool, reader.id, w.folder).await;
+    let role: i64 = sqlx::query_scalar("SELECT role_id FROM user_roles WHERE user_id=?")
+        .bind(reader.id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO field_sources(project_id, source_revision) VALUES (?, 1)")
+        .bind(w.db)
+        .execute(pool)
+        .await
+        .unwrap();
+    let (_, catalog) = w.link().await;
+    (w, request(&catalog), role)
+}
+
+async fn grant_all(w: &World, role: i64) {
+    sqlx::query("INSERT INTO role_projects(role_id, project_id, builder_only) VALUES (?, ?, 1)")
+        .bind(role)
+        .bind(w.db)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO role_field_scopes(role_id, project_id, mode) VALUES (?, ?, 'all')")
+        .bind(role)
+        .bind(w.db)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+}
+
+async fn approval_for_two(w: &World, body: &Value) -> Value {
+    let review = post(w, PREVIEW, body).await;
+    assert_eq!(review.status, StatusCode::OK, "{review:?}");
+    assert_eq!(review.body["viewers"], 2);
+    json!({"request":body,"review_id":review.body["review_id"]})
+}
+
+#[tokio::test]
+async fn protected_publication_requires_all_for_every_folder_viewer() {
+    let (w, body, role) = protected_audience().await;
+    assert_eq!(post(&w, PREVIEW, &body).await.status, StatusCode::FORBIDDEN);
+    grant_all(&w, role).await;
+    let approved = approval_for_two(&w, &body).await;
+    sqlx::query(
+        "UPDATE role_field_scopes SET mode='selected', selection_json='[1]'
+                 WHERE role_id=? AND project_id=?",
+    )
+    .bind(role)
+    .bind(w.db)
+    .execute(&w.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(post(&w, PREVIEW, &body).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        post(&w, PUBLISH, &approved).await.status,
+        StatusCode::FORBIDDEN
+    );
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dashboards")
+        .fetch_one(&w.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+}
+
+#[tokio::test]
+async fn same_viewers_need_new_approval_after_grant_change_or_restoration() {
+    let (w, body, role) = protected_audience().await;
+    grant_all(&w, role).await;
+    let approved = approval_for_two(&w, &body).await;
+    let pool = &w.state.pool;
+    // Isolate the grant itself from the global revision.
+    sqlx::query("UPDATE role_projects SET builder_only=0 WHERE role_id=? AND project_id=?")
+        .bind(role)
+        .bind(w.db)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        post(&w, PUBLISH, &approved).await.status,
+        StatusCode::CONFLICT
+    );
+    let renewed = approval_for_two(&w, &body).await;
+    sqlx::query("DELETE FROM role_projects WHERE role_id=? AND project_id=?")
+        .bind(role)
+        .bind(w.db)
+        .execute(pool)
+        .await
+        .unwrap();
+    grant_all(&w, role).await;
+    sqlx::query("UPDATE role_projects SET builder_only=0 WHERE role_id=? AND project_id=?")
+        .bind(role)
+        .bind(w.db)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE field_state SET revision=revision+2 WHERE id=1")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        post(&w, PUBLISH, &renewed).await.status,
+        StatusCode::CONFLICT
+    );
+    let fresh = approval_for_two(&w, &body).await;
+    assert_eq!(post(&w, PUBLISH, &fresh).await.status, StatusCode::OK);
+}

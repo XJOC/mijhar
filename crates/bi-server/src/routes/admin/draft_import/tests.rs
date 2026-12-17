@@ -176,3 +176,94 @@ async fn refuses_wrong_formats_unmatched_references_and_invalid_sql() {
 }
 
 mod multiple;
+
+#[tokio::test]
+async fn protected_second_source_binds_viewers_and_revision_even_on_retry() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let second = fixtures::project(pool, "refunds", true).await.id;
+    let mut body = w.draft();
+    body.as_object_mut().unwrap().remove("engine");
+    body["version"] = json!(2);
+    let mut first = body["questions"][0].take();
+    first["engine"] = json!("mysql");
+    first["source"] = json!("sales");
+    let mut other = first.clone();
+    other["ref"] = json!("refunds");
+    other["source"] = json!("refunds");
+    other["project_id"] = json!(second);
+    body["questions"] = json!([first, other]);
+    let mut placement = body["placements"][0].clone();
+    placement["question_ref"] = json!("refunds");
+    placement["position"] = json!(1);
+    body["placements"].as_array_mut().unwrap().push(placement);
+    let role = roles::role(pool, "Reader", &[(w.folder, false)], &[second]).await;
+    roles::holder(pool, "read@example.org", role).await;
+    sqlx::query("INSERT INTO field_sources(project_id,source_revision) VALUES (?,1)")
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.post(&w.admin, PREVIEW, body.clone()).await.status,
+        StatusCode::FORBIDDEN
+    );
+    sqlx::query("INSERT INTO role_field_scopes VALUES (?,?,'all',NULL)")
+        .bind(role)
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    let preview = w.post(&w.admin, PREVIEW, body.clone()).await;
+    assert_eq!(preview.status, StatusCode::OK, "{preview:?}");
+    let path = format!(
+        "/api/v1/admin/drafts/import/{}",
+        preview.body["fingerprint"].as_str().unwrap()
+    );
+    let saved = w.post(&w.admin, &path, body.clone()).await;
+    assert_eq!(saved.status, StatusCode::OK, "{saved:?}");
+    assert_eq!(w.post(&w.admin, &path, body.clone()).await.body, saved.body);
+    sqlx::query("UPDATE field_state SET revision=revision+1")
+        .execute(pool)
+        .await
+        .unwrap();
+    let stale = w.post(&w.admin, &path, body.clone()).await;
+    assert!(!stale.status.is_success());
+    assert!(stale.body.get("dashboard_id").is_none());
+    sqlx::query("DELETE FROM role_field_scopes")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.post(&w.admin, &path, body).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(w.counts().await, (2, 1, 2));
+}
+
+#[tokio::test]
+async fn retry_checks_current_dashboard_dependencies_before_returning_ids() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let second = fixtures::project(pool, "other", true).await.id;
+    let role = roles::role(pool, "Writer", &[(w.folder, true)], &[w.project]).await;
+    let (_, writer) = roles::holder(pool, "author@example.org", role).await;
+    let preview = w.post(&writer, PREVIEW, w.draft()).await;
+    let path = format!(
+        "/api/v1/admin/drafts/import/{}",
+        preview.body["fingerprint"].as_str().unwrap()
+    );
+    assert_eq!(
+        w.post(&writer, &path, w.draft()).await.status,
+        StatusCode::OK
+    );
+    sqlx::query("INSERT INTO field_sources(project_id,source_revision) VALUES (?,1)")
+        .bind(second)
+        .execute(pool)
+        .await
+        .unwrap();
+    fixtures::widget(pool, 1, second, "Other", 1).await;
+    let retry = w.post(&writer, &path, w.draft()).await;
+    assert!(!retry.status.is_success());
+    assert!(retry.body.get("question_ids").is_none());
+}

@@ -2,13 +2,17 @@ use bi_store::StoreError;
 use bi_store::models::{ChartType, Dashboard, Question};
 use bi_store::repos::edit_reviews::{self, Placement};
 use bi_store::repos::{dashboards, locks, questions};
+use bi_store::repos::{folders, permissions::content};
 use bi_store::widget_rules::visual_config_fits;
+use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::SqliteConnection;
+use std::collections::BTreeSet;
 
 use crate::auth::hex;
 use crate::error::AppError;
+use crate::rbac;
 use crate::rbac::locks::{edit_lock, question_lock, require_unlocked};
 use crate::routes::build::BuildUser;
 
@@ -121,7 +125,20 @@ impl Edit {
             && valid_text(&self.draft.dashboard.description, 240)
             && !question.chart_type.is_text()
             && visual_config_fits(question.chart_type, &q.visual_config);
-        comparison(user, q, d, rows, valid)
+        let deps = content::dependencies_in(conn).await?;
+        let mut audience = Audience::default();
+        audience.add(q.folder_id, deps.questions.get(&q.id))?;
+        let mut last = None;
+        for row in &rows {
+            if last != Some(row.dashboard_id) {
+                audience.add(row.folder_id, deps.dashboards.get(&row.dashboard_id))?;
+                last = Some(row.dashboard_id);
+            }
+        }
+        let rights = audience.check(conn, user).await?;
+        let mut review = comparison(user, q, d, rows, valid)?;
+        review.state_hash = digest(&(review.state_hash, rights, revision(conn).await?))?;
+        Ok(review)
     }
 }
 
@@ -189,3 +206,126 @@ fn comparison(
         cards: rows.into_iter().map(|row| row.widget_id).collect(),
     })
 }
+
+pub(in crate::routes::admin) async fn revision(
+    conn: &mut SqliteConnection,
+) -> Result<i64, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT revision FROM field_state WHERE id=1")
+            .fetch_one(conn)
+            .await
+            .map_err(StoreError::from)?,
+    )
+}
+
+// Keep each folder paired with its own sources. Viewers of another placement
+// need no grant for a filter that exists only on this dashboard.
+#[derive(Default)]
+pub(in crate::routes::admin) struct Audience(BTreeSet<(i64, i64)>);
+
+impl Audience {
+    pub(in crate::routes::admin) fn add(
+        &mut self,
+        folder: i64,
+        sources: Option<&BTreeSet<i64>>,
+    ) -> Result<(), AppError> {
+        if let Some(ids) = sources {
+            if ids.is_empty() {
+                return Err(AppError::Forbidden);
+            }
+            // Bounded by the store's dependency map or the draft card limit.
+            self.0.extend(ids.iter().map(|&id| (folder, id)));
+        }
+        Ok(())
+    }
+
+    pub(in crate::routes::admin) async fn check(
+        &self,
+        conn: &mut SqliteConnection,
+        user: &BuildUser,
+    ) -> Result<Option<String>, AppError> {
+        if self.0.is_empty() {
+            return Ok(None);
+        }
+        if self.0.iter().any(|&(_, id)| !user.uses(id)) {
+            return Err(AppError::Forbidden);
+        }
+        let tree = folders::tree(&mut *conn).await?;
+        let mut hash = digest(&(user.user.role_id, &self.0))?;
+        // Stream identities and effective grants instead of retaining a list
+        // of every viewer of every placement.
+        let mut pairs = self.0.iter();
+        loop {
+            let batch: Vec<_> = pairs
+                .by_ref()
+                .take(64)
+                .map(|&(folder, id)| (folder, id, rbac::grants_that_show(&tree, folder)))
+                .collect();
+            if batch.is_empty() {
+                break;
+            }
+            if batch.iter().any(|(_, _, path)| path.is_empty()) {
+                return Err(AppError::Forbidden);
+            }
+            let input = serde_json::to_string(&batch)
+                .map_err(|_| AppError::Internal("audience encoding"))?;
+            let mut rows = sqlx::query_as::<_, Viewer>(VIEWERS)
+                .bind(input)
+                .fetch(&mut *conn);
+            while let Some(v) = rows.try_next().await.map_err(StoreError::from)? {
+                if !v.ready {
+                    return Err(AppError::Forbidden);
+                }
+                if !rbac::sees_holding(v.role, v.build.is_some()) {
+                    continue;
+                }
+                if !rbac::is_admin(v.role) && (!v.full || !matches!(v.level, Some(0 | 1))) {
+                    return Err(AppError::Forbidden);
+                }
+                hash = digest(&(
+                    hash,
+                    v.folder,
+                    v.project,
+                    v.source_revision,
+                    v.id,
+                    v.role_id,
+                    rbac::is_admin(v.role),
+                    v.build,
+                    v.level,
+                ))?;
+            }
+        }
+        Ok(Some(hash))
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct Viewer {
+    folder: i64,
+    project: i64,
+    source_revision: Option<i64>,
+    id: i64,
+    role_id: i64,
+    role: bi_store::models::Role,
+    build: Option<bool>,
+    level: Option<i64>,
+    ready: bool,
+    full: bool,
+}
+
+const VIEWERS: &str = "
+WITH targets AS (
+    SELECT json_extract(value,'$[0]') AS folder, json_extract(value,'$[1]') AS project,
+           json_extract(value,'$[2]') AS path FROM json_each(?)
+)
+SELECT t.folder, t.project, f.source_revision, u.id, u.role_id, u.role,
+       (SELECT max(r.can_build) FROM role_folders r
+        WHERE r.role_id=u.role_id AND r.folder_id IN (SELECT value FROM json_each(t.path))) AS build,
+       p.builder_only AS level, (f.suspended IS 0 AND f.source_revision>0 AND d.is_active IS 1) AS ready,
+       (s.mode IS 'all' AND s.selection_json IS NULL) AS full
+FROM targets t CROSS JOIN user_accounts u
+LEFT JOIN projects d ON d.id=t.project
+LEFT JOIN field_sources f ON f.project_id=t.project
+LEFT JOIN role_projects p ON p.project_id=t.project AND p.role_id=u.role_id
+LEFT JOIN role_field_scopes s ON s.project_id=t.project AND s.role_id=u.role_id
+WHERE u.is_active ORDER BY t.folder,t.project,u.id";
