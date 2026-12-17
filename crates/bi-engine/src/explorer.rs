@@ -12,6 +12,11 @@ use crate::limits::QueryLimiter;
 use crate::source::{ProjectSource, SourceKind, Sources};
 use crate::template::{BindValue, Rendered};
 
+pub mod selected;
+
+#[cfg(test)]
+mod selected_tests;
+
 /// The project's tables and views, sorted by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalog {
@@ -244,13 +249,19 @@ pub(crate) fn page_sql(
     page: PageRequest,
     kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
+    let (limit, offset) = page_bounds(page)?;
+    build(catalog, query, limit, Some(offset), kind)
+}
+
+fn page_bounds(page: PageRequest) -> Result<(u64, i64), EngineError> {
     if page.number == 0 || page.size == 0 || page.size > MAX_PAGE_SIZE {
         return Err(EngineError::ExplorerInvalidPage);
     }
     let offset = (page.number - 1)
         .checked_mul(page.size)
         .ok_or(EngineError::ExplorerInvalidPage)?;
-    build(catalog, query, page.size + 1, Some(offset), kind)
+    let offset = i64::try_from(offset).map_err(|_| EngineError::ExplorerInvalidPage)?;
+    Ok((page.size + 1, offset))
 }
 
 /// The query for an export. One row past `max_rows` lets the read mark the
@@ -268,13 +279,24 @@ fn build(
     catalog: &Catalog,
     query: &TableQuery<'_>,
     limit: u64,
-    offset: Option<u64>,
+    offset: Option<i64>,
     kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
     let table = catalog
         .table(query.table)
         .ok_or(EngineError::ExplorerUnknownTable)?;
-    let mut sql = format!("SELECT * FROM {}", quote(&table.name, kind));
+    let sql = format!("SELECT * FROM {}", quote(&table.name, kind));
+    complete(sql, table, query, limit, offset, kind)
+}
+
+fn complete(
+    mut sql: String,
+    table: &Table,
+    query: &TableQuery<'_>,
+    limit: u64,
+    offset: Option<i64>,
+    kind: SourceKind,
+) -> Result<Rendered, EngineError> {
     let mut binds = Vec::new();
     let mut keyword = " WHERE ";
     if let Some(search) = query.search.filter(|search| !search.text.is_empty()) {
@@ -323,7 +345,6 @@ fn build(
     binds.push(BindValue::Int(i64::try_from(limit).unwrap_or(i64::MAX)));
     if let Some(offset) = offset {
         sql.push_str(&format!(" OFFSET {}", marker(kind, binds.len())));
-        let offset = i64::try_from(offset).map_err(|_| EngineError::ExplorerInvalidPage)?;
         binds.push(BindValue::Int(offset));
     }
     Ok(Rendered { sql, binds })

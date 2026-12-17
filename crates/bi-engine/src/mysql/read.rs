@@ -15,8 +15,12 @@ use tokio::time::{Instant, timeout, timeout_at};
 use crate::EngineError;
 use crate::executor::{Fetched, Sink};
 use crate::limits::Limits;
+use crate::mysql::projection::{Projection, descriptor};
 use crate::mysql::{session, types};
 use crate::template::{BindValue, Rendered};
+
+mod projected;
+pub(crate) use projected::read_projected;
 
 /// How long a close may take before the socket is simply dropped, so a dead
 /// network cannot hold the request.
@@ -39,7 +43,7 @@ pub(crate) async fn read(
     if rendered.sql.contains('@') {
         conn.close_on_drop();
     }
-    let reading = read_rows(&mut conn, rendered, limits, sink, page_rows);
+    let reading = read_rows(&mut conn, rendered, limits, sink, page_rows, None);
     let result = timeout_at(deadline, reading)
         .await
         .unwrap_or(Err(EngineError::QueryTimeout));
@@ -74,12 +78,16 @@ async fn read_rows(
     limits: Limits,
     sink: Sink<'_>,
     page_rows: Option<u64>,
+    plan: Option<&Projection>,
 ) -> Result<Fetched, EngineError> {
     // Preparing first gives the column names even when no row comes back.
     // The statement stays in the connection's cache, so running it does not
     // prepare it again.
     let sql = AssertSqlSafe(rendered.sql.as_str()).into_sql_str();
     let statement = conn.prepare(sql).await.map_err(|e| query_error(&e))?;
+    if let Some(plan) = plan {
+        descriptor::check_description(plan, statement.columns())?;
+    }
     let names = statement.columns().iter().map(|column| column.name());
     let format = sink.format();
     let mut writer = sink.writer(limits, names)?;
@@ -89,6 +97,9 @@ async fn read_rows(
     let mut written = 0;
     let mut has_next = false;
     while let Some(row) = rows.try_next().await.map_err(|e| query_error(&e))? {
+        if plan.is_some() {
+            descriptor::check_row(statement.columns(), row.columns())?;
+        }
         // The row past a full page is read, so the connection ends clean and
         // goes back to the pool, but not written.
         if page_rows == Some(written) {
