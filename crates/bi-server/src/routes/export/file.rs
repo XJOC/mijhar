@@ -15,7 +15,9 @@ use futures_util::stream;
 use tempfile::TempDir;
 use tokio::sync::OwnedSemaphorePermit;
 
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
+use crate::query::slot::{Slot, hold};
 use crate::state::AppState;
 
 const CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -67,6 +69,19 @@ pub(super) struct Saved {
 }
 
 impl Saved {
+    pub(super) async fn deliver(
+        self,
+        state: &AppState,
+        browser: BrowserAccess,
+        slot: Slot,
+        headers: HeaderMap,
+        disposition: &str,
+        permit: Option<OwnedSemaphorePermit>,
+    ) -> Result<Response, AppError> {
+        let response = self.respond(headers, disposition, permit)?;
+        browser.deliver(&state.pool, hold(response, slot)).await
+    }
+
     /// The file as the body, in chunks of 64 KB, with the headers a download
     /// needs added to `headers`. The folder, and `permit` if there is one,
     /// are released after the last chunk or when the client goes away.

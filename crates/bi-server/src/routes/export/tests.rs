@@ -311,3 +311,6 @@ async fn cards_are_chosen_tab_by_tab_and_text_cards_are_counted_out() {
     assert_eq!(titles, ["Card 0"]);
     assert_eq!(only.left_out, 1);
 }
+
+#[path = "field_tests.rs"]
+mod field_tests;

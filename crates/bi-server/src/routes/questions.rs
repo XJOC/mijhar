@@ -1,24 +1,31 @@
 //! `/questions`: the saved questions of the folders a user sees, read here
 //! and run in `run`. Writing them is `/admin/questions`.
 
+#[cfg(test)]
+mod field_tests;
 mod run;
 #[cfg(test)]
 mod tests;
 
 use axum::Json;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Question, Role, UserPermissions};
 use bi_store::repos::questions::{self, QuestionDashboard, QuestionSummary};
 use bi_store::repos::{folders, locks, permissions};
+use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+use std::collections::BTreeMap;
 
 pub use self::run::{run, values};
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::dates::timestamp;
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::rbac::locks::{Lock, question_lock};
 use crate::rbac::{self, FolderAccess, Reader};
 use crate::routes::access::{grants_and_folders, listed_folders};
@@ -34,7 +41,7 @@ pub struct SummaryBody {
     chart_type: ChartType,
     project_id: i64,
     updated_at: String,
-    /// Every dashboard that shows it, the user's to see or not.
+    /// Includes folder-hidden and trashed boards, excluding denied sources.
     dashboard_count: i64,
 }
 
@@ -106,10 +113,11 @@ pub struct ListParams {
 
 /// The questions of the folders the user sees, or of one of them.
 pub async fn list(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     QueryParams(params): QueryParams<ListParams>,
-) -> Result<Json<Vec<SummaryBody>>, AppError> {
+) -> Result<Response, AppError> {
+    let user = &browser.user;
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
     let tree = folders::tree(pool).await?;
@@ -128,19 +136,56 @@ pub async fn list(
             .filter(|&id| access.sees(id))
             .collect(),
     };
-    let found = questions::list(pool, &folder_ids).await?;
-    Ok(Json(found.into_iter().map(SummaryBody::from).collect()))
+    let content = ContentAccess::load(pool, user.role, &perms).await?;
+    let mut found = questions::list(pool, &folder_ids).await?;
+    found.retain(|q| content.question(q.id));
+    if !perms.field_sources.is_empty() && !found.is_empty() {
+        count_boards(pool, &content, &mut found).await?;
+    }
+    let answer: Vec<_> = found.into_iter().map(SummaryBody::from).collect();
+    browser.deliver(pool, Json(answer).into_response()).await
+}
+
+// The store's totals include every board. Stream distinct placements once,
+// keeping only counters for the questions already in the bounded list.
+async fn count_boards(
+    pool: &SqlitePool,
+    content: &ContentAccess,
+    found: &mut [QuestionSummary],
+) -> Result<(), StoreError> {
+    let mut counts: BTreeMap<_, _> = found
+        .iter_mut()
+        .map(|q| {
+            q.dashboard_count = 0;
+            (q.id, &mut q.dashboard_count)
+        })
+        .collect();
+    let mut pairs = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT DISTINCT question_id, dashboard_id FROM widgets WHERE question_id IS NOT NULL",
+    )
+    .fetch(pool);
+    while let Some((question, board)) = pairs.try_next().await? {
+        if content.dashboard(board)
+            && let Some(count) = counts.get_mut(&question)
+        {
+            **count += 1;
+        }
+    }
+    Ok(())
 }
 
 pub async fn get(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<Json<QuestionView>, AppError> {
+) -> Result<Response, AppError> {
+    let user = &browser.user;
     let (perms, access) = grants_and_folders(&state.pool, user.role, user.id).await?;
     let question = open(&state, &access, id).await?;
     let answer = view(&state, (user.role, &perms, &access), question).await?;
-    Ok(Json(answer))
+    browser
+        .deliver(&state.pool, Json(answer).into_response())
+        .await
 }
 
 /// A question the user sees. A missing one, and a card's own, are `404`; one
@@ -159,6 +204,10 @@ pub(crate) async fn view(
     (role, perms, access): (Role, &UserPermissions, &FolderAccess),
     question: Question,
 ) -> Result<QuestionView, AppError> {
+    let content = ContentAccess::load(&state.pool, role, perms).await?;
+    if !content.question(question.id) {
+        return Err(AppError::Forbidden);
+    }
     let reader = rbac::reader(role, access, question.folder_id);
     let reads_sql = |database| rbac::reads_sql(role, perms, reader, database);
     // What locks a builder out is read for a builder alone.
@@ -169,10 +218,14 @@ pub(crate) async fn view(
         }
         Reader::Admin | Reader::Viewer => None,
     };
-    let on = questions::dashboards_of(&state.pool, question.id).await?;
+    let mut on = questions::dashboards_of(&state.pool, question.id).await?;
+    if on.trashed > 0 && !perms.field_sources.is_empty() {
+        on.trashed = allowed_trash(&state.pool, &content, question.id).await?;
+    }
     let (shown, hidden): (Vec<_>, Vec<_>) = on
         .dashboards
         .into_iter()
+        .filter(|dashboard| content.dashboard(dashboard.id))
         .partition(|dashboard| access.sees(dashboard.folder_id));
     let sql = reads_sql(Some(question.project_id));
     let show_builder = reader != Reader::Viewer
@@ -202,4 +255,25 @@ pub(crate) async fn view(
         hidden_dashboards: hidden.len(),
         trashed_dashboards: on.trashed,
     })
+}
+
+// dashboards_of returns only an aggregate for trash, without ids to authorize.
+async fn allowed_trash(
+    pool: &SqlitePool,
+    content: &ContentAccess,
+    question: i64,
+) -> Result<usize, StoreError> {
+    let mut boards = sqlx::query_scalar::<_, i64>(
+        "SELECT id FROM dashboards_all WHERE trashed_at IS NOT NULL AND id IN
+         (SELECT dashboard_id FROM widgets WHERE question_id = ?)",
+    )
+    .bind(question)
+    .fetch(pool);
+    let mut count = 0;
+    while let Some(id) = boards.try_next().await? {
+        if content.dashboard(id) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }

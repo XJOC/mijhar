@@ -17,7 +17,7 @@ mod words;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
-use bi_store::models::{Dashboard, User};
+use bi_store::models::{Dashboard, Role, User};
 use bi_store::repos::{tabs, widgets};
 use serde::Deserialize;
 use tokio::time::Instant;
@@ -25,37 +25,43 @@ use tokio::time::Instant;
 use self::cards::{Done, Line};
 use self::file::Work;
 use self::report::{Cut, Failed, Report};
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::count_headers;
 use crate::query::filters::{self, FilterValues};
-use crate::query::slot::hold;
 use crate::rbac::FolderAccess;
-use crate::routes::access::{folder_access, open_dashboard};
+use crate::rbac::content::ContentAccess;
+use crate::routes::access::{grants_and_folders, open_dashboard};
 use crate::routes::input::{JsonBody, PathParams};
 use crate::routes::widgets::{RunBody, Target};
 use crate::state::AppState;
 
 pub async fn widget(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
-    let target = Target::open(&state, &user, id).await?;
+    let user = &browser.user;
+    let target = Target::open(&state, user, id).await?;
     let values = target.resolve(&state, &body.filters)?;
     let slot = state.slots.take().await?;
+    browser.recheck(&state.pool).await?;
     let mut work = Work::new(&state)?;
     let mut sheet = work.book.sheet(&target.widget.title)?;
+    browser.recheck(&state.pool).await?;
     let output = target
-        .execute_sheet(&state, &user, &values, &mut sheet)
+        .execute_sheet(&state, user, &values, &mut sheet)
         .await?;
+    browser.recheck(&state.pool).await?;
     work.book.add(sheet);
     let mut headers = HeaderMap::new();
     count_headers(&mut headers, &output);
     let disposition = format!("attachment; filename=\"widget-{id}.xlsx\"");
-    let response = work.save().await?.respond(headers, &disposition, None)?;
-    Ok(hold(response, slot))
+    work.save()
+        .await?
+        .deliver(&state, browser, slot, headers, &disposition, None)
+        .await
 }
 
 #[derive(Debug, Deserialize)]
@@ -66,28 +72,30 @@ pub struct DashboardBody {
 }
 
 pub async fn dashboard(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<DashboardBody>,
 ) -> Result<Response, AppError> {
     let began = Instant::now();
     let permit = state.exports.try_take()?;
-    let (dashboard, access, scope) = open(&state, &user, id, body.tab_id).await?;
+    let (dashboard, access, scope) = open(&state, &browser.user, id, body.tab_id).await?;
     // The filters are the board's, so a name it does not define is refused
     // once, here, as a run refuses it, and not once per card.
     // Today is read once, so every card of the file counts from the same day.
     let values = filters::resolve_today(&state, &dashboard.filters, &body.filters)?;
     filters::variables(&dashboard.filters, &values)?;
     let slot = state.slots.take().await?;
+    browser.recheck(&state.pool).await?;
     let mut work = Work::new(&state)?;
     work.book.start_overview(words::ABOUT_SHEET)?;
     let lines = tokio::time::timeout_at(
         began + state.exports.budget,
-        cards::run(&state, &user, &access, &values, scope.cards, &mut work),
+        cards::run(&state, &browser, &access, &values, scope.cards, &mut work),
     )
     .await
-    .map_err(|_| AppError::ExportTimeout)?;
+    .map_err(|_| AppError::ExportTimeout)??;
+    browser.recheck(&state.pool).await?;
     if lines
         .iter()
         .all(|line| matches!(line.done, Done::Failed { .. }))
@@ -96,7 +104,7 @@ pub async fn dashboard(
     }
     let overview = about::overview(
         &dashboard.title,
-        &user,
+        &browser.user,
         &dashboard.filters,
         &values,
         &lines,
@@ -106,11 +114,32 @@ pub async fn dashboard(
     let saved = tokio::time::timeout_at(began + state.exports.budget, work.save())
         .await
         .map_err(|_| AppError::ExportTimeout)??;
+    browser.recheck(&state.pool).await?;
     let (headers, disposition) = dashboard_headers(&dashboard, id, &lines);
-    Ok(hold(
-        saved.respond(headers, &disposition, Some(permit))?,
-        slot,
-    ))
+    saved
+        .deliver(&state, browser, slot, headers, &disposition, Some(permit))
+        .await
+}
+
+struct WorkbookAccess {
+    role: Role,
+    dashboard_id: i64,
+    folders: FolderAccess,
+    content: ContentAccess,
+}
+
+impl WorkbookAccess {
+    async fn target(&self, state: &AppState, id: i64) -> Result<Target, AppError> {
+        Target::open_with(
+            state,
+            self.role,
+            &self.folders,
+            &self.content,
+            Some(self.dashboard_id),
+            id,
+        )
+        .await
+    }
 }
 
 /// The dashboard if the user sees its folder, the user's access, and the
@@ -120,10 +149,20 @@ async fn open(
     user: &User,
     id: i64,
     tab_id: Option<i64>,
-) -> Result<(Dashboard, FolderAccess, cards::Selection), AppError> {
+) -> Result<(Dashboard, WorkbookAccess, cards::Selection), AppError> {
     let pool = &state.pool;
-    let access = folder_access(pool, user.role, user.id).await?;
-    let dashboard = open_dashboard(pool, &access, id).await?;
+    let (perms, folders) = grants_and_folders(pool, user.role, user.id).await?;
+    let dashboard = open_dashboard(pool, &folders, id).await?;
+    let content = ContentAccess::load(pool, user.role, &perms).await?;
+    if !content.dashboard(id) {
+        return Err(AppError::Forbidden);
+    }
+    let access = WorkbookAccess {
+        role: user.role,
+        dashboard_id: id,
+        folders,
+        content,
+    };
     let tabs = tabs::list(pool, id).await?;
     let scope = cards::select(&tabs, widgets::list(pool, id).await?, tab_id)?;
     Ok((dashboard, access, scope))

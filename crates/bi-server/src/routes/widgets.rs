@@ -1,7 +1,7 @@
 //! `POST /widgets/:id/run` and `POST /widgets/:id/export.csv`: a widget's
 //! query with the dashboard's filter values. The checks run in a fixed order:
-//! the session (the extractor), the folder and the card's database through
-//! `rbac`, the result cache (run only), then the engine. The pool, the
+//! the session, dashboard dependencies, folder and card database, then
+//! the cache for unprotected runs only, then the engine. The pool, the
 //! limits, the cache owner and the log row all follow the database the widget
 //! reads from.
 
@@ -19,7 +19,7 @@ use bi_store::models::{QuerySource, Role, User, Widget, WidgetInFolder};
 use bi_store::repos::{dashboards, projects, widgets};
 use serde::Deserialize;
 
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::cache::Owner;
 use crate::query::filters::{self, FilterValues};
@@ -27,7 +27,8 @@ use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::rbac::FolderAccess;
-use crate::routes::access::folder_access;
+use crate::rbac::content::ContentAccess;
+use crate::routes::access::grants_and_folders;
 use crate::routes::card::Card;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
@@ -39,34 +40,57 @@ pub struct RunBody {
 }
 
 pub async fn run(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
-    let target = Target::open(&state, &user, id).await?;
+    let target = Target::open(&state, &access.user, id).await?;
     let values = target.resolve(&state, &body.filters)?;
-    if let Some(chunks) = state.cache.get(id, &values) {
-        return Ok(json_response(chunks));
+    access.recheck(&state.pool).await?;
+    if !target.protected
+        && let Some(chunks) = state.cache.get(id, &values)
+    {
+        return access.deliver(&state.pool, json_response(chunks)).await;
     }
-    let slot = state.slots.take().await?;
-    let output = target.execute(&state, &user, &values, Format::Json).await?;
-    let chunks = state.cache.keep(target.owner(), values, output);
-    Ok(hold(json_response(chunks), slot))
+    let slot = checked_slot(&state, &access).await?;
+    let output = target
+        .execute(&state, &access.user, &values, Format::Json)
+        .await?;
+    let response = if target.protected {
+        query::json_output(output)
+    } else {
+        access.recheck(&state.pool).await?;
+        json_response(state.cache.keep(target.owner(), values, output))
+    };
+    access.deliver(&state.pool, hold(response, slot)).await
 }
 
 /// Never cached: an export is a deliberate fresh read.
 pub async fn export(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
-    let target = Target::open(&state, &user, id).await?;
+    let target = Target::open(&state, &access.user, id).await?;
     let values = target.resolve(&state, &body.filters)?;
+    let slot = checked_slot(&state, &access).await?;
+    let output = target
+        .execute(&state, &access.user, &values, Format::Csv)
+        .await?;
+    access
+        .deliver(&state.pool, hold(csv_response(id, output)?, slot))
+        .await
+}
+
+pub(super) async fn checked_slot(
+    state: &AppState,
+    access: &BrowserAccess,
+) -> Result<query::slot::Slot, AppError> {
     let slot = state.slots.take().await?;
-    let output = target.execute(&state, &user, &values, Format::Csv).await?;
-    Ok(hold(csv_response(id, output)?, slot))
+    access.recheck(&state.pool).await?;
+    Ok(slot)
 }
 
 /// A widget the user may run, with what running it needs. The rows routes
@@ -82,26 +106,39 @@ pub(crate) struct Target {
     /// named as: variables without a value, so a variable added to a question
     /// does not break the dashboards that show it.
     unset: Vec<DashboardFilter>,
+    protected: bool,
 }
 
 impl Target {
     /// A widget on a dashboard the user does not see is `403`; one whose
     /// database is off is `project_inactive`.
     pub(super) async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
-        let access = folder_access(&state.pool, user.role, user.id).await?;
-        Self::open_with(state, user.role, &access, id).await
+        let pool = &state.pool;
+        let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
+        let content = ContentAccess::load(pool, user.role, &perms).await?;
+        Self::open_with(state, user.role, &access, &content, None, id).await
     }
 
-    /// `open` for a caller that has read the user's access already.
+    /// A workbook may only use placements still on the board it authorized.
     pub(super) async fn open_with(
         state: &AppState,
         role: Role,
         access: &FolderAccess,
+        content: &ContentAccess,
+        expected_dashboard: Option<i64>,
         id: i64,
     ) -> Result<Self, AppError> {
         let card = Card::load(&state.pool, id).await?;
+        let dashboard_id = card.found.widget.dashboard_id;
+        if expected_dashboard.is_some_and(|expected| expected != dashboard_id)
+            || !content.dashboard(dashboard_id)
+        {
+            return Err(AppError::Forbidden);
+        }
         card.check_run(role, access)?;
-        Self::of(state, &card).await
+        let mut target = Self::of(state, &card).await?;
+        target.protected = content.protected_dashboard(dashboard_id);
+        Ok(target)
     }
 
     /// The target of a card whose permission was settled by the caller.
@@ -135,6 +172,7 @@ impl Target {
             source,
             filters,
             unset,
+            protected: false,
         }
     }
 
@@ -275,6 +313,10 @@ fn csv_response(widget_id: i64, output: Output) -> Result<Response, AppError> {
     let disposition = format!("attachment; filename=\"widget-{widget_id}.csv\"");
     query::csv_response(&disposition, output)
 }
+
+#[cfg(test)]
+#[path = "widget_field_tests.rs"]
+mod field_tests;
 
 #[cfg(test)]
 mod tests {

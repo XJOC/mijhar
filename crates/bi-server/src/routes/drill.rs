@@ -14,14 +14,14 @@ use bi_store::json_fields;
 use bi_store::models::{QuerySource, Widget};
 use serde::Deserialize;
 
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::filters::FilterValues;
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_output};
 use crate::routes::input::{JsonBody, PathParams, require};
-use crate::routes::widgets::Target;
+use crate::routes::widgets::{Target, checked_slot};
 use crate::state::AppState;
 
 /// Longest clicked column name and value, in characters.
@@ -61,36 +61,43 @@ impl By {
 
 /// At most 1000 rows or 256 KB, and the project's own limits when tighter.
 pub async fn rows(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<RowsBody>,
 ) -> Result<Response, AppError> {
-    let mut target = Target::open(&state, &user, id).await?;
+    let mut target = Target::open(&state, &access.user, id).await?;
     target.source = query::capped_to_page(target.source);
     let click = Click::of(&target, &body)?;
-    let slot = state.slots.take().await?;
-    let run = run_context(&target, user.id, QuerySource::Drill);
+    let slot = checked_slot(&state, &access).await?;
+    let run = run_context(&target, access.user.id, QuerySource::Drill);
     let output = click
         .read(&state, &target, &body, Format::Json, run)
         .await?;
-    Ok(hold(json_output(output), slot))
+    access
+        .deliver(&state.pool, hold(json_output(output), slot))
+        .await
 }
 
 /// The same rows as a file, with the limits of `export.csv`.
 pub async fn rows_csv(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<RowsBody>,
 ) -> Result<Response, AppError> {
-    let target = Target::open(&state, &user, id).await?;
+    let target = Target::open(&state, &access.user, id).await?;
     let click = Click::of(&target, &body)?;
-    let slot = state.slots.take().await?;
-    let run = run_context(&target, user.id, QuerySource::Export);
+    let slot = checked_slot(&state, &access).await?;
+    let run = run_context(&target, access.user.id, QuerySource::Export);
     let output = click.read(&state, &target, &body, Format::Csv, run).await?;
     let disposition = format!("attachment; filename=\"widget-{id}-rows.csv\"");
-    Ok(hold(query::csv_response(&disposition, output)?, slot))
+    access
+        .deliver(
+            &state.pool,
+            hold(query::csv_response(&disposition, output)?, slot),
+        )
+        .await
 }
 
 fn run_context(target: &Target, user_id: i64, source: QuerySource) -> RunContext {

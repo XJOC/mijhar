@@ -1,17 +1,21 @@
-//! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. A builder also reads the questions of its cards and what is
+//! `GET /dashboards/:id` requires both folder and source access.
+//! A builder also reads the questions of its cards and what is
 //! locked for them, and the SQL of the databases they use; everyone's SQL is
 //! the admin's to read.
 
 use axum::Json;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
+use bi_store::models::User;
 use bi_store::repos::locks::DashboardLocks;
 use bi_store::repos::recent_views::Kind;
 use bi_store::repos::{alerts, locks, tabs, widgets};
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
 
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::rbac::locks::{Lock, card_locked, delete_lock, edit_lock, filters_locked};
 use crate::rbac::{self, Reader};
 use crate::routes::access::{grants_and_folders, open_dashboard};
@@ -54,16 +58,32 @@ enum Peek {
 }
 
 pub async fn get(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     QueryParams(params): QueryParams<OpenParams>,
-) -> Result<Json<DashboardView>, AppError> {
-    let pool = &state.pool;
+) -> Result<Response, AppError> {
+    let page = page(&state.pool, &browser.user, id).await?;
+    let response = Json(page).into_response();
+    if params.peek.is_some() {
+        return browser.deliver(&state.pool, response).await;
+    }
+    let user_id = browser.user.id;
+    let pool = state.pool.clone();
+    let visit = async move {
+        me::note_view(&state, user_id, Kind::Dashboard, &id.to_string()).await;
+    };
+    browser
+        .deliver_with_completion(&pool, response, Some(visit))
+        .await
+}
+
+async fn page(pool: &SqlitePool, user: &User, id: i64) -> Result<DashboardView, AppError> {
     let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
     let dashboard = open_dashboard(pool, &access, id).await?;
-    if params.peek.is_none() {
-        me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
+    let content = ContentAccess::load(pool, user.role, &perms).await?;
+    if !content.dashboard(id) {
+        return Err(AppError::Forbidden);
     }
     let reader = rbac::reader(user.role, &access, dashboard.folder_id);
     let reads_sql = |database| rbac::reads_sql(user.role, &perms, reader, database);
@@ -75,6 +95,13 @@ pub async fn get(
     } else {
         widgets::list_with_builder(pool, id).await?
     };
+    if widgets
+        .iter()
+        .filter_map(|w| w.question.as_ref())
+        .any(|q| !content.question(q.id))
+    {
+        return Err(AppError::Forbidden);
+    }
     // What locks a builder out is read for a builder alone.
     let set = if reader == Reader::Builder {
         locks::of_dashboard(pool, id).await?
@@ -103,7 +130,7 @@ pub async fn get(
             }
         })
         .collect();
-    Ok(Json(DashboardView {
+    Ok(DashboardView {
         dashboard: DashboardBody::new(dashboard, |id| reads_sql(Some(id))),
         can_build: reader != Reader::Viewer,
         lock: edit_lock(user.role, &set),
@@ -111,8 +138,12 @@ pub async fn get(
         filters_locked: filters_locked(user.role, &perms, &set),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
         widgets,
-    }))
+    })
 }
+
+#[cfg(test)]
+#[path = "field_dashboard_tests.rs"]
+mod field_dashboard_tests;
 
 #[cfg(test)]
 mod tests {

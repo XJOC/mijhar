@@ -295,3 +295,6 @@ async fn a_list_of_a_database_that_is_off_runs_nothing() {
     }
     assert!(fixtures::query_logs(pool).await.is_empty());
 }
+
+#[path = "field_tests.rs"]
+mod field_tests;

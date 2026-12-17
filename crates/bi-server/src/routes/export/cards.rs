@@ -1,14 +1,15 @@
 //! Which cards a dashboard workbook holds, and running them one after the
-//! other into it. A card that cannot run is left out and named; it never
-//! stops the others.
+//! other into it. Query failures are reported per card. Loss of access
+//! cancels the whole workbook.
 
 use bi_store::models::{Tab, User, Widget};
 
+use super::WorkbookAccess;
 use super::file::Work;
 use super::words::TOO_LARGE;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::filters::FilterValues;
-use crate::rbac::FolderAccess;
 use crate::routes::widgets::Target;
 use crate::state::AppState;
 
@@ -90,33 +91,42 @@ pub(super) fn select(
 /// log row as a run. No cache: an export is a fresh read.
 pub(super) async fn run(
     state: &AppState,
-    user: &User,
-    access: &FolderAccess,
+    browser: &BrowserAccess,
+    access: &WorkbookAccess,
     values: &FilterValues,
     cards: Vec<Card>,
     work: &mut Work,
-) -> Vec<Line> {
+) -> Result<Vec<Line>, AppError> {
+    let user = &browser.user;
     let mut room = state.exports.room;
     let mut lines = Vec::with_capacity(cards.len());
     for card in cards {
-        let done = match one(state, (user, access), values, &card, work, &mut room).await {
+        let target = access.target(state, card.id).await;
+        // Revocation cancels the workbook, even if other cards succeeded.
+        browser.recheck(&state.pool).await?;
+        let result = match target {
+            Ok(target) => one(state, user, target, values, &card, work, &mut room).await,
+            Err(error) => Err(error),
+        };
+        let done = match result {
             Ok(done) => done,
+            Err(AppError::Forbidden) => return Err(AppError::Forbidden),
             Err(error) => Done::Failed { code: error.code() },
         };
         lines.push(Line { card, done });
     }
-    lines
+    Ok(lines)
 }
 
 async fn one(
     state: &AppState,
-    (user, access): (&User, &FolderAccess),
+    user: &User,
+    mut target: Target,
     values: &FilterValues,
     card: &Card,
     work: &mut Work,
     room: &mut usize,
 ) -> Result<Done, AppError> {
-    let mut target = Target::open_with(state, user.role, access, card.id).await?;
     if *room == 0 {
         return Ok(Done::Failed { code: TOO_LARGE });
     }
