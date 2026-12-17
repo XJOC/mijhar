@@ -32,6 +32,16 @@ test.each(['legacy', 'protected', 'suspended'] as const)('closed local actions f
   expect(readSettings).not.toHaveBeenCalled();
 });
 
+test('keyboard focus clears both phone header layouts across each local disclosure', () => {
+  for (const view of [<LocalRevoke {...props} />, <SuspendSource {...props} />]) {
+    const html = renderToStaticMarkup(view);
+    const container = html.slice(0, html.indexOf('<button'));
+    expect(container).toContain('max-phone:[&amp;_:focus-visible]:scroll-mt-16');
+    expect(container).toContain('max-[320px]:[&amp;_:focus-visible]:scroll-mt-28');
+    expect(container).toContain('max-phone:[&amp;_:focus-visible]:scroll-mb-2');
+  }
+});
+
 test.each(['protected', 'suspended'] as const)('remove only the saved field without a catalog while %s', async (state) => {
   const source = { ...settings, state };
   vi.mocked(readSettings).mockResolvedValue({ ...source, roles: [{ ...role, tables }] });

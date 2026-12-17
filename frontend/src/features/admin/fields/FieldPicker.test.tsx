@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 
 import { t } from '../../../i18n';
 import type { Choice, TableInput } from './api';
-import { ColumnList } from './ColumnList';
+import { ColumnList, revealPhoneWarning } from './ColumnList';
 import { FieldPicker } from './FieldPicker';
 import { changeColumns, matching } from './fieldPicks';
 
@@ -110,4 +110,36 @@ test('keeps selections in other tables on removal and rejects duplicate input', 
   expect(changeColumns(catalog, both, orders.name, [])).toEqual([other]);
   expect(changeColumns(catalog, both, orders.name, ['City', 'City'])).toBe('fieldPicker.changed');
   expect(matching(catalog, 'absent')).toEqual([]);
+});
+
+test('the current-columns button describes the phone risk immediately after search', () => {
+  const source = table('branch_orders', ['city', 'mobile_phone']);
+  const html = renderToStaticMarkup(<ColumnList table={source} selected={[]} onPick={vi.fn()} />);
+  const search = html.indexOf('type="search"');
+  const warning = html.indexOf(t('fieldPicker.phone'));
+  const current = html.indexOf(t('fieldPicker.current'));
+  expect(search).toBeGreaterThan(-1);
+  expect(warning).toBeGreaterThan(search);
+  expect(current).toBeGreaterThan(warning);
+  const description = html.slice(search, warning).match(/<p [^>]*id="([^"]+)"/)?.[1];
+  expect(description).toBeTruthy();
+  expect(html.slice(search, warning)).toContain('max-[320px]:scroll-mt-28');
+  expect(html.slice(search, warning)).toContain('<bdi>mobile_phone</bdi>');
+  expect(html.slice(warning, current)).toContain('aria-describedby="' + String(description) + '"');
+  expect(html.slice(warning, current)).not.toContain(t('fieldPicker.scope'));
+  expect(html).toContain(t('fieldPicker.scope'));
+  expect(html).toContain('>' + t('fieldPicker.current') + '</button>');
+});
+
+test('keyboard focus reveals the warning below the header and keeps the action in view', () => {
+  const note = { scrollIntoView: vi.fn() };
+  const button = { matches: vi.fn().mockReturnValue(true), scrollIntoView: vi.fn() };
+  revealPhoneWarning(button, note);
+  expect(button.matches).toHaveBeenCalledWith(':focus-visible');
+  expect(note.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  expect(button.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  expect(note.scrollIntoView).toHaveBeenCalledBefore(button.scrollIntoView);
+  button.matches.mockReturnValue(false);
+  revealPhoneWarning(button, note);
+  expect(note.scrollIntoView).toHaveBeenCalledTimes(1);
 });

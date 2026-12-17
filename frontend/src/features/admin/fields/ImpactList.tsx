@@ -95,6 +95,12 @@ export function ImpactList({ impact, settings, draft, offset }: Props) {
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start' });
   }, [offset]);
+  // On entry read the warning first. Later pages start at their new range.
+  const target = {
+    ref: heading,
+    tabIndex: -1,
+    className: 'scroll-mt-3 font-semibold max-phone:scroll-mt-16 max-[320px]:scroll-mt-28',
+  };
   const roles = new Map(settings.roles.map(role => [role.id, role]));
   const decisions = new Map(draft.roles.map(decision => [decision.role_id, decision]));
   const range = fill(t('fieldImpact.range'), {
@@ -102,12 +108,13 @@ export function ImpactList({ impact, settings, draft, offset }: Props) {
   });
   return (
     <div className="grid min-w-0 gap-3">
-      <h2 ref={heading} tabIndex={-1}
-        className="scroll-mt-3 font-semibold max-phone:scroll-mt-16 max-[320px]:scroll-mt-28">
+      <h2 {...(offset === 0 ? target : { className: 'font-semibold' })}>
         {t('fieldImpact.title')}
       </h2>
       <p>{t('fieldImpact.warning')} {t('fieldImpact.dependencies')}</p>
-      <h3 className="font-semibold">{impact.total ? range : t('fieldImpact.empty')}</h3>
+      <h3 key={offset} {...(offset > 0 ? target : { className: 'font-semibold' })}>
+        {impact.total ? range : t('fieldImpact.empty')}
+      </h3>
       <ol className="divide-y divide-seam">
         {impact.items.map((item, index) => (
           <ImpactRow key={offset + index} item={item} state={settings.state}

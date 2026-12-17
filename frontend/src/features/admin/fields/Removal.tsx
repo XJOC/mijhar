@@ -55,7 +55,13 @@ function Disclosure({ projectId, settings, onSaved, label, children }: Props) {
   );
 
   return (
-    <div className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">
+    <div
+      className="min-w-0 text-body text-ink [overflow-wrap:anywhere] max-phone:[&_:focus-visible]:scroll-mt-16 max-[320px]:[&_:focus-visible]:scroll-mt-28 max-phone:[&_:focus-visible]:scroll-mb-2"
+      onFocus={({ target }) => {
+        // Native focus scrolling can leave a partially visible button under the sticky header.
+        if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }}
+    >
       <Button className={actionClass} disabled={busy} aria-expanded={open} onClick={() => setOpen(!open)}>
         {label}
       </Button>

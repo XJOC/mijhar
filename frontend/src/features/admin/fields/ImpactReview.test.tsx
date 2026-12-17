@@ -200,16 +200,37 @@ function renderRole(roles: Draft['roles'], role = previous, state: Settings['sta
   );
 }
 
-test.each([0, 100])('page starting at %i focuses above the warning with room for both header rows', (offset) => {
+test.each([0, 100])('page starting at %i clears both header rows and preserves the warning', (offset) => {
   const html = renderRole([], previous, 'protected', offset);
   const start = html.indexOf('<h2');
   const warning = html.indexOf(t('fieldImpact.warning'));
+  const range = html.indexOf('<h3');
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(html.slice(start, warning)).toContain('tabindex="-1"');
-  expect(html.slice(start, warning)).toContain('max-phone:scroll-mt-16');
-  expect(html.slice(start, warning)).toContain('scroll-mt-28');
   expect(warning).toBeGreaterThan(start);
-  expect(html.indexOf('<ol')).toBeGreaterThan(warning);
+  expect(range).toBeGreaterThan(warning);
+  expect(html.indexOf('<ol')).toBeGreaterThan(range);
+  const title = html.slice(start, warning);
+  const items = html.slice(range, html.indexOf('<ol'));
+  const target = offset === 0 ? title : items;
+  expect(target).toContain('tabindex="-1"');
+  expect(target).toContain('max-phone:scroll-mt-16');
+  expect(target).toContain('scroll-mt-28');
+  expect(offset === 0 ? items : title).not.toContain('tabindex="-1"');
+});
+
+test('advancing to the final page focuses its named range immediately before the new items', () => {
+  const impact = { items: [{ ...item, title: 'New entry' }, { ...item, id: 9 }], total: 4 };
+  const html = renderToStaticMarkup(
+    <ImpactList impact={impact} offset={2} settings={{ roles: [previous], state: 'protected', revision: 3 }} draft={draft} />,
+  );
+  const range = t('fieldImpact.range').replace('{start}', '3').replace('{end}', '4').replace('{total}', '4');
+  const heading = html.slice(html.indexOf('<h3'), html.indexOf('<ol'));
+  expect(heading).toContain('tabindex="-1"');
+  expect(heading).toContain('>' + range + '</h3>');
+  expect(html).toContain('</h3><ol');
+  expect(html.indexOf('New entry')).toBeGreaterThan(html.indexOf(range));
+  expect(html).toContain(t('fieldImpact.warning'));
+  expect(html).toContain(t('fieldImpact.dependencies'));
 });
 
 test('the matching decision removes SQL while preserving all fields and the builder', () => {
