@@ -476,3 +476,31 @@
 
 ## تصحيح تعاقد الشجرة قبل أي ربط
 مرجع القرار PROJECT_PLAN.md القسم ٨. يُلغى اقتراح browse_only في بند الأدلة. يُستعمل field_scope: "selected" أو "all" مع builder_only صريح على المحمي دون تغيير القديم. للمحدّد 403 forbidden للمرجع المحجوب والمجهول بلا تفاصيل لا 404، و422 للبنية الخاطئة. تشمل صلاحية تصحيح اختبارات الخادم live-selected وbrowse-denials الملفّات نفسها في المهمتين.
+
+## إعادة فحص قنوات المدير
+راجع docs/reports/field-channel-verification.md والفجوات الأربع. يُعرّف channel-auth المستخرج crate::auth::AdminAccess(pub(crate) BrowserAccess) من قراءة واحدة للمستخدم بشرط admin، استخدم AdminAccess(access): AdminAccess مكان الاستخراج المزدوج في جميع طرق قناتك، وaccess.user لهوية المدير. يوفّر channel-auth دالة متزامنة على BrowserAccess باسم pub(crate) fn admin_stamp(&self)->Result<bi_store::repos::sessions::AdminStamp,AppError> تربط معرّف الجلسة المخزن بهوية المدير والمراجعة الأصلية دون طباعة. على AdminStamp يوفر pub async fn require(&self,conn:&mut SqliteConnection)->Result<(),StoreError> تعيد Conflict عند أي اختلاف أو سحب. لا حذف لواجهات المخزن السابقة المستعملة للتهيئة، أضف create_authorized وupdate_authorized وdelete_authorized بالمعاملات الحالية زائد &AdminStamp في النهاية وشارك المنطق، استعمل stamp.require(&mut tx).await? بعد أخذ كاتب SQLite وقبل بدء الكتابة. استمر بفحص التبعيات وسحب القنوات والتسليم عبر access.deliver. لا تسجل أي معرّف جلسة. لا cargo، D للمخزن ضمن crates/bi-store/src/repos وS للخادم ضمن crates/bi-server/src.
+## channel-auth — تفويض القناة من جلسة واحدة
+الملفات المعتمدة فقط D sessions.rs وsessions/admin.rs وS auth/{access.rs,session.rs,mod.rs,admin_tests.rs}
+
+نفذ عقد AdminAccess وAdminStamp أدناه. اختبر سحب وإعادة المنحة أو تخفيض الدور أو تسجيل الخروج قبل أخذ الكاتب وحرمان الجلسة القديمة حتى لو بقي نفس المستخدم.
+
+## channel-link — تسليم رابط المشاركة لمدير الجلسة
+الملفات المعتمدة فقط D public_links.rs وS routes/admin/{public_links.rs,public_links_tests.rs,public_links_tests/authorization.rs}
+
+نفذ عقد القناة لـpublic_links بما فيها الحفظ والحذف مع قفل SQLite. استعمل AdminAccess في كل مسار وتحقق قبل تسليم أي رابط أو رمز بما فيه القائمة ورفض السحب قبل أول دفعة. اختبر السحب قبل الكتابة وبقاء الحالة ونجاح الحالة السليمة.
+
+## channel-alert — منع حفظ تنبيه بعد فقد الإدارة
+الملفات المعتمدة فقط D alerts/mod.rs وalerts/authorized.rs وS routes/admin/alerts/{mod.rs,tests/protection.rs,tests/authority.rs}
+
+نفذ عقد القناة للإنشاء والتعديل والحذف في التنبيهات. بدّل استخراج الإدارة وBrowserAccess في mod.rs فقط إلى AdminAccess لجميع الطرق بما فيها check_now. المطلوب تحقق بعد انتظار الكاتب وقبل الكتابة، تسليم محمي، واختبار سلبي وإيجابي مع فحص الحالة.
+
+## channel-schedule — منع تعديل الجدولة بعد إلغاء الجلسة
+الملفات المعتمدة فقط D reports/mod.rs وreports/authorized.rs وS routes/admin/schedules/{mod.rs,field_tests.rs,authorization_tests.rs}
+
+نفذ عقد القناة لكتابة التقارير للإنشاء والتعديل والحذف. بدّل استخراج الإدارة وBrowserAccess في mod.rs فقط إلى AdminAccess لجميع الطرق بما فيها الإرسال. اختبر السحب قبل الكتابة مع فحص الحالة وحالة سليمة.
+
+## channel-test-send — إلغاء إرسال التجربة عند الخروج
+الملفات المعتمدة فقط S routes/admin/{alerts,schedules}/draft.rs وS alerts/{draft.rs,field_tests.rs} وS reports/{draft.rs,field_tests.rs}
+
+بدّل المدخلين إلى AdminAccess في المعاينة والتجربة. مرّر &BrowserAccess الأصلي بدل admin في send_test للمدخلين لضمان أن admin مشتق منه وإعادة فحص صلاحية الجلسة قبل كل خطوة حتى بعد DATA. اختبر رفض خروج الجلسة وحده دون تغير البريد أو الدور، لا بريد خارجي، اختبارات محلية معزولة وفق أدوات المشروع فقط.
+
