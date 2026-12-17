@@ -199,13 +199,17 @@ async fn rejected(pool: &SqlitePool, sql: &'static str) -> TestResult<()> {
 }
 
 #[tokio::test]
-async fn sources_and_the_single_revision_enforce_their_domains() -> TestResult<()> {
+async fn sources_and_revisions_enforce_their_domains() -> TestResult<()> {
     let (_dir, pool) = granted().await?;
     for sql in [
-        "INSERT INTO field_state VALUES (2, 0)",
-        "INSERT INTO field_state VALUES (1, 1)",
+        "INSERT INTO field_state (id, revision) VALUES (2, 0)",
+        "INSERT INTO field_state (id, revision) VALUES (1, 1)",
         "UPDATE field_state SET revision = -1",
         "UPDATE field_state SET revision = 0.5",
+        "UPDATE field_state SET lock_revision = -1",
+        "UPDATE field_state SET lock_revision = 0.5",
+        "UPDATE field_state SET lock_revision = NULL",
+        "UPDATE field_state SET lock_revision = 9223372036854775807, revision = 1",
         "DELETE FROM field_state",
         "INSERT INTO field_sources VALUES (99, 1, 0)",
         "INSERT INTO field_sources VALUES (1, 8, 0)",

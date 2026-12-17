@@ -211,7 +211,7 @@ pub(in crate::routes::admin) async fn revision(
     conn: &mut SqliteConnection,
 ) -> Result<i64, AppError> {
     Ok(
-        sqlx::query_scalar("SELECT revision FROM field_state WHERE id=1")
+        sqlx::query_scalar("SELECT write_revision FROM field_state WHERE id=1")
             .fetch_one(conn)
             .await
             .map_err(StoreError::from)?,

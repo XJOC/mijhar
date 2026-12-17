@@ -6,7 +6,7 @@ use bi_store::StoreError;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::trash::access_revision as revision;
 use common::TestResult;
-use sqlx::Executor;
+use sqlx::{Executor, SqlitePool};
 
 const SETUP: &str = "
 INSERT INTO users(id,email) VALUES(1,'editor@example.test');
@@ -18,12 +18,48 @@ INSERT INTO questions_all(id,folder_id,project_id,title,chart_type,sql_query)
  VALUES(1,1,1,'Card','table','SELECT 1');
 INSERT INTO widgets(id,dashboard_id,question_id) VALUES(1,1,1),(2,2,1);
 ";
+const MOVE_WIDGET: &str = "UPDATE widgets SET dashboard_id=1 WHERE id=2";
 const LINK: &str = "INSERT INTO public_links(dashboard_id,token_hash,created_by)
  VALUES(1,printf('%064d',1),1)";
 const REPORT: &str = "INSERT INTO report_schedules(dashboard_id,name,cadence,hour,created_by)
  VALUES(1,'Daily','daily',1,1)";
 const ALERT: &str = "INSERT INTO alerts(widget_id,name,op,frequency,created_by)
  VALUES(1,'Rows','rows','hourly',1)";
+
+async fn counters(pool: &SqlitePool) -> TestResult<(i64, i64, i64)> {
+    Ok(
+        sqlx::query_as(
+            "SELECT revision, lock_revision, write_revision FROM field_state WHERE id=1",
+        )
+        .fetch_one(pool)
+        .await?,
+    )
+}
+
+#[tokio::test]
+async fn channel_writes_preserve_delivery_and_overflow_rolls_back_atomically() -> TestResult<()> {
+    let (_dir, pool) = common::fresh_db().await?;
+    pool.execute(SETUP).await?;
+    assert_eq!(counters(&pool).await?, (0, 0, 0));
+    pool.execute("UPDATE field_state SET revision=9223372036854775806")
+        .await?;
+    pool.execute(LINK).await?;
+    let full = (i64::MAX - 1, 1, i64::MAX);
+    assert_eq!(counters(&pool).await?, full);
+    assert!(pool.execute("DELETE FROM public_links").await.is_err());
+    assert!(
+        bi_store::repos::locks::of_dashboard(&pool, 1)
+            .await?
+            .public_link
+    );
+    assert!(
+        pool.execute("UPDATE field_state SET revision=revision+1")
+            .await
+            .is_err()
+    );
+    assert_eq!(counters(&pool).await?, full);
+    Ok(())
+}
 
 #[tokio::test]
 async fn link_committed_while_save_waits_rejects_the_stale_edit() -> TestResult<()> {
@@ -86,12 +122,19 @@ async fn each_lock_change_advances_once_but_usage_and_completion_do_not() -> Tes
             ("UPDATE report_schedules SET dashboard_id=2", 1),
             ("UPDATE alerts SET widget_id=2", 1),
             ("DELETE FROM public_links", 1),
-            ("UPDATE widgets SET dashboard_id=1 WHERE id=2", 1),
+            (MOVE_WIDGET, 1),
             ("DELETE FROM report_schedules", 1),
             ("DELETE FROM alerts", 1),
         ] {
-            let before = revision(&pool).await?;
+            let (access, locks, before) = counters(&pool).await?;
             pool.execute(change).await?;
+            // Moving the widget itself is a content change under protection.
+            let content = i64::from(protected && change == MOVE_WIDGET);
+            assert_eq!(
+                counters(&pool).await?,
+                (access + content, locks + delta - content, before + delta),
+                "{change}"
+            );
             assert_eq!(revision(&pool).await?, before + delta, "{change}");
         }
     }
@@ -150,6 +193,7 @@ async fn ignored_revision_rolls_back_lock_creation() -> TestResult<()> {
     for change in [LINK, REPORT, ALERT] {
         assert!(pool.execute(change).await.is_err());
     }
+    assert_eq!(counters(&pool).await?, (0, 0, 0));
     let locks = bi_store::repos::locks::of_dashboard(&pool, 1).await?;
     assert!(!locks.public_link && !locks.schedule && locks.alert_cards.is_empty());
     Ok(())

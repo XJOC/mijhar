@@ -1,12 +1,19 @@
+-- Changing a lock invalidates pending edits without revoking the response
+-- to the channel write itself. Keep the sum in SQLite's signed integer range.
+ALTER TABLE field_state ADD COLUMN lock_revision INTEGER NOT NULL DEFAULT 0
+    CHECK (lock_revision >= 0 AND lock_revision <= 9223372036854775807 - revision);
+ALTER TABLE field_state ADD COLUMN write_revision INTEGER
+    GENERATED ALWAYS AS (revision + lock_revision) VIRTUAL;
+
 -- A session can have an edit in flight even before field protection is enabled.
 -- Keep initial provisioning without sessions or protected sources at revision zero.
-CREATE VIEW field_lock_revision AS SELECT revision FROM field_state WHERE id = 1;
+CREATE VIEW field_lock_revision AS SELECT lock_revision FROM field_state WHERE id = 1;
 
 CREATE TRIGGER advance_field_lock_revision INSTEAD OF INSERT ON field_lock_revision
 WHEN EXISTS (SELECT 1 FROM sessions) OR EXISTS (SELECT 1 FROM field_sources)
 BEGIN
-    UPDATE field_state SET revision = revision + 1 WHERE id = 1;
-    SELECT RAISE(ABORT, 'access revision unavailable') WHERE changes() <> 1;
+    UPDATE field_state SET lock_revision = lock_revision + 1 WHERE id = 1;
+    SELECT RAISE(ABORT, 'lock revision unavailable') WHERE changes() <> 1;
 END;
 
 CREATE TRIGGER field_link_add AFTER INSERT ON public_links

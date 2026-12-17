@@ -143,11 +143,11 @@ pub async fn folder_of(pool: &SqlitePool, kind: Kind, id: i64) -> Result<i64, St
     folder.ok_or(StoreError::NotFound)
 }
 
-/// Capture before checking permissions so a concurrent change also
-/// invalidates a write waiting for SQLite's writer lock.
+/// Capture both grants and edit locks before authorizing a write.
+/// Delivery checks use the independent access revision.
 pub async fn access_revision(pool: &SqlitePool) -> Result<i64, StoreError> {
     Ok(
-        sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+        sqlx::query_scalar("SELECT write_revision FROM field_state WHERE id = 1")
             .fetch_one(pool)
             .await?,
     )

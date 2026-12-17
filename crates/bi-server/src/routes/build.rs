@@ -53,7 +53,7 @@ impl BuildUser {
         // SQLx uses a savepoint when a review already owns the transaction.
         let mut tx = conn.begin().await.map_err(StoreError::from)?;
         let revision = sqlx::query_scalar(
-            "SELECT s.revision FROM field_state s JOIN user_accounts u ON u.id = ?
+            "SELECT s.write_revision FROM field_state s JOIN user_accounts u ON u.id = ?
              WHERE s.id = 1 AND u.is_active AND u.role_id = ? AND u.role = ?",
         )
         .bind(user.id)
