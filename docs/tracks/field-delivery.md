@@ -603,3 +603,72 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 مراجعة ساكنة لمخرجات المحمي لا يعدلها المنفذون في batch13. ركّز على الاستجابة المؤجلة للمرفقات والاستعادة والمهملات وأسماء وقرارات القفز المحجوبة. ميّز الإثبات عن التخمين ولا تكرر تقارير عولجت.
 
+
+## المرحلة الخامسة — المعاينة ثم التفعيل في بيئة اختبار
+دخل الخادم اختبارات الإسقاط ونجحت مساراته الحية على MySQL8 وMariaDB11 لكل من الدورين. مرجع القرار PROJECT_PLAN.md §§٤،٧ بند ١٩،٨،١٠،١١ والعقد docs/design/field-access.md وخطة docs/reports/field-impact-plan.md. الاختبارات أولا، ممنوع تفعيل مصدر حقيقي. المدير وحده يشغّل Cargo وفحوص تجميع الشيفرة. لا تغيير لتوقع اختبار قديم دون توجيه. لا كتابة خارج نطاقك. S ضمن crates/bi-server/src وD ضمن crates/bi-store/src/repos وA ضمن crates/bi-server/src/routes/admin/fields. استخدم pub(super) لعناصر A التي تُستهلك في الجيران وpub(crate) عند حاجة مكوّن آخر. لا تضف اعتماديات. استيراد store::permissions يعني bi_store::repos::permissions. تصرّف كمجلد واحد حتى لو كان ملف integrator لم يصل بعد. جميع الدوال التالية async ما لم يذكر خلافه، وجميع نتائج خادم قد تفشل Result<...,AppError>. استعمل transaction.begin_with("BEGIN IMMEDIATE") على المخزن. جميع أسماء JSON أدناه snake_case. لا سجلات حساسة في الخطأ. امنع التفعيل حتى اكتمال الاختبارات.
+### الأنواع المشتركة في A/model.rs
+تملكها fields-model. حقول عامة داخل الوحدة الأم، اشتق Clone وSerialize عند الإمكان وDeserialize مع deny_unknown_fields على الإدخال. كل معرّف وعدّاد حق ونسخة i64. 
+- Mode = None,All,Selected. State = Legacy,Protected,Suspended. كلاهما Copy وPartialEq وEq. TableInput { name:String, columns:Vec<String> }. Decision { role_id:i64, mode:Mode, builder_only:Option<bool>, tables:Option<Vec<TableInput>> }. Draft {revision:i64, roles:Vec<Decision>}. Preview {revision:i64,roles:Vec<Decision>,next:Option<String>} وConfirm {revision:i64,roles:Vec<Decision>,review:String,confirm_losses:bool}. Revoke {revision:i64,role_id:i64,remove:Remove} وRemove::All أو Remove::Tables(Vec<TableInput>) كقيمة "all" أو مصفوفة فقط. Suspend {revision:i64}.
+- Grant {role_id:i64,mode:Mode,builder_only:Option<bool>,tables:Vec<SelectedTable>} حيث SelectedTable من bi_store::repos::permissions::selection بأسماء وأنواع كاملة معتمدة من الخادم. اشتق Eq وPartialEq. RoleState {id:i64,name:String,users:i64,grant:Grant}. Snapshot {project:bi_store::models::Project,state:State,revision:i64,write_revision:i64,source_revision:i64,roles:Vec<RoleState>}. لا اشتقاق Debug أو Serialize لـSnapshot أو Project. source_revision هو الحالي و0 للقديم.
+- Catalog {tables:Vec<SelectedTable>, fingerprint:[u8;32]} بصمة الفهرس الحديث وهوية المصدر دون كلمة مرور، لا تذهب للعميل. Plan {before:Snapshot,after:Vec<Grant>,fingerprint:[u8;32]} وafter مرتبة بكل الأدوار لا المعدّلة فقط، fingerprint يجمع المسودة والفهرس والمصدر والمراجعتين والقرارات الحالية والمرجوّة مع هويات الأدوار. 
+- ImpactItem {kind:String,id:i64,title:String,role_id:Option<i64>,effect:String,count:i64}. kinds: role, question, dashboard, placement, filter, link, schedule, alert, policy, assistant, review. effect: keep,hide,stop,revoke. count للمتأثرين أو المواضع المجمّعة. تجنّب عناوين الأسرار والرموز والبريد وقيم الفلاتر وSQL ولا تعدّ محتوى لم يكن مرئياً خسارة. Impact {items:Vec<ImpactItem>,total:usize} لا تزيد الصفحة عن ١٠٠. Assessment {impact:Impact,stamp:[u8;32]} بتغطية كل الصفحات والبيانات المؤثرة لا الصفحة الحالية وحدها.
+### اتفاق التجميع 
+- يملك fields-snapshot في A/snapshot.rs دالة load(conn:&mut SqliteConnection,project_id:i64)->Result<Snapshot,AppError> من المعاملة الحالية لكل الأدوار غير الإدارية حتى من لا يملك شيئاً. منع الغموض ولا N+1. كما يعرّف body(snapshot:&Snapshot,role_id:Option<i64>)->Result<Settings,AppError> متزامنة تعيد نوعًا قابلاً للتسلسل {state,revision,roles:[{id,name,users,mode,builder_only,tables}]} حيث tables:TableInput[] فقط للدور المطلوب بالاسم وبلا أنواع. 
+- fields-plan في A/plan.rs يوفّر متزامنة build(before:Snapshot,draft:&Draft,catalog:&Catalog)->Result<Plan,AppError> ويفرض كل القيود بما فيها first activation وsuspended وتطابق الأسماء والأنواع والقائمة الصريحة والحدود ورفض زيادة المنح أو SQL أول مرة وضرورة قرار صريح لكل دور بعد التعليق. التعديلات اللاحقة تبقي سائر الأدوار حرفياً. يمنع غير mysql بـEngineError::SourceKindUnsupported. لا وثوق بنوع من العميل.
+- fields-catalog-server في A/catalog.rs يوفّر fresh(state:&AppState,browser:&BrowserAccess,before:&Snapshot)->Result<Catalog,AppError> خارج معاملة الكتابة. يستعمل bi_engine::explorer::selected::choices(&state.sources,&slot,&source) الذي أُقرّ أعلاه. مع إعادة الفحص بعد انتظار الخانة. متزامنة origin(state:&AppState,project:&Project,source_revision:i64)->Result<Option<[u8;28]>,AppError> تتطلب الإثبات للمصدر البيئي، تفشل عند تعذر الوصول وتنتج None للاتصال الصريح. سجّل سجلًا عشوائيًا فقط عند التزام التفعيل/إعادة الإقرار. 
+- fields-review في A/reviews.rs يوفّر pub(crate) struct Reviews: Default مخزن محدود للمثيل، وpub(super) struct Ticket {pub(super) next:Option<String>,pub(super) review:Option<String>} اشتق Serialize. واجهة متزامنة على &mut self: cursor(owner:&str,project:i64,next:Option<&str>)->Result<usize,AppError> وissue(owner:&str,project:i64,previous:Option<&str>,assessment:&Assessment)->Result<Ticket,AppError> وconsume(owner:&str,project:i64,review:&str)->Result<[u8;32],AppError>. owner بصمة جلسة المدير الأصلية من BrowserAccess لا رمز. عشر دقائق ثابتة و١٠٢٤ كحد أقصى ومراجعة واحدة للجلسة، تثبت طلب كل الصفحات وتجديد الرمز كل مرة ومطابقة البصمة تحت القفل، consume أحادي الاستعمال. لا تخزين للمخطط أو المسودة أو الرمز الصريح.
+- fields-deps في D permissions/content.rs يوفّر dependencies_with_in(conn:&mut SqliteConnection,project_id:i64)->Result<Dependencies,StoreError> للقرار المقترح قبل العلامة.
+- fields-impact في A/impact.rs يوفّر assess(conn:&mut SqliteConnection,plan:&Plan,start:usize)->Result<Assessment,AppError> بنفس معاملة اللقطة. يبني بصمة الجمهور والتبعيات والمراجعة ويستعمل من A/impact/channels.rs واجهة pub(super) async fn append(conn:&mut SqliteConnection,plan:&Plan,deps:&Dependencies,items:&mut Vec<ImpactItem>,hash:&mut sha2::Sha256)->Result<(),AppError> من fields-impact-channels. يسجّل mod channels; فقط ولا يلمس ملفه. سقف ١٠٠٠٠ موضع و١٠٠ لكل صفحة مع حد للذاكرة، لا N+1.
+- fields-write في A/write.rs يوفّر apply(tx:&mut sqlx::Transaction<'_, sqlx::Sqlite>,state:&AppState,plan:&Plan)->Result<i64,AppError> داخل معاملة محققة بلا commit أو اتصال بمصدر. تنفيذ الفروق فقط مع سياسة المساعد والقنوات والتحقق من الشروط النهائية وارتفاع revision لكل تغيير وكتابة دليل المصدر. لا تعالج التحقق من الأثر فهو لمالك التكامل. 
+- fields-revoke في A/revoke.rs يوفّر revoke(tx:&mut sqlx::Transaction<'_,sqlx::Sqlite>,project_id:i64,input:&Revoke)->Result<i64,AppError> محلياً فقط لا يتوقف بفشل الفهرس أو التعليق أو حدود الأثر، لا تعيد إحياء شيء. وsuspend(tx:&mut sqlx::Transaction<'_,sqlx::Sqlite>,project_id:i64,input:&Suspend)->Result<i64,AppError> قبل DDL أو تغيير الوجهة بتفويض المدير عبر projects::origin::suspend_in.
+
+## fields-model — عقد قرارات الأدوار وأثرها
+الملفات المعتمدة فقط A model.rs وmodel/{tests.rs,input.rs,output.rs}
+
+نفذ model كاملاً بما يتفق حرفياً مع عقد المرحلة الخامسة. إن قسمت الملفات أعد تصدير الأنواع عبر model. اختبارات JSON صارمة لكل مستوى بما فيها الإدخال الناقص والمصفوفة الموضعية والحقول الزائدة.
+
+## fields-snapshot — لقطة الإدارة للنطاقات والأدوار
+الملفات المعتمدة فقط A snapshot.rs وsnapshot/{tests.rs,body.rs}
+
+نفذ snapshot في المرحلة الخامسة، استعلم بعدد ثابت يشمل المستخدمين وrole_id والنشاط، مع حدود وفشل مغلق. أظهر المنع دون منحة وتفاصيل المختار عند طلبها فقط، حتى إذا عُلّق المصدر أو تعطّل الفهرس. لا تسرب بيانات الاتصال.
+
+## fields-plan — التحقق من المسودة ومنع التوسيع
+الملفات المعتمدة فقط A plan.rs وplan/{tests.rs,grants.rs,hash.rs,selection.rs}
+
+نفذ plan بدقة مع حالات الترقية، المراجعة القديمة، مطابقة كتالوج، تكرار وخلو وفقد أدوار وقيود إعادة الإقرار وحدود الأسماء والأنواع والتفويض، حافظ على ثبات ترتيب الأثر.
+
+## fields-review — موافقة واحدة بعد آخر صفحة
+الملفات المعتمدة فقط A reviews.rs وreviews/{tests.rs,expiry.rs,token.rs}
+
+نفذ reviews مع اختبارات وقت وسعة وإعادة استخدام مبكرة ومتزامنة وفقد البصمة والدور والصفحة والربط، توقيت حتمي في الاختبار بلا sleep. استخدم مولدات آمنة قائمة.
+
+## fields-deps — إثبات التبعيات قبل التفعيل
+الملفات المعتمدة فقط D permissions/{content.rs,content_tests.rs} وcrates/bi-store/tests/content_sources.rs
+
+أضف dependencies_with_in مع اختبارات مطابقته بعد تفعيل اصطناعي حتى دون وجود علامة مصدر سابقة. شارك المنطق وافحص المصدر الثاني والخاص والمشترك والمحذوف والتالف.
+
+## fields-catalog-server — إثبات الفهرس ووجهة المصدر للمسؤول
+الملفات المعتمدة فقط A catalog.rs وcatalog/{tests.rs,live_tests.rs} وS secret/origin.rs
+
+نفذ fresh وorigin وفق العقد. لا تتصل بمصدر في معاملة SQLite. استخدم المراجعة قبل وبعد الانتظار، وامنع أي مصدر لم يثبت دعمه. أزل cfg_attr المؤقت لمولد origin_tag الآن مع استعماله. لا تطبع أسرار أو عناوين.
+
+## fields-revoke — السحب عند انقطاع القاعدة وتعليقها
+الملفات المعتمدة فقط A revoke.rs وrevoke/{tests.rs,suspend.rs,remove.rs}
+
+نفذ عمليتي السحب والتعليق داخل المعاملة. اختبر محليًا غياب الفهرس وكتابة قديمة وفشل مشغّل وعودة الارتباط والمستوى. لا تثق بأي بيانات من العميل غير معرفات الحذف المحضة.
+
+## fields-impact — حساب أثر التغيير على المحتوى والجمهور
+الملفات المعتمدة فقط A impact.rs وimpact/{audience.rs,dependencies.rs,items.rs,tests.rs,fingerprint.rs}
+
+نفذ assess وأثر المحتوى والمجلدات والجمهور وضم channels::append. استخدم سجل التبعيات المبكر. حد الأثر وفحص بصمات الجمهور حتى مع نفس العدد. احتسب فقد حق صاحب المجلد بلا منحة لكل دور. اختبارات تغير المصدر والمواضع والمرتبطات والمهملات.
+
+## fields-impact-channels — حصر ما يتوقف من روابط وتقارير وربط
+الملفات المعتمدة فقط A impact/channels.rs وimpact/channels/{tests.rs,assistant.rs,mail.rs,links.rs}
+
+نفذ append للأثر والبصمة بما يتوافق مع التطبيق ومشغلات 025 و027. احسب أثر الربط الإضافي بدقة وتجنب التكرار واحم المعرّفات السرية. اختبر بقاء اتصال مستقل وتأثر ربط لنفس الدور على مصدر آخر.
+
+## fields-write — تطبيق القرارات مع إيقاف القنوات ذرّيًا
+الملفات المعتمدة فقط A write.rs وwrite/{grants.rs,assistant.rs,channels.rs,tests.rs,verify.rs}
+
+نفذ apply والتحقق الذري من الفروق الفعلية وتراجع منتصف الحفظ وسياسات الربط المؤهلة دون إحياء الجلسات. اختبر المشغلات والإبقاء على منح غير معدلة وتبديل المستوى وأثر الفقد دون زيادة أولية. لا نشر أو التزام معاملة، يملكه المسار الجامع.
+
