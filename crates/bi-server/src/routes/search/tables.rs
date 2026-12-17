@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use bi_engine::explorer;
 use bi_store::models::Project;
-use futures_util::{StreamExt, stream};
+use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::Serialize;
 
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query;
 use crate::state::AppState;
@@ -36,44 +37,61 @@ struct IndexTable {
 /// of the server's query slots and ends within `CATALOG_WAIT` or its database's
 /// shorter timeout, so one request never has more reads running than the server
 /// allows queries.
-pub async fn read_all(state: &AppState, databases: Vec<Project>) -> Vec<IndexDatabase> {
+pub(super) async fn read_all(
+    state: &AppState,
+    browser: &BrowserAccess,
+    databases: Vec<Project>,
+) -> Result<Vec<IndexDatabase>, AppError> {
     let at_once = state.config.max_concurrent_queries.max(1);
     let reads: Vec<_> = databases
         .into_iter()
-        .map(|database| read_one(state, database))
+        .map(|database| read_one(state, browser, database))
         .collect();
-    stream::iter(reads).buffered(at_once).collect().await
+    stream::iter(reads).buffered(at_once).try_collect().await
 }
 
-/// A database that cannot be read costs its tables and nothing else.
-async fn read_one(state: &AppState, database: Project) -> IndexDatabase {
-    let tables = tables_of(state, &database).await.unwrap_or_else(|error| {
+/// Source failures omit one catalog. A failed access check stops the entire index.
+async fn read_one(
+    state: &AppState,
+    browser: &BrowserAccess,
+    database: Project,
+) -> Result<IndexDatabase, AppError> {
+    let unavailable = |error: AppError| {
         let (project_id, code) = (database.id, error.code());
         tracing::warn!(project_id, code, "tables left out of the search index");
         None
+    };
+    let catalog = match query::runnable_source(state, &database) {
+        Err(error) => unavailable(error),
+        Ok(source) => match explorer::schema_unless_down_checked(
+            &state.sources,
+            &state.limiter,
+            &source,
+            CATALOG_WAIT,
+            browser.recheck(&state.pool),
+        )
+        .await
+        {
+            Ok(catalog) => catalog,
+            Err(error @ AppError::Engine(_)) => unavailable(error),
+            Err(error) => return Err(error),
+        },
+    };
+    // The catalog stays in the engine's cache; only the names leave it.
+    let tables = catalog.map(|catalog| {
+        catalog
+            .tables
+            .iter()
+            .map(|table| IndexTable {
+                name: table.name.clone(),
+                approx_rows: table.approx_rows,
+            })
+            .collect()
     });
-    IndexDatabase {
+    Ok(IndexDatabase {
         id: database.id,
         name: database.name,
         tables_unavailable: tables.is_none(),
         tables,
-    }
-}
-
-/// `None` when a read failed under a minute ago, so none was tried.
-async fn tables_of(
-    state: &AppState,
-    database: &Project,
-) -> Result<Option<Vec<IndexTable>>, AppError> {
-    let source = query::runnable_source(state, database)?;
-    let catalog =
-        explorer::schema_unless_down(&state.sources, &state.limiter, &source, CATALOG_WAIT).await?;
-    // The catalog stays in the engine's cache; only the names leave it.
-    Ok(catalog.map(|catalog| {
-        let tables = catalog.tables.iter().map(|table| IndexTable {
-            name: table.name.clone(),
-            approx_rows: table.approx_rows,
-        });
-        tables.collect()
-    }))
+    })
 }

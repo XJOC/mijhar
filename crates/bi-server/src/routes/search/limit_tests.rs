@@ -2,7 +2,7 @@
 //! many statements it takes to build one.
 
 use axum::body::to_bytes;
-use axum::http::{Method, StatusCode};
+use axum::http::{Method, StatusCode, header};
 use bi_store::models::{ChartType, Role};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
@@ -113,12 +113,18 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
             .await;
         }
     }
-    // Nor with the databases, whose catalogs are not SQLite statements.
+    assert_eq!(counted.statements(URI, &cookie).await, few);
+
+    // Each catalog slot requires exactly one fresh session lookup.
+    // Warm both SQLite connections before the concurrent reads.
+    let first = counted.state.pool.acquire().await.unwrap();
+    let second = counted.state.pool.acquire().await.unwrap();
+    drop((first, second));
     for n in 0..5 {
         let database = fixtures::project(&state.pool, &format!("db{n}"), true).await;
         fixtures::grant_database(&state.pool, viewer.id, database.id).await;
     }
-    assert_eq!(counted.statements(URI, &cookie).await, few);
+    assert_eq!(counted.statements(URI, &cookie).await, few + 5);
     let found = index(&counted.state, &cookie).await;
     assert_eq!(found["dashboards"].as_array().unwrap().len(), 33);
     assert_eq!(found["cards"].as_array().unwrap().len(), 94);
@@ -178,4 +184,69 @@ async fn a_hidden_board_before_a_full_page_does_not_truncate_it() {
     assert_eq!(cards.len(), 20_000);
     assert!(cards.iter().all(|c| c["dashboard_id"] == visible));
     assert_eq!(found["truncated"], false);
+}
+
+#[tokio::test]
+async fn index_body_is_withheld_after_revocation_even_if_restored() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "viewer@example.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let folder = fixtures::folder(pool, "alpha", 0).await.id;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    fixtures::dashboard(pool, folder, "Restricted").await;
+    let request = api_request(Method::GET, URI, Some(&cookie), None);
+    let response = crate::routes::router(state.clone())
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+
+    fixtures::revoke_folder(pool, viewer.id, folder).await;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    assert!(to_bytes(response.into_body(), usize::MAX).await.is_err());
+}
+
+#[tokio::test]
+async fn restoring_a_database_grant_while_waiting_does_not_allow_a_catalog_read() {
+    use crate::auth::BrowserAccess;
+    use crate::error::AppError;
+    use axum::extract::FromRequestParts;
+    use bi_store::repos::roles::{self, RoleInput};
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let database = fixtures::project(pool, "catalogtest", true).await;
+    let role = test_support::roles::role(pool, "Readers", &[], &[database.id]).await;
+    let (_, cookie) = test_support::roles::holder(pool, "viewer@example.com", role).await;
+    let request = api_request(Method::GET, URI, Some(&cookie), None);
+    let browser = BrowserAccess::from_request_parts(&mut request.into_parts().0, &state)
+        .await
+        .unwrap();
+    let mut held = Vec::new();
+    for _ in 0..state.config.max_concurrent_queries {
+        held.push(state.limiter.acquire().await.unwrap());
+    }
+    let read = super::tables::read_all(&state, &browser, vec![database]);
+    tokio::pin!(read);
+    tokio::select! {
+        biased;
+        _ = &mut read => panic!("catalog did not wait for a slot"),
+        _ = std::future::ready(()) => {}
+    }
+    let original = roles::get(pool, role).await.unwrap();
+    for grants in [Default::default(), original.grants] {
+        let input = RoleInput {
+            name: original.name.clone(),
+            grants,
+        };
+        roles::update(pool, role, &input).await.unwrap();
+    }
+    drop(held);
+    assert!(matches!(read.await, Err(AppError::Forbidden)));
 }

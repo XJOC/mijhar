@@ -1,7 +1,8 @@
 //! What the tree gives the browse pages: counts, update times, the user's
 //! favorites and the outline of each dashboard, for a fixed number of queries.
 
-use axum::http::{Method, StatusCode};
+use axum::body::to_bytes;
+use axum::http::{Method, StatusCode, header};
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Role};
 use bi_store::repos::dashboards::{self, DashboardInput};
@@ -10,10 +11,11 @@ use bi_store::repos::tabs;
 use bi_store::repos::widgets::{self, WidgetInput};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
+use tower::ServiceExt;
 
 use crate::state::AppState;
 use crate::test_support::counting::Counted;
-use crate::test_support::{self, call, fixtures, signed_in};
+use crate::test_support::{self, api_request, call, fixtures, signed_in};
 
 const URI: &str = "/api/v1/workspace/tree";
 
@@ -256,4 +258,30 @@ async fn a_protected_source_beyond_the_outline_hides_the_whole_favorite() {
     assert_eq!(boards[0]["favorite"], false);
     assert_eq!(boards[0]["card_count"], 1);
     assert_eq!(boards[0]["outline"], json!([[2, 2, "bar"]]));
+}
+
+#[tokio::test]
+async fn tree_body_is_withheld_after_revocation_even_if_restored() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "viewer@example.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let folder = fixtures::folder(pool, "alpha", 0).await.id;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    fixtures::dashboard(pool, folder, "Restricted").await;
+    let request = api_request(Method::GET, URI, Some(&cookie), None);
+    let response = crate::routes::router(state.clone())
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+
+    fixtures::revoke_folder(pool, viewer.id, folder).await;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    assert!(to_bytes(response.into_body(), usize::MAX).await.is_err());
 }

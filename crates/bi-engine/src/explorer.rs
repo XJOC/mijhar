@@ -92,10 +92,22 @@ pub async fn schema_unless_down(
     project: &ProjectSource,
     wait: Duration,
 ) -> Result<Option<Arc<Catalog>>, EngineError> {
+    schema_unless_down_checked(sources, limiter, project, wait, std::future::ready(Ok(()))).await
+}
+
+/// Poll the caller's check only after acquiring a slot, before even a cached read.
+pub async fn schema_unless_down_checked<E: From<EngineError>>(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    wait: Duration,
+    check: impl Future<Output = Result<(), E>>,
+) -> Result<Option<Arc<Catalog>>, E> {
     if sources.failed_lately(project.id) {
         return Ok(None);
     }
     let _slot = limiter.acquire().await?;
+    check.await?;
     // A read may have failed while this one waited for its slot.
     if sources.failed_lately(project.id) {
         return Ok(None);

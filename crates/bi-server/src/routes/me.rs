@@ -1,17 +1,16 @@
-//! `/me/*`: the signed-in user's own favorites and recent views. Nothing here
-//! reaches another user's rows, so the only check is whether the user may
-//! still open what a row names.
+//! Favorites and recent views are scoped to the signed-in user.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use bi_store::models::{Role, User, UserPermissions};
 use bi_store::repos::favorites::{self, FavoriteError};
 use bi_store::repos::recent_views::{self, Candidate, Kind};
 use bi_store::repos::users;
 use serde::Serialize;
 
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::rbac::content::ContentAccess;
@@ -23,7 +22,7 @@ use crate::state::AppState;
 /// One entry of `GET /me/recent`.
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-pub enum RecentBody {
+enum RecentBody {
     Dashboard {
         id: i64,
         title: String,
@@ -40,44 +39,57 @@ pub enum RecentBody {
 /// A dashboard the user may not open is `403`, a missing one `404`, and
 /// the 51st favorite `422`: the limit is a bad request, not a state clash.
 pub async fn add_favorite(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
-) -> Result<StatusCode, AppError> {
+) -> Result<Response, AppError> {
+    let user = &browser.user;
     let (perms, access) = grants_and_folders(&state.pool, user.role, user.id).await?;
     let content = ContentAccess::load(&state.pool, user.role, &perms).await?;
     if !content.dashboard(dashboard_id) {
         return Err(AppError::Forbidden);
     }
     open_dashboard(&state.pool, &access, dashboard_id).await?;
+    browser.recheck(&state.pool).await?;
     match favorites::add_visible(&state.pool, user.id, dashboard_id, |id, folder| {
         access.sees(folder) && content.dashboard(id)
     })
     .await
     {
-        Ok(()) => Ok(StatusCode::NO_CONTENT),
+        Ok(()) => {
+            browser
+                .deliver(&state.pool, StatusCode::NO_CONTENT.into_response())
+                .await
+        }
         Err(FavoriteError::Full) => Err(AppError::InvalidInput),
         Err(FavoriteError::Store(err)) => Err(err.into()),
     }
 }
 
-/// Needs no access check: it only removes the user's own row.
+/// A user can remove their own favorite even after losing the dashboard.
 pub async fn remove_favorite(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
-) -> Result<StatusCode, AppError> {
-    favorites::remove(&state.pool, user.id, dashboard_id).await?;
-    Ok(StatusCode::NO_CONTENT)
+) -> Result<Response, AppError> {
+    browser.recheck(&state.pool).await?;
+    favorites::remove(&state.pool, browser.user.id, dashboard_id).await?;
+    browser
+        .deliver(&state.pool, StatusCode::NO_CONTENT.into_response())
+        .await
 }
 
 pub async fn recent(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
-) -> Result<Json<Vec<RecentBody>>, AppError> {
-    let access = RecentAccess::load(&state, &user).await?;
+) -> Result<Response, AppError> {
+    let user = &browser.user;
+    let access = RecentAccess::load(&state, user).await?;
     let rows = recent_views::list_visible(&state.pool, user.id, |row| access.allows(row)).await?;
-    Ok(Json(rows.into_iter().filter_map(body).collect()))
+    let items: Vec<_> = rows.into_iter().filter_map(body).collect();
+    browser
+        .deliver(&state.pool, Json(items).into_response())
+        .await
 }
 
 struct RecentAccess {
@@ -179,5 +191,7 @@ async fn record_open(
     Ok(())
 }
 
+#[cfg(test)]
+mod field_tests;
 #[cfg(test)]
 mod tests;

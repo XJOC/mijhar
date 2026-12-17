@@ -7,12 +7,13 @@ mod tables;
 
 use axum::Json;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
 use bi_store::models::{ChartType, Folder};
 use bi_store::repos::search::{self, NamedCard, NamedDashboard, NamedQuestion};
 use bi_store::repos::{folders, permissions};
 use serde::Serialize;
 
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::rbac::FolderAccess;
 use crate::rbac::content::ContentAccess;
@@ -109,9 +110,10 @@ impl From<NamedCard> for IndexCard {
 }
 
 pub async fn index(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
-) -> Result<Json<Index>, AppError> {
+) -> Result<Response, AppError> {
+    let user = &browser.user;
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
     let content = ContentAccess::load(pool, user.role, &perms).await?;
@@ -136,14 +138,16 @@ pub async fn index(
     let mut databases = access::used_databases(pool, user.role, &perms).await?;
     // Browsing needs the database on, for an admin too.
     databases.retain(|database| database.is_active);
-    Ok(Json(Index {
+    let response = Json(Index {
         folders: listed.into_iter().map(IndexFolder::from).collect(),
         dashboards: dashboards.into_iter().map(IndexDashboard::from).collect(),
         cards: cards.into_iter().map(IndexCard::from).collect(),
         questions: questions.into_iter().map(IndexQuestion::from).collect(),
-        databases: tables::read_all(&state, databases).await,
+        databases: tables::read_all(&state, &browser, databases).await?,
         truncated,
-    }))
+    })
+    .into_response();
+    browser.deliver(pool, response).await
 }
 
 #[cfg(test)]

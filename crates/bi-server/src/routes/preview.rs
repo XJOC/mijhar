@@ -6,11 +6,13 @@
 use axum::extract::State;
 use axum::response::Response;
 use bi_engine::executor::{Format, Query};
+use bi_engine::source::ProjectSource;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::DashboardFilter;
 use bi_store::models::QuerySource;
 use serde::Deserialize;
 
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
@@ -33,6 +35,7 @@ pub struct PreviewBody {
 }
 
 pub async fn preview(
+    access: BrowserAccess,
     user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
@@ -65,16 +68,27 @@ pub async fn preview(
         vars: &vars,
         format: Format::Json,
     };
+    run(&state, access, &source, &query).await
+}
+
+pub(super) async fn run(
+    state: &AppState,
+    access: BrowserAccess,
+    source: &ProjectSource,
+    query: &Query<'_>,
+) -> Result<Response, AppError> {
     let run = RunContext {
-        user_id: Some(user.user.id),
-        project_id: project.id,
+        user_id: Some(access.user.id),
+        project_id: source.id,
         widget_id: None,
         source: QuerySource::Editor,
     };
-    let slot = state.slots.take().await?;
-    let output = query::run_logged(&state, &source, &query, run).await?;
+    let slot = super::widgets::checked_slot(state, &access).await?;
+    let output = query::run_logged(state, source, query, run).await?;
     let chunks = output.chunks.into_iter().map(Into::into).collect();
-    Ok(hold(json_response(chunks), slot))
+    access
+        .deliver(&state.pool, hold(json_response(chunks), slot))
+        .await
 }
 
 #[cfg(test)]

@@ -7,13 +7,14 @@ use std::collections::{HashMap, HashSet};
 
 use axum::Json;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
 use bi_store::folder_tree::FolderTree;
 use bi_store::models::{ChartType, Folder, User};
 use bi_store::repos::tree::{self, OutlineCard, TreeDashboard as StoredDashboard};
 use bi_store::repos::{favorites, folders, permissions};
 use serde::Serialize;
 
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::rbac::FolderAccess;
@@ -122,9 +123,10 @@ impl Dashboards {
 }
 
 pub async fn tree(
-    CurrentUser(user): CurrentUser,
+    browser: BrowserAccess,
     State(state): State<AppState>,
-) -> Result<Json<Tree>, AppError> {
+) -> Result<Response, AppError> {
+    let user = &browser.user;
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
     let content = ContentAccess::load(pool, user.role, &perms).await?;
@@ -149,17 +151,19 @@ pub async fn tree(
     let mut walk = Walk {
         tree: &folders,
         access: &access,
-        dashboards: Dashboards::read(&state, &user, &seen, &content).await?,
+        dashboards: Dashboards::read(&state, user, &seen, &content).await?,
     };
     let projects = folders
         .roots()
         .filter(|project| access.lists(project.id))
         .map(|project| walk.node(project))
         .collect();
-    Ok(Json(Tree {
+    let response = Json(Tree {
         projects,
         databases,
-    }))
+    })
+    .into_response();
+    browser.deliver(pool, response).await
 }
 
 struct Walk<'a> {
