@@ -7,7 +7,7 @@ use axum::extract::State;
 use bi_engine::template;
 use bi_store::json_fields::{DashboardFilter, with_filters};
 use bi_store::models::Widget;
-use bi_store::repos::{dashboards, questions, widgets};
+use bi_store::repos::{questions, widgets};
 use serde::Deserialize;
 
 use super::{WidgetBody, build, saved};
@@ -30,12 +30,13 @@ pub async fn save_as_question(
     JsonBody(body): JsonBody<SaveBody>,
 ) -> Result<Json<WidgetBody>, AppError> {
     let found = widgets::get(&state.pool, id).await?;
+    let dashboard = user
+        .dashboard(&state.pool, found.widget.dashboard_id)
+        .await?;
     if !user.is_admin() {
-        user.require_folder(found.folder_id)?;
         user.require_folder(body.folder_id)?;
     }
     let card = &found.widget;
-    let dashboard = dashboards::get(&state.pool, card.dashboard_id).await?;
     let named = named_filters(dashboard.filters, card);
     if user.is_admin() {
         super::require_admin_source(&user, card.project_id)?;

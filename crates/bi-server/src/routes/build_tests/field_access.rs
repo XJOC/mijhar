@@ -2,7 +2,7 @@ use super::questions::{QUESTIONS, question_body};
 use super::*;
 use axum::http::StatusCode;
 
-async fn protect(w: &World, id: i64) {
+pub(super) async fn protect(w: &World, id: i64) {
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
         .bind(id)
         .execute(&w.state.pool)
@@ -103,4 +103,94 @@ async fn set_level(w: &World, limited: bool) {
         .execute(&w.state.pool)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_second_source_blocks_direct_edits_even_on_the_allowed_card() {
+    let w = world().await;
+    let card = w.plain_card(w.on_sales, w.sales).await.id;
+    w.queried_filter(w.on_sales).await;
+    protect(&w, w.hr).await;
+    let before = w.written(w.on_sales).await;
+    let board = board_uri(w.on_sales);
+    for (method, uri, body) in [
+        (
+            Method::PUT,
+            board.clone(),
+            Some(board_body(w.sales_folder, json!([]))),
+        ),
+        (
+            Method::PUT,
+            board.clone(),
+            Some(board_body(w.shops, json!([]))),
+        ),
+        (
+            Method::POST,
+            format!("{board}/tabs"),
+            Some(json!({"name":"More"})),
+        ),
+        (Method::DELETE, widget_uri(card), None),
+        (Method::DELETE, board, None),
+    ] {
+        questions::assert_refused_as(&w, &w.builder, (method, uri), body, "forbidden").await;
+    }
+    assert_eq!(w.written(w.on_sales).await, before);
+    let saved = dashboards::get(&w.state.pool, w.on_sales).await.unwrap();
+    assert_eq!(saved.folder_id, w.sales_folder);
+    assert_eq!(saved.title, "Board");
+    let other = board_body(w.shops, json!([]));
+    let sent = w
+        .builds(Method::PUT, &board_uri(w.on_shops), Some(other))
+        .await;
+    assert_eq!(sent.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_proposed_filter_cannot_add_an_ungranted_protected_source() {
+    let w = world().await;
+    w.plain_card(w.on_sales, w.sales).await;
+    protect(&w, w.hr).await;
+    let mut city = filter("city");
+    city["values_query"] = json!({"project_id":w.hr,"sql":"SELECT 1"});
+    let body = board_body(w.sales_folder, json!([city]));
+    for call in [
+        (Method::POST, BOARDS.to_owned()),
+        (Method::PUT, board_uri(w.on_sales)),
+    ] {
+        questions::assert_refused_as(&w, &w.builder, call, Some(body.clone()), "forbidden").await;
+    }
+    assert!(
+        dashboards::get(&w.state.pool, w.on_sales)
+            .await
+            .unwrap()
+            .filters
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn all_fields_does_not_unlock_a_scheduled_dashboard() {
+    let w = world().await;
+    w.plain_card(w.on_sales, w.sales).await;
+    crate::test_support::locks::schedule_on(&w.state.pool, w.on_sales, w.admin_id).await;
+    protect(&w, w.sales).await;
+    sqlx::query("INSERT INTO role_field_scopes VALUES (?, ?, 'all', NULL)")
+        .bind(w.builder_role)
+        .bind(w.sales)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    let uri = board_uri(w.on_sales);
+    let rename = board_body(w.sales_folder, json!([]));
+    let sent = w.builds(Method::PUT, &uri, Some(rename)).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    let moved = board_body(w.shops, json!([]));
+    questions::assert_refused_as(
+        &w,
+        &w.builder,
+        (Method::PUT, uri),
+        Some(moved),
+        "edit_locked",
+    )
+    .await;
 }

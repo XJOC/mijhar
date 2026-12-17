@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use super::build;
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::rbac::locks::{filter_change_locked, require_unlocked};
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::build::BuildUser;
@@ -49,6 +50,11 @@ pub(super) async fn add(
     body: NewPlacement,
 ) -> Result<i64, AppError> {
     let dashboard = user.dashboard(&state.pool, body.dashboard_id).await?;
+    // A matching dashboard filter can mask a protected query during the merge.
+    let access = ContentAccess::load(&state.pool, user.user.role, user.perms()).await?;
+    if !access.question(body.question_id) {
+        return Err(AppError::Forbidden);
+    }
     let question = match questions::get(&state.pool, body.question_id).await {
         Err(StoreError::NotFound) => return Err(AppError::InvalidInput),
         found => found?,
@@ -118,6 +124,8 @@ pub(super) async fn move_card(
     body: Placing,
 ) -> Result<(), AppError> {
     let found = widgets::get(&state.pool, id).await?;
+    user.dashboard(&state.pool, found.widget.dashboard_id)
+        .await?;
     if !user.is_admin() {
         build::require_unlocked_card(state, user, &found).await?;
     }

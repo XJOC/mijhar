@@ -121,6 +121,19 @@ impl NewWidget {
 impl WidgetUpdate {
     /// The checks every card and question passes before it is saved.
     pub(super) fn validate(self) -> Result<WidgetInput, AppError> {
+        self.validate_layout()?;
+        self.validate_content()
+    }
+
+    fn validate_layout(&self) -> Result<(), AppError> {
+        require(
+            WIDTHS.contains(&self.width)
+                && HEIGHTS.contains(&self.height)
+                && visual_config_fits(self.chart_type, &self.visual_config),
+        )
+    }
+
+    fn validate_content(self) -> Result<WidgetInput, AppError> {
         let input = WidgetInput {
             question_id: None,
             title: self.title,
@@ -136,12 +149,7 @@ impl WidgetUpdate {
             rows_sql: self.rows_sql,
             builder: self.builder,
         };
-        require(
-            WIDTHS.contains(&input.width)
-                && HEIGHTS.contains(&input.height)
-                && visual_config_fits(input.chart_type, &input.visual_config)
-                && content_fits(&input),
-        )?;
+        require(content_fits(&input))?;
         Ok(input)
     }
 }
@@ -193,13 +201,20 @@ pub(super) fn require_admin_source(user: &BuildUser, project: Option<i64>) -> Re
 }
 
 async fn create_own(state: &AppState, user: &BuildUser, body: NewWidget) -> Result<i64, AppError> {
-    let (dashboard_id, mut fields) = body.split();
-    if user.is_admin() {
-        require_admin_source(user, fields.project_id)?;
+    let (dashboard_id, fields) = body.split();
+    let input = if user.is_admin() {
+        let input = fields.validate()?;
+        require_admin_source(user, input.project_id)?;
+        user.dashboard(&state.pool, dashboard_id).await?;
+        input
     } else {
-        fields = build::new_card(state, user, dashboard_id, fields).await?;
-    }
-    let input = fields.validate()?;
+        // Builder SQL is generated only after dashboard access and lock checks.
+        fields.validate_layout()?;
+        user.dashboard(&state.pool, dashboard_id).await?;
+        build::new_card(state, user, dashboard_id, fields)
+            .await?
+            .validate_content()?
+    };
     if let Some(project_id) = input.project_id {
         project_must_exist(state, project_id).await?;
     }
@@ -236,6 +251,8 @@ async fn update_own(
     } else {
         widgets::get_with_builder(&state.pool, id).await?
     };
+    user.dashboard(&state.pool, card.widget.dashboard_id)
+        .await?;
     // A saved question's content is written from its own page.
     if card.widget.question.is_some() {
         if !user.is_admin() {
@@ -265,8 +282,10 @@ pub async fn delete(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
+    let card = widgets::get(&state.pool, id).await?;
+    user.dashboard(&state.pool, card.widget.dashboard_id)
+        .await?;
     if !user.is_admin() {
-        let card = widgets::get(&state.pool, id).await?;
         build::require_unlocked_card(&state, &user, &card).await?;
     }
     widgets::delete(&state.pool, id).await?;

@@ -3,6 +3,8 @@
 //! `questions`, which leave these out, so this file reads the tables under
 //! them. Who may move, restore or delete one is the caller's to say.
 
+use std::future::poll_fn;
+
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::SqliteQueryResult;
 use sqlx::types::chrono::NaiveDateTime;
@@ -129,20 +131,42 @@ pub async fn folder_of(pool: &SqlitePool, kind: Kind, id: i64) -> Result<i64, St
     folder.ok_or(StoreError::NotFound)
 }
 
+/// Capture before checking permissions so a concurrent change also
+/// invalidates a write waiting for SQLite's writer lock.
+pub async fn access_revision(pool: &SqlitePool) -> Result<i64, StoreError> {
+    Ok(
+        sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
 /// Takes it out of the trash, into the folder it was in, as it was. What is
 /// not in the trash is `NotFound`.
 pub async fn restore(pool: &SqlitePool, kind: Kind, id: i64) -> Result<(), StoreError> {
-    let sql = match kind {
-        Kind::Dashboard => {
-            "UPDATE dashboards_all SET trashed_at = NULL \
-             WHERE id = ? AND trashed_at IS NOT NULL"
-        }
-        Kind::Question => {
-            "UPDATE questions_all SET trashed_at = NULL \
-             WHERE id = ? AND trashed_at IS NOT NULL"
-        }
+    restore_at(pool, kind, id, access_revision(pool).await?).await
+}
+
+/// Apply the restore only if the access decision still holds.
+pub async fn restore_at(
+    pool: &SqlitePool,
+    kind: Kind,
+    id: i64,
+    revision: i64,
+) -> Result<(), StoreError> {
+    let query = match kind {
+        Kind::Dashboard => sqlx::query(
+            "UPDATE dashboards_all SET trashed_at = NULL
+             WHERE id = ? AND trashed_at IS NOT NULL
+               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
+        ),
+        Kind::Question => sqlx::query(
+            "UPDATE questions_all SET trashed_at = NULL
+             WHERE id = ? AND trashed_at IS NOT NULL
+               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
+        ),
     };
-    let done = sqlx::query(sql).bind(id).execute(pool).await?;
+    let done = query.bind(id).bind(revision).execute(pool).await?;
     one(&done)
 }
 
@@ -151,11 +175,29 @@ pub async fn restore(pool: &SqlitePool, kind: Kind, id: i64) -> Result<(), Store
 /// the saved questions on its cards stay. What is not in the trash is
 /// `NotFound`.
 pub async fn purge(pool: &SqlitePool, kind: Kind, id: i64) -> Result<(), StoreError> {
-    let sql = match kind {
-        Kind::Dashboard => "DELETE FROM dashboards_all WHERE id = ? AND trashed_at IS NOT NULL",
-        Kind::Question => "DELETE FROM questions_all WHERE id = ? AND trashed_at IS NOT NULL",
+    purge_at(pool, kind, id, access_revision(pool).await?).await
+}
+
+/// Apply the purge only if the access decision still holds.
+pub async fn purge_at(
+    pool: &SqlitePool,
+    kind: Kind,
+    id: i64,
+    revision: i64,
+) -> Result<(), StoreError> {
+    let query = match kind {
+        Kind::Dashboard => sqlx::query(
+            "DELETE FROM dashboards_all
+             WHERE id = ? AND trashed_at IS NOT NULL
+               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
+        ),
+        Kind::Question => sqlx::query(
+            "DELETE FROM questions_all
+             WHERE id = ? AND trashed_at IS NOT NULL
+               AND (SELECT revision FROM field_state WHERE id = 1) = ?",
+        ),
     };
-    let done = sqlx::query(sql).bind(id).execute(pool).await?;
+    let done = query.bind(id).bind(revision).execute(pool).await?;
     one(&done)
 }
 
@@ -166,7 +208,17 @@ pub async fn list(
     folder_ids: &[i64],
     limit: i64,
 ) -> Result<Vec<Entry>, StoreError> {
-    let rows: Vec<EntryRow> = sqlx::query_as(
+    list_visible(pool, folder_ids, limit, |_, _| true).await
+}
+
+/// Only permitted rows consume the limit, including the caller's overflow row.
+pub async fn list_visible(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+    limit: i64,
+    visible: impl Fn(Kind, i64) -> bool,
+) -> Result<Vec<Entry>, StoreError> {
+    let mut rows = sqlx::query_as::<_, EntryRow>(
         "SELECT 'dashboard' AS kind, d.id, d.folder_id, d.title, d.trashed_at, \
              EXISTS (SELECT 1 FROM public_links p WHERE p.dashboard_id = d.id) AS public_link, \
              EXISTS (SELECT 1 FROM report_schedules s WHERE s.dashboard_id = d.id) AS schedule, \
@@ -179,13 +231,42 @@ pub async fn list(
          SELECT 'question', q.id, q.folder_id, q.title, q.trashed_at, 0, 0, '[]' \
          FROM questions_all q \
          WHERE q.trashed_at IS NOT NULL AND q.folder_id IN (SELECT value FROM json_each(?1)) \
-         ORDER BY trashed_at DESC, kind, id DESC LIMIT ?2",
+         ORDER BY trashed_at DESC, kind, id DESC",
     )
     .bind(json_fields::encode(&folder_ids)?)
-    .bind(limit)
-    .fetch_all(pool)
-    .await?;
-    rows.into_iter().map(TryInto::try_into).collect()
+    .fetch(pool);
+    let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+    let mut entries = Vec::new();
+    while entries.len() < limit {
+        let Some(row) = poll_fn(|cx| rows.as_mut().poll_next(cx)).await else {
+            break;
+        };
+        let row = row?;
+        if visible(row.kind, row.id) {
+            entries.push(row.try_into()?);
+        }
+    }
+    Ok(entries)
+}
+
+/// Include placements on trashed dashboards even if the normal in-use
+/// invariant was broken before this database was opened.
+pub async fn placements_allowed(
+    pool: &SqlitePool,
+    question: i64,
+    allowed: impl Fn(i64) -> bool,
+) -> Result<bool, StoreError> {
+    let mut rows = sqlx::query_scalar::<_, i64>(
+        "SELECT DISTINCT dashboard_id FROM widgets WHERE question_id = ?",
+    )
+    .bind(question)
+    .fetch(pool);
+    while let Some(id) = poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+        if !allowed(id?) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// `(folder_id, title)` of every dashboard in the trash, which an import

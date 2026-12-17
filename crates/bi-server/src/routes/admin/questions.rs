@@ -15,6 +15,7 @@ use bi_store::repos::{locks, trash};
 use serde::Deserialize;
 
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::rbac::locks::{question_filters_locked, question_lock, require_unlocked};
 use crate::routes::admin::dashboards::{
     filters_fit, folder_must_exist, keep_values_queries, values_queries_name_known_projects,
@@ -125,12 +126,45 @@ pub(super) fn require_admin_sources(
     user.require_values_databases(filters)
 }
 
+/// Unprotected sources still allow redacted edits under the existing SQL locks.
+fn require_protected_sources(
+    user: &BuildUser,
+    project: i64,
+    filters: &[DashboardFilter],
+) -> Result<(), AppError> {
+    let queries = filters
+        .iter()
+        .filter_map(|filter| filter.values_query.as_ref());
+    let mut sources = std::iter::once(project).chain(queries.map(|query| query.project_id));
+    if sources.any(|id| user.perms().field_sources.contains_key(&id) && !user.uses(id)) {
+        return Err(AppError::Forbidden);
+    }
+    Ok(())
+}
+
+/// A shared edit affects even placements outside the question folder. Their
+/// source restrictions apply independently of who can open those folders.
+async fn writable(state: &AppState, user: &BuildUser, id: i64) -> Result<Question, AppError> {
+    let access = ContentAccess::load(&state.pool, user.user.role, user.perms()).await?;
+    if !access.question(id) {
+        return Err(AppError::Forbidden);
+    }
+    let saved = questions::get(&state.pool, id).await?;
+    user.require_folder(saved.folder_id)?;
+    require_protected_sources(user, saved.project_id, &saved.filters)?;
+    if !questions::all_placements_match(&state.pool, id, |board| access.dashboard(board)).await? {
+        return Err(AppError::Forbidden);
+    }
+    Ok(saved)
+}
+
 pub async fn create(
     user: BuildUser,
     State(state): State<AppState>,
     JsonBody(body): JsonBody<QuestionBody>,
 ) -> Result<(StatusCode, Json<QuestionView>), AppError> {
     let project_id = body.project_id;
+    require_protected_sources(&user, project_id, &body.filters)?;
     let (folder_id, mut filters, mut content) = body.split();
     if user.is_admin() {
         require_admin_sources(&user, project_id, &filters)?;
@@ -151,8 +185,9 @@ pub async fn update(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<QuestionBody>,
 ) -> Result<Json<QuestionView>, AppError> {
-    let saved = questions::get(&state.pool, id).await?;
+    let saved = writable(&state, &user, id).await?;
     let project_id = body.project_id;
+    require_protected_sources(&user, project_id, &body.filters)?;
     let (folder_id, mut filters, mut content) = body.split();
     if user.is_admin() {
         require_admin_sources(&user, saved.project_id, &saved.filters)?;
@@ -177,7 +212,6 @@ async fn edited(
     mut filters: Vec<DashboardFilter>,
     content: WidgetUpdate,
 ) -> Result<(Vec<DashboardFilter>, WidgetUpdate), AppError> {
-    user.require_folder(saved.folder_id)?;
     user.require_folder(folder_id)?;
     let held = Saved::from(saved);
     let writes = writes_query(user, &held, &content)?;
@@ -212,8 +246,7 @@ pub async fn delete(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
-    let saved = questions::get(&state.pool, id).await?;
-    user.require_folder(saved.folder_id)?;
+    writable(&state, &user, id).await?;
     trash::trash_question(&state.pool, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

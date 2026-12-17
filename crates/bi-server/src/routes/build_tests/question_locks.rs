@@ -4,6 +4,7 @@
 
 use axum::http::{Method, StatusCode};
 use bi_store::json_fields::DashboardFilter;
+use bi_store::repos::questions::get as get_question;
 use serde_json::{Value, json};
 
 use super::questions::{
@@ -173,4 +174,67 @@ async fn the_sql_of_a_question_holds_the_filters_and_the_folders_around_it() {
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
     let sent = world.builds(folder.0, &folder.1, Some(into)).await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+}
+
+#[tokio::test]
+async fn a_filter_on_another_placement_blocks_writes_even_in_the_trash() {
+    let world = world().await;
+    let pool = &world.state.pool;
+    let (_, hidden) = unseen(&world).await;
+    let mut body = question_body(world.sales_folder, world.sales, "SELECT 1");
+    let id = made(&world, body.clone()).await;
+    placed(&world, world.on_sales, id).await;
+    placed(&world, hidden, id).await;
+    world.queried_filter(hidden).await;
+    super::question_writes::protect_hr(&world).await;
+
+    let before = get_question(pool, id).await.unwrap();
+    body["title"] = json!("Changed");
+    for trashed in [false, true] {
+        if trashed {
+            bi_store::repos::trash::trash_dashboard(pool, hidden)
+                .await
+                .unwrap();
+        }
+        for folder in [world.sales_folder, world.shops] {
+            body["folder_id"] = json!(folder);
+            refused(
+                &world,
+                (Method::PUT, question_uri(id)),
+                Some(body.clone()),
+                "forbidden",
+            )
+            .await;
+        }
+        refused(
+            &world,
+            (Method::DELETE, question_uri(id)),
+            None,
+            "forbidden",
+        )
+        .await;
+        assert_eq!(get_question(pool, id).await.unwrap(), before);
+    }
+    let sent = world
+        .send(
+            &world.admin,
+            Method::PUT,
+            &question_uri(id),
+            Some(body.clone()),
+        )
+        .await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    sqlx::query("UPDATE field_sources SET suspended = 1 WHERE project_id = ?")
+        .bind(world.hr)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_refused_as(
+        &world,
+        &world.admin,
+        (Method::PUT, question_uri(id)),
+        Some(body),
+        "forbidden",
+    )
+    .await;
 }

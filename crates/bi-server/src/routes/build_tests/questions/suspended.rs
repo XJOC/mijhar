@@ -27,9 +27,17 @@ async fn counts(w: &World) -> (i64, i64) {
 }
 
 async fn denied(w: &World, method: Method, uri: String, body: Value) {
+    let pool = &w.state.pool;
     let before = counts(w).await;
+    let board = dashboards::get(pool, w.on_sales).await.unwrap();
+    let cards = widgets::list_with_builder(pool, w.on_sales).await.unwrap();
     assert_refused_as(w, &w.admin, (method, uri), Some(body), "forbidden").await;
     assert_eq!(counts(w).await, before);
+    assert_eq!(dashboards::get(pool, w.on_sales).await.unwrap(), board);
+    assert_eq!(
+        widgets::list_with_builder(pool, w.on_sales).await.unwrap(),
+        cards
+    );
 }
 
 #[tokio::test]
@@ -139,20 +147,29 @@ async fn admin_checks_old_and_new_values_sources_even_when_filter_already_exists
             .is_empty()
     );
     refuse_save(&w, named).await;
-    placed(&w, w.on_sales, first).await;
+    denied(&w, Method::POST, WIDGETS.into(), placing(w.on_sales, first)).await;
+    let placed_id = placed(&w, w.on_shops, first).await;
+    let card = w.stored(placed_id).await;
+    assert_eq!(card.dashboard_id, w.on_shops);
+    assert_eq!(card.question.unwrap().id, first);
 }
 
 #[tokio::test]
 async fn unrelated_suspended_filter_does_not_block_legacy_card_saves() {
     let w = world().await;
     w.queried_filter(w.on_sales).await;
-    let card = w.plain_card(w.on_sales, w.sales).await.id;
+    let blocked = w.plain_card(w.on_sales, w.sales).await.id;
+    let card = w.plain_card(w.on_shops, w.sales).await.id;
     suspend(&w, w.hr).await;
-    let uri = format!("{WIDGETS}/{card}");
     let mut body = card_body(w.sales, Value::Null);
     body["sql_query"] = json!("SELECT 2");
+    denied(&w, Method::PUT, widget_uri(blocked), body.clone()).await;
+    refuse_save(&w, blocked).await;
+
+    let uri = widget_uri(card);
     let changed = w.send(&w.admin, Method::PUT, &uri, Some(body)).await;
     assert_eq!(changed.status, StatusCode::OK, "{changed:?}");
+    assert_eq!(w.stored(card).await.sql_query, "SELECT 2");
     let folder = json!({ "folder_id": w.sales_folder });
     let saved = w
         .send(
@@ -163,4 +180,12 @@ async fn unrelated_suspended_filter_does_not_block_legacy_card_saves() {
         )
         .await;
     assert_eq!(saved.status, StatusCode::OK, "{saved:?}");
+    let stored = w.stored(card).await;
+    assert_eq!(stored.dashboard_id, w.on_shops);
+    let question = questions::get(&w.state.pool, stored.question.unwrap().id)
+        .await
+        .unwrap();
+    assert_eq!(question.folder_id, w.sales_folder);
+    assert_eq!(question.sql_query, "SELECT 2");
+    assert!(question.filters.is_empty());
 }

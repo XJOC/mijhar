@@ -111,3 +111,33 @@ pub async fn dashboards_of(pool: &SqlitePool, id: i64) -> Result<ShownOn, StoreE
     }
     Ok(shown)
 }
+
+/// Include dashboards in the trash without reading their titles or dropping
+/// placements beyond the first batch.
+pub async fn all_placements_match(
+    pool: &SqlitePool,
+    question_id: i64,
+    allowed: impl Fn(i64) -> bool,
+) -> Result<bool, StoreError> {
+    let mut tx = pool.begin().await?;
+    let mut next = Some(i64::MIN);
+    while let Some(start) = next {
+        let boards = sqlx::query_scalar::<_, i64>(
+            "SELECT DISTINCT dashboard_id FROM widgets
+             WHERE question_id = ? AND dashboard_id >= ? ORDER BY dashboard_id LIMIT 128",
+        )
+        .bind(question_id)
+        .bind(start)
+        .fetch_all(&mut *tx)
+        .await?;
+        if !boards.iter().copied().all(&allowed) {
+            return Ok(false);
+        }
+        if boards.len() < 128 {
+            break;
+        }
+        next = boards.last().and_then(|id| id.checked_add(1));
+    }
+    tx.commit().await?;
+    Ok(true)
+}

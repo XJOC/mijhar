@@ -214,3 +214,85 @@ async fn saving_a_card_takes_using_its_database_and_the_values_copied() {
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
     assert_eq!(sent.body["question"]["open"], json!(true));
 }
+
+pub(super) async fn protect_hr(world: &World) {
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(world.hr)
+        .execute(&world.state.pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn protected_primary_and_filter_sources_hold_even_redacted_edits_and_deletion() {
+    let world = world().await;
+    let primary = made(
+        &world,
+        question_body(world.sales_folder, world.hr, "SELECT 1"),
+    )
+    .await;
+    let looks = question_body(world.sales_folder, world.hr, "");
+    let mut body = question_body(world.sales_folder, world.sales, "SELECT 1");
+    body["filters"] = json!([queried(world.hr, "SELECT 2")]);
+    let secondary = made(&world, body).await;
+    protect_hr(&world).await;
+
+    let mut redacted = question_body(world.sales_folder, world.sales, "SELECT 3");
+    redacted["filters"] = json!([filter("city")]);
+    for (id, mut edit) in [(primary, looks), (secondary, redacted)] {
+        let before = questions::get(&world.state.pool, id).await.unwrap();
+        edit["title"] = json!("Changed");
+        for folder in [world.sales_folder, world.shops] {
+            edit["folder_id"] = json!(folder);
+            refused(
+                &world,
+                (Method::PUT, question_uri(id)),
+                edit.clone(),
+                "forbidden",
+            )
+            .await;
+        }
+        assert_refused_as(
+            &world,
+            &world.builder,
+            (Method::DELETE, question_uri(id)),
+            None,
+            "forbidden",
+        )
+        .await;
+        assert_eq!(questions::get(&world.state.pool, id).await.unwrap(), before);
+    }
+}
+
+#[tokio::test]
+async fn new_protected_sources_cannot_replace_an_independent_question() {
+    let world = world().await;
+    let plain = question_body(world.sales_folder, world.sales, "SELECT 1");
+    let id = made(&world, plain.clone()).await;
+    protect_hr(&world).await;
+    let mut secondary = plain.clone();
+    secondary["filters"] = json!([queried(world.hr, "SELECT 2")]);
+    for body in [
+        question_body(world.sales_folder, world.hr, "SELECT 2"),
+        secondary,
+    ] {
+        refused(
+            &world,
+            (Method::PUT, question_uri(id)),
+            body.clone(),
+            "forbidden",
+        )
+        .await;
+        refused(
+            &world,
+            (Method::POST, QUESTIONS.to_owned()),
+            body,
+            "forbidden",
+        )
+        .await;
+    }
+    let sent = world
+        .builds(Method::PUT, &question_uri(id), Some(plain))
+        .await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+}

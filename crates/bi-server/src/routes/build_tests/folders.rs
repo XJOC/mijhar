@@ -292,3 +292,51 @@ async fn a_folder_with_nothing_to_hold_it_moves() {
         .await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
 }
+
+#[tokio::test]
+async fn changing_a_parent_checks_nested_content_and_external_placements() {
+    for case in ["dashboard", "question", "placement", "trash"] {
+        let w = world().await;
+        let pool = &w.state.pool;
+        let inner = fixtures::subfolder(pool, w.shops, "Inner", 0).await.id;
+        match case {
+            "question" => {
+                let mut body = questions::question_body(inner, w.hr, QUESTION_SQL);
+                body["builder"] = question();
+                questions::made(&w, body).await;
+            }
+            "placement" => {
+                let body = questions::question_body(inner, w.sales, "SELECT 1");
+                let id = questions::made(&w, body).await;
+                questions::placed(&w, w.on_shops, id).await;
+                questions::placed(&w, w.on_sales, id).await;
+                w.queried_filter(w.on_sales).await;
+            }
+            _ => {
+                let board = fixtures::dashboard(pool, inner, "Deep").await.id;
+                w.plain_card(board, w.sales).await;
+                w.plain_card(board, w.hr).await;
+                if case == "trash" {
+                    bi_store::repos::trash::trash_dashboard(pool, board)
+                        .await
+                        .unwrap();
+                }
+            }
+        }
+        field_access::protect(&w, w.hr).await;
+        let target = fixtures::subfolder(pool, w.sales_folder, "Target", 1)
+            .await
+            .id;
+        let before = tree_shape(&w).await;
+        let body = fields(Some(target), "Moved");
+        assert_refused(
+            &w,
+            Method::PUT,
+            &folder_uri(w.shops),
+            Some(body),
+            "forbidden",
+        )
+        .await;
+        assert_eq!(tree_shape(&w).await, before, "{case}");
+    }
+}

@@ -54,7 +54,6 @@ pub(super) async fn new_card(
     dashboard_id: i64,
     fields: WidgetUpdate,
 ) -> Result<WidgetUpdate, AppError> {
-    builder.dashboard(&state.pool, dashboard_id).await?;
     let database = card_database(state, builder, &fields).await?;
     builder.require_editable(&state.pool, dashboard_id).await?;
     written_card(builder, fields, database.as_ref(), None)
@@ -67,7 +66,6 @@ pub(super) async fn edited_card(
     fields: WidgetUpdate,
 ) -> Result<WidgetUpdate, AppError> {
     let card = &saved.widget;
-    builder.require_folder(saved.folder_id)?;
     let held = Saved::from(card);
     let writes = writes_query(builder, &held, &fields)?;
     let database = if writes {
@@ -83,14 +81,12 @@ pub(super) async fn edited_card(
     }
 }
 
-/// A card may be changed or deleted: the user builds where it is, and nothing
-/// locks it.
+/// Dashboard access is checked before the locks so a denial reveals no lock state.
 pub(super) async fn require_unlocked_card(
     state: &AppState,
     builder: &BuildUser,
     found: &WidgetInFolder,
 ) -> Result<(), AppError> {
-    builder.require_folder(found.folder_id)?;
     let card = &found.widget;
     let set = builder
         .require_editable(&state.pool, card.dashboard_id)

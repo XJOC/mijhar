@@ -53,8 +53,8 @@ async fn the_list_stops_at_500_and_says_so() {
     .execute(&w.state.pool)
     .await
     .unwrap();
-    let read = async || {
-        let request = api_request(Method::GET, URI, Some(&w.admin_cookie), None);
+    let read = async |cookie: &str| {
+        let request = api_request(Method::GET, URI, Some(cookie), None);
         let response = crate::routes::router(w.state.clone())
             .oneshot(request)
             .await
@@ -67,10 +67,17 @@ async fn the_list_stops_at_500_and_says_so() {
             body["truncated"].clone(),
         )
     };
-    assert_eq!(read().await, (500, json!(false)));
+    assert_eq!(read(&w.admin_cookie).await, (500, json!(false)));
     let (one_more, _) = w.board(w.mine, "one more").await;
     w.trash(one_more).await;
-    assert_eq!(read().await, (500, json!(true)));
+    assert_eq!(read(&w.admin_cookie).await, (500, json!(true)));
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(w.database)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(read(&w.builder).await, (500, json!(false)));
+    assert_eq!(read(&w.admin_cookie).await, (500, json!(true)));
 }
 
 #[tokio::test]

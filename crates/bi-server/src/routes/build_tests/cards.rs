@@ -268,3 +268,87 @@ async fn text_and_heading_cards_are_made_changed_and_deleted() {
     let sent = world.builds(Method::DELETE, &uri, None).await;
     assert_eq!(sent.status, StatusCode::NO_CONTENT);
 }
+
+async fn protect_hr(w: &World) {
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(w.hr)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn protected_old_and_new_sources_block_even_cosmetic_edits() {
+    let w = world().await;
+    let old = w.sql_card(w.on_sales).await;
+    let clean = w.plain_card(w.on_shops, w.sales).await;
+    protect_hr(&w).await;
+    for (id, body) in [
+        (old.id, card_body(w.hr, Value::Null)),
+        (old.id, card_body(w.sales, question())),
+        (clean.id, card_body(w.hr, question())),
+    ] {
+        questions::assert_refused_as(
+            &w,
+            &w.builder,
+            (Method::PUT, widget_uri(id)),
+            Some(body),
+            "forbidden",
+        )
+        .await;
+    }
+    assert_eq!(w.stored(old.id).await.title, old.title);
+    assert_eq!(w.stored(clean.id).await.project_id, Some(w.sales));
+}
+
+#[tokio::test]
+async fn matching_filters_cannot_hide_the_second_source_of_a_question() {
+    let w = world().await;
+    let mut body = questions::question_body(w.sales_folder, w.sales, "SELECT {{city}}");
+    body["filters"] = json!([filter("city")]);
+    body["filters"][0]["values_query"] = json!({"project_id":w.hr,"sql":"SELECT 1"});
+    let id = questions::made(&w, body).await;
+    let existing = questions::placed(&w, w.on_shops, id).await;
+    let board = board_body(w.sales_folder, json!([filter("city")]));
+    let sent = w
+        .builds(Method::PUT, &board_uri(w.on_sales), Some(board))
+        .await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    protect_hr(&w).await;
+    let resize = json!({"question_id":id,"position":1,"width":4,"height":2});
+    for (method, uri, body) in [
+        (
+            Method::POST,
+            WIDGETS.into(),
+            questions::placing(w.on_sales, id),
+        ),
+        (Method::PUT, widget_uri(existing), resize),
+    ] {
+        let call = (method, uri);
+        questions::assert_refused_as(&w, &w.builder, call, Some(body), "forbidden").await;
+    }
+    let cards = widgets::list(&w.state.pool, w.on_sales).await.unwrap();
+    assert!(cards.is_empty());
+    assert_eq!(w.stored(existing).await.width, 2);
+}
+
+#[tokio::test]
+async fn dashboard_protection_precedes_card_locks_and_covers_unnamed_filters() {
+    let w = world().await;
+    w.queried_filter(w.on_sales).await;
+    let own = w.plain_card(w.on_sales, w.sales).await;
+    let save = (Method::POST, format!("{WIDGETS}/{}/question", own.id));
+    let folder = json!({"folder_id":w.sales_folder});
+    crate::test_support::locks::alert_on(&w.state.pool, own.id, w.admin_id).await;
+    questions::assert_refused_as(
+        &w,
+        &w.builder,
+        save.clone(),
+        Some(folder.clone()),
+        "edit_locked",
+    )
+    .await;
+    protect_hr(&w).await;
+    questions::assert_refused_as(&w, &w.builder, save, Some(folder), "forbidden").await;
+    assert!(w.stored(own.id).await.question.is_none());
+}

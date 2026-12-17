@@ -14,10 +14,13 @@ use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{Dashboard, Folder, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
+use futures_util::TryStreamExt;
 use sqlx::{SqliteConnection, SqlitePool};
+use tokio::sync::OnceCell;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::rbac::{self, FolderAccess, Reader};
 use crate::routes::access::permitted_project;
 use crate::state::AppState;
@@ -31,6 +34,7 @@ pub struct BuildUser {
     perms: UserPermissions,
     tree: FolderTree,
     access: FolderAccess,
+    content: OnceCell<ContentAccess>,
 }
 
 impl FromRequestParts<AppState> for BuildUser {
@@ -56,6 +60,7 @@ impl BuildUser {
             perms,
             tree,
             access,
+            content: OnceCell::new(),
         })
     }
 
@@ -148,19 +153,65 @@ impl BuildUser {
     /// A folder moves with all it holds, so one dashboard under it that does
     /// not move keeps it where it is.
     pub async fn require_movable(&self, pool: &SqlitePool, id: i64) -> Result<(), AppError> {
-        if self.is_admin() {
-            return Ok(());
-        }
         let under: Vec<i64> = rbac::with_all_under(&self.tree, vec![id])
             .into_iter()
             .collect();
+        self.require_movable_content(pool, &under).await?;
+        if self.is_admin() {
+            return Ok(());
+        }
         let set = locks::in_folders(pool, &under).await?;
         let locked = rbac::locks::move_locked(self.user.role, &self.perms, &set);
         rbac::locks::require_unlocked(locked)
     }
 
+    // A request can check the same dashboard first by id and then for locks.
+    async fn content(&self, pool: &SqlitePool) -> Result<&ContentAccess, AppError> {
+        self.content
+            .get_or_try_init(|| ContentAccess::load(pool, self.user.role, &self.perms))
+            .await
+    }
+
+    // Include trash and placements outside the subtree of questions moving with it.
+    async fn require_movable_content(
+        &self,
+        pool: &SqlitePool,
+        under: &[i64],
+    ) -> Result<(), AppError> {
+        let access = self.content(pool).await?;
+        let folders = serde_json::to_string(under).map_err(|_| AppError::InvalidInput)?;
+        let mut items = sqlx::query_as::<_, (bool, i64)>(
+            "WITH moved AS (SELECT value FROM json_each(?)),
+                  saved AS (SELECT id FROM questions_all WHERE folder_id IN moved)
+             SELECT 0, id FROM dashboards_all WHERE folder_id IN moved
+             UNION ALL SELECT 1, id FROM saved
+             UNION ALL SELECT 0, dashboard_id FROM widgets WHERE question_id IN saved",
+        )
+        .bind(folders)
+        .fetch(pool);
+        while let Some((question, id)) = items.try_next().await.map_err(StoreError::from)? {
+            let allowed = if question {
+                access.question(id)
+            } else {
+                access.dashboard(id)
+            };
+            if !allowed {
+                return Err(AppError::Forbidden);
+            }
+        }
+        Ok(())
+    }
+
+    async fn require_dashboard_content(&self, pool: &SqlitePool, id: i64) -> Result<(), AppError> {
+        if !self.content(pool).await?.dashboard(id) {
+            return Err(AppError::Forbidden);
+        }
+        Ok(())
+    }
+
     /// A dashboard in a folder the user builds in. A missing one is `404`.
     pub async fn dashboard(&self, pool: &SqlitePool, id: i64) -> Result<Dashboard, AppError> {
+        self.require_dashboard_content(pool, id).await?;
         let dashboard = dashboards::get(pool, id).await?;
         self.require_folder(dashboard.folder_id)?;
         Ok(dashboard)
@@ -194,6 +245,7 @@ impl BuildUser {
         pool: &SqlitePool,
         dashboard_id: i64,
     ) -> Result<DashboardLocks, AppError> {
+        self.require_dashboard_content(pool, dashboard_id).await?;
         let set = self.locks(pool, dashboard_id).await?;
         rbac::locks::require_unlocked(rbac::locks::edit_lock(self.user.role, &set).is_some())?;
         Ok(set)

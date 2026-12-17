@@ -179,8 +179,13 @@ pub(super) fn keep_values_queries(
     filters: &mut [DashboardFilter],
     saved: &[DashboardFilter],
 ) -> Result<(), AppError> {
-    let mut sent = filters.iter().filter_map(|f| f.values_query.as_ref());
-    require_no_sql(sent.any(|query| !builder.writes_sql(query.project_id)))?;
+    for query in filters.iter().filter_map(|f| f.values_query.as_ref()) {
+        let id = query.project_id;
+        if builder.perms().field_sources.contains_key(&id) && !builder.uses(id) {
+            return Err(AppError::Forbidden);
+        }
+        require_no_sql(!builder.writes_sql(id))?;
+    }
     for filter in filters {
         let before = saved.iter().find(|kept| kept.name == filter.name);
         let before = before.and_then(|kept| kept.values_query.as_ref());

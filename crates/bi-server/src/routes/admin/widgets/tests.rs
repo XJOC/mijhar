@@ -196,3 +196,51 @@ async fn missing_widget_is_not_found_before_its_project_is_checked() {
     .unwrap();
     assert_eq!(sent.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn a_suspended_neighbor_blocks_admin_card_writes() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (_, cookie) = signed_in(pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let sales = fixtures::project(pool, "sales", true).await;
+    let hr = fixtures::project(pool, "hr", true).await;
+    let folder = fixtures::folder(pool, "Main", 0).await;
+    let board = fixtures::dashboard(pool, folder.id, "Board").await;
+    let card = fixtures::widget(pool, board.id, sales.id, "Total", 0).await;
+    fixtures::widget(pool, board.id, hr.id, "Other", 1).await;
+    sqlx::query(
+        "INSERT INTO field_sources (project_id, source_revision, suspended) VALUES (?, 1, 1)",
+    )
+    .bind(hr.id)
+    .execute(pool)
+    .await
+    .unwrap();
+    let uri = format!("{URI}/{}", card.id);
+    let mut update = body(board.id);
+    update.as_object_mut().unwrap().remove("dashboard_id");
+    for (method, path, request) in [
+        (Method::POST, URI.to_owned(), Some(body(board.id))),
+        (Method::PUT, uri.clone(), Some(update)),
+        (
+            Method::POST,
+            format!("{uri}/question"),
+            Some(json!({"folder_id":folder.id})),
+        ),
+        (Method::DELETE, uri, None),
+    ] {
+        let sent = call(&state, method, &path, &cookie, request).await.unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{sent:?}");
+        assert_eq!(sent.body, json!({"code":"forbidden"}));
+    }
+    assert_eq!(widgets::list(pool, board.id).await.unwrap().len(), 2);
+    assert!(
+        widgets::get(pool, card.id)
+            .await
+            .unwrap()
+            .widget
+            .question
+            .is_none()
+    );
+}

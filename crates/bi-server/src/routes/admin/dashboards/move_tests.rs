@@ -117,3 +117,23 @@ async fn who_may_open_the_dashboard_follows_the_folder_it_is_in_now() {
         StatusCode::OK
     );
 }
+
+#[tokio::test]
+async fn even_an_admin_cannot_move_a_board_off_a_suspended_source() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_, cookie) = signed_in(&state.pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let (id, a, b, _) = seed(&state).await;
+    let other = fixtures::project(&state.pool, "other", true).await;
+    fixtures::widget(&state.pool, id, other.id, "Other", 1).await;
+    sqlx::query("INSERT INTO field_sources(project_id,source_revision,suspended) VALUES (?,1,1)")
+        .bind(other.id)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    let sent = put(&state, &cookie, id, body(b)).await;
+    assert_eq!(sent.status, StatusCode::FORBIDDEN);
+    assert_eq!(sent.body, json!({"code":"forbidden"}));
+    assert_eq!(dashboards::get(&state.pool, id).await.unwrap().folder_id, a);
+}
