@@ -163,3 +163,9 @@
 
 ## مراجعة الربط بين widgets وxlsx
 انتهت الشريحتان. يعتمد المدير لمحادثة xlsx وحدها تعديل routes/{widgets.rs,widget_field_tests.rs,export/mod.rs,export/cards.rs,export/field_tests.rs} لتصحيح رفض صاحب «الكل» في اللوحات المحمية. يسمح بتغيير توقيع open_with هنا لنقل قرار ContentAccess المفحوص مرة واحدة للملف، مع اختبار كل من السماح والمنع. ولا يُعدّ الرفض الشامل نجاحًا.
+
+## تصحيحات مراجعة التكامل الأولى
+- viewer-files مهمة ثانية في frontend/src/features/export/pdf/{job.ts,runCards.ts,runCards.test.ts,job.test.ts} وfrontend/src/features/dashboards/{exportYaml.ts,DashboardHeader.tsx}. إثبات منع الملف عند تبدّل الإذن بعد الرسم حتى مع الكاش.
+- builder مهمة ثانية في routes/build_tests/{questions/suspended.rs,field_access.rs,question_writes.rs}. أبق الاختبار الإيجابي بكل عملياته على لوحة مستقلة فعلًا. غيّر توقعات اللوحة المرتبطة بفلتر متوقف إلى المنع مع إثبات عدم الكتابة وفق عقد المرحلة الثالثة. لا حذف ولا إضعاف لفحص.
+- alerts-api مهمة ثانية في crates/bi-store/src/repos/{alerts/mod.rs,reports/mod.rs,public_links.rs} وcrates/bi-store/tests/field_channel_writes.rs. امنع إنشاء أو تغيير قناة عند حدوث حماية بين فحص المسار والكتابة بالتحقق الذري. حافظ على الحذف والانسحاب وتجنّب التكرار واستعمل dependencies_in في المعاملة إذا لزم. اختبر الفشل الذري على القنوات الثلاث. اختبارات تُحاكي قناة قديمة تجهّزها قبل الحماية.
+- decision وtrash تصحيح الربط داخل الملفات السابقة فقط. لا تعطيل للتحذيرات.
