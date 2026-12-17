@@ -838,3 +838,41 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 - fields-catalog-server يملك A catalog.rs وcatalog/tests.rs وrequests.rs وtests.rs وlive_tests/stale.rs. ميّز 409 عند تقادم الأساس في طلب PUT مع بقاء المدير صالحًا عن 403 عند فقد الأهلية حسب field-commit-check.md. حافظ على اختبار إبطال المراجعة للمتصفح في الدالة الأصلية فلا تضعف اختبارًا، أتح دالة مخصصة للتأكيد عند الضرورة وتنسيق استدعائها مع المدير؛ commit.rs مملوك fields-review.
 - fields-impact يملك A impact/{items.rs,audience.rs,tests.rs,dependencies.rs} وimpact.rs. عالج فقد المهملات واكتساب رؤية قائمة حسب field-impact-check.md، يُضاف effect="gain" لاكتساب الوصول واختبارات مؤكدة.
 - ui-impact يملك ملفات مهمته نفسها لإضافة ترجمة وحالة gain واضحة الفرق بين اكتساب الوصول واستمراره، وتصحيح وصول المهملات وفق field-impact-check.md.
+
+## الأدلة المكمّلة لمصفوفة القبول
+مرجع التنفيذ docs/reports/field-acceptance-matrix.md وحالات القبول في docs/design/field-access.md. أضف الأدلة الناقصة فقط، لا تضعف ولا تغيّر دلالة أي اختبار ولا تعدّل الإنتاج عدا أدوات الرصد داخل cfg(test). يملك المدير تشغيل Cargo والبيانات المولّدة. S ضمن crates/bi-server/src، E ضمن crates/bi-engine/src، A ضمن S routes/admin/fields. جميع الشرائح ضمن المسار المشترك بلا محادثات إضافية فرعية. عند تداخل سطر تسجيل مع تعديل جارٍ أضف سطر التسجيل وحده مع الإبقاء على أسطر الآخرين.
+## accept-origin — الاستعادة والاتصال المطابق بعد تغيير الهوية
+الملفات المعتمدة فقط S origin/tests.rs وS origin/tests/{recovery.rs,environment.rs} وA live_tests/local.rs
+
+عزز دليلي ٦ و١٥ من مصفوفة القبول. اختبر استبدال متغيّر الاتصال بهدف مطابق بالاسم والنوع وتدوير الاعتماد أثناء تعليق مقرر، استعادة نسخة SQLite معزولة وإعادة السحب وإلغاء الجلسات والروابط القديمة قبل إعادة الفتح. استخدم إدخال مولّد أو مفتاحًا محليًا بديلًا دون قراءة البيئة الفعلية. عطل الفهرس مع بقاء المفتاح وأثبت السحب المحلي الفعلي. اختبارات فقط دون إضعاف.
+
+## accept-engine — عدم تنفيذ استعلام للأعمدة المحجوبة
+الملفات المعتمدة فقط E explorer/selected.rs وE explorer/selected_tests.rs وcrates/bi-engine/tests/projection_drift/{changes.rs,special.rs,setup.rs} وE mysql/projection.rs
+
+عزّز أدلة ٣–٦ من مصفوفة القبول: على القاعدة المولدة projection_race فقط أنشئ جدول drift_ خاصاً بك فيه أسماء مقتبسة ومدينة تبدأ =1+1 وعلاقة أحادية ومركبة. أثبت منع علاقات ومعلومات محجوبة وحدود CSV وإضافة note بلا توسّع. أضف دليلاً اختباريًا على صفر وصول لقراءة البيانات للمجهول والممنوع قبل الاقتناء، باستخدام عداد محلي للاختبار فقط أو رقابة فعلية للحالة، لا تعرض مقبضًا في الإنتاج.
+
+## accept-atomic — التزامن ورفض المحركات غير المعتمدة
+الملفات المعتمدة فقط A tests.rs وA live_tests/{stale.rs,atomic.rs} وA live_tests.rs
+
+غطّ البندين ٧ و١٦ عبر HTTP. رفض SQLite وPostgres معًا. مديران بجلسات مختلفة يراجعان نفس المشروع، واحد يحفظ والثاني يتعارض، منع التكرار والتحقق من بقاء حالة الفائز وعدم تغيّر إعدادات المحرر القديم. طلبات مع SQL وقوائم مكررة/فارغة/مجهولة/عمود مولّد/عرض. لا تغير الاختبارات السابقة. انتظر انتهاء تعديل fields-catalog-server قبل الكتابة في stale.rs وtests.rs، ابدأ بملفك atomic.rs.
+
+## accept-composition — حدود التأليف مع المصادر المتعددة
+الملفات المعتمدة فقط S routes/build_tests/{field_access.rs,field_access/expressions.rs,field_access/queries.rs} وS routes/admin/draft_import/tests.rs
+
+راجع الاختبارات القائمة وغطّ النواقص في ٨ و٩ من مصفوفة القبول. للمحدد منع عبر HTTP حتى للمجموع ومنشئ بدمج وتعبيرات وشروط ومراحل متداخلة وSQL، عدم إنشاء محتوى أو تنفيذ. اختبر صاحب الكل المؤهل وسماح مصدر مستقل. استخدم أمثلة صحيحة يقبلها الخادم عند وجود المنحة، بلا تكرار مباريات النتيجة الجزئية. لا كود إنتاج.
+
+## accept-delivery — إثبات حجب مواضع مشتركة وجميع التصديرات
+الملفات المعتمدة فقط S routes/{field_dashboard_tests.rs,widget_field_tests.rs,export/field_tests.rs,filter_values/field_tests.rs,admin/trash/tests/questions.rs}
+
+استكمل حالات عملية غير مكررة لـ١٠–١٢، السؤال المشترك وحجب إخراج اللوحة وتبعية rows_sql أو فلتر ثانٍ وعكس ترتيب تسخين الكاش وسحب أثناء ملف. أضف خصوصاً حالة العنوان/التعريف المحجوب وعدم إرجاع إجمالي قديم مع بقاء فتح الأصل المسموح مستقلاً. اختبارات فقط ببيانات مولّدة.
+
+## accept-legacy — تشغيل لوحة قديمة بعد الترقية دون تفعيل
+الملفات المعتمدة فقط S routes/workspace/{upgrade_tests.rs,upgrade_tests/legacy.rs,upgrade_tests/permissions.rs} وS routes/admin/fields/live_tests/activation.rs
+
+عزز دليل ١ و٢ من مصفوفة القبول. اختبر تشغيل لوحة بمجلد قديم بعد ترقية 022 أو023 أو025 وإعادة الفتح، وقارن الحساب المعطل والأب للمرور والمجلد المجاور ومنحة القاعدة. استعمل مولدات المشروع وملفاتها داخل worktree فقط. لا تكرر اختباراً موجوداً ولا تغيّر إنتاجاً.
+
+## accept-channels — أثر الإيقاف والربط عند التفعيل
+الملفات المعتمدة فقط A live_tests.rs وA live_tests/{channels.rs,channels/assistant.rs,channels/mail.rs} وS routes/admin/assistant/review_tests.rs
+
+عزز دليل ١٣ و١٤ من مصفوفة القبول. اربط في بيئة الاختبار بيانات القنوات والسياسات المولدة ثم تطابق معاينة وعدد السحوبات مع تفعيل فعلي عبر HTTP وحجب الرابط حتى بعد عودة المنحة. تأكد من استقلال ربط غير متأثر. تجنب أي بريد أو مساعد خارجي. أضف فقط mod channels; في live_tests.rs بعناية مع حفظ mod atomic; لأي زميل.
+
