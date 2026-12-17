@@ -909,3 +909,7 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 - ui-decisions ضمن ملفاته نفسها: اختصر شرح المحدّد إلى تصفح وتنزيل فقط بلا تأليف أو SQL أو مساعد. أبقِ تحذير عرض القيم كاملة بما فيها JSON والصفوف واضحًا. صحح موضع التمرير عند فتح محدد الأعمدة لئلا يختفي التحذير خلف الرأس على الجوال المكبّر، وامنح الأزرار مسافات كافية، لا تصغّر الخط.
 - crumb-touch ملكية frontend/src/components/{Breadcrumbs.tsx,Breadcrumbs.test.tsx} وF workspace/SettingsLayout.tsx. رابط الرجوع للمصادر ٢٤٫٦ بكسل فقط. اجعله بارتفاع لمس ٤٤ على الجوال مع الالتفاف الطبيعي والتباين والمحاذاة حتى بعرض ١٩٥. لا تغيير لسلوك الحاسوب أو إخفاء الرابط.
 - accept-engine يضاف scripts/test-projection.sql لحساب DDL التجريبي فقط، أضف صلاحية REFERENCES على projection_race حصريًا. لا تمنح صلاحية إضافية للقارئ.
+
+
+## channel-test-send — الحد الأعلى للملف
+أعد توزيع اختبارات reports/field_tests.rs ضمن S reports/{field_tests.rs,field_tests/draft.rs,mod.rs} حسب المسؤولية، تجاوز ٣٥٠ وتسبب في فشل rules3، بلا تغيير إنتاج أو تخفيف التحقق. الزم واجهة الاختبارات السابقة.
