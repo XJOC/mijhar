@@ -87,7 +87,14 @@ async fn fetch(
     projection::fetch(&pool, project, grant, query, page, deadline).await
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static POOL_LOOKUPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn mysql_pool(sources: &Sources, project: &ProjectSource) -> Result<MySqlPool, EngineError> {
+    #[cfg(test)]
+    POOL_LOOKUPS.set(POOL_LOOKUPS.get() + 1);
     match sources.pool(project)? {
         Pool::MySql(pool) => Ok(pool),
         _ => Err(EngineError::SourceKindUnsupported),

@@ -19,5 +19,5 @@ INSERT INTO payroll (secret) VALUES ('HIDDEN_PAY_82');
 -- Escape the wildcard in database-level grants to match only this schema.
 CREATE USER 'projection_ddl'@'%' IDENTIFIED BY 'projection_ddl';
 GRANT SELECT ON `projection\_race`.* TO 'reader'@'%';
-GRANT SELECT, INSERT, CREATE, ALTER, DROP, INDEX, CREATE VIEW, SHOW VIEW
+GRANT SELECT, INSERT, CREATE, ALTER, DROP, INDEX, CREATE VIEW, SHOW VIEW, REFERENCES
   ON `projection\_race`.* TO 'projection_ddl'@'%';

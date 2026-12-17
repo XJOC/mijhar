@@ -182,9 +182,12 @@ async fn refused(
     let sources = Sources::new();
     let limiter = QueryLimiter::new(1);
     let slot = limiter.acquire().await.unwrap();
+    selected::POOL_LOOKUPS.set(0);
     let page = selected::browse(&sources, &slot, p, grant, q, PAGE).await;
+    assert_eq!(selected::POOL_LOOKUPS.get(), 0);
     assert!(!page.has_next);
     let file = selected::export(&sources, &slot, p, grant, q).await;
+    assert_eq!(selected::POOL_LOOKUPS.get(), 0);
     for result in [page.execution, file] {
         assert_eq!(result.error.as_ref(), Some(&error));
         assert!(result.output.is_none());
@@ -214,7 +217,15 @@ async fn unsupported_engines_rejected_at_every_entry() {
 
 #[tokio::test]
 async fn denied_names_fail_before_pool_lookup_even_for_empty_values() {
-    for name in ["", "payroll", "SALES`orders", "sales`orders "] {
+    // An allowed name reaches the probe even with no configured credentials.
+    let limiter = QueryLimiter::new(1);
+    let slot = limiter.acquire().await.unwrap();
+    selected::POOL_LOOKUPS.set(0);
+    let control = selected::export(&Sources::new(), &slot, &project(), &GRANT, &QUERY).await;
+    assert_eq!(control.error, Some(EngineError::SourceNotConfigured));
+    assert_eq!(selected::POOL_LOOKUPS.get(), 1);
+
+    for name in ["", "payroll", "unknown", "SALES`orders", "sales`orders "] {
         refused(
             &project(),
             &GRANT,
@@ -229,6 +240,8 @@ async fn denied_names_fail_before_pool_lookup_even_for_empty_values() {
     for column in [
         "",
         "phone",
+        "note",
+        "id",
         "unknown",
         "Amount.net",
         "مدينة ",

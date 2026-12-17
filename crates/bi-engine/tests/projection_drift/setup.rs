@@ -125,15 +125,40 @@ impl Fixture {
     }
 
     async fn schema(&self, grant: &GrantTable<'_>) -> Catalog {
+        self.selection(std::slice::from_ref(grant)).await
+    }
+
+    pub(super) async fn selection(&self, grants: &[GrantTable<'_>]) -> Catalog {
         let slot = self.limiter.acquire().await.unwrap();
-        selected::schema(
-            &self.sources,
-            &slot,
-            &self.project,
-            std::slice::from_ref(grant),
-        )
-        .await
-        .unwrap()
+        selected::schema(&self.sources, &slot, &self.project, grants)
+            .await
+            .unwrap()
+    }
+
+    pub(super) async fn csv(
+        &self,
+        grant: &GrantTable<'_>,
+        max_rows: u64,
+        max_bytes: usize,
+    ) -> Execution {
+        let project = ProjectSource {
+            limits: Limits {
+                max_rows,
+                max_bytes,
+            },
+            ..self.project.clone()
+        };
+        let query = TableQuery {
+            table: grant.name,
+            sort: Some(explorer::Sort {
+                column: "amount",
+                direction: explorer::SortDirection::Asc,
+            }),
+            search: None,
+            filter: None,
+        };
+        let slot = self.limiter.acquire().await.unwrap();
+        selected::export(&self.sources, &slot, &project, grant, &query).await
     }
 
     pub(super) async fn table(&self, grant: &GrantTable<'_>) -> Table {
