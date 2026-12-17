@@ -1,4 +1,5 @@
 //! Run on each disposable MySQL 8 and MariaDB 11 projection fixture.
+#![cfg(test)]
 #![cfg(feature = "live-db")]
 
 use std::{sync::Arc, time::Duration};

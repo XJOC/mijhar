@@ -15,7 +15,8 @@ pub(super) mod descriptor;
 mod lock;
 mod metadata;
 
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod live_locks;
 #[cfg(test)]
 mod pin_tests;

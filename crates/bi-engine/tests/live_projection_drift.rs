@@ -1,4 +1,5 @@
 //! Run against each disposable projection_race database with live-db.
+#![cfg(test)]
 #![cfg(feature = "live-db")]
 
 #[path = "projection_drift/changes.rs"]

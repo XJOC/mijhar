@@ -2,7 +2,8 @@
 mod catalog;
 mod commit;
 mod impact;
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod live_tests;
 mod model;
 mod plan;
