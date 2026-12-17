@@ -1,4 +1,4 @@
-//! What the workspace tree reads in bulk. Each function is one query for all
+//! What the workspace tree reads in bulk. Queries cover all
 //! the folders it is given, however many dashboards they hold, so the tree
 //! costs the same number of queries for 5 dashboards and for 500.
 
@@ -47,10 +47,34 @@ fn id_list(ids: &[i64]) -> String {
     format!("[{}]", items.join(","))
 }
 
+/// Apply the content decision before counting widgets or ranking outlines.
+pub async fn dashboard_ids_in(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+    visible: impl Fn(i64) -> bool,
+) -> Result<Vec<i64>, StoreError> {
+    let mut ids = sqlx::query_scalar(
+        "SELECT id FROM dashboards WHERE folder_id IN (SELECT value FROM json_each(?))",
+    )
+    .bind(id_list(folder_ids))
+    .fetch_all(pool)
+    .await?;
+    ids.retain(|&id| visible(id));
+    Ok(ids)
+}
+
 /// The dashboards of the folders, by title.
 pub async fn dashboards_in(
     pool: &SqlitePool,
     folder_ids: &[i64],
+) -> Result<Vec<TreeDashboard>, StoreError> {
+    dashboards_for(pool, folder_ids, None).await
+}
+
+pub async fn dashboards_for(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+    dashboard_ids: Option<&[i64]>,
 ) -> Result<Vec<TreeDashboard>, StoreError> {
     let dashboards = sqlx::query_as(
         "SELECT d.id, d.folder_id, d.title, d.updated_at, \
@@ -58,10 +82,12 @@ pub async fn dashboards_in(
                   WHERE w.dashboard_id = d.id AND w.question_id IS NOT NULL) \
                   AS card_count \
          FROM dashboards d \
-         WHERE d.folder_id IN (SELECT value FROM json_each(?)) \
+         WHERE d.folder_id IN (SELECT value FROM json_each(?1)) \
+           AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2))) \
          ORDER BY d.title, d.id",
     )
     .bind(id_list(folder_ids))
+    .bind(dashboard_ids.map(id_list))
     .fetch_all(pool)
     .await?;
     Ok(dashboards)
@@ -74,19 +100,29 @@ pub async fn outlines_in(
     pool: &SqlitePool,
     folder_ids: &[i64],
 ) -> Result<HashMap<i64, Vec<OutlineCard>>, StoreError> {
+    outlines_for(pool, folder_ids, None).await
+}
+
+pub async fn outlines_for(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+    dashboard_ids: Option<&[i64]>,
+) -> Result<HashMap<i64, Vec<OutlineCard>>, StoreError> {
     let rows: Vec<OutlineRow> = sqlx::query_as(
         "SELECT dashboard_id, width, height, chart_type FROM ( \
              SELECT w.dashboard_id, w.width, w.height, w.chart_type, \
                     ROW_NUMBER() OVER (PARTITION BY w.dashboard_id ORDER BY w.position, w.id) AS n \
              FROM cards w \
              JOIN dashboards d ON d.id = w.dashboard_id \
-             WHERE d.folder_id IN (SELECT value FROM json_each(?)) \
+             WHERE d.folder_id IN (SELECT value FROM json_each(?1)) \
+               AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2))) \
                AND (w.tab_id IS NULL OR w.tab_id = ( \
                     SELECT t.id FROM dashboard_tabs t WHERE t.dashboard_id = w.dashboard_id \
                     ORDER BY t.position, t.id LIMIT 1)) \
-         ) WHERE n <= ? ORDER BY dashboard_id, n",
+         ) WHERE n <= ?3 ORDER BY dashboard_id, n",
     )
     .bind(id_list(folder_ids))
+    .bind(dashboard_ids.map(id_list))
     .bind(MAX_OUTLINE_CARDS as i64)
     .fetch_all(pool)
     .await?;
@@ -103,12 +139,27 @@ pub async fn question_counts_in(
     pool: &SqlitePool,
     folder_ids: &[i64],
 ) -> Result<HashMap<i64, i64>, StoreError> {
+    question_counts_matching(pool, folder_ids, |_| true).await
+}
+
+pub async fn question_counts_matching(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+    visible: impl Fn(i64) -> bool,
+) -> Result<HashMap<i64, i64>, StoreError> {
+    // Saved questions are bounded by questions::MAX_SAVED.
     let rows: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT folder_id, COUNT(*) FROM questions \
-         WHERE folder_id IN (SELECT value FROM json_each(?)) GROUP BY folder_id",
+        "SELECT folder_id, id FROM questions \
+         WHERE folder_id IN (SELECT value FROM json_each(?))",
     )
     .bind(id_list(folder_ids))
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().collect())
+    let mut counts = HashMap::new();
+    for (folder, id) in rows {
+        if visible(id) {
+            *counts.entry(folder).or_default() += 1;
+        }
+    }
+    Ok(counts)
 }

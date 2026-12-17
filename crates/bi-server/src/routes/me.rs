@@ -5,19 +5,18 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use bi_store::StoreError;
-use bi_store::models::{User, UserPermissions};
+use bi_store::models::{Role, User, UserPermissions};
 use bi_store::repos::favorites::{self, FavoriteError};
-use bi_store::repos::folders;
-use bi_store::repos::recent_views::{self, Kind, RecentView};
-use bi_store::repos::{permissions, projects};
+use bi_store::repos::recent_views::{self, Candidate, Kind};
+use bi_store::repos::users;
 use serde::Serialize;
 
 use crate::auth::CurrentUser;
 use crate::dates::timestamp;
 use crate::error::AppError;
+use crate::rbac::content::ContentAccess;
 use crate::rbac::{self, FolderAccess};
-use crate::routes::access::{folder_access, open_dashboard};
+use crate::routes::access::{grants_and_folders, open_dashboard};
 use crate::routes::input::PathParams;
 use crate::state::AppState;
 
@@ -45,9 +44,17 @@ pub async fn add_favorite(
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
-    let access = folder_access(&state.pool, user.role, user.id).await?;
+    let (perms, access) = grants_and_folders(&state.pool, user.role, user.id).await?;
+    let content = ContentAccess::load(&state.pool, user.role, &perms).await?;
+    if !content.dashboard(dashboard_id) {
+        return Err(AppError::Forbidden);
+    }
     open_dashboard(&state.pool, &access, dashboard_id).await?;
-    match favorites::add(&state.pool, user.id, dashboard_id).await {
+    match favorites::add_visible(&state.pool, user.id, dashboard_id, |id, folder| {
+        access.sees(folder) && content.dashboard(id)
+    })
+    .await
+    {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(FavoriteError::Full) => Err(AppError::InvalidInput),
         Err(FavoriteError::Store(err)) => Err(err.into()),
@@ -68,62 +75,74 @@ pub async fn recent(
     CurrentUser(user): CurrentUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<RecentBody>>, AppError> {
-    let perms = permissions::for_user(&state.pool, user.id).await?;
-    // One tree for every entry, not one per dashboard.
-    let tree = folders::tree(&state.pool).await?;
-    let access = FolderAccess::new(user.role, &perms, &tree);
-    let mut shown = Vec::new();
-    for view in recent_views::list(&state.pool, user.id).await? {
-        if let Some(body) = still_open(&state, &user, (&perms, &access), view).await? {
-            shown.push(body);
-        }
-    }
-    Ok(Json(shown))
+    let access = RecentAccess::load(&state, &user).await?;
+    let rows = recent_views::list_visible(&state.pool, user.id, |row| access.allows(row)).await?;
+    Ok(Json(rows.into_iter().filter_map(body).collect()))
 }
 
-/// The entry, or `None` when its target is gone or the user lost it.
-async fn still_open(
-    state: &AppState,
-    user: &User,
-    (perms, access): (&UserPermissions, &FolderAccess),
-    view: RecentView,
-) -> Result<Option<RecentBody>, AppError> {
-    let viewed_at = timestamp(view.viewed_at);
-    match view.kind {
-        Kind::Dashboard => {
-            let Ok(id) = view.target.parse::<i64>() else {
-                return Ok(None);
-            };
-            match open_dashboard(&state.pool, access, id).await {
-                Ok(dashboard) => Ok(Some(RecentBody::Dashboard {
-                    id,
-                    title: dashboard.title,
-                    folder_id: dashboard.folder_id,
-                    viewed_at,
-                })),
-                Err(AppError::Forbidden | AppError::Store(StoreError::NotFound)) => Ok(None),
-                Err(other) => Err(other),
+struct RecentAccess {
+    role: Role,
+    perms: UserPermissions,
+    folders: FolderAccess,
+    content: ContentAccess,
+}
+
+impl RecentAccess {
+    async fn load(state: &AppState, user: &User) -> Result<Self, AppError> {
+        let (perms, folders) = grants_and_folders(&state.pool, user.role, user.id).await?;
+        let content = ContentAccess::load(&state.pool, user.role, &perms).await?;
+        Ok(Self {
+            role: user.role,
+            perms,
+            folders,
+            content,
+        })
+    }
+
+    fn permitted_id(&self, kind: Kind, target: &str) -> Option<i64> {
+        match kind {
+            Kind::Dashboard => target.parse().ok().filter(|&id| self.content.dashboard(id)),
+            Kind::Table => {
+                let (id, _) = table_target(target)?;
+                rbac::uses_database(self.role, &self.perms, id).then_some(id)
             }
         }
-        Kind::Table => {
-            let Some((project_id, table)) = table_target(&view.target) else {
-                return Ok(None);
-            };
-            let project = match projects::get(&state.pool, project_id).await {
-                Ok(project) => project,
-                Err(StoreError::NotFound) => return Ok(None),
-                Err(other) => return Err(other.into()),
-            };
-            if !rbac::uses_database(user.role, perms, project.id) {
-                return Ok(None);
+    }
+
+    fn allows(&self, row: &Candidate) -> bool {
+        let Some(id) = self.permitted_id(row.view.kind, &row.view.target) else {
+            return false;
+        };
+        match row.view.kind {
+            Kind::Dashboard => {
+                row.dashboard_id == Some(id)
+                    && row
+                        .folder_id
+                        .is_some_and(|folder| self.folders.sees(folder))
             }
-            Ok(Some(RecentBody::Table {
+            Kind::Table => row.project_id == Some(id),
+        }
+    }
+}
+
+fn body(row: Candidate) -> Option<RecentBody> {
+    let viewed_at = timestamp(row.view.viewed_at);
+    Some(match row.view.kind {
+        Kind::Dashboard => RecentBody::Dashboard {
+            id: row.dashboard_id?,
+            title: row.title?,
+            folder_id: row.folder_id?,
+            viewed_at,
+        },
+        Kind::Table => {
+            let (project_id, table) = table_target(&row.view.target)?;
+            RecentBody::Table {
                 project_id,
                 table: table.to_owned(),
                 viewed_at,
-            }))
+            }
         }
-    }
+    })
 }
 
 /// The target of a table view: `<project_id>/<table>`.
@@ -136,9 +155,28 @@ fn table_target(project_id_and_table: &str) -> Option<(i64, &str)> {
 /// note that fails is logged and nothing more: what was asked for still
 /// answers.
 pub async fn note_view(state: &AppState, user_id: i64, kind: Kind, target: &str) {
-    if let Err(error) = recent_views::record(&state.pool, user_id, kind, target).await {
+    if let Err(error) = record_open(state, user_id, kind, target).await {
         tracing::warn!(user_id, %error, "recent view not noted");
     }
+}
+
+async fn record_open(
+    state: &AppState,
+    user_id: i64,
+    kind: Kind,
+    target: &str,
+) -> Result<(), AppError> {
+    let user = users::get(&state.pool, user_id).await?;
+    if !user.is_active {
+        return Ok(());
+    }
+    let access = RecentAccess::load(state, &user).await?;
+    if access.permitted_id(kind, target).is_none() {
+        return Ok(());
+    }
+    recent_views::record_visible(&state.pool, user_id, kind, target, |row| access.allows(row))
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]

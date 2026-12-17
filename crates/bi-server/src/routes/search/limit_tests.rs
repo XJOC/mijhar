@@ -123,3 +123,59 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
     assert_eq!(found["dashboards"].as_array().unwrap().len(), 33);
     assert_eq!(found["cards"].as_array().unwrap().len(), 94);
 }
+
+#[tokio::test]
+async fn a_hidden_board_before_a_full_page_does_not_truncate_it() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "v@x.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let folder = fixtures::folder(pool, "alpha", 0).await.id;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    let primary = fixtures::project(pool, "primary", true).await.id;
+    let secondary = fixtures::project(pool, "secondary", true).await.id;
+    let visible = fixtures::dashboard(pool, folder, "Wide").await.id;
+    many_cards(pool, visible, primary, 20_000).await;
+    let filters = serde_json::from_value(json!([{
+        "name":"city", "label":"City", "kind":"text", "multiple":false,
+        "allowed_values":[], "values_query":{"project_id":secondary,"sql":"SELECT 2"}
+    }]))
+    .unwrap();
+    let hidden = fixtures::dashboard_with_filters(pool, folder, filters).await;
+    card(
+        pool,
+        hidden.id,
+        primary,
+        "hidden sibling",
+        ChartType::Table,
+        0,
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO questions_all (folder_id, project_id, title, chart_type, sql_query)
+                 VALUES (?1, ?2, 'hidden question', 'table', 'SELECT 2'),
+                        (?1, ?3, 'visible question', 'table', 'SELECT 1')",
+    )
+    .bind(folder)
+    .bind(secondary)
+    .bind(primary)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(secondary)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    let found = large_index(&state, &cookie).await;
+    assert_eq!(found["dashboards"].as_array().unwrap().len(), 1);
+    assert_eq!(found["dashboards"][0]["id"], visible);
+    assert_eq!(found["questions"].as_array().unwrap().len(), 1);
+    assert_eq!(found["questions"][0]["title"], "visible question");
+    let cards = found["cards"].as_array().unwrap();
+    assert_eq!(cards.len(), 20_000);
+    assert!(cards.iter().all(|c| c["dashboard_id"] == visible));
+    assert_eq!(found["truncated"], false);
+}

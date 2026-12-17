@@ -17,6 +17,7 @@ use crate::auth::CurrentUser;
 use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::rbac::FolderAccess;
+use crate::rbac::content::ContentAccess;
 use crate::routes::access;
 use crate::state::AppState;
 
@@ -72,10 +73,16 @@ struct Dashboards {
 }
 
 impl Dashboards {
-    async fn read(state: &AppState, user: &User, folder_ids: &[i64]) -> Result<Self, AppError> {
+    async fn read(
+        state: &AppState,
+        user: &User,
+        folder_ids: &[i64],
+        content: &ContentAccess,
+    ) -> Result<Self, AppError> {
         let pool = &state.pool;
         let mut by_folder: HashMap<i64, Vec<StoredDashboard>> = HashMap::new();
-        for dashboard in tree::dashboards_in(pool, folder_ids).await? {
+        let ids = tree::dashboard_ids_in(pool, folder_ids, |id| content.dashboard(id)).await?;
+        for dashboard in tree::dashboards_for(pool, folder_ids, Some(&ids)).await? {
             by_folder
                 .entry(dashboard.folder_id)
                 .or_default()
@@ -83,9 +90,12 @@ impl Dashboards {
         }
         Ok(Self {
             by_folder,
-            outlines: tree::outlines_in(pool, folder_ids).await?,
+            outlines: tree::outlines_for(pool, folder_ids, Some(&ids)).await?,
             favorites: favorites::ids(pool, user.id).await?,
-            question_counts: tree::question_counts_in(pool, folder_ids).await?,
+            question_counts: tree::question_counts_matching(pool, folder_ids, |id| {
+                content.question(id)
+            })
+            .await?,
         })
     }
 
@@ -117,6 +127,7 @@ pub async fn tree(
 ) -> Result<Json<Tree>, AppError> {
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
+    let content = ContentAccess::load(pool, user.role, &perms).await?;
     let databases = access::used_databases(pool, user.role, &perms)
         .await?
         .into_iter()
@@ -138,7 +149,7 @@ pub async fn tree(
     let mut walk = Walk {
         tree: &folders,
         access: &access,
-        dashboards: Dashboards::read(&state, &user, &seen).await?,
+        dashboards: Dashboards::read(&state, &user, &seen, &content).await?,
     };
     let projects = folders
         .roots()

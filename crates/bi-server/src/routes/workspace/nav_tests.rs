@@ -209,3 +209,51 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
     assert_eq!(alpha["dashboards"].as_array().unwrap().len(), 50);
     assert_eq!(alpha["folders"].as_array().unwrap().len(), 31);
 }
+
+#[tokio::test]
+async fn a_protected_source_beyond_the_outline_hides_the_whole_favorite() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "v@x.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let primary = fixtures::project(pool, "primary", true).await.id;
+    let secondary = fixtures::project(pool, "secondary", true).await.id;
+    let folder = fixtures::folder(pool, "alpha", 0).await.id;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    let mut cards: Vec<_> = (0..12).map(|n| card(ChartType::Bar, n, 2, 2)).collect();
+    cards.push(WidgetInput {
+        project_id: Some(secondary),
+        ..card(ChartType::Pie, 12, 2, 2)
+    });
+    let hidden = board(pool, folder, "Hidden", &cards).await;
+    favorites::add(pool, viewer.id, hidden).await.unwrap();
+    let visible = board(pool, folder, "Visible", &cards[..1]).await;
+    sqlx::query(
+        "INSERT INTO questions_all (folder_id, project_id, title, chart_type, sql_query)
+                 VALUES (?1, ?2, 'hidden', 'table', 'SELECT 2'),
+                        (?1, ?3, 'visible', 'table', 'SELECT 1')",
+    )
+    .bind(folder)
+    .bind(secondary)
+    .bind(primary)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
+        .bind(secondary)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
+    assert_eq!(sent.status, StatusCode::OK);
+    let project = &sent.body["projects"][0];
+    assert_eq!(project["question_count"], 1);
+    let boards = project["dashboards"].as_array().unwrap();
+    assert_eq!(boards.len(), 1);
+    assert_eq!(boards[0]["id"], visible);
+    assert_eq!(boards[0]["favorite"], false);
+    assert_eq!(boards[0]["card_count"], 1);
+    assert_eq!(boards[0]["outline"], json!([[2, 2, "bar"]]));
+}

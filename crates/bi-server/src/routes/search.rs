@@ -15,6 +15,7 @@ use serde::Serialize;
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac::FolderAccess;
+use crate::rbac::content::ContentAccess;
 use crate::routes::access;
 use crate::state::AppState;
 
@@ -113,6 +114,7 @@ pub async fn index(
 ) -> Result<Json<Index>, AppError> {
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
+    let content = ContentAccess::load(pool, user.role, &perms).await?;
     let tree = folders::tree(pool).await?;
     let access = FolderAccess::new(user.role, &perms, &tree);
     let listed = access::listed_folders(&tree, &access);
@@ -121,13 +123,16 @@ pub async fn index(
         .map(|folder| folder.id)
         .filter(|&id| access.sees(id))
         .collect();
-    let dashboards = search::dashboards_in(pool, &seen).await?;
+    let mut dashboards = search::dashboards_in(pool, &seen).await?;
+    dashboards.retain(|d| content.dashboard(d.id));
+    let ids: Vec<_> = dashboards.iter().map(|d| d.id).collect();
     // One more than fits, to tell a full answer from a cut one.
-    let mut cards = search::cards_in(pool, &seen, MAX_CARDS + 1).await?;
+    let mut cards = search::cards_for_dashboards(pool, &seen, Some(&ids), MAX_CARDS + 1).await?;
     let truncated = cards.len() > MAX_CARDS;
     cards.truncate(MAX_CARDS);
     // At most `questions::MAX_SAVED` exist, so none is left out.
-    let questions = search::questions_in(pool, &seen).await?;
+    let mut questions = search::questions_in(pool, &seen).await?;
+    questions.retain(|q| content.question(q.id));
     let mut databases = access::used_databases(pool, user.role, &perms).await?;
     // Browsing needs the database on, for an admin too.
     databases.retain(|database| database.is_active);

@@ -297,3 +297,104 @@ async fn a_failed_note_never_fails_the_request() {
         .unwrap();
     assert_eq!(open(&state, &cookie, ids[0]).await.status, StatusCode::OK);
 }
+
+async fn protected_board(state: &AppState, count: usize) -> (i64, String, Vec<i64>, i64, i64) {
+    let pool = &state.pool;
+    let (viewer, cookie) = signed_in(pool, "viewer@example.test", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    let (_, folder, ids) = boards(state, count).await;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    let source = fixtures::project(pool, "protected", true).await;
+    let filter = fixtures::values_filter("city", source.id, "SELECT 1");
+    let hidden = fixtures::dashboard_with_filters(pool, folder, vec![filter])
+        .await
+        .id;
+    sqlx::query("INSERT INTO field_sources(project_id, source_revision) VALUES (?, 1)")
+        .bind(source.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    (viewer.id, cookie, ids, hidden, source.id)
+}
+
+#[tokio::test]
+async fn protected_favorites_do_not_consume_visible_slots() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (user, cookie, ids, hidden, _) = protected_board(&state, 51).await;
+    favorites::add(pool, user, hidden).await.unwrap();
+    for id in &ids[..49] {
+        favorites::add(pool, user, *id).await.unwrap();
+    }
+    for (id, status) in [
+        (hidden, StatusCode::FORBIDDEN),
+        (ids[49], StatusCode::NO_CONTENT),
+        (ids[50], StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        let sent = call(&state, Method::PUT, &favorite_uri(id), &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, status);
+    }
+}
+
+#[tokio::test]
+async fn protected_visits_neither_update_history_nor_consume_visible_slots() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (user, cookie, ids, hidden, source) = protected_board(&state, 9).await;
+    let kind = recent_views::Kind::Dashboard;
+    super::note_view(&state, user, kind, &hidden.to_string()).await;
+    super::note_view(
+        &state,
+        user,
+        recent_views::Kind::Table,
+        &format!("{source}/private"),
+    )
+    .await;
+    assert!(recent_views::list(pool, user).await.unwrap().is_empty());
+
+    // Simulate older history from a wider grant, with the hidden board newest.
+    for id in &ids[..8] {
+        recent_views::record(pool, user, kind, &id.to_string())
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO recent_views VALUES (?, 'dashboard', ?, '2099-01-01 00:00:00')")
+        .bind(user)
+        .bind(hidden.to_string())
+        .execute(pool)
+        .await
+        .unwrap();
+    let list = recent(&state, &cookie).await;
+    let rows = list.as_array().unwrap();
+    assert_eq!(rows.len(), 8);
+    assert!(rows.iter().all(|row| row["id"] != hidden));
+    super::note_view(&state, user, kind, &ids[8].to_string()).await;
+    let stored = recent_views::list(pool, user).await.unwrap();
+    assert_eq!(stored.len(), 8);
+    assert!(stored.iter().all(|row| row.target != hidden.to_string()));
+    assert!(stored.iter().any(|row| row.target == ids[8].to_string()));
+}
+
+#[tokio::test]
+async fn eligible_admin_can_favorite_and_revisit_a_protected_dashboard() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_, _, _, id, _) = protected_board(&state, 0).await;
+    let (admin, cookie) = signed_in(&state.pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let sent = call(&state, Method::PUT, &favorite_uri(id), &cookie, None)
+        .await
+        .unwrap();
+    assert_eq!(sent.status, StatusCode::NO_CONTENT);
+    super::note_view(
+        &state,
+        admin.id,
+        recent_views::Kind::Dashboard,
+        &id.to_string(),
+    )
+    .await;
+    assert_eq!(recent(&state, &cookie).await[0]["id"], id);
+}
