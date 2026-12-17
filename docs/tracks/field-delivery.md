@@ -980,3 +980,25 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 راجع تعديل حجب ملف الربط أثناء التحقق في frontend/src/features/assistant/Assistant.tsx. جهّز فحصًا headless مطابقًا لمثال target/design-review/visual.py وtarget/design-fields4/probe.py وAssistantDelivery.test.tsx داخل المسموح فقط، اعتمد OUT / 'dist' وبناء المدير. بيانات تجريبية خالصة ورمز غير صالح، تقييد كل طلب بالجلسة المحلية المعزولة. اعرض حالة الانتظار في المدخلين إن أمكن قبل فتح الملف وبعده ثم انتهاء أو سحب، وحالة تعافي صحيحة، العربية والإنجليزية والفاتح والداكن والحاسوب والهاتف وعرض مكبّر، وظهور الإجراء المركّز. لا تشغّل المتصفح أو أي بناء، المدير يشغل ثم تعود لتفحص الصور وتكتب القرار.
 
+## قرارات مراجع شاشة الأدوار
+U = frontend/src/features/admin/. راجع صور وقياسات target/design-roles2/{shots,metrics.json} وقرار المراجع. عالج المثبت بنطاق صغير وباختبار محلي. لا تغييرات في API أو سلوك المنح أو الترجمة. احرص على وضوح هدف الشاشة والبساطة، حافظ على حجم النص والإجراءات، أعد ترتيبها عند الحاجة، استخدم شفرة المشروع المشتركة وتجنب إخفاء التجاوز أو ترك الاسم مبتورًا. لا متصفح أو Cargo أو فحص شامل. راع مراحل ١٩٥ و٣٩٠ و٧٢٠ و١٤٤٠ باللغتين. لا تعديل خارج الملفات المذكورة.
+## simple-roles — تكبير وتبسيط الأدوار وتبويبات الإعدادات
+الملفات المعتمدة فقط U access/{AccessPage.tsx,AccessPage.test.tsx} وU roles/{RolesPage.tsx,RoleListRow.tsx,RolesPage.test.tsx}
+
+عالج تجاوز عرض ١٩٥ في صفحتي الأدوار والمستخدمين المشترك (تبويبات AccessPage) ٢٦ بكسل. اجعل زر الدور الجديد ٤٤ على الهاتف وصفوف الأدوار واضحة دون قص.
+
+## simple-editor — قراءة المجلد والحفظ عند تكبير محرر الدور
+الملفات المعتمدة فقط U roles/{RoleEditor.tsx,RoleEditorPage.tsx,RoleEditor.test.tsx,RoleHeader.tsx,RoleTrail.tsx,FolderSheet.tsx,FolderName.tsx,FolderRows.tsx,LevelControl.tsx,LevelWord.tsx,SearchField.tsx,StickyHead.tsx,ViewSwitch.tsx,SentenceStrip.tsx}
+
+أزل تجاوز ٤٦ بكسل بعرض ١٩٥ في محرر الدور. اسم المجلد مخفي، النص مقصوص وإلغاء الحفظ يخرج عن العرض. اختبر أن الاسم ظاهر، وأن الأزرار لا تتراكب ولا تغطي المحتوى. بسّط ورتّب للمقاس الضيق.
+
+## simple-source — وضوح إضافة وإدارة المصدر في الإعدادات
+الملفات المعتمدة فقط U projects/{ProjectsPage.tsx,ProjectsPage.test.tsx,ProjectForm.tsx,ConnectionFields.tsx,ProjectForm.test.tsx} وU roles/{ProtectedDatabase.tsx,SideColumn.tsx,ProtectedDatabase.test.tsx}
+
+رابط إدارة المصدر عند تنقل التركيز يختفي وراء الرأس عند ١٩٥ و١٤٤٠ خصوصًا بعد الرجوع من إضافة مصدر. أصلح ضمن الإعدادات والشريط الجانبي لمحرر الأدوار. اجعل زر الإضافة في المصادر ٤٤ على الهاتف وحقول النموذج ضمن العرض.
+
+## simple-people — تسهيل إدارة المستخدم وإضافته عند التكبير
+الملفات المعتمدة فقط U users/{NewUserForm.tsx,UsersPage.tsx,UserRow.tsx,UserRow.test.tsx,RoleCell.tsx,RoleGives.tsx,RoleSelect.tsx,PersonAccess.tsx,PersonAccess.test.tsx,NewUserForm.test.tsx}
+
+عالج مدخل المستخدم وحواره. استهدف ٤٤ لزر الإضافة عند ٣٩٠ ووصولًا بالكيبورد وأسماء واضحة عند ١٩٥. التبويبات المشتركة لمسؤول simple-roles. لا تمنع تمرير الجدول داخليًا عند لزومه مع الحفاظ على وضوح الأسماء والأزرار.
+
