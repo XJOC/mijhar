@@ -742,3 +742,65 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 عالج تسليم السؤال عقب الكتابة في field-client-check.md عبر BrowserAccess بنفس المستخدم ومطابقة بعد الكتابة الناجحة الذاتية مع after_write ثم جلب النتيجة وفق المجلد والتبعيات الحالية، وdeliver قبل التسليم. أضف اختبارات حجب الرد قبل استهلاك الجسم. لا تعدّل عقد BuildUser العام دون تنسيق مع المدير.
 
+
+## واجهة الحقول ومراجعة القرار
+مرجع التنفيذ PROJECT_PLAN.md §٤ و§٨ وdocs/reports/field-design-brief.md وdocs/reports/field-role-plan.md وdocs/design/field-access.md. P ضمن frontend/src/features/admin/fields وR ضمن frontend/src/features/admin/roles وF ضمن frontend/src/features. الملكيات منفصلة وتسبق الاختبارات. المدير يجمع npm ويفحص بصرياً مع المراجع. لا تشغيل متصفح أو npm أو بيانات حقيقية. واجهة عربية وإنجليزية تدعم الاتجاهين والوضعين، مهمة واحدة واضحة بلا زحام، خط كبير وأهداف ضغط ٤٤ وتباين وتوازن. لا إضافة ألوان أو عناصر تجريبية. لا تخزين محلي للمسودة أو المعلومات أو رمز التأكيد في العنوان أو سجل التنقل. حالات العرض الأربع. 
+- صاحب ui-types يوفّر في P/api.ts تصدير FieldState='legacy'|'protected'|'suspended' وMode='none'|'all'|'selected' وTableInput {name:string,columns:string[]} وDecision {role_id:number,mode:Mode,builder_only?:boolean,tables?:TableInput[]} وRole {id:number,name:string,users:number,mode:Mode,builder_only?:boolean|null,tables?:TableInput[]|null} وSettings {state:FieldState,revision:number,roles:Role[]} وChoice {name:string,columns:{name:string,column_type:string}[]} وDraft {revision:number,roles:Decision[]} وImpactItem {kind:string,id:number,title:string,role_id:number|null,effect:string,count:number} وPreview {impact:{items:ImpactItem[],total:number},next:string|null,review:string|null}. تصدير دوال promises من api.ts بأول معامل id:number وهو المشروع، بعده readSettings(id,roleId?:number,signal?:AbortSignal):Promise<Settings> وreadCatalog(id,signal?:AbortSignal):Promise<Choice[]> وpreviewFields(id,draft:Draft,next?:string):Promise<Preview> وconfirmFields(id,draft:Draft,review:string) وrevokeFields(id,revision:number,roleId:number,remove:'all'|TableInput[]) وsuspendFields(id,revision:number). آخر ثلاث تعيد Promise<{revision:number}> مع confirm_losses:true عند التأكيد، المسارات وفق القسم ٨ وعقد التجميع أعلاه. 
+- ui-page يملك P/FieldsPage.tsx وفيه تصدير function FieldsPage() للمسار /settings/databases/:id/fields من useParams. يجلب بيانات الاتصال من useProjects والملخص عبر readSettings. يدير حالات العرض والانتقال من RoleDecisions إلى ImpactReview مع زر المعاينة، وإظهار LocalRevoke وSuspendSource حسب الحاجة دون زحام. عند نجاح onSaved يعيد التحقق من الهوية ويمسح الكاش التابع بما فيه الشجرة والأدوار والاستعلامات ثم يعيد التحميل. المسار للمدير وMySQL فقط. الاختيارات المحلية ReadonlyMap<number,Decision> فارغة أولاً، كل تغيير يعيد ضبط المعاينة. 
+- ui-decisions يصدّر P/RoleDecisions.tsx دالة RoleDecisions({projectId,settings,changes,onChange}) مع projectId:number وsettings:Settings وchanges:ReadonlyMap<number,Decision> وonChange:(decision:Decision)=>void. يصدّر من الملف نفسه makeDraft(settings:Settings,changes:ReadonlyMap<number,Decision>):Draft|null. كل دور بلا منحة في legacy يبقى none صريحاً في المسودة آلياً، وعلى المدير اختيار كل ذي منحة سابقًا، لا ترقية في legacy، ولا إعادة فتح عند suspended بغير إقرار. protected تغييرات جزئية فقط. لا تتوسع في سحب محلي غير موثوق. صف واحد مفتوح في كل مرة مع زر واضح لاختيار أعمدة عند selected. لا تستخدم اختياراً سابقاً ما لم يثبت بمعلومات readSettings(id,roleId) ومراجعة مطابقة. 
+- ui-picker يصدّر P/FieldPicker.tsx دالة FieldPicker({projectId,value,onChange}) مع value: TableInput[] وonChange:(tables:TableInput[])=>void وprojectId:number. مكون داخلي يعرض اختياراً على مرحلتين جدول ثم أعمدته، بحث محلي، العدد والمسح و«تحديد الحالية» نسخ صريح دون توسع. يخفي الأحجام والتفاصيل الثانوية، ويتعامل مع التغيير والفشل والحدود. 
+- ui-impact يصدّر P/ImpactReview.tsx دالة ImpactReview({projectId,draft,settings,onBack,onSaved}) مع draft:Draft وsettings:Settings وprojectId:number وonBack:()=>void وonSaved:()=>void. يتولى previewFields عند دخول المعاينة والصفحات بالتتابع وعرض الأثر، لا تأكيد قبل آخر صفحة وموافقة صريحة على الخسائر وعلى ضبط تغيير بنية المصدر وتعليقه مسبقاً. لا حفظ تلقائي ولا إعادة محاولة PUT بلا معاينة جديدة. 
+- ui-local يصدّر P/LocalRevoke.tsx دالة LocalRevoke({projectId,settings,onSaved}) وP/SuspendSource.tsx دالة SuspendSource({projectId,settings,onSaved}). وحدتا كشف عند الطلب لتقليل الزحام. سحب محلي لمنحة أو حقول عبر readSettings(id,roleId) لا يتطلب فهرسًا. تظهر إجراءات سحب للـprotected وsuspended، تعليق لـprotected فقط. 
+- ui-nav يسجل المسار وعنوانه وروابط من قائمة الاتصالات وإدارة الأدوار للمصادر، ولا يستورد الشاشات دون lazy. ui-role-data يضيف field_scope?: 'all'|'selected' للدور الحقيقي ويضيف Grants.scopes?:ReadonlyMap<number,'all'|'selected'> ويصونها في المسودة وحفظها ومقارنة الحالة. ui-role-row يعرض حالة المحمي من grants.scopes، ويقفل أدوات التعديل للمصدر المحمي حتى لدور بلا منحة ويدخل الحقول بالرابط المذكور. ui-role-label يضبط ملخص الدور والشخص بما فيه التمييز عن المنشئ.
+- الترجمة: كل شريحة تُضيف عبر سكربت محلي مؤقت أو تحرير دقيق جزءها فقط داخل frontend/src/i18n/{ar.json,en.json} كمفاتيح أعلى بأسماء منفصلة. لا تستبدل الملف كاملاً ولا تنسق أي أسطر أخرى. افحص النتيجة، لا تمحُ عمل الآخرين. تستخدم ui-page قسم fieldPage وui-decisions قسم fieldRoles وui-picker قسم fieldPicker وui-impact قسم fieldImpact وui-local قسم fieldRevoke وui-nav قسم fieldNav وui-role-row قسم fieldRow وui-role-label قسم fieldLabels. يملك كل منها هذه الأسطر وحدها في الملفين ضمن ستة ملفات إجمالاً. لا تعدّل مفاتيح سواها. استخدم أسلوب المشروع إن كانت المفاتيح مسطحة. 
+
+## ui-types — عقد شاشة الحقول مع الخادم
+الملفات المعتمدة فقط P api.ts وapi.test.ts وtypes.ts
+
+نفّذ عقد api.ts تحديدًا وتطابق الطلبات وأنواعها وردودها مع Rust مع اختبارات HTTP محلية وهمية، دور محدد وقائمة حسب الطلب. لا أمنح أي طلب حقيقي.
+
+## ui-page — شاشة صلاحيات مصدر واحد
+الملفات المعتمدة فقط P FieldsPage.tsx وFieldsPage.test.tsx وuseFieldSettings.ts وFieldActions.tsx والترجمتان
+
+نفّذ تجميع الصفحة والتنقل بين الاختيار والمراجعة بالسلوك المتفق، مع حفظ محلي للمسودة أثناء الرجوع في الصفحة لا عبر المتصفح، مسح الحالة القديمة عند تغير الهوية أو الإلغاء. عرض المهمة الرئيسية بلا تشتت ولا بطاقات تعريف زائدة. Bootstrap Data using useProjects. اختبارات الحالات.
+
+## ui-decisions — قرار واضح لكل دور
+الملفات المعتمدة فقط P RoleDecisions.tsx وRoleDecisions.test.tsx وdecisions.ts وRoleChoice.tsx والترجمتان
+
+طبّق واجهة Task واحدة عند اختيار أي دور، سلّم makeDraft بحدود أول تفعيل وعدم الزيادة، واختبرها. أبقِ القراءة والكتابة المختلفة واضحة مع الأقل من الخيارات الضرورية، واختر أعمدة من FieldPicker عند طلبها فقط.
+
+## ui-picker — اختيار الجداول والأعمدة ببساطة
+الملفات المعتمدة فقط P FieldPicker.tsx وFieldPicker.test.tsx وfieldPicks.ts وColumnList.tsx والترجمتان
+
+تجربة اختيار ميسّرة دون شجرة هائلة أو ازدحام، هدف لمس واضح لكل صف وقراءة التسميات الطويلة، لا إضافة تلقائية للمستقبل. حقق عقد FieldPicker واختبره.
+
+## ui-impact — معاينة من سيفقد الوصول
+الملفات المعتمدة فقط P ImpactReview.tsx وImpactReview.test.tsx وImpactList.tsx وuseFieldReview.ts والترجمتان
+
+طبّق معاينة الأثر عبر صفحات التحقق والتحذير وموافقة صريحة بعبارة عملية واضحة. اختبار تتابع الصفحات ومنع التأكيد عند التضارب واختفاء المعاينة السابقة، اتبع عقد ImpactReview.
+
+## ui-local — إيقاف الوصول وقت انقطاع المصدر
+الملفات المعتمدة فقط P LocalRevoke.tsx وSuspendSource.tsx وLocalRevoke.test.tsx وRemoval.tsx والترجمتان
+
+حقق السحب والتعليق المحليين بتأكيد أثر واضح وحالة خطأ قابلة لإعادة الاستعلام. لا عرض للقائمة الكاملة إلا عند الطلب، واختبر السحب دون فهرس.
+
+## ui-nav — مدخل إعدادات الحقول
+الملفات المعتمدة فقط frontend/src/App.tsx وF admin/access/lazyRoute.tsx وF admin/projects/ProjectsPage.tsx وR RolesPage.tsx والترجمتان
+
+أضف مسار المدير كسائر صفحات الإعدادات lazy من FieldsPage، ورابطاً واضحاً من المصدر المؤهل في الاتصالات. من الأدوار مدخل واحد إلى اختيار المصدر بإعادة استعمال قائمة الاتصالات، دون تشتيت أو إجراء مكرر.
+
+## ui-role-data — صون النطاق المحمي عند حفظ دور
+الملفات المعتمدة فقط frontend/src/api/roleTypes.ts وR grants.ts وgrants.test.ts وuseRoleDraft.ts وuseRoleData.ts وuseRoleDraft.test.ts
+
+امنع تغيير النطاق من مسودة دور مع صيانة field_scope صريحاً عند الإرسال، وعرض قواعد المدير المعلقة بأسمائها عبر useProjects دون منحها. أضف نوع تصدير RoleDatabaseView = WorkspaceDatabase & {field_suspended?:boolean} في useRoleData.ts للحالة المعلقة. لا تغيّر أي شاشة.
+
+## ui-role-row — عرض المصدر المحمي في محرر الدور
+الملفات المعتمدة فقط R RoleEditor.tsx وRoleEditor.test.tsx وSideColumn.tsx وProtectedDatabase.tsx والترجمتان
+
+اعرض منحة الدور الحقيقي باستخدام Grants.scopes وليس نطاق المدير في دور مستخدم آخر، وفر رابط إدارة الحقول دون حق تعديل مباشر، واقفل المصدر المعلّق وحالة بلا منحة أمام الزيادة. استخدم RoleDatabaseView من useRoleData.
+
+## ui-role-label — تمييز التصفح عن منشئ الأسئلة
+الملفات المعتمدة فقط R sentence.ts وsentence.test.ts وF admin/users/PersonAccess.tsx وF admin/users/PersonAccess.test.tsx والترجمتان
+
+طبّق الوصف الصحيح لدور selected في ملخص الدور وصلاحية المستخدم، لا تسمّها منشئًا. احتفظ بسلوك القديم واختبر الملخّص.
+
