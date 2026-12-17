@@ -9,9 +9,9 @@
 
 Both workflows are available in **v2.8.1**. The expanded [repeat-import report](#reading-a-repeat-import) is available from **v2.10.0**.
 
-## Protected sources in the 2.11 source build
+## Protected sources in v2.11.0
 
-**Under verification. The stable release is v2.10.0.** Neither upgrading nor mapping a Metabase database enables protection. For MySQL or MariaDB, an administrator must [review every role and confirm protection on the connection](fields-en.md). Metabase field filters are query inputs and grant no access.
+Neither upgrading nor mapping a Metabase database enables protection. For MySQL or MariaDB, an administrator must [review every role and confirm protection on the connection](fields-en.md). Metabase field filters are query inputs and grant no access.
 
 Check the mapped connections for reused questions, detail queries and filter values. A viewer needs folder access and all fields on every protected source. A single filter on a second source can hide the whole dashboard from someone who can browse selected columns. Public links, alerts and scheduled reports are unavailable for protected dashboards. Layout matching also checks access at preview and application. A suspended source can block a match even for an administrator.
 
@@ -36,7 +36,7 @@ Without `--apply`, the importer writes no changes to Mijhar. It checks definitio
 
 ### Pivot table totals
 
-**The following import rules describe the 2.11 source build under verification.** [Five sample cards with generated data (Arabic)](metabase-card-check.md)
+**The following import rules apply to v2.11.0.** [Five sample cards with generated data (Arabic)](metabase-card-check.md)
 
 Mijhar calculates totals by adding the cells. When the final MBQL stage identifies the single value column as an average, distinct count, minimum or maximum, the importer keeps the cells and hides row and column totals. This includes multi-stage questions and other visual questions converted to SQL without an editable builder definition. If any total would have been visible, the preview and import reports flag the card with “جزء من إعدادات الرسم الإضافية” (some chart settings omitted).
 

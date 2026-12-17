@@ -301,7 +301,7 @@ With systemd it is `/var/lib/mijhar/secret.key`.
 
 Back up the application database before startup migrations. Never open a migrated store with an older server. For rollback, restore a compatible pre-upgrade backup in isolation from users, outbound mail and live sources. Invalidate old sessions, public links and assistant grants. Reapply later revocations and verify source destinations, permissions and scheduled deliveries before reopening.
 
-In the v2.11.0 release candidate, upgrading alone leaves field protection off. Admins can open **Settings → Data → Database connections → Field permissions** for MySQL and MariaDB. Suspend a protected source before DDL or a change to the connection or its destination, including an environment variable change. Reapprove every scope before reopening. See [field permissions](fields-en.md) · [العربية](fields.md).
+In v2.11.0, upgrading alone leaves field protection off. Admins can open **Settings → Data → Database connections → Field permissions** for MySQL and MariaDB. Suspend a protected source before DDL or a change to the connection or its destination, including an environment variable change. Reapprove every scope before reopening. See [field permissions](fields-en.md) · [العربية](fields.md).
 
 * **Docker:** pull the new image, remove the container, and run the command from section 1 or 2 again. The volume keeps the database and the key:
   ```sh

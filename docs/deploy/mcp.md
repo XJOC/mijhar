@@ -10,7 +10,7 @@
 
 ### إعداد المدير
 
-في النسخة المرشحة v2.11.0 يتطلب [المصدر المحمي](fields.md) **كل الحقول وكتابة SQL** مع البناء في مجلد النشر وسياسة مشاركة مستقلة واختيار المستخدم. لا ربط للتصفح المحدّد. يشترك مدخلا الربط في إذن الجلسة نفسه. قد يسحب تغيير المنح الربط كاملًا حتى لاختيارات من مصدر آخر، ويبطل المراجعات المتأثرة. راجع السياسة وأصدر إذنًا جديدًا بعد عودة الأهلية.
+في النسخة v2.11.0 يتطلب [المصدر المحمي](fields.md) **كل الحقول وكتابة SQL** مع البناء في مجلد النشر وسياسة مشاركة مستقلة واختيار المستخدم. لا ربط للتصفح المحدّد. يشترك مدخلا الربط في إذن الجلسة نفسه. قد يسحب تغيير المنح الربط كاملًا حتى لاختيارات من مصدر آخر، ويبطل المراجعات المتأثرة. راجع السياسة وأصدر إذنًا جديدًا بعد عودة الأهلية.
 
 1. افتح الإعدادات ← الأشخاص والصلاحيات ← الأدوار، واضغط **خصوصية المساعد** بجانب الدور المطلوب. يبدأ كل دور بما فيه المدير دون مشاركة.
 2. راجع القاعدة والجدول ومجلد النشر. عند إعداد المشاركة لأول مرة يحدّد مِجهَر الخيار الوحيد المتاح لكل منها. إن تعدّدت الخيارات فاختر من القائمة. يتطلب الربط صلاحية كتابة SQL في القاعدة والبناء في المجلد. صلاحية المنشئ وحدها لا تكفي للقاعدة.
@@ -78,7 +78,7 @@ Save only the `origin` and `token` object from **Reveal private file once** to t
 
 **Upgrade both ends together.** Stop old clients, remove password configurations and end their sessions. Sign out all sessions for an affected account if the old sessions cannot be identified. Rotate credentials that escaped approved storage. Older password clients without a connector marker look like normal browser sign-ins. Disregard older setup instructions asking for a password or offering schema access.
 
-In the v2.11.0 release candidate, a [protected source](fields-en.md) requires **all fields and SQL editing**, build access in the destination folder, a separate sharing policy and a user selection. Selected browsing cannot authorize a connection. Both entry points share one session permission. Grant changes can revoke the entire connection across sources and invalidate affected reviews. Check the policy and issue a new permission once eligible again.
+In v2.11.0, a [protected source](fields-en.md) requires **all fields and SQL editing**, build access in the destination folder, a separate sharing policy and a user selection. Selected browsing cannot authorize a connection. Both entry points share one session permission. Grant changes can revoke the entire connection across sources and invalidate affected reviews. Check the policy and issue a new permission once eligible again.
 
 1. In **Settings → People and permissions → Roles**, choose **Assistant privacy** next to the role. Every role starts off, including Admin. Check the active database, table and destination folder. For a new policy, Mijhar preselects a sole eligible option. Choose explicitly when several are available. Each user needs full SQL access there and build permission in the folder.
 2. Pick a column by name. Use search on longer lists. Review or change the suggested operation and enter a sharing label. You can add another measure or grouping for the same column. Approve up to 24 distinct aliases, including a metric. Choose sum, average, count of non-null values, grouping by value or grouping by month. Check types, units and all combinations of metrics and groupings. Avoid identifying or very small groups. Approve only labels safe for the provider to retain. Saving or disabling a policy invalidates current links. Editing the database in Mijhar disables affected policies. Review external source changes separately.
