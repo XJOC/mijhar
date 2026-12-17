@@ -269,3 +269,8 @@
 
 عالج البند الأول من docs/reports/delivery-write-review.md. امنع ظهور اللوحة المحجوبة في معاينة التخطيط وكل مخرجاتها قبل المطابقة والعد وفي التطبيق، وأعد التحقق داخل المعاملة مع اختبار تراجع كامل للتطبيق. لا تعدل المخزن خارج النطاق.
 
+
+## مراجعة قائمة القيم بعد القياس
+- browser-cache مهمة مرئية في frontend/src/features/dashboards/{ValuePanelShell.tsx,ValuePanelShell.test.tsx,valuePanelPosition.ts,ValueListPanel.tsx} بالقدر اللازم. صحح تموضع القائمة بالكامل داخل مساحة المحتوى عند فتح الشريط وتغيير القياس والمحتوى في الاتجاهين. حافظ على ورقة الهاتف والتكبير. الاختبار لا يتطلب اعتماديات جديدة.
+- design-access يضيف في target/design-access/visual.py المؤقت وحده قياس الظهور الحقيقي وإمكان تلقي الحدث بمركز الزر والعناصر ذات الصلة، ويعيد المراجعة المستقلة بعد الفحص.
+- المرجع للملاحظات الفنية docs/reports/delivery-read-review.md وdocs/reports/delivery-write-review.md وdocs/reports/delivery-channel-review.md.
