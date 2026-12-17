@@ -106,3 +106,34 @@ async fn server_specific_metadata_is_not_interchangeable() {
         }
     }
 }
+
+#[tokio::test]
+async fn unsupported_unsigned_decimal_hides_the_whole_selection_from_schema_and_reads() {
+    let mut db = Fixture::open().await;
+    db.ddl(
+        "CREATE TABLE drift_unsigned_decimal (amount DECIMAL(8,2), \
+         cost DECIMAL(8,2) UNSIGNED) ENGINE=InnoDB",
+    )
+    .await;
+    db.ddl("INSERT INTO drift_unsigned_decimal VALUES (12.34, 56.78)")
+        .await;
+    let name = "drift_unsigned_decimal";
+    let physical = db.column_type(name, "cost").await;
+    assert_eq!(physical, "decimal(8,2) unsigned");
+    let columns = [column("amount", "decimal(8,2)"), column("cost", &physical)];
+    db.visible(
+        &GrantTable {
+            name,
+            columns: &columns[..1],
+        },
+        &["amount"],
+        json!(["12.34"]),
+        "amount\r\n12.34",
+    )
+    .await;
+    db.denied(&GrantTable {
+        name,
+        columns: &columns,
+    })
+    .await;
+}

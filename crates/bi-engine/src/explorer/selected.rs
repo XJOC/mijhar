@@ -175,3 +175,7 @@ fn check_query(
     }
     Ok(())
 }
+
+mod catalog;
+pub use catalog::{ChoiceColumn, ChoiceTable, choices};
+pub(crate) use catalog::{choice_identifier, choice_type};

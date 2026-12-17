@@ -46,6 +46,7 @@ enum Outcome {
     Cancel,
     Expire,
     Drift,
+    Moved,
 }
 
 struct Gate {
@@ -68,6 +69,9 @@ pub(super) async fn checkpoint(conn: &mut MySqlConnection, stage: Stage) {
     };
     let id = connection_id(conn).await;
     assert_eq!(*gate.id.get_or_init(|| id), id);
+    if gate.stage == Stage::Inspected && stage == Stage::Pinned {
+        panic!("changed projection passed verification");
+    }
     if gate.stage == stage {
         gate.reached.wait().await;
         gate.resume.wait().await;
@@ -98,6 +102,27 @@ async fn blocked(writer: &mut MySqlConnection, ddl: &'static str) {
     assert_eq!(db.number(), 1205);
 }
 
+async fn attempt_ddl(writer: &mut MySqlConnection, ddl: &'static str, outcome: Outcome) {
+    match outcome {
+        Outcome::Moved => {
+            writer
+                .execute("ALTER TABLE locked_data RENAME COLUMN city TO old_city")
+                .await
+                .unwrap();
+            writer.execute(ddl).await.unwrap();
+            let moved: String = sqlx::query_scalar("SELECT city FROM locked_data LIMIT 1")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap();
+            assert_eq!(moved, "HIDDEN_PHONE_71");
+        }
+        Outcome::Drift => {
+            writer.execute(ddl).await.unwrap();
+        }
+        _ => blocked(writer, ddl).await,
+    }
+}
+
 async fn drive_read(
     pool: &MySqlPool,
     source: &ProjectSource,
@@ -120,17 +145,13 @@ async fn drive_read(
         _ = gate.reached.wait() => {}
         _ = &mut read => panic!("read finished before checkpoint"),
     }
-    if outcome == Outcome::Drift {
-        writer.execute(ddl).await.unwrap();
-    } else {
-        blocked(writer, ddl).await;
-    }
+    attempt_ddl(writer, ddl, outcome).await;
     match outcome {
         Outcome::Cancel => {}
         Outcome::Expire => assert!(matches!(read.await, Err(EngineError::QueryTimeout))),
-        Outcome::Read | Outcome::Truncate | Outcome::Drift => {
+        Outcome::Read | Outcome::Truncate | Outcome::Drift | Outcome::Moved => {
             let (result, _) = tokio::join!(read, gate.resume.wait());
-            if outcome == Outcome::Drift {
+            if matches!(outcome, Outcome::Drift | Outcome::Moved) {
                 assert!(matches!(result, Err(EngineError::ExplorerUnknownTable)));
             } else {
                 let output = result.unwrap().output;
@@ -175,7 +196,14 @@ async fn race(
         id: Default::default(),
     });
     drive_read(&pool, &source, &gate, writer, ddl, outcome).await;
-    if outcome != Outcome::Drift {
+    if outcome == Outcome::Moved {
+        // A new request has no pre-rename sample. Remove the replacement
+        // before checking that the next reader rejects a missing column.
+        writer
+            .execute("ALTER TABLE locked_data DROP COLUMN city")
+            .await
+            .unwrap();
+    } else if outcome != Outcome::Drift {
         writer
             .execute("SET SESSION lock_wait_timeout = 5")
             .await
@@ -201,6 +229,11 @@ async fn ddl_waits_for_read_or_cancellation_then_changes_the_table() {
         let alter = "ALTER TABLE locked_data MODIFY city VARCHAR(81)";
         for (ddl, stage, outcome) in [
             (alter, Stage::Inspected, Outcome::Drift),
+            (
+                "ALTER TABLE locked_data RENAME COLUMN phone TO city",
+                Stage::Inspected,
+                Outcome::Moved,
+            ),
             (alter, Stage::Pinned, Outcome::Read),
             (alter, Stage::Pinned, Outcome::Truncate),
             (alter, Stage::Consumed, Outcome::Read),
@@ -216,11 +249,13 @@ async fn ddl_waits_for_read_or_cancellation_then_changes_the_table() {
                 .await
                 .unwrap();
             writer
-                .execute("CREATE TABLE locked_data (city VARCHAR(80)) ENGINE=InnoDB")
+                .execute(
+                    "CREATE TABLE locked_data (city VARCHAR(80), phone VARCHAR(80)) ENGINE=InnoDB",
+                )
                 .await
                 .unwrap();
             writer
-                .execute("INSERT INTO locked_data VALUES ('allowed'), ('allowed')")
+                .execute("INSERT INTO locked_data VALUES ('allowed', 'HIDDEN_PHONE_71'), ('allowed', 'HIDDEN_PHONE_71')")
                 .await
                 .unwrap();
             timeout(WAIT, race(&mut writer, slots, ddl, stage, outcome))

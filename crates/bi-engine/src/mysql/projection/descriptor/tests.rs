@@ -19,6 +19,7 @@ fn plan(fields: &[(&str, &str)]) -> Projection {
             columns,
             relations: vec![],
         },
+        positions: (1..=fields.len() as u64).collect(),
         column_types: fields.iter().map(|&(_, ty)| ty.into()).collect(),
     }
 }

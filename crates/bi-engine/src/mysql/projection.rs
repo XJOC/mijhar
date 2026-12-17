@@ -23,6 +23,8 @@ mod pin_tests;
 pub(crate) struct Projection {
     pub(crate) table: Table,
     pub(crate) column_types: Vec<String>,
+    // Physical ordinals include gaps left by unselected columns.
+    positions: Vec<u64>,
 }
 
 async fn acquire(
@@ -98,3 +100,5 @@ pub(crate) async fn fetch(
     .await
     .map_err(|_| EngineError::QueryTimeout)?
 }
+
+pub(crate) use metadata::choices::choices;

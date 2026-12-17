@@ -10,7 +10,10 @@ pub(super) fn statement(db: &str, plan: &Projection) -> String {
 }
 
 pub(super) fn verify(before: &Projection, after: &Projection) -> Result<(), EngineError> {
-    if before.table != after.table || before.column_types != after.column_types {
+    if before.table != after.table
+        || before.column_types != after.column_types
+        || before.positions != after.positions
+    {
         return Err(EngineError::ExplorerUnknownTable);
     }
     Ok(())

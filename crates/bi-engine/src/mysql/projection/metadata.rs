@@ -6,7 +6,7 @@ mod mysql8;
 #[cfg(test)]
 mod tests;
 
-use super::Projection;
+use super::{Projection, descriptor::selectable};
 use crate::{EngineError, explorer::selected::GrantTable, mysql::read};
 use futures_util::TryStreamExt;
 use sqlx::{MySql, Row, pool::PoolConnection};
@@ -144,5 +144,17 @@ pub(crate) async fn inspect(
         let (visible, key) = keys::load(conn, db, grant.name).await?;
         selection.mark_key(visible, &key);
     }
-    selection.finish()
+    let plan = selection.finish()?;
+    let fields = &plan.table.columns;
+    if fields.len() != plan.column_types.len()
+        || fields
+            .iter()
+            .zip(&plan.column_types)
+            .any(|(field, physical)| !selectable(&field.data_type, physical))
+    {
+        return Err(DENIED);
+    }
+    Ok(plan)
 }
+
+pub(super) mod choices;

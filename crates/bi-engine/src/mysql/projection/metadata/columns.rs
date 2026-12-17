@@ -72,6 +72,7 @@ impl<'a> Selection<'a> {
                     relations: Vec::new(),
                 },
                 column_types: Vec::new(),
+                positions: Vec::new(),
             },
         }
     }
@@ -108,6 +109,7 @@ impl<'a> Selection<'a> {
             primary_key: false,
         });
         self.plan.column_types.push(field.column_type.to_owned());
+        self.plan.positions.push(field.position);
         Ok(())
     }
 
@@ -154,4 +156,46 @@ pub(super) async fn load<'a>(
         selection.push(decode(&row, server, db, grant.name)?)?;
     }
     Ok(selection)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::explorer::selected::GrantColumn;
+    use crate::mysql::projection::lock;
+
+    #[test]
+    fn selected_position_counts_unselected_columns_before_it() {
+        let grant = GrantTable {
+            name: "locked_data",
+            columns: &[GrantColumn {
+                name: "city",
+                column_type: "varchar(80)",
+            }],
+        };
+        let inspect = |names: [&str; 2]| {
+            let mut selection = Selection::new(&grant);
+            for (position, name) in (1..).zip(names) {
+                selection
+                    .push(Field {
+                        position,
+                        name,
+                        data_type: "varchar",
+                        column_type: "varchar(80)",
+                        nullable: "YES",
+                        ordinary: true,
+                        primary: false,
+                    })
+                    .unwrap();
+            }
+            selection.finish().unwrap()
+        };
+        let before = inspect(["city", "phone"]);
+        let after = inspect(["old_city", "city"]);
+        assert_eq!(before.table, after.table);
+        assert_eq!(before.column_types, after.column_types);
+        assert_eq!(before.positions, [1]);
+        assert_eq!(after.positions, [2]);
+        assert_eq!(lock::verify(&before, &after), Err(DENIED));
+    }
 }

@@ -259,3 +259,30 @@ fn schema_grant_preserves_literal_wildcards_and_exact_names() {
     assert_eq!(keys::escaped_schema("projectionXrace"), "projectionXrace");
     assert_ne!(keys::escaped_schema("Projection_race"), r"projection\_race");
 }
+
+#[test]
+fn selectable_requires_a_supported_protocol_for_the_full_catalog_type() {
+    for (data, physical) in [
+        ("decimal", "decimal(8,2)"),
+        ("bigint", "bigint(20) unsigned"),
+        ("int", "int unsigned"),
+        ("tinyint", "tinyint(1)"),
+        ("longtext", "longtext"),
+        ("json", "json"),
+    ] {
+        assert!(selectable(data, physical), "{physical}");
+    }
+    for (data, physical) in [
+        ("decimal", "decimal(8,2) unsigned"),
+        ("decimal", "decimal(8)"),
+        ("double", "double unsigned"),
+        ("tinyint", "tinyint(1) unsigned"),
+        ("int", "int(11) unsigned zerofill"),
+        ("int", "bigint unsigned"),
+        ("text", "longtext"),
+        ("blob", "blob"),
+        ("unknown", "unknown"),
+    ] {
+        assert!(!selectable(data, physical), "{physical}");
+    }
+}

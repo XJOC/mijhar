@@ -52,42 +52,51 @@ fn check_pairs<'a>(
     Ok(())
 }
 
-// The pinned catalog proves exact sizes and precision.
+pub(crate) fn selectable(data: &str, physical: &str) -> bool {
+    !protocol_names(data, physical).is_empty()
+}
+
 fn compatible(data: &str, physical: &str, wire: &str) -> bool {
-    // MariaDB's JSON alias can arrive as BLOB despite both catalog types being textual.
-    if wire == "BLOB" {
-        return data == "longtext" && physical == "longtext";
-    }
+    protocol_names(data, physical).contains(&wire)
+}
+
+// Discovery and reads must agree even when the driver loses precision or signedness.
+fn protocol_names(data: &str, physical: &str) -> &'static [&'static str] {
     let unsigned = physical.strip_suffix(" unsigned");
     let base = unsigned.unwrap_or(physical);
     let Some(suffix) = base.strip_prefix(data) else {
-        return false;
+        return &[];
     };
     let width = suffix.strip_prefix('(').and_then(|s| s.strip_suffix(')'));
     let sized = width.is_some_and(digits);
     let plain = suffix.is_empty();
     if unsigned.is_some() {
-        return (plain || sized)
-            && matches!(
-                (data, wire),
-                ("int", "INT UNSIGNED") | ("bigint", "BIGINT UNSIGNED")
-            );
+        return match data {
+            "int" if plain || sized => &["INT UNSIGNED"],
+            "bigint" if plain || sized => &["BIGINT UNSIGNED"],
+            _ => &[],
+        };
     }
-    match (data, wire) {
-        ("int", "INT") | ("bigint", "BIGINT") => plain || sized,
-        ("tinyint", "BOOLEAN") => width == Some("1"),
-        ("tinyint", "TINYINT") => plain || (sized && width != Some("1")),
-        ("decimal", "DECIMAL") => width
-            .and_then(|w| w.split_once(','))
-            .is_some_and(|(precision, scale)| digits(precision) && digits(scale)),
-        ("varchar", "VARCHAR") | ("bit", "BIT") => sized,
-        ("datetime", "DATETIME") | ("timestamp", "TIMESTAMP") => plain || sized,
-        ("double", "DOUBLE")
-        | ("date", "DATE")
-        | ("json", "JSON")
-        | ("text" | "longtext", "TEXT")
-        | ("longtext", "LONGTEXT") => plain,
-        _ => false,
+    let decimal = width
+        .and_then(|w| w.split_once(','))
+        .is_some_and(|(precision, scale)| digits(precision) && digits(scale));
+    match data {
+        "int" if plain || sized => &["INT"],
+        "bigint" if plain || sized => &["BIGINT"],
+        "tinyint" if width == Some("1") => &["BOOLEAN"],
+        "tinyint" if plain || sized => &["TINYINT"],
+        "decimal" if decimal => &["DECIMAL"],
+        "varchar" if sized => &["VARCHAR"],
+        "bit" if sized => &["BIT"],
+        "datetime" if plain || sized => &["DATETIME"],
+        "timestamp" if plain || sized => &["TIMESTAMP"],
+        "double" if plain => &["DOUBLE"],
+        "date" if plain => &["DATE"],
+        "json" if plain => &["JSON"],
+        "text" if plain => &["TEXT"],
+        // MariaDB's JSON alias can report BLOB only with two exact longtext types.
+        "longtext" if plain => &["TEXT", "LONGTEXT", "BLOB"],
+        _ => &[],
     }
 }
 
