@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
 import type { Choice } from './api';
-import { matching } from './fieldPicks';
+import { isPhoneColumn, matching } from './fieldPicks';
 
 export const action = 'min-h-11 min-w-11 max-w-full rounded-md px-2 py-2 font-medium text-accent-text hover:bg-accent-wash disabled:opacity-60';
 export const row = 'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-start hover:bg-accent-wash';
@@ -72,7 +72,7 @@ type ColumnProps = {
 
 export function ColumnList({ table, selected, onPick }: ColumnProps) {
   const checked = new Set(selected);
-  const phone = table.columns.find(({ name }) => /(?:^|_)(?:phone|mobile|telephone|cellphone)(?:_?(?:number|no))?(?:_|$)|جوال|هاتف/i.test(name));
+  const phone = table.columns.find(isPhoneColumn);
   if (!table.columns.length) return <p role="status">{t('fieldPicker.noColumns')}</p>;
   return (
     <>

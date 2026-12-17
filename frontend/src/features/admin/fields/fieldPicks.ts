@@ -1,5 +1,12 @@
 import type { Choice, TableInput } from './api';
 
+// Physical identifiers can contain "جوال" or "هاتف" in either UI language.
+const phoneName = /(?:^|_)(?:phone|mobile|telephone|cellphone)(?:_?(?:number|no))?(?:_|$)|\u062C\u0648\u0627\u0644|\u0647\u0627\u062A\u0641/i;
+
+export function isPhoneColumn({ name }: Choice['columns'][number]): boolean {
+  return phoneName.test(name);
+}
+
 export function matching<T extends { name: string }>(items: T[], query: string): T[] {
   const term = query.trim().toLowerCase();
   return term ? items.filter(({ name }) => name.toLowerCase().includes(term)) : items;

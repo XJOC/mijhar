@@ -82,18 +82,26 @@ test('isolates projects, shows loading, retry, empty and a bounded table step', 
   client.clear();
 });
 
-test('warns before copying the current table and updates when the phone is added or removed', () => {
+test.each(['phone', 'Customer_MOBILE_No', 'رقم_الجوال', 'هاتف_العميل'])('warns before and after selecting %s', (name) => {
+  const source = table('Orders', ['City', name]);
   const renderList = (selected: string[]) => renderToStaticMarkup(
-    <ColumnList table={orders} selected={selected} onPick={vi.fn()} />,
+    <ColumnList table={source} selected={selected} onPick={vi.fn()} />,
   );
   const before = renderList(['City']);
   expect(before).toContain(t('fieldPicker.phone'));
   expect(before.indexOf(t('fieldPicker.current'))).toBeGreaterThan(before.indexOf(t('fieldPicker.phone')));
   expect(before).not.toContain('text</');
-  const after = renderList(['City', 'phone']);
+  const after = renderList(['City', name]);
   expect(after).toContain(t('fieldPicker.included'));
   expect(after).not.toContain(t('fieldPicker.phone'));
   expect(renderList([])).toContain(t('fieldPicker.phone'));
+});
+
+test('does not warn for an unrelated partial match', () => {
+  const html = renderToStaticMarkup(
+    <ColumnList table={table('Audio', ['microphone'])} selected={[]} onPick={vi.fn()} />,
+  );
+  expect(html).not.toContain(t('fieldPicker.phone'));
 });
 
 test('keeps selections in other tables on removal and rejects duplicate input', () => {
