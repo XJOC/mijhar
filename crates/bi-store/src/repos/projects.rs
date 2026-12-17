@@ -1,3 +1,5 @@
+pub mod origin;
+
 use sqlx::SqlitePool;
 
 use super::permissions;
@@ -107,6 +109,9 @@ pub async fn update(
     let c = input.connection.columns();
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let old = get(&mut *tx, id).await?;
+    // Suspend while the assistant policies still identify the affected sessions.
+    // Updating the project clears those policies even for a display-only edit.
+    let suspended = suspend_changed_source(&mut tx, &old, input, &c).await?;
     let updated: Project = sqlx::query_as(
         "UPDATE projects SET name = ?1, slug = ?2, kind = ?3, env_url_key = ?4, db_host = ?5, \
          db_port = ?6, db_user = ?7, \
@@ -133,29 +138,39 @@ pub async fn update(
     .await?
     .ok_or(StoreError::NotFound)?;
 
-    // A supplied password may change the effective database principal.
-    let changed = old.kind != updated.kind
-        || old.db_name != updated.db_name
-        || old.env_url_key != updated.env_url_key
-        || old.db_host != updated.db_host
-        || old.db_port != updated.db_port
-        || old.db_user != updated.db_user
-        || c.password.is_some();
-    let suspended = changed
-        && sqlx::query(
-            "UPDATE field_sources SET suspended = 1, source_revision = source_revision + 1 \
-             WHERE project_id = ?",
-        )
-        .bind(id)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected()
-            > 0;
-    if suspended || old.is_active != updated.is_active {
+    if !suspended && old.is_active != updated.is_active {
         permissions::advance_revision(&mut tx).await?;
     }
     tx.commit().await?;
     Ok(updated)
+}
+
+async fn suspend_changed_source(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    old: &Project,
+    input: &ProjectInput,
+    c: &ConnectionColumns<'_>,
+) -> Result<bool, StoreError> {
+    if old.kind == input.kind
+        && old.db_name == input.db_name
+        && old.env_url_key.as_deref() == c.env_url_key
+        && old.db_host.as_deref() == c.host
+        && old.db_port == c.port
+        && old.db_user.as_deref() == c.user
+        && c.password.is_none()
+    {
+        return Ok(false);
+    }
+    let revision =
+        sqlx::query_scalar("SELECT source_revision FROM field_sources WHERE project_id = ?")
+            .bind(old.id)
+            .fetch_optional(&mut **tx)
+            .await?;
+    let Some(revision) = revision else {
+        return Ok(false);
+    };
+    origin::suspend_in(tx, old.id, revision).await?;
+    Ok(true)
 }
 
 pub async fn get<'e>(pool: impl sqlx::SqliteExecutor<'e>, id: i64) -> Result<Project, StoreError> {

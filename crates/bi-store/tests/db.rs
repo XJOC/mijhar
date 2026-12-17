@@ -22,6 +22,7 @@ async fn creates_schema_in_empty_file() {
             "dashboards_all",
             "draft_imports",
             "favorites",
+            "field_origins",
             "field_sources",
             "field_state",
             "folders",
@@ -44,14 +45,14 @@ async fn creates_schema_in_empty_file() {
             "widgets",
         ]
     );
-    let state: Vec<(i64, i64, i64, i64)> = sqlx::query_as(
+    let state: Vec<(i64, i64, i64, i64, i64)> = sqlx::query_as(
         "SELECT id, revision, (SELECT count(*) FROM field_sources),
-         (SELECT count(*) FROM role_field_scopes) FROM field_state",
+         (SELECT count(*) FROM role_field_scopes), (SELECT count(*) FROM field_origins) FROM field_state",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert_eq!(state, [(1, 0, 0, 0)]);
+    assert_eq!(state, [(1, 0, 0, 0, 0)]);
 }
 
 #[tokio::test]

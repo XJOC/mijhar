@@ -312,11 +312,16 @@ fn open(project: &ProjectSource) -> Result<Pool, EngineError> {
     }
 }
 
+/// Startup verification and pool creation must use identical, unmodified bytes.
+pub fn resolve_env_url(name: &str) -> Option<String> {
+    std::env::var(name).ok()
+}
+
 /// The URL in the project's environment variable. Neither the variable's name
 /// nor anything else about the connection goes into an error: the admin knows
 /// it from the project settings, and the user has no use for it.
 fn env_url(project: &ProjectSource, key: &str) -> Result<String, EngineError> {
-    std::env::var(key).map_err(|_| {
+    resolve_env_url(key).ok_or_else(|| {
         tracing::warn!(project_id = project.id, "project connection URL is not set");
         EngineError::SourceNotConfigured
     })

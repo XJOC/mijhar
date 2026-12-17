@@ -11,6 +11,12 @@ use chacha20poly1305::{ChaCha20Poly1305, Key, KeyInit, Nonce};
 
 use crate::auth::hex;
 
+mod origin;
+#[cfg(test)]
+mod origin_tests;
+
+pub(crate) use origin::OriginInput;
+
 const GOOGLE_CLIENT: &[u8] = b"mijhar/google-client/v1";
 const KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 12;
@@ -59,7 +65,7 @@ impl SecretKey {
 
     pub(crate) fn open_google(&self, text: &str) -> Result<String, SecretError> {
         let bytes = hex::decode(text).ok_or(SecretError::Open)?;
-        self.open_for(&SealedPassword::new(bytes), GOOGLE_CLIENT)
+        self.open_for(&bytes, GOOGLE_CLIENT)
     }
 
     fn seal_for(&self, text: &str, aad: &[u8]) -> Result<SealedPassword, SecretError> {
@@ -82,11 +88,10 @@ impl SecretKey {
     }
 
     pub fn open(&self, sealed: &SealedPassword) -> Result<String, SecretError> {
-        self.open_for(sealed, b"")
+        self.open_for(sealed.as_bytes(), b"")
     }
 
-    fn open_for(&self, sealed: &SealedPassword, aad: &[u8]) -> Result<String, SecretError> {
-        let bytes = sealed.as_bytes();
+    fn open_for(&self, bytes: &[u8], aad: &[u8]) -> Result<String, SecretError> {
         if bytes.len() < NONCE_LEN + TAG_LEN {
             return Err(SecretError::Open);
         }

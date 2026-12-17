@@ -13,6 +13,7 @@ mod key_file;
 #[cfg(test)]
 mod log_capture;
 mod mail;
+mod origin;
 mod query;
 mod rbac;
 mod reports;
@@ -56,6 +57,8 @@ enum StartupError {
     Config(#[from] ConfigError),
     #[error("could not open the database")]
     Database(#[source] StoreError),
+    #[error("could not verify project connections")]
+    Origin,
     #[error("could not start the async runtime")]
     Runtime(#[source] std::io::Error),
     #[error("could not register shutdown signals")]
@@ -144,6 +147,17 @@ async fn open_database(config: &Config) -> Result<sqlx::SqlitePool, StartupError
         .map_err(StartupError::Database)
 }
 
+async fn checked_pool(
+    pool: sqlx::SqlitePool,
+    key: &secret::SecretKey,
+    resolve: impl Fn(&str) -> Option<String>,
+) -> Result<sqlx::SqlitePool, StartupError> {
+    origin::reconcile(&pool, key, resolve)
+        .await
+        .map_err(|_| StartupError::Origin)?;
+    Ok(pool)
+}
+
 async fn serve(mut config: Config) -> Result<(), StartupError> {
     let shutdown = register_shutdown().map_err(StartupError::Shutdown)?;
     // Only the server seals and opens passwords, so the other commands never
@@ -152,6 +166,8 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
         config.secret_key = Some(key_file::load_beside(&config.database_path)?);
     }
     let pool = open_database(&config).await?;
+    let key = config.secret_key.as_ref().ok_or(StartupError::Origin)?;
+    let pool = checked_pool(pool, key, bi_engine::source::resolve_env_url).await?;
     cleanup::spawn(pool.clone());
     let addr = config.bind_addr;
     tracing::info!(
