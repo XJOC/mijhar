@@ -830,3 +830,11 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 ## new-entry — ملاحظات المراجع على القائمة المكبّرة
 شريحة التصحيح الآن ضمن F create/{NewButton.tsx,NewButton.test.tsx} وF workspace/{TopBar.tsx,TopBar.test.tsx} فقط. قائمة جديد تنقص من أولها ويختفي أول عنصر مركّز عند عرض ١٩٥ وارتفاع ٤٢٢ (إعادة تدفق هاتف مكبّرة)، يبدأ عند y=-17.8 دون تمرير داخلي. وزر القائمة ١٨ والبحث ١٦ بكسلاً فقط. المطلوب نافذة تتسع لشاشتها وتمرير داخل القائمة وأهداف لمس واضحة ٤٤ في الاتجاهين مع الحفاظ على الحاسوب والجوال. راجع target/design-browse/shots وmetrics.json. لا متصفح.
+
+
+## تصحيحات المعاينة والأثر
+- fields-review يملك A reviews.rs وreviews/tests.rs وcommit.rs لمعالجة مهلة الموافقة بعد الاستهلاك من field-commit-check.md. أعد مع البصمة الموعد الأصلي من consume، افحصه بعد انتظار الكاتب وإعادة حساب الأثر وقبل commit دون إسقاط أحادية الاستخدام. 
+- origin-store يملك D projects.rs وcrates/bi-store/tests/{field_source_changes.rs,field_origin.rs} فقط. ارفع مراجعة الكتابة write_revision عند تغيير اتصال مصدر قديم غير محمي أيضاً، بما فيه تبديل كلمة المرور أو الذهاب والعودة للعنوان نفسه، لإبطال المعاينة. استعمل عداد lock_revision عند غياب تغيير للنشاط والمنح لتفادي إبطال جلسات أو تغيير سلوك القراءة القديم وإبطال القرار المعلق نفسه. مرة واحدة عند تغيير النشاط والاتصال معاً. لا أسرار ولا إضعاف.
+- fields-catalog-server يملك A catalog.rs وcatalog/tests.rs وrequests.rs وtests.rs وlive_tests/stale.rs. ميّز 409 عند تقادم الأساس في طلب PUT مع بقاء المدير صالحًا عن 403 عند فقد الأهلية حسب field-commit-check.md. حافظ على اختبار إبطال المراجعة للمتصفح في الدالة الأصلية فلا تضعف اختبارًا، أتح دالة مخصصة للتأكيد عند الضرورة وتنسيق استدعائها مع المدير؛ commit.rs مملوك fields-review.
+- fields-impact يملك A impact/{items.rs,audience.rs,tests.rs,dependencies.rs} وimpact.rs. عالج فقد المهملات واكتساب رؤية قائمة حسب field-impact-check.md، يُضاف effect="gain" لاكتساب الوصول واختبارات مؤكدة.
+- ui-impact يملك ملفات مهمته نفسها لإضافة ترجمة وحالة gain واضحة الفرق بين اكتساب الوصول واستمراره، وتصحيح وصول المهملات وفق field-impact-check.md.
