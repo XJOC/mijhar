@@ -116,13 +116,25 @@ async fn answer(
     Ok(Json(view(state, reader, question).await?))
 }
 
+pub(super) fn require_admin_sources(
+    user: &BuildUser,
+    project: i64,
+    filters: &[DashboardFilter],
+) -> Result<(), AppError> {
+    super::widgets::require_admin_source(user, Some(project))?;
+    user.require_values_databases(filters)
+}
+
 pub async fn create(
     user: BuildUser,
     State(state): State<AppState>,
     JsonBody(body): JsonBody<QuestionBody>,
 ) -> Result<(StatusCode, Json<QuestionView>), AppError> {
+    let project_id = body.project_id;
     let (folder_id, mut filters, mut content) = body.split();
-    if !user.is_admin() {
+    if user.is_admin() {
+        require_admin_sources(&user, project_id, &filters)?;
+    } else {
         user.require_folder(folder_id)?;
         let database = card_database(&state, &user, &content).await?;
         keep_values_queries(&user, &mut filters, &[])?;
@@ -140,8 +152,12 @@ pub async fn update(
     JsonBody(body): JsonBody<QuestionBody>,
 ) -> Result<Json<QuestionView>, AppError> {
     let saved = questions::get(&state.pool, id).await?;
+    let project_id = body.project_id;
     let (folder_id, mut filters, mut content) = body.split();
-    if !user.is_admin() {
+    if user.is_admin() {
+        require_admin_sources(&user, saved.project_id, &saved.filters)?;
+        require_admin_sources(&user, project_id, &filters)?;
+    } else {
         (filters, content) = edited(&state, &user, &saved, folder_id, filters, content).await?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
