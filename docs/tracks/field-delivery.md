@@ -160,3 +160,6 @@
 
 أنت مراجع مستقل للتغييرات المرئية في AuthGuard وValueListFilter، راجع حالات العودة والتحقق والخطأ والمنع وإعادة المحاولة في المنتج الفعلي. تحقق وفق قواعد القسم ٤ على الجوال والحاسوب بالعربية والإنجليزية في الوضعين مع التكبير ولوحة المفاتيح. استخدم Python3 -B ثم from playwright.sync_api import sync_playwright قبل تغيير HOME داخل Python إلى target/design-access/home وTMPDIR إلى target/design-access/tmp ثم pw.chromium.launch(channel="chrome", headless=True) مع عزل الشبكة وحساب مولّد. نجح لدى المدير فعليًا. يسمح بخادم تجريبي 127.0.0.1 مؤقت فقط توقفه أنت في نفس الأمر، أصول محلية فقط. افحص الصور بنفسك وسجّل قرارًا محددا.
 
+
+## مراجعة الربط بين widgets وxlsx
+انتهت الشريحتان. يعتمد المدير لمحادثة xlsx وحدها تعديل routes/{widgets.rs,widget_field_tests.rs,export/mod.rs,export/cards.rs,export/field_tests.rs} لتصحيح رفض صاحب «الكل» في اللوحات المحمية. يسمح بتغيير توقيع open_with هنا لنقل قرار ContentAccess المفحوص مرة واحدة للملف، مع اختبار كل من السماح والمنع. ولا يُعدّ الرفض الشامل نجاحًا.
