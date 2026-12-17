@@ -363,3 +363,68 @@
 
 ## stamp-questions — اختبارات عدّاد الكتابة
 حصتك الجديدة فقط crates/bi-store/tests/field_{question,widget,tab}_revision.rs. استعمل trash::access_revision للكتابة الذي يجمع مراجعة الحقوق والأقفال بدلا من SELECT revision لقراءات شروط الكتابة فقط، ولا تضعف أي اختبار. فشل new_public_lock_keeps_a_private_card_out_of_the_destination_folder بConflict لأن اختبار النجاح الأخير يرسل عداد التسليم عوضًا عن عداد الكتابة. لا cargo.
+## المرحلة الرابعة داخل مسار حماية التسليم نفسه
+تبدأ فقط عند قبول حماية الطرق القائمة. يُقرأ docs/reports/field-projection-plan.md كاملاً وdocs/design/field-access.md. الاختبار أولاً في كل شريحة، ولا تفعيل أو كتابة منح حقيقية. مرجع الملفات E هو crates/bi-engine/src/ وD هو crates/bi-store/src/repos/ وS هو crates/bi-server/src/. لا تشغيل cargo من المحادثات. المدير يشغّل فحوص المحركات على قواعد حصريًا من scripts/test-db.sh ببيانات مؤقتة مولدة. اختبارات الشبكة الوحيدة عبر ميزات live-db وlive-postgres.
+- selection يوفّر D permissions::selection::{Selection,SelectedTable,SelectedColumn,selected_in} بالضبط كما في تقرير الخطة (حقول عامة مملوكة، يشتق الجدول والعمود Serialize وDeserialize وClone وPartialEq وEq وDebug وإنكار الحقول الزائدة)، ومعهما pub fn validate(tables: &[SelectedTable]) -> Result<(),StoreError> لفحص الحدود وإعادة الاستخدام في مرحلة الحفظ. column_type هو COLUMN_TYPE الكامل من الفهرس حرفياً. 
+- browse-scope يوفّر S rbac::browse::BrowseScope::{Full,Selected(Selection)} و pub(crate) async fn resolve(conn: &mut SqliteConnection, user: &User, project_id: i64) -> Result<BrowseScope,AppError> كما في التقرير، مع pub(crate) async fn load(pool: &SqlitePool, user:&User, project_id:i64) -> Result<(Project,BrowseScope),AppError> تدير معاملة قصيرة تحيط بالقراءة. ودالة pub(crate) async fn selected_projects(pool:&SqlitePool,user:&User) -> Result<Vec<i64>,AppError> بقراءة دفعة لإلحاق المصادر المسموحة قبل القطع في البحث والاكتشاف، ولا توسّع for_user أو منح المحتوى. 
+- engine-api يوفّر E explorer::selected::{GrantColumn,GrantTable,schema,browse,export} بالتواقيع الحرفية المستعارة في التقرير. وأيضًا دالة pub(crate) fn render(table:&Table, query:&TableQuery<'_>, page:Option<PageRequest>, project:&ProjectSource)->Result<Rendered,EngineError> تستعمل الجدول المتحقق منه حصراً. بعد فحص الأسماء والمهلة والخانة ونوع المحرك يتصل بـ mysql::projection::schema(pool:&MySqlPool,project:&ProjectSource,tables:&[GrantTable<'_>],deadline:tokio::time::Instant)->Result<Catalog,EngineError> وmysql::projection::fetch(pool:&MySqlPool,project:&ProjectSource,grant:&GrantTable<'_>,query:&TableQuery<'_>,page:Option<PageRequest>,deadline:tokio::time::Instant)->Result<Fetched,EngineError> وهما async من شريحة pin.
+- pin يملك E mysql/mod.rs وmysql/projection.rs ويعلن داخله mod metadata; mod descriptor; ويحضر عبر metadata::inspect(conn:&mut PoolConnection<MySql>,db:&str,grant:&GrantTable<'_>)->Result<Projection,EngineError> وهي async. تعريف pub(crate) struct Projection { pub(crate) table: Table, pub(crate) column_types: Vec<String> } في mysql/projection.rs. نوع COLUMN_TYPE كامل متواز بالترتيب الفيزيائي. لا تدخل أسماء غير موثقة في SQL. يستخدم read::read_projected كما في تقرير الخطة مع Projection وSink::Buffer. لا رفع استثناء لمجرد عدم توفر جدول واحد في schema، احجب غير الموثوق ولا تكشف أي اسم. فشل أوسع مغلق. 
+- metadata يملك E mysql/projection/metadata.rs وتوابعه، يعرّف inspect. يجب إثبات النسخة MySQL 8 أو MariaDB 11 واسم قاعدة الجلسة وحالة الأحرف وفحوصات الأسماء والأنواع والمفاتيح والحماية. يشترك المحركان في نفس المسار عند ثبوت التوافق فقط. 
+- descriptor يملك E mysql/read.rs وmysql/projection/descriptor.rs، يوفر read_projected كما في التقرير، يتحقق عند التحضير وقبل كتابة كل صف، ويربط المقارنة بترتيب الأعمدة ونوع البروتوكول، ولا تسريب في السجل.
+- اختبارات المحرك الحية تستعمل MIJHAR_TEST_URL للقارئ حصراً، تهيئة scripts/test-db.sh ستوفر MIJHAR_TEST_DDL_URL لمستخدم اختباري محدود لتجارب DDL في قاعدة منفصلة projection_race (اسم حساب المختبر وحده يتغير بين القارئ والكاتب، اتصال القارئ بقاعدة السباق يستخدم db_name المقابل). لا تُطبع الروابط. استخدم version() لتمييز الخادمين عند الحاجة. لا تخطٍ لاختبار عند غياب قاعدة مطلوبة. الاختبارات المحمولة عبر النوعين تعمل مرتين، والحالات الخاصة يحددها اختبار واحد لكل محرك مُكتشف.
+
+## selection — قراءة اختيار الجداول والأعمدة
+الملفات المعتمدة فقط D permissions.rs وpermissions/selection.rs وcrates/bi-store/tests/field_selection.rs
+
+نفذ شريحة selection وفق اتفاق المرحلة الرابعة، قراءة مغلقة وفحص صارم للحدود والتلف ومنع الخلط مع SQL والتعليق والحساب المغلق وعدم التوسعة.
+
+## browse-scope — صلاحية التصفح المستقلة
+الملفات المعتمدة فقط S rbac.rs وrbac/browse.rs وrbac/browse_tests.rs وrbac/browse/projects.rs
+
+نفذ browse-scope بدقة. افحص ثبات هوية الحساب وأهلية المشروع وحالته، وحافظ على نتائج القديم. اختبر رفض المحدد لبوستغرس وSQLite. selected_projects للاستكشاف فقط لا تمنح التأليف.
+
+## engine-api — إسقاط الاستعلام بالحقول المسموحة
+الملفات المعتمدة فقط E explorer.rs وexplorer/selected.rs وexplorer/selected_tests.rs وexplorer/selected/render.rs
+
+نفذ engine-api بما يشمل اختبارات مقارنة SQL ومخرجات JSON وCSV والتحقق من المدخلات حتى الفارغة قبل الوصول لأي قاعدة. تحقّق من النوع عند كل مدخل والمنع دون اتصال لمحرك غير مؤهل.
+
+## pin — تثبيت تعريف الجدول أثناء القراءة
+الملفات المعتمدة فقط E mysql/mod.rs وmysql/projection.rs وmysql/projection/pin_tests.rs وmysql/projection/live_locks.rs وmysql/projection/lock.rs
+
+نفّذ pin للجدول على الاتصال نفسه ضمن المهلة. افحص قبل وبعد التثبيت وتأكد من إغلاق الاتصال عند الإسقاط. أثبت محاولة DDL فعلية بالحواجز الحية عبر MIJHAR_TEST_DDL_URL على جدول باسم locked_data أنشئه من الاختبار. قراءة وإلغاء وإفلات القفل. لا تحتاج فتح شبكة بنفسك.
+
+## metadata — التحقق من تعريف حقول المصدر
+الملفات المعتمدة فقط E mysql/projection/metadata.rs وmysql/projection/metadata/{mysql8.rs,mariadb.rs,tests.rs,keys.rs,columns.rs}
+
+نفذ metadata::inspect والتحققات المحمولة الصارمة المنفصلة حسب الإصدار، أساسي InnoDB فقط، إخفاء أعلام المفتاح الجزئي والكلي إن لم يثبت اكتماله، وفرز فيزيائي مطابق، بلا علاقات أو تقدير. تأكد من عامل النوع لكل نسخة والعربية.
+
+## descriptor — مطابقة وصف البيانات قبل إخراجها
+الملفات المعتمدة فقط E mysql/read.rs وmysql/projection/descriptor.rs وmysql/projection/descriptor/tests.rs وmysql/read/projected.rs
+
+نفّذ descriptor والتحقق من وصف التحضير والصف الفعلي لكلا المحركين مع أنواع القسم ٤ وفحص الترتيب والرفض قبل الكاتب، بدون جمع الصفوف أو تكرار حلقة التحويل أو كسر القديم.
+
+## fixture — اختبار تغيّر بنية الجداول أثناء التصفح
+الملفات المعتمدة فقط scripts/test-db.sh وscripts/test-db.compose.yml وscripts/test-projection.sql
+
+جهز بيئة الاختبارات بالسكربت دون تشغيله، مستخدم تجريبي للـDDL على قاعدة projection_race مع SELECT للقارئ فيها فقط دون إضعاف صلاحياته في mijhar_test، مرر MIJHAR_TEST_DDL_URL لاختبارات MySQL وMariaDB. أضف fixtures test-projection.sql على projection_race تشمل sales_orders(id INT PRIMARY KEY, city VARCHAR(80), phone VARCHAR(60), amount INT, cost INT) وصفوف (1,ألف,HIDDEN_PHONE_71,100,40) و(2,ألف,HIDDEN_PHONE_71,50,20) و(3,باء,HIDDEN_PHONE_71,70,35) وpayroll(secret VARCHAR(80)) بسطر HIDDEN_PAY_82. لا تغيّر جداول/قاعدة الاستكشاف الحالية أو أعدادها.
+
+## live-types — إثبات الأنواع على المحركين
+الملفات المعتمدة فقط crates/bi-engine/tests/{live_projection.rs,live_projection/types.rs,live_projection/format.rs,live_projection/common.rs}
+
+اختبارات live-db تكاملية تستخدم واجهة engine-api وبيانات types في scripts/test-db.sh على mijhar_test. تحقق من أنواع القسم ٤ وNULL والعناوين وصفحة فارغة وJSON وCSV والقيم والترتيب والحدود على النسختين. استخرج التوقعات النوعية بالاستعلام عن فهرس القارئ الدقيق مع بقاء التحقق المستقل من أسماء ونتيجة كل صيغة. لا تعدّل المصدر.
+
+## live-drift — تغيّر النوع والاسم والمفتاح المركّب
+الملفات المعتمدة فقط crates/bi-engine/tests/{live_projection_drift.rs,projection_drift/setup.rs,projection_drift/changes.rs,projection_drift/special.rs}
+
+اختبارات محرك حية بميزة live-db على projection_race، أنشئ فقط جداول اختبار مسبوقة drift_ عبر MIJHAR_TEST_DDL_URL. القارئ MIJHAR_TEST_URL مع db_name=projection_race. اختبر الانحراف قبل الجلب مع فهرس دافئ وتغيير الاسم أو النوع أو العرض، الخفي والمولد والعمود الإضافي، الاسم العربي والمقتبس والمفتاح المركب الجزئي، وفرّق MySQL8/MariaDB11.
+
+## map-discovery — تدقيق مسارات اكتشاف الجداول
+الملفات المعتمدة فقط docs/reports/field-discovery-map.md فقط، مراجعة قراءة بلا تنفيذ
+
+حلل الاستكشاف عبر الخادم والواجهة ابتداء من /projects وschema والتسميات والبحث والحديثة وشجرة ومفضلة وتفاصيل القفز وأماكن التأليف. أعطني أقل قائمة ملفات لربط المحدد بأمان بدون منحه التأليف، بتواقيع مختصرة، مُيّز بين ما يغلقه المسار فعلاً وما يحتاج عملاً.
+
+## source-proof — ثبات هوية المصدر عبر تغيير الاتصال
+الملفات المعتمدة فقط docs/reports/field-origin-map.md فقط، مراجعة قراءة بلا تنفيذ
+
+راجع ثبات اتصال env مع نفس المفتاح وتغيير الرمز/الهدف بين إقلاعين، والقفل اليدوي والآلي. خطط أصغر حل متسق مع العقد (بصمة غير مسترجعة آمنة ورفض مغلق وفحص قبل استقبال الطلبات، بلا أسرار) مع تحديد الملفات والتواقيع والتجارب، لا تفحص أي إعداد أو بيئة فعلية.
+
