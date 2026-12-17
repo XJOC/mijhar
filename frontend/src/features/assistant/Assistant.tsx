@@ -4,11 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Rea
 import { isForbidden } from '../../api/errors';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { Checkbox, inputClass, RequestError } from '../../components/form';
+import { Checkbox, RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { issue, metric, options, revoke, type Grant, type Options } from './api';
+import { PrivateFile } from './PrivateFile';
 import { Review } from './Review';
 import { supportedOrigin } from './setup';
 
@@ -46,13 +47,22 @@ export function focusLinkResult(
   if (trigger && !trigger.isConnected && focusLost) result?.focus();
 }
 
-function useLinkFocus(pending: boolean) {
+function useLinkFocus(pending: boolean, delivering: boolean, expired: boolean) {
+  const hadFile = useRef(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   function remember(event: MouseEvent<HTMLButtonElement>) {
     trigger.current = document.activeElement === event.currentTarget ? event.currentTarget : null;
   }
   useLayoutEffect(() => {
+    const fileExpired = hadFile.current && !delivering && expired;
+    hadFile.current = delivering;
+    if (fileExpired && resultRef.current) {
+      trigger.current = null;
+      resultRef.current.focus({ preventScroll: true });
+      resultRef.current.scrollIntoView?.({ block: 'center' });
+      return;
+    }
     // A disabled button can lose focus before the request replaces it.
     if (!trigger.current || pending) return;
     focusLinkResult(trigger.current, resultRef.current, document.activeElement === document.body);
@@ -106,7 +116,7 @@ function useLink() {
     secret.current = null;
     return token;
   }
-  const focus = useLinkFocus(query.isFetching || remove.isPending);
+  const focus = useLinkFocus(query.isFetching || remove.isPending, delivering, !!expired);
   function refresh(event: MouseEvent<HTMLButtonElement>) {
     if (query.isFetching) return;
     focus.remember(event);
@@ -124,74 +134,6 @@ function useLink() {
 }
 
 type Link = ReturnType<typeof useLink>;
-
-function usePrivateField(checking: boolean, reset: () => void, take: Link['take']) {
-  const [visible, show] = useState(false);
-  const field = useRef<HTMLTextAreaElement>(null);
-  // Keep the open file out of the DOM during checks without consuming another reveal.
-  const withheld = useRef('');
-  useLayoutEffect(() => {
-    const area = field.current;
-    if (!area || !visible) return;
-    if (checking) {
-      withheld.current = area.value;
-      area.value = '';
-    } else if (withheld.current) {
-      area.value = withheld.current;
-      withheld.current = '';
-      if (document.activeElement === area) area.select();
-    }
-  }, [checking, visible]);
-  useLayoutEffect(() => {
-    const area = field.current;
-    function clear() {
-      withheld.current = '';
-      if (area) area.value = '';
-    }
-    function leave() {
-      clear();
-      reset();
-    }
-    window.addEventListener('pagehide', leave);
-    return () => { clear(); window.removeEventListener('pagehide', leave); };
-  }, [reset]);
-  useEffect(() => {
-    if (visible) field.current?.focus();
-  }, [visible]);
-  function reveal() {
-    if (checking || !field.current) return;
-    const token = take();
-    if (!token) return;
-    field.current.value = JSON.stringify({ origin: window.location.origin, token }, null, 2);
-    show(true);
-  }
-  return { field, visible, reveal };
-}
-
-function PrivateFile({ link }: { link: Link }) {
-  const { reset } = link.create;
-  const checking = link.query.fetchStatus !== 'idle';
-  const { field, visible, reveal } = usePrivateField(checking, reset, link.take);
-  return (
-    <Dialog title={t('assistant.file')} onClose={reset} onSubmit={reset}
-      actions={<>
-        <Button className={actionClass} variant="danger" onClick={event => { link.cancel(event); reset(); }}>{t('assistant.revoke')}</Button>
-        <Button className={actionClass} onClick={reset}>{t(visible ? 'assistant.hide' : 'action.close')}</Button>
-      </>}>
-      <p className="text-body text-ink-2">{t('assistant.config')}</p>
-      <p className="text-body text-ink-2">{t('assistant.private_file')}</p>
-      {!visible && (
-        <Button variant="primary" className={actionClass} aria-disabled={checking} onClick={reveal}>
-          {t(checking ? 'assistant.checking' : 'assistant.show')}
-        </Button>
-      )}
-      <textarea ref={field} hidden={!visible} dir="ltr" autoComplete="off" spellCheck={false} readOnly rows={6}
-        aria-busy={checking} placeholder={checking ? t('assistant.checking') : undefined}
-        aria-label={t('assistant.file')} className={`${inputClass} min-h-30 field-sizing-content font-mono text-body!`}
-        onFocus={e => e.currentTarget.select()} />
-    </Dialog>
-  );
-}
 
 function Countdown({ seconds, updated }: { seconds: number; updated: number }) {
   const [left, setLeft] = useState(seconds);
@@ -314,7 +256,10 @@ export function Assistant(props: Navigation | { children: ReactNode }) {
   const [reviewing, review] = useState<string>();
   const open = () => review(link.active?.generation);
   const end = () => review(undefined);
-  const dialog = link.delivering ? <PrivateFile key={link.create.data} link={link} /> : reviewing && reviewing === link.active?.generation
+  const dialog = link.delivering ? (
+    <PrivateFile key={link.create.data} checking={link.query.fetchStatus !== 'idle'} actionClass={actionClass}
+      reset={link.create.reset} take={link.take} cancel={link.cancel} />
+  ) : reviewing && reviewing === link.active?.generation
     ? <Review key={reviewing} back={end} close={navigation?.close ?? end} /> : null;
   if ('children' in props) return <><Content link={link} setup={props.children} review={open} />{dialog}</>;
   const { back, close } = props;
