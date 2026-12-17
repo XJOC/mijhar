@@ -6,6 +6,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
 use bi_store::repos::permissions::content::dependencies;
@@ -13,7 +14,7 @@ use bi_store::repos::public_links::{self, PublicLinkListing};
 use bi_store::repos::{dashboards, widgets};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::{AdminUser, new_session_id, stored_id};
+use crate::auth::{AdminAccess, new_session_id, stored_id};
 use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
@@ -79,10 +80,10 @@ async fn require_unprotected(state: &AppState, dashboard_id: i64) -> Result<(), 
 }
 
 pub async fn list(
-    _admin: AdminUser,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     QueryParams(query): QueryParams<ListQuery>,
-) -> Result<Json<Vec<PublicLinkBody>>, AppError> {
+) -> Result<Response, AppError> {
     if let Some(id) = query.dashboard_id {
         require_unprotected(&state, id).await?;
     }
@@ -94,15 +95,18 @@ pub async fn list(
         let blocked = dependencies(&state.pool).await?.dashboards;
         links.retain(|link| !blocked.contains_key(&link.dashboard_id));
     }
-    Ok(Json(links.into_iter().map(Into::into).collect()))
+    let body: Vec<PublicLinkBody> = links.into_iter().map(Into::into).collect();
+    access
+        .deliver(&state.pool, Json(body).into_response())
+        .await
 }
 
 pub async fn create(
-    AdminUser(admin): AdminUser,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
     JsonBody(body): JsonBody<NewLink>,
-) -> Result<(StatusCode, Json<CreatedLink>), AppError> {
+) -> Result<Response, AppError> {
     require_unprotected(&state, dashboard_id).await?;
     let dashboard = dashboards::get(&state.pool, dashboard_id).await?;
     // A link to a board that cannot show a number is a mistake, not a link.
@@ -119,43 +123,43 @@ pub async fn create(
     require_unprotected(&state, dashboard_id).await?;
     let token = new_session_id()?;
     let saved = PublicFilters(body.filters);
-    let link = public_links::create(
+    let stamp = access.admin_stamp()?;
+    let link = public_links::create_authorized(
         &state.pool,
         dashboard_id,
         &stored_id(&token),
         &saved,
-        admin.id,
+        access.user.id,
+        &stamp,
     )
     .await;
     if let Err(error) = require_unprotected(&state, dashboard_id).await {
         // Protection can change between validation and the insert.
         if let Ok(Some(created)) = link {
-            let _ = public_links::delete(&state.pool, created.id).await;
+            let _ = public_links::delete_authorized(&state.pool, created.id, &stamp).await;
         }
         return Err(error);
     }
     let link = link?.ok_or(AppError::PublicLinkLimit)?;
-    Ok((
+    let response = (
         StatusCode::CREATED,
         Json(CreatedLink {
             link: link.into(),
             token,
         }),
-    ))
+    )
+        .into_response();
+    access.deliver(&state.pool, response).await
 }
 
 pub async fn delete(
-    _admin: AdminUser,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<StatusCode, AppError> {
-    let dashboard_id = sqlx::query_scalar("SELECT dashboard_id FROM public_links WHERE id = ?")
-        .bind(id)
-        .fetch_optional(&state.pool)
+) -> Result<Response, AppError> {
+    let stamp = access.admin_stamp()?;
+    public_links::delete_authorized(&state.pool, id, &stamp).await?;
+    access
+        .deliver(&state.pool, StatusCode::NO_CONTENT.into_response())
         .await
-        .map_err(StoreError::from)?
-        .ok_or(StoreError::NotFound)?;
-    require_unprotected(&state, dashboard_id).await?;
-    public_links::delete(&state.pool, id).await?;
-    Ok(StatusCode::NO_CONTENT)
 }

@@ -11,7 +11,7 @@ use sqlx::types::chrono::NaiveDateTime;
 
 use super::body::{AlertDraft, Checked};
 use crate::alerts::{Preview, preview_draft, send_test};
-use crate::auth::{AdminUser, BrowserAccess};
+use crate::auth::AdminAccess;
 use crate::dates;
 use crate::error::AppError;
 use crate::routes::input::JsonBody;
@@ -38,15 +38,21 @@ impl From<Preview> for PreviewBody {
 }
 
 pub async fn preview(
-    AdminUser(admin): AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<AlertDraft>,
 ) -> Result<Response, AppError> {
     let now = dates::now();
     let checked = check_draft(&state, draft, now).await?;
     access.recheck(&state.pool).await?;
-    let preview = preview_draft(&state, &checked.input, &checked.card, &admin.name, now).await?;
+    let preview = preview_draft(
+        &state,
+        &checked.input,
+        &checked.card,
+        &access.user.name,
+        now,
+    )
+    .await?;
     super::require_unprotected(&state, checked.card.dashboard.id).await?;
     access
         .deliver(
@@ -57,8 +63,7 @@ pub async fn preview(
 }
 
 pub async fn test(
-    AdminUser(admin): AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<AlertDraft>,
 ) -> Result<StatusCode, AppError> {
@@ -68,7 +73,7 @@ pub async fn test(
     let turn = state.mail_turn.take_within(super::TURN_WAIT).await?;
     access.recheck(&state.pool).await?;
     super::require_unprotected(&state, checked.card.dashboard.id).await?;
-    send_test(&state, mail, &checked.input, &checked.card, &admin, now).await?;
+    send_test(&state, mail, &checked.input, &checked.card, &access, now).await?;
     drop(turn);
     Ok(StatusCode::NO_CONTENT)
 }

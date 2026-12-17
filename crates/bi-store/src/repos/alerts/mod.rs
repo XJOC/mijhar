@@ -5,17 +5,17 @@
 //!
 //! Times are UTC, truncated to seconds, as `datetime('now')` writes them.
 
+mod authorized;
 mod checks;
 mod recipients;
+pub use authorized::*;
 pub use checks::*;
-use recipients::add_recipients;
 pub use recipients::*;
 
 use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::NaiveDateTime;
-use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
+use sqlx::{FromRow, SqlitePool};
 
-use super::{public_links::require_unprotected, widgets};
 use crate::error::StoreError;
 use crate::json_fields::{self, AlertValue, DashboardFilter, PublicFilters};
 
@@ -198,109 +198,6 @@ pub struct AlertInput {
     pub recipients: Vec<i64>,
 }
 
-async fn begin_save(
-    pool: &SqlitePool,
-    input: &AlertInput,
-    id: Option<i64>,
-) -> Result<Transaction<'static, Sqlite>, StoreError> {
-    if input.recipients.len() > MAX_RECIPIENTS {
-        return Err(StoreError::Conflict);
-    }
-    let mut tx = widgets::begin_save(pool).await?;
-    let (destination, previous) = sqlx::query_as(
-        "SELECT dashboard_id, (SELECT w.dashboard_id FROM alerts a
-         JOIN widgets w ON w.id = a.widget_id WHERE a.id = ?)
-         FROM widgets WHERE id = ?",
-    )
-    .bind(id)
-    .bind(input.widget_id)
-    .fetch_one(&mut *tx)
-    .await?;
-    require_unprotected(&mut tx, destination, previous).await?;
-    Ok(tx)
-}
-
-/// Stores an alert and its recipients in one transaction. A missing card or
-/// user is `NotFound`; the 201st alert, or more than 50 recipients, is
-/// `Conflict`.
-pub async fn create(
-    pool: &SqlitePool,
-    input: &AlertInput,
-    created_by: i64,
-) -> Result<Alert, StoreError> {
-    let mut tx = begin_save(pool, input, None).await?;
-    let id: Option<i64> = sqlx::query_scalar(
-        "INSERT INTO alerts (widget_id, name, value_json, op, limit_text, filters_json, \
-         frequency, hour, repeat, paused_at, next_check_at, created_by) \
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, \
-                CASE WHEN ?10 THEN datetime('now') END, \
-                CASE WHEN ?10 THEN NULL ELSE ?11 END, ?12 \
-         WHERE (SELECT COUNT(*) FROM alerts) < ?13 \
-         RETURNING id",
-    )
-    .bind(input.widget_id)
-    .bind(&input.name)
-    .bind(json_fields::encode(&input.value)?)
-    .bind(input.op)
-    .bind(&input.limit)
-    .bind(json_fields::encode(&input.filters)?)
-    .bind(input.frequency)
-    .bind(input.hour)
-    .bind(input.repeat)
-    .bind(input.paused)
-    .bind(input.next_check_at)
-    .bind(created_by)
-    .bind(MAX_ALERTS)
-    .fetch_optional(&mut *tx)
-    .await?;
-    let id = id.ok_or(StoreError::Conflict)?;
-    add_recipients(&mut tx, id, &input.recipients).await?;
-    tx.commit().await?;
-    get(pool, id).await
-}
-
-/// Replaces the definition and the recipients. Whoever stays in the list
-/// keeps their `left_at`: the admin does not bring back a user who stopped
-/// the alert. The state and the history stay; the next check is the new one.
-pub async fn update(pool: &SqlitePool, id: i64, input: &AlertInput) -> Result<Alert, StoreError> {
-    let mut tx = begin_save(pool, input, Some(id)).await?;
-    let done = sqlx::query(
-        "UPDATE alerts SET widget_id = ?1, name = ?2, value_json = ?3, op = ?4, limit_text = ?5, \
-         filters_json = ?6, frequency = ?7, hour = ?8, repeat = ?9, \
-         paused_at = CASE WHEN ?10 THEN COALESCE(paused_at, datetime('now')) END, \
-         next_check_at = CASE WHEN ?10 THEN NULL ELSE ?11 END, \
-         retry_at = NULL, retry_attempt = 0, updated_at = datetime('now') WHERE id = ?12",
-    )
-    .bind(input.widget_id)
-    .bind(&input.name)
-    .bind(json_fields::encode(&input.value)?)
-    .bind(input.op)
-    .bind(&input.limit)
-    .bind(json_fields::encode(&input.filters)?)
-    .bind(input.frequency)
-    .bind(input.hour)
-    .bind(input.repeat)
-    .bind(input.paused)
-    .bind(input.next_check_at)
-    .bind(id)
-    .execute(&mut *tx)
-    .await?;
-    if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
-    }
-    sqlx::query(
-        "DELETE FROM alert_recipients \
-         WHERE alert_id = ? AND user_id NOT IN (SELECT value FROM json_each(?))",
-    )
-    .bind(id)
-    .bind(json_fields::encode(&input.recipients)?)
-    .execute(&mut *tx)
-    .await?;
-    add_recipients(&mut tx, id, &input.recipients).await?;
-    tx.commit().await?;
-    get(pool, id).await
-}
-
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Alert, StoreError> {
     let row: Option<AlertRow> = sqlx::query_as(select_alerts!("WHERE a.id = ?"))
         .bind(id)
@@ -328,18 +225,6 @@ pub async fn count(pool: &SqlitePool) -> Result<i64, StoreError> {
         .fetch_one(pool)
         .await?;
     Ok(count)
-}
-
-/// Its recipients and its events go with it.
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let done = sqlx::query("DELETE FROM alerts WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
-    if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
-    }
-    Ok(())
 }
 
 /// What a dashboard shows on each card that has alerts.

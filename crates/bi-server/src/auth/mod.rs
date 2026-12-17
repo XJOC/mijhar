@@ -1,6 +1,8 @@
 //! Sign-in, sessions and the `Origin` check.
 
 mod access;
+#[cfg(test)]
+mod admin_tests;
 mod admission;
 mod attempts;
 mod cookie;
@@ -29,7 +31,7 @@ use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::{Role, User};
 use serde::Serialize;
 
-pub(crate) use access::BrowserAccess;
+pub(crate) use access::{AdminAccess, BrowserAccess};
 pub(crate) use admission::SignInRules;
 pub(crate) use attempts::Attempts;
 #[cfg(test)]
@@ -92,10 +94,10 @@ struct SessionResponse {
 async fn me(State(state): State<AppState>, jar: CookieJar) -> impl IntoResponse {
     let body = session::current_access(&state.pool, &jar)
         .await
-        .map(|(user, access_revision)| {
+        .map(|session| {
             Json(SessionResponse {
-                account: user.into(),
-                access_revision,
+                account: session.user.into(),
+                access_revision: session.revision,
             })
         });
     ([(header::CACHE_CONTROL, "private, no-store")], body)

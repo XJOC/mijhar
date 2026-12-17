@@ -86,7 +86,7 @@ async fn check_paused_and_active(state: &AppState, id: i64, now: NaiveDateTime) 
 async fn protected(filter: bool) {
     let (_dir, state) = test_support::state().await.unwrap();
     let pool = &state.pool;
-    let (admin, _) = signed_in(pool, "a@example.invalid", Role::Admin, 3600)
+    let (admin, cookie) = signed_in(pool, "a@example.invalid", Role::Admin, 3600)
         .await
         .unwrap();
     let (viewer, _) = signed_in(pool, "v@example.invalid", Role::Viewer, 3600)
@@ -113,13 +113,14 @@ async fn protected(filter: bool) {
         recipients: vec![viewer.id],
     };
     let current = Card::load(pool, alert.widget_id).await.unwrap();
+    let access = admin_access(&state, &cookie).await;
     for card in [&card, &current] {
         assert!(matches!(
             preview_draft(&state, &input, card, &admin.name, now).await,
             Err(AppError::Forbidden)
         ));
         assert!(matches!(
-            send_test(&state, &mail, &input, card, &admin, now).await,
+            send_test(&state, &mail, &input, card, &access, now).await,
             Err(AppError::Forbidden)
         ));
     }
@@ -222,4 +223,45 @@ async fn a_revision_change_at_check_save_preserves_the_newer_retry() {
     assert_eq!(after.last_checked_at, Some(now));
     assert_eq!(after.retry_at, Some(at("2026-12-09 11:00:00")));
     assert_eq!(after.retry_attempt, 2);
+}
+
+async fn admin_access(state: &AppState, cookie: &str) -> crate::auth::BrowserAccess {
+    use crate::auth::AdminAccess;
+    use axum::extract::FromRequestParts;
+    let request = test_support::api_request(
+        axum::http::Method::POST,
+        "/api/v1/admin/alerts/test",
+        Some(cookie),
+        None,
+    );
+    let AdminAccess(access) = AdminAccess::from_request_parts(&mut request.into_parts().0, state)
+        .await
+        .unwrap();
+    access
+}
+
+#[tokio::test]
+async fn logout_after_data_denies_the_draft_body() {
+    use axum::http::{Method, StatusCode};
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (_, cookie) = signed_in(pool, "admin@example.invalid", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let folder = fixtures::folder(pool, "Folder", 0).await.id;
+    let board = fixtures::dashboard(pool, folder, "Board").await.id;
+    let channel = Channel::open(&state, board, None, revision(&state).await.unwrap())
+        .await
+        .unwrap();
+    let access = admin_access(&state, &cookie).await;
+    let target = crate::mail::Target::for_admin(&access);
+    let check = || channel.check_test_step(&state, &target, &access);
+    check().await.unwrap();
+    let logout = test_support::call(&state, Method::POST, "/api/v1/auth/logout", &cookie, None)
+        .await
+        .unwrap();
+    assert_eq!(logout.status, StatusCode::NO_CONTENT);
+    target.check_admin(pool).await.unwrap();
+    assert!(matches!(check().await, Err(AppError::Unauthenticated)));
 }

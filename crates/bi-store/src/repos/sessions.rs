@@ -1,3 +1,6 @@
+mod admin;
+
+pub use admin::AdminStamp;
 use sqlx::types::chrono::NaiveDateTime;
 use sqlx::{SqliteExecutor, SqlitePool};
 
@@ -30,16 +33,27 @@ pub struct SessionAccess {
     pub revision: i64,
 }
 
-/// Read the role and revision in one SQLite snapshot, only for /auth/me.
+/// Read the role and revision in one SQLite snapshot.
 pub async fn find_active_access(
     pool: &SqlitePool,
+    id: &str,
+) -> Result<Option<SessionAccess>, StoreError> {
+    find_active_access_in(pool, id).await
+}
+
+async fn find_active_access_in<'e>(
+    executor: impl SqliteExecutor<'e>,
     id: &str,
 ) -> Result<Option<SessionAccess>, StoreError> {
     let mut query = sqlx::QueryBuilder::new("SELECT a.*, f.revision FROM (");
     query
         .push(ACTIVE)
         .push(") a JOIN field_state f ON f.id = 1");
-    Ok(query.build_query_as().bind(id).fetch_optional(pool).await?)
+    Ok(query
+        .build_query_as()
+        .bind(id)
+        .fetch_optional(executor)
+        .await?)
 }
 
 /// Returns the session only if it has not expired and its user is active.

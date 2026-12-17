@@ -261,3 +261,5 @@ async fn a_protected_filter_hides_links_and_blocks_creation_before_validation() 
     assert_eq!(sent.status, StatusCode::NOT_FOUND);
     assert_eq!(sent.body, json!({"code":"not_found"}));
 }
+
+mod authorization;

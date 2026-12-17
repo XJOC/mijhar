@@ -2,7 +2,6 @@
 //! the same message sent to the one admin who asked. Both read the number
 //! now, through the same path a scheduled check takes.
 
-use bi_store::models::User;
 use bi_store::repos::alerts::AlertInput;
 use sqlx::types::chrono::NaiveDateTime;
 
@@ -11,6 +10,7 @@ use super::email::{self, Rendered};
 use super::measure::{self, Channel, Measured};
 use super::notify::{self, About, Scope};
 use super::value::Reading;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
 use crate::mail::{self, Content};
@@ -87,30 +87,38 @@ pub async fn preview_draft(
     Ok(Preview { rendered, value })
 }
 
-/// Sends the draft to `admin` alone, whoever the alert's recipients are.
+impl Channel<'_> {
+    pub(super) async fn check_test_step(
+        &self,
+        state: &AppState,
+        target: &mail::Target,
+        access: &BrowserAccess,
+    ) -> Result<(), AppError> {
+        self.recheck(state).await?;
+        target.check_admin(&state.pool).await?;
+        access.recheck(&state.pool).await
+    }
+}
+
+/// Sends the draft to the requesting admin alone, whoever the alert's recipients are.
 pub async fn send_test(
     state: &AppState,
     config: &MailConfig,
     input: &AlertInput,
     card: &Card,
-    admin: &User,
+    access: &BrowserAccess,
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
-    let (rendered, _, channel) = compose(state, input, card, &admin.name, now).await?;
+    let (rendered, _, channel) = compose(state, input, card, &access.user.name, now).await?;
     let content = Content {
         subject: rendered.subject.replace(['\r', '\n'], " "),
         text: rendered.text,
         html: rendered.html,
         unsubscribe_url: format!("{}admin/alerts", state.config.public_url),
     };
-    let target = mail::Target {
-        user_id: admin.id,
-        name: admin.name.clone(),
-        email: admin.email.clone(),
-    };
-    let delivery = mail::deliver_checked(config, &target, &content, || async {
-        target.check_admin(&state.pool).await?;
-        channel.recheck(state).await
+    let target = mail::Target::for_admin(access);
+    let delivery = mail::deliver_checked(config, &target, &content, || {
+        channel.check_test_step(state, &target, access)
     })
     .await?;
     if delivery.sent == 0 {

@@ -5,6 +5,7 @@ use axum::http::{HeaderValue, header};
 use axum::response::Response;
 use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::User;
+use bi_store::repos::sessions::AdminStamp;
 use futures_util::{StreamExt, stream};
 use sqlx::SqlitePool;
 
@@ -17,6 +18,7 @@ pub(crate) struct BrowserAccess {
     pub(crate) user: User,
     jar: CookieJar,
     revision: String,
+    admin: Option<AdminStamp>,
 }
 
 impl FromRequestParts<AppState> for BrowserAccess {
@@ -24,19 +26,36 @@ impl FromRequestParts<AppState> for BrowserAccess {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let jar = CookieJar::from_headers(&parts.headers);
-        let (user, revision) = current_access(&state.pool, &jar).await?;
+        let session = current_access(&state.pool, &jar).await?;
         Ok(Self {
-            user,
+            user: session.user,
             jar,
-            revision,
+            revision: session.revision,
+            admin: session.admin,
         })
     }
 }
 
+pub(crate) struct AdminAccess(pub(crate) BrowserAccess);
+
+impl FromRequestParts<AppState> for AdminAccess {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        let access = BrowserAccess::from_request_parts(parts, state).await?;
+        crate::rbac::require_admin(access.user.role)?;
+        Ok(Self(access))
+    }
+}
+
 impl BrowserAccess {
+    pub(crate) fn admin_stamp(&self) -> Result<AdminStamp, AppError> {
+        self.admin.clone().ok_or(AppError::Forbidden)
+    }
+
     pub(crate) async fn recheck(&self, pool: &SqlitePool) -> Result<(), AppError> {
-        let (_, current) = current_access(pool, &self.jar).await?;
-        if current != self.revision {
+        let current = current_access(pool, &self.jar).await?;
+        if current.revision != self.revision {
             return Err(AppError::Forbidden);
         }
         Ok(())

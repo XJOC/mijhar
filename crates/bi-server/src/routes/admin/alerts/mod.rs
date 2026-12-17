@@ -20,7 +20,7 @@ use serde::Deserialize;
 use self::body::{AlertBody, AlertDetail, AlertDraft};
 pub use self::draft::{preview, test};
 use crate::alerts::{Trigger, check};
-use crate::auth::{AdminUser, BrowserAccess};
+use crate::auth::{AdminAccess, BrowserAccess};
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
@@ -40,8 +40,7 @@ pub struct ListQuery {
 }
 
 pub async fn list(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     QueryParams(query): QueryParams<ListQuery>,
 ) -> Result<Response, AppError> {
@@ -58,8 +57,7 @@ pub async fn list(
 }
 
 pub async fn get(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Response, AppError> {
@@ -75,8 +73,7 @@ pub async fn get(
 }
 
 pub async fn create(
-    AdminUser(admin): AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<AlertDraft>,
 ) -> Result<Response, AppError> {
@@ -85,13 +82,18 @@ pub async fn create(
     checked.check_recipients(&state).await?;
     require_unprotected(&state, checked.card.dashboard.id).await?;
     access.recheck(&state.pool).await?;
-    let alert = alerts::create(&state.pool, &checked.input, admin.id).await?;
+    let alert = alerts::create_authorized(
+        &state.pool,
+        &checked.input,
+        access.user.id,
+        &access.admin_stamp()?,
+    )
+    .await?;
     reply(&state, access, alert, StatusCode::CREATED).await
 }
 
 pub async fn update(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(draft): JsonBody<AlertDraft>,
@@ -103,24 +105,26 @@ pub async fn update(
     checked.check_recipients(&state).await?;
     require_unprotected(&state, checked.card.dashboard.id).await?;
     access.recheck(&state.pool).await?;
-    let alert = alerts::update(&state.pool, id, &checked.input).await?;
+    let alert =
+        alerts::update_authorized(&state.pool, id, &checked.input, &access.admin_stamp()?).await?;
     reply(&state, access, alert, StatusCode::OK).await
 }
 
 pub async fn delete(
-    _admin: AdminUser,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<StatusCode, AppError> {
-    alerts::delete(&state.pool, id).await?;
-    Ok(StatusCode::NO_CONTENT)
+) -> Result<Response, AppError> {
+    alerts::delete_authorized(&state.pool, id, &access.admin_stamp()?).await?;
+    access
+        .deliver(&state.pool, StatusCode::NO_CONTENT.into_response())
+        .await
 }
 
 /// Checks now, without a retry; mail goes out when the state turns `met`.
 /// A check that fails is written on the alert and still answers 200.
 pub async fn check_now(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Response, AppError> {

@@ -4,7 +4,6 @@
 //! path a scheduled send takes.
 
 use bi_store::json_fields::PublicFilters;
-use bi_store::models::User;
 use bi_store::repos::reports::{Report, ReportInput, Run};
 use bi_store::repos::users;
 use sqlx::types::chrono::NaiveDateTime;
@@ -13,6 +12,7 @@ use super::compose::{self, About};
 use super::gather::gather;
 use super::load::{self, Loaded};
 use super::run::about;
+use crate::auth::BrowserAccess;
 use crate::dates::ReportTime;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
@@ -59,6 +59,15 @@ pub async fn preview_draft(
 }
 
 impl mail::Target {
+    pub(crate) fn for_admin(access: &BrowserAccess) -> Self {
+        let admin = &access.user;
+        Self {
+            user_id: admin.id,
+            name: admin.name.clone(),
+            email: admin.email.clone(),
+        }
+    }
+
     // Drafts go only to the requesting admin and have no saved subscription.
     pub(crate) async fn check_admin(&self, pool: &sqlx::SqlitePool) -> Result<(), AppError> {
         let current = users::get(pool, self.user_id).await?;
@@ -69,30 +78,38 @@ impl mail::Target {
     }
 }
 
-/// Sends the draft to `admin` alone, whoever the report's recipients are.
+impl Loaded {
+    pub(super) async fn check_test_step(
+        &self,
+        state: &AppState,
+        target: &mail::Target,
+        access: &BrowserAccess,
+    ) -> Result<(), AppError> {
+        self.recheck(&state.pool).await?;
+        target.check_admin(&state.pool).await?;
+        access.recheck(&state.pool).await
+    }
+}
+
+/// Sends the draft to the requesting admin alone, whoever the report's recipients are.
 pub async fn send_test(
     state: &AppState,
     config: &MailConfig,
     input: &ReportInput,
     loaded: &Loaded,
-    admin: &User,
+    access: &BrowserAccess,
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
-    let rendered = compose_draft(state, input, loaded, &admin.name, now).await?;
+    let rendered = compose_draft(state, input, loaded, &access.user.name, now).await?;
     let content = Content {
         subject: rendered.subject.replace(['\r', '\n'], " "),
         text: rendered.text,
         html: rendered.html,
         unsubscribe_url: compose::page_url(state, "admin/schedules"),
     };
-    let target = mail::Target {
-        user_id: admin.id,
-        name: admin.name.clone(),
-        email: admin.email.clone(),
-    };
-    let delivery = mail::deliver_checked(config, &target, &content, || async {
-        target.check_admin(&state.pool).await?;
-        loaded.recheck(&state.pool).await
+    let target = mail::Target::for_admin(access);
+    let delivery = mail::deliver_checked(config, &target, &content, || {
+        loaded.check_test_step(state, &target, access)
     })
     .await?;
     if delivery.sent == 0 {

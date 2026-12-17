@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use super::body::ScheduleDraft;
 use super::{require_mail, require_unprotected};
-use crate::auth::{AdminUser, BrowserAccess};
+use crate::auth::AdminAccess;
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::frame::Rendered;
@@ -42,15 +42,21 @@ impl From<Rendered> for PreviewBody {
 }
 
 pub async fn preview(
-    AdminUser(admin): AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
 ) -> Result<Response, AppError> {
     let now = dates::now();
     let checked = draft.check_rule(&state, now).await?;
     access.recheck(&state.pool).await?;
-    let rendered = preview_draft(&state, &checked.input, &checked.loaded, &admin.name, now).await?;
+    let rendered = preview_draft(
+        &state,
+        &checked.input,
+        &checked.loaded,
+        &access.user.name,
+        now,
+    )
+    .await?;
     access
         .deliver(
             &state.pool,
@@ -60,8 +66,7 @@ pub async fn preview(
 }
 
 pub async fn test(
-    AdminUser(admin): AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
 ) -> Result<StatusCode, AppError> {
@@ -70,15 +75,14 @@ pub async fn test(
     let checked = draft.check_rule(&state, now).await?;
     let turn = state.mail_turn.take_within(TURN_WAIT).await?;
     access.recheck(&state.pool).await?;
-    send_test(&state, mail, &checked.input, &checked.loaded, &admin, now).await?;
+    send_test(&state, mail, &checked.input, &checked.loaded, &access, now).await?;
     drop(turn);
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// One run's message with its saved dates and today's numbers.
 pub async fn run_html(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams((id, run_id)): PathParams<(i64, i64)>,
 ) -> Result<Response, AppError> {

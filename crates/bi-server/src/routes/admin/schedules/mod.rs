@@ -3,6 +3,8 @@
 //! who may run every card the report keeps. Without mail configured nothing
 //! that sends can start.
 
+#[cfg(test)]
+mod authorization_tests;
 mod body;
 mod draft;
 #[cfg(test)]
@@ -21,7 +23,7 @@ use serde::Serialize;
 
 use self::body::{ReportBody, ScheduleDetail, ScheduleDraft};
 pub use self::draft::{preview, run_html, test};
-use crate::auth::{AdminUser, BrowserAccess};
+use crate::auth::{AdminAccess, BrowserAccess};
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
@@ -36,8 +38,7 @@ const RUNS_SHOWN: i64 = 20;
 const STUCK_AFTER_SECONDS: i64 = 3600;
 
 pub async fn list(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
 ) -> Result<Response, AppError> {
     let mut found = stored::list(&state.pool).await?;
@@ -58,8 +59,7 @@ pub async fn list(
 }
 
 pub async fn get(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Response, AppError> {
@@ -86,8 +86,7 @@ async fn require_unprotected(state: &AppState, dashboard_id: i64) -> Result<(), 
 }
 
 pub async fn create(
-    AdminUser(admin): AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
 ) -> Result<Response, AppError> {
@@ -95,13 +94,18 @@ pub async fn create(
     let checked = draft.check_rule(&state, dates::now()).await?;
     checked.check_recipients(&state).await?;
     access.recheck(&state.pool).await?;
-    let report = stored::create(&state.pool, &checked.input, admin.id).await?;
+    let report = stored::create_authorized(
+        &state.pool,
+        &checked.input,
+        access.user.id,
+        &access.admin_stamp()?,
+    )
+    .await?;
     saved(&state, access, report, StatusCode::CREATED).await
 }
 
 pub async fn update(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(draft): JsonBody<ScheduleDraft>,
@@ -113,17 +117,20 @@ pub async fn update(
     let checked = draft.check_rule(&state, dates::now()).await?;
     checked.check_recipients(&state).await?;
     access.recheck(&state.pool).await?;
-    let report = stored::update(&state.pool, id, &checked.input).await?;
+    let report =
+        stored::update_authorized(&state.pool, id, &checked.input, &access.admin_stamp()?).await?;
     saved(&state, access, report, StatusCode::OK).await
 }
 
 pub async fn delete(
-    _admin: AdminUser,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<StatusCode, AppError> {
-    stored::delete(&state.pool, id).await?;
-    Ok(StatusCode::NO_CONTENT)
+) -> Result<Response, AppError> {
+    stored::delete_authorized(&state.pool, id, &access.admin_stamp()?).await?;
+    access
+        .deliver(&state.pool, StatusCode::NO_CONTENT.into_response())
+        .await
 }
 
 #[derive(Debug, Serialize)]
@@ -134,11 +141,10 @@ pub struct Started {
 /// Starts a send now and answers at once. The send runs in the background
 /// when the mail turn is free, and does not move the next scheduled time.
 pub async fn send(
-    _admin: AdminUser,
-    access: BrowserAccess,
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<(StatusCode, Json<Started>), AppError> {
+) -> Result<Response, AppError> {
     require_mail(&state)?;
     let report = stored::get(&state.pool, id).await?;
     require_unprotected(&state, report.dashboard_id).await?;
@@ -149,8 +155,9 @@ pub async fn send(
     }
     access.recheck(&state.pool).await?;
     let run_id = reports::begin(&state, &report, RunTrigger::Manual, now).await?;
-    tokio::spawn(background(state, report, run_id, now));
-    Ok((StatusCode::ACCEPTED, Json(Started { run_id })))
+    tokio::spawn(background(state.clone(), report, run_id, now));
+    let response = (StatusCode::ACCEPTED, Json(Started { run_id })).into_response();
+    access.deliver(&state.pool, response).await
 }
 
 async fn background(

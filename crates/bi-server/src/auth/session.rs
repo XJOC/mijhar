@@ -52,29 +52,39 @@ fn browser_session<T>(id: &str, session: Option<T>) -> Result<T, AppError> {
     Ok(session)
 }
 
+pub(super) struct BrowserSession {
+    pub(super) user: User,
+    pub(super) revision: String,
+    pub(super) admin: Option<sessions::AdminStamp>,
+}
+
 pub(super) async fn current_access(
     pool: &SqlitePool,
     jar: &CookieJar,
-) -> Result<(User, String), AppError> {
+) -> Result<BrowserSession, AppError> {
     let id = session_id(jar)?;
     let stored = stored_id(id);
     let access = browser_session(id, sessions::find_active_access(pool, &stored).await?)?;
-    let user = access.session.user;
+    let user = &access.session.user;
     // Fixed-width inputs and a separate domain keep this comparison value
     // distinct from the credential and its database lookup key.
     let digest = Sha256::new()
         .chain_update(b"mijhar/access-revision/v1")
-        .chain_update(stored)
+        .chain_update(&stored)
         .chain_update(user.id.to_be_bytes())
         .chain_update(user.role_id.to_be_bytes())
         .chain_update([u8::from(matches!(user.role, bi_store::models::Role::Admin))])
         .chain_update(access.revision.to_be_bytes())
         .finalize();
-    Ok((user, hex::encode(&digest)))
+    Ok(BrowserSession {
+        admin: access.admin_stamp(stored),
+        user: access.session.user,
+        revision: hex::encode(&digest),
+    })
 }
 
-/// A signed-in admin. Every `/admin/*` handler takes it first, so a viewer is
-/// refused with `403 forbidden` before the path or body is read.
+/// A signed-in admin. Extract before reading the path or body so a viewer is
+/// refused with `403 forbidden`.
 #[derive(Debug, Clone)]
 pub struct AdminUser(pub User);
 

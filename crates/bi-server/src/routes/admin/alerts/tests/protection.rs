@@ -128,3 +128,6 @@ async fn suspended_source_hides_alert_and_leave_name_without_blocking_other_aler
             .is_some()
     );
 }
+
+#[path = "authority.rs"]
+mod authority;

@@ -4,17 +4,19 @@
 //!
 //! Times are UTC, truncated to seconds, as `datetime('now')` writes them.
 
+mod authorized;
 mod cadence;
 mod runs;
 
+use authorized::begin_save;
+pub use authorized::{create_authorized, delete_authorized, update_authorized};
 pub use cadence::{Cadence, Weekdays};
 pub use runs::*;
 
 use sqlx::types::chrono::NaiveDateTime;
 use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
-use super::alerts::{MAX_RECIPIENTS, Recipient};
-use super::{public_links::require_unprotected, widgets};
+use super::alerts::Recipient;
 use crate::error::StoreError;
 use crate::json_fields::{self, PublicFilters};
 
@@ -108,30 +110,6 @@ pub struct ReportInput {
     pub recipients: Vec<i64>,
 }
 
-/// Take the write lock before checking the destination so a move to the trash
-/// cannot slip between validation and the write. The foreign key also accepts
-/// trashed dashboards.
-async fn begin_save(
-    pool: &SqlitePool,
-    input: &ReportInput,
-    id: Option<i64>,
-) -> Result<Transaction<'static, Sqlite>, StoreError> {
-    if input.recipients.len() > MAX_RECIPIENTS {
-        return Err(StoreError::Conflict);
-    }
-    let mut tx = widgets::begin_save(pool).await?;
-    let previous = sqlx::query_scalar(
-        "SELECT (SELECT dashboard_id FROM report_schedules WHERE id = ?)
-         FROM dashboards WHERE id = ?",
-    )
-    .bind(id)
-    .bind(input.dashboard_id)
-    .fetch_one(&mut *tx)
-    .await?;
-    require_unprotected(&mut tx, input.dashboard_id, previous).await?;
-    Ok(tx)
-}
-
 /// Stores a report and its recipients in one transaction. A missing
 /// dashboard or user is `NotFound`; the 201st report, or more than 50
 /// recipients, is `Conflict`.
@@ -140,7 +118,15 @@ pub async fn create(
     input: &ReportInput,
     created_by: i64,
 ) -> Result<Report, StoreError> {
-    let mut tx = begin_save(pool, input, None).await?;
+    let tx = begin_save(pool, input, None, None).await?;
+    create_in(tx, input, created_by).await
+}
+
+async fn create_in(
+    mut tx: Transaction<'_, Sqlite>,
+    input: &ReportInput,
+    created_by: i64,
+) -> Result<Report, StoreError> {
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO report_schedules (dashboard_id, name, cadence, weekdays, month_day, hour, \
          filters_json, hidden_widgets_json, paused_at, next_run_at, created_by) \
@@ -173,7 +159,15 @@ pub async fn create(
 /// the report. The runs stay; the next send is the new one, and a pending
 /// retry of the old definition is dropped.
 pub async fn update(pool: &SqlitePool, id: i64, input: &ReportInput) -> Result<Report, StoreError> {
-    let mut tx = begin_save(pool, input, Some(id)).await?;
+    let tx = begin_save(pool, input, Some(id), None).await?;
+    update_in(tx, id, input).await
+}
+
+async fn update_in(
+    mut tx: Transaction<'_, Sqlite>,
+    id: i64,
+    input: &ReportInput,
+) -> Result<Report, StoreError> {
     let done = sqlx::query(
         "UPDATE report_schedules SET dashboard_id = ?1, name = ?2, cadence = ?3, weekdays = ?4, \
          month_day = ?5, hour = ?6, filters_json = ?7, hidden_widgets_json = ?8, \
@@ -272,9 +266,13 @@ pub async fn count(pool: &SqlitePool) -> Result<i64, StoreError> {
 
 /// Its recipients and its runs go with it.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    delete_in(pool, id).await
+}
+
+async fn delete_in(executor: impl SqliteExecutor<'_>, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM report_schedules WHERE id = ?")
         .bind(id)
-        .execute(pool)
+        .execute(executor)
         .await?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);

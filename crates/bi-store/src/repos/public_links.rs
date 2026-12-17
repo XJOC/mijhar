@@ -8,7 +8,7 @@ use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 use crate::error::StoreError;
 use crate::folder_tree::FolderTree;
 use crate::json_fields::{self, PublicFilters};
-use crate::repos::{folders, permissions::content, widgets};
+use crate::repos::{folders, permissions::content, sessions::AdminStamp, widgets};
 
 /// Links one dashboard may have.
 pub const MAX_PER_DASHBOARD: i64 = 20;
@@ -157,8 +157,41 @@ pub async fn create(
     filters: &PublicFilters,
     created_by: i64,
 ) -> Result<Option<PublicLinkListing>, StoreError> {
+    save(pool, dashboard_id, token_hash, filters, created_by, None).await
+}
+
+pub async fn create_authorized(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    token_hash: &str,
+    filters: &PublicFilters,
+    created_by: i64,
+    stamp: &AdminStamp,
+) -> Result<Option<PublicLinkListing>, StoreError> {
+    save(
+        pool,
+        dashboard_id,
+        token_hash,
+        filters,
+        created_by,
+        Some(stamp),
+    )
+    .await
+}
+
+async fn save(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    token_hash: &str,
+    filters: &PublicFilters,
+    created_by: i64,
+    stamp: Option<&AdminStamp>,
+) -> Result<Option<PublicLinkListing>, StoreError> {
     let filters_json = json_fields::encode(filters)?;
     let mut tx = widgets::begin_save(pool).await?;
+    if let Some(stamp) = stamp {
+        stamp.require(&mut tx).await?;
+    }
     require_unprotected(&mut tx, dashboard_id, None).await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO public_links (dashboard_id, token_hash, filters_json, created_by) \
@@ -209,9 +242,32 @@ pub async fn list(
 
 /// Revoking deletes the row; a missing link is `NotFound`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    let mut conn = pool.acquire().await?;
+    remove(&mut conn, id).await
+}
+
+pub async fn delete_authorized(
+    pool: &SqlitePool,
+    id: i64,
+    stamp: &AdminStamp,
+) -> Result<(), StoreError> {
+    let mut tx = widgets::begin_save(pool).await?;
+    stamp.require(&mut tx).await?;
+    let dashboard_id = sqlx::query_scalar("SELECT dashboard_id FROM public_links WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(StoreError::NotFound)?;
+    require_unprotected(&mut tx, dashboard_id, None).await?;
+    remove(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn remove(conn: &mut sqlx::SqliteConnection, id: i64) {
     let done = sqlx::query("DELETE FROM public_links WHERE id = ?")
         .bind(id)
-        .execute(pool)
+        .execute(conn)
         .await?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);

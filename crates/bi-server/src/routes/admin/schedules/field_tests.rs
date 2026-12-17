@@ -16,7 +16,7 @@ async fn denied(state: &AppState, cookie: &str, method: Method, path: &str, draf
     assert_eq!(sent.body, json!({"code":"forbidden"}));
 }
 
-async fn setup() -> (tempfile::TempDir, AppState, String, Value, Value, i64) {
+pub(super) async fn setup() -> (tempfile::TempDir, AppState, String, Value, Value, i64) {
     let (dir, mut state) = state().await.unwrap();
     std::sync::Arc::make_mut(&mut state.config).mail = Some(MailConfig {
         host: "127.0.0.1".into(),
@@ -48,7 +48,7 @@ async fn setup() -> (tempfile::TempDir, AppState, String, Value, Value, i64) {
     (dir, state, cookie, draft, body(safe, &[viewer.id]), second)
 }
 
-async fn save(state: &AppState, cookie: &str, draft: &Value) -> i64 {
+pub(super) async fn save(state: &AppState, cookie: &str, draft: &Value) -> i64 {
     let sent = call(state, Method::POST, ROOT, cookie, Some(draft.clone()))
         .await
         .unwrap();
