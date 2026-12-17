@@ -38,6 +38,9 @@ pub struct AppState {
     pub attempts: Attempts,
     /// Sign-in policy writes and the final admission decision share this short lock.
     pub(crate) confirmations: Arc<tokio::sync::Mutex<Confirmations>>,
+    /// One pending field review per session, capped at 1024 per server for ten minutes.
+    pub(crate) field_reviews:
+        Arc<tokio::sync::Mutex<crate::routes::admin::fields::reviews::Reviews>>,
     /// Public link requests per minute, by link.
     pub link_rates: LinkRates,
     /// The one place public visitors' queries wait in before they take a
@@ -64,10 +67,27 @@ impl AppState {
             hasher: Hasher::new(),
             attempts: Attempts::new(),
             confirmations: Arc::default(),
+            field_reviews: Arc::default(),
             link_rates: LinkRates::new(),
             public_turn: Slots::new(1),
             mail_turn: Turn::new(),
             config: Arc::new(config),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support;
+
+    #[tokio::test]
+    async fn field_reviews_are_shared_only_within_one_server() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let handler = state.clone();
+        let (_other_dir, other) = test_support::state().await.unwrap();
+
+        assert!(Arc::ptr_eq(&state.field_reviews, &handler.field_reviews));
+        assert!(!Arc::ptr_eq(&state.field_reviews, &other.field_reviews));
     }
 }

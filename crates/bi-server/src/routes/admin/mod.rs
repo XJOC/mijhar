@@ -9,6 +9,7 @@ mod assistant;
 pub(super) mod dashboards;
 mod draft_import;
 mod edit_reviews;
+pub(crate) mod fields;
 mod folders;
 mod labels;
 mod layouts;
@@ -71,6 +72,7 @@ pub fn router() -> Router<AppState> {
         .merge(draft_import::router())
         .merge(assistant::router())
         .merge(edit_reviews::router())
+        .merge(fields::router())
         .merge(layouts::router())
         .route("/dashboards", post(dashboards::create))
         .route("/dashboards/{id}/arrangement", put(arrangement::save))
@@ -166,6 +168,12 @@ mod tests {
         (Method::PUT, "/api/v1/admin/projects/1"),
         (Method::DELETE, "/api/v1/admin/projects/1"),
         (Method::POST, "/api/v1/admin/projects/1/test"),
+        (Method::GET, "/api/v1/admin/projects/1/fields"),
+        (Method::GET, "/api/v1/admin/projects/1/fields/catalog"),
+        (Method::POST, "/api/v1/admin/projects/1/fields/preview"),
+        (Method::PUT, "/api/v1/admin/projects/1/fields"),
+        (Method::POST, "/api/v1/admin/projects/1/fields/revoke"),
+        (Method::POST, "/api/v1/admin/projects/1/fields/suspend"),
         (Method::PUT, "/api/v1/admin/projects/1/labels/orders"),
         (Method::GET, "/api/v1/admin/folders/1/viewers"),
         (Method::POST, "/api/v1/admin/metabase-layouts/preview"),

@@ -45,7 +45,6 @@ impl OriginInput<'_> {
 
 impl SecretKey {
     // Only explicit activation may issue a proof. Startup must never enroll a source.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn origin_tag(
         &self,
         input: &OriginInput<'_>,

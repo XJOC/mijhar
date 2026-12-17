@@ -1,96 +1,73 @@
-//! `/admin/roles`: the roles people hold, which hold every permission. The
-//! rules of a role, the admin role's among them, and the one transaction of a
-//! save are `bi-store`'s.
+//! Administration of roles and their ordinary grants.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use bi_store::repos::roles::{self, RoleDatabase, RoleFolder, RoleGrants, RoleInput, WrittenRole};
-use serde::{Deserialize, Serialize};
+use axum::response::{IntoResponse, Response};
+use bi_store::repos::roles::admin::{self, Fields};
 
-use crate::auth::AdminUser;
+use crate::auth::{AdminAccess, BrowserAccess};
 use crate::error::AppError;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
 
-#[derive(Debug, Serialize)]
-pub struct RoleBody {
-    id: i64,
-    name: String,
-    /// The one role that may do everything, and is never changed.
-    is_admin: bool,
-    /// How many users hold it.
-    users: i64,
-    #[serde(flatten)]
-    grants: RoleGrants,
-}
-
-impl From<WrittenRole> for RoleBody {
-    fn from(role: WrittenRole) -> Self {
-        Self {
-            id: role.id,
-            name: role.name,
-            is_admin: role.is_admin,
-            users: role.users,
-            grants: role.grants,
-        }
-    }
-}
-
-/// The body of both create and update: a save replaces every grant.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RoleFields {
-    name: String,
-    folders: Vec<RoleFolder>,
-    databases: Vec<RoleDatabase>,
-}
-
-impl From<RoleFields> for RoleInput {
-    fn from(fields: RoleFields) -> Self {
-        Self {
-            name: fields.name,
-            grants: RoleGrants {
-                folders: fields.folders,
-                databases: fields.databases,
-            },
-        }
-    }
-}
-
-pub async fn list(
-    _admin: AdminUser,
+pub(crate) async fn list(
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
-) -> Result<Json<Vec<RoleBody>>, AppError> {
-    let roles = roles::list(&state.pool).await?;
-    Ok(Json(roles.into_iter().map(RoleBody::from).collect()))
+) -> Result<Response, AppError> {
+    let roles = admin::list(&state.pool).await?;
+    access
+        .deliver(&state.pool, Json(roles).into_response())
+        .await
 }
 
-pub async fn create(
-    _admin: AdminUser,
+pub(crate) async fn create(
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
-    JsonBody(body): JsonBody<RoleFields>,
-) -> Result<(StatusCode, Json<RoleBody>), AppError> {
-    let role = roles::create(&state.pool, &body.into()).await?;
-    Ok((StatusCode::CREATED, Json(role.into())))
+    JsonBody(body): JsonBody<Fields>,
+) -> Result<Response, AppError> {
+    save(access, state, None, body).await
 }
 
-pub async fn update(
-    _admin: AdminUser,
+pub(crate) async fn update(
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-    JsonBody(body): JsonBody<RoleFields>,
-) -> Result<Json<RoleBody>, AppError> {
-    let role = roles::update(&state.pool, id, &body.into()).await?;
-    Ok(Json(role.into()))
+    JsonBody(body): JsonBody<Fields>,
+) -> Result<Response, AppError> {
+    save(access, state, Some(id), body).await
 }
 
-pub async fn delete(
-    _admin: AdminUser,
+async fn save(
+    access: BrowserAccess,
+    state: AppState,
+    id: Option<i64>,
+    body: Fields,
+) -> Result<Response, AppError> {
+    let saved = admin::save(&state.pool, id, body, &access.admin_stamp()?).await?;
+    let access = if saved.changed_access {
+        access.after_write(&state.pool).await?
+    } else {
+        access
+    };
+    crate::rbac::require_admin(access.user.role)?;
+    let role = saved.read(&state.pool, &access.admin_stamp()?).await?;
+    let status = if id.is_some() {
+        StatusCode::OK
+    } else {
+        StatusCode::CREATED
+    };
+    access
+        .deliver(&state.pool, (status, Json(role)).into_response())
+        .await
+}
+
+pub(crate) async fn delete(
+    AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
-    roles::delete(&state.pool, id).await?;
+    admin::delete(&state.pool, id, &access.admin_stamp()?).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

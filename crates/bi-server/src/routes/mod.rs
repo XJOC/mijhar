@@ -1,5 +1,5 @@
 pub(crate) mod access;
-mod admin;
+pub(crate) mod admin;
 pub(crate) mod build;
 pub(crate) mod card;
 mod dashboards;

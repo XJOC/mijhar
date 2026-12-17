@@ -49,6 +49,29 @@ impl FromRequestParts<AppState> for AdminAccess {
 }
 
 impl BrowserAccess {
+    pub(crate) fn review_owner(&self) -> Result<String, AppError> {
+        super::session::current_stored_id(&self.jar).ok_or(AppError::Unauthenticated)
+    }
+
+    // Only for a committed mutation's receipt or a new read under the new revision.
+    pub(crate) async fn after_write(&self, pool: &SqlitePool) -> Result<Self, AppError> {
+        let current = current_access(pool, &self.jar).await?;
+        if current.user.id != self.user.id
+            || current.user.role != self.user.role
+            || current.user.role_id != self.user.role_id
+            || !current.user.is_active
+            || !self.user.is_active
+        {
+            return Err(AppError::Forbidden);
+        }
+        Ok(Self {
+            user: current.user,
+            jar: self.jar.clone(),
+            revision: current.revision,
+            admin: current.admin,
+        })
+    }
+
     pub(crate) fn admin_stamp(&self) -> Result<AdminStamp, AppError> {
         self.admin.clone().ok_or(AppError::Forbidden)
     }

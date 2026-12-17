@@ -183,3 +183,35 @@ async fn ambiguous_connection_blocks_boot_before_lookup() {
             .is_err()
     );
 }
+
+mod environment;
+mod recovery;
+
+async fn readers(pool: &SqlitePool) {
+    pool.execute(
+        r#"INSERT INTO roles(id,name) VALUES(10,'Selected'),(11,'Full');
+           INSERT INTO users(id,email) VALUES(10,'selected@example.test'),(11,'full@example.test');
+           INSERT INTO user_roles VALUES(10,10),(11,11);
+           INSERT INTO role_projects(role_id,project_id,builder_only) VALUES(10,1,1),(11,1,0);
+           INSERT INTO role_field_scopes VALUES
+             (10,1,'selected','[{"name":"orders","columns":[{"name":"city","column_type":"varchar(80)"}]}]'),
+             (11,1,'all',NULL);"#,
+    )
+    .await
+    .unwrap();
+    approve(pool, 1).await;
+}
+
+async fn selected(pool: &SqlitePool) -> Option<bi_store::repos::permissions::selection::Selection> {
+    bi_store::repos::permissions::selection::selected_in(&mut pool.acquire().await.unwrap(), 10, 1)
+        .await
+        .unwrap()
+}
+
+async fn full(pool: &SqlitePool) -> bool {
+    !bi_store::repos::permissions::for_user(pool, 11)
+        .await
+        .unwrap()
+        .databases
+        .is_empty()
+}
