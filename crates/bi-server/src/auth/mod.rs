@@ -1,5 +1,6 @@
 //! Sign-in, sessions and the `Origin` check.
 
+mod access;
 mod admission;
 mod attempts;
 mod cookie;
@@ -26,6 +27,7 @@ use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::{Role, User};
 use serde::Serialize;
 
+pub(crate) use access::BrowserAccess;
 pub(crate) use admission::SignInRules;
 pub(crate) use attempts::Attempts;
 #[cfg(test)]

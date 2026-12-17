@@ -4,11 +4,12 @@
 
 use axum::Json;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
 use bi_store::repos::schema_labels::{self, TableLabels};
 use serde::Serialize;
 
 use super::used_project;
-use crate::auth::CurrentUser;
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::routes::input::PathParams;
 use crate::state::AppState;
@@ -19,16 +20,23 @@ pub struct LabelsBody {
 }
 
 pub async fn labels(
-    CurrentUser(user): CurrentUser,
+    access: BrowserAccess,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-) -> Result<Json<LabelsBody>, AppError> {
-    let project = used_project(&state, &user, id).await?;
+) -> Result<Response, AppError> {
+    let project = used_project(&state, &access.user, id).await?;
     // The schema refuses an inactive project the same way, and the names are
     // only of use next to it.
     if !project.is_active {
         return Err(AppError::ProjectInactive);
     }
+    access.recheck(&state.pool).await?;
     let tables = schema_labels::list(&state.pool, project.id).await?;
-    Ok(Json(LabelsBody { tables }))
+    super::deliver(
+        state,
+        access,
+        Json(LabelsBody { tables }).into_response(),
+        None,
+    )
+    .await
 }
