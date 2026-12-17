@@ -196,3 +196,76 @@
 
 مراجعة وظيفية للتكامل في 027 والمساعد والروابط والتنبيهات والتقارير بما فيها إيقافها وسحبها في التزامن وسلامة الانسحاب. اختبر فرضياتك بقراءة شيفرة العمل الحالية، اذكر عيوبًا مثبتة مؤثرة فقط مع الملف والسطر وأقل تصحيح. لا تعديل منتج أو فحص خارجي.
 
+## اتفاق جولة مراجعة التكامل
+البنود الأحدث أدناه مهام جديدة مستقلة للنطاق المكتوب فقط. تقارير delivery-*-review.md تصف حال ما قبل الإصلاح. عند إزالة دوال أو فصل اختبارات لا تُضعف التغطية.
+يوفّر cache-revision في crate::query::cache دالة pub(crate) async fn generation(pool: &SqlitePool) -> Result<i64, AppError> تقرأ field_state.revision، ودالتي ResultCache::get_at(revision: i64, widget_id: i64, filters: &FilterValues) وkeep_at(revision: i64, owner: Owner, filters: FilterValues, output: Output) بنفس نتيجتي get وkeep. يستعملها public من ملف run.rs، ويحفظ revision قبل جلب الهدف. لا يغير public أي ملف للكاش. تتأكد cache-revision من صلاحية المفاتيح القديمة في اختبارات التسخين فقط بلا تجاوز لقيود الإنتاج. تتولى public التحقق مرة أخرى قبل الكتابة والقراءة من الكاش والبث. لا تمنح مراجعة الحماية وحدها صلاحية دون فحص التبعية والمصدر.
+## public — حظر الروابط العامة والنتائج المخزنة
+الملفات المعتمدة فقط routes/public/{mod.rs,page.rs,run.rs,tests.rs,field_tests.rs,delivery.rs}
+
+صحح البندين ١ و٢ من docs/reports/delivery-channel-review.md. ثبّت المراجعة قبل فتح الرابط باسم revision عبر crate::query::cache::generation(&state.pool).await? واستخدم get_at وkeep_at حسب اتفاق نهاية الملف. افحصها مع الرمز بعد الانتظار وقبل التنفيذ وقبل كل دفعة حتى الكاش. امنع تبدّل تعريف البطاقة وقت الانتظار. انقل اختبارات الحماية إلى ملف مستقل لأن tests.rs تجاوز الحجم دون حذف أي اختبار.
+
+## cache-revision — حماية النسخ المخزنة بعد السحب
+الملفات المعتمدة فقط query/{cache.rs,cache/revision_tests.rs} وroutes/{widgets.rs,filter_values.rs,widget_field_tests.rs,filter_values/field_tests.rs}
+
+نفذ البند الثاني من docs/reports/delivery-read-review.md للمستخدمين وإتاحة واجهة الكاش المشترك للقناة العامة وفق الاتفاق. تغطية نتيجة قديمة كتبت بعد سحب وإعادة القاعدة أو تبدل المصدر، والخلط بين نسخ التعريف. حافظ على أحجام التخزين والكاش الناجح واختبارات التسخين القديمة من دون سماح لمفتاح قديم في الإنتاج.
+
+## preview — حماية معاينة SQL عند السحب
+الملفات المعتمدة فقط routes/{preview.rs,build_tests/preview.rs,build_tests/field_access.rs}
+
+نفذ البند الأول من docs/reports/delivery-read-review.md. أعد التحقق بعد الانتظار وقبل التنفيذ والتسليم وعلى كل دفعة مع BrowserAccess قبل BuildUser، اختبر سحب الإذن وإعادته أثناء الانتظار دون تشغيل على مصدر.
+
+## search — تنقية البحث وشجرة مساحة العمل
+الملفات المعتمدة فقط routes/{search.rs,search/tables.rs,search/limit_tests.rs,workspace.rs,workspace/nav_tests.rs}
+
+نفّذ البند ٣ من docs/reports/delivery-read-review.md للبحث والشجرة فقط. BrowserAccess من أول الطلب وdeliver وإعادة الفحص بعد انتظار الفهرس دون كسر توقيع مستخدم خارجي أو تغيير مسارات مشروع مستقل. اختبارات.
+
+## favorites — المفضلة والزيارات الحديثة
+الملفات المعتمدة فقط routes/{me.rs,me/tests.rs,me/field_tests.rs}
+
+نفذ البند ٣ من docs/reports/delivery-read-review.md للحديثة والمفضلة. سلّم عبر BrowserAccess وتحقق قبل التسليم. افصل اختبارات الحماية عن me/tests.rs الذي تجاوز الحجم دون حذف أي ضمان.
+
+## viewer-files — تحقق جديد قبل تنزيل PDF وYAML
+الملفات المعتمدة فقط frontend/src/features/export/{pdf/runCards.ts,pdf/runCards.test.ts,useExportJob.ts} وfrontend/src/features/dashboards/{DashboardHeader.tsx,exportYaml.ts} وfrontend/src/api/session.ts
+
+نفذ البند الرابع من docs/reports/delivery-read-review.md. اربط المنع وتغيّر الحساب بإبطال النسخة المعروضة فعليًا وإلغاء الكاش عبر الأدوات الموجودة. شغّل Vitest لنطاقك دون شبكة، لا تعديل مرئي.
+
+## csv-session — إلغاء تنزيل CSV عند تغيير الجلسة
+الملفات المعتمدة فقط frontend/src/features/dashboards/{exportCsv.ts,useCardExport.ts,rows/RowsHeader.tsx,exportCsv.test.ts} وfrontend/src/features/explorer/{exportTable.ts,exportTable.test.ts}
+
+نفذ البند الخامس من docs/reports/delivery-read-review.md مع اختبارات إلغاء قبل تسليم الملف والانتقال بين الحسابات وتغير المراجعة. شغّل Vitest محددًا فقط دون شبكة. لا تعدل ملفات session.ts أو تستحدث تغييرًا مرئيًا.
+
+## mcp-review — صلاحيات جمهور النشر في المساعد
+الملفات المعتمدة فقط routes/admin/assistant/{review.rs,review_tests.rs,audience.rs} وcrates/bi-store/src/repos/assistant.rs
+
+عالج البند الأخير في docs/reports/delivery-write-review.md. لا يبطل النشر الناجح إيصال إعادته الفورية تحت الحماية، مع إعادة فحص الشروط ورفضه عند سحب حقيقي. اختبارات.
+
+## channel-revoke — إبطال الروابط وتعليق قنوات التسليم
+الملفات المعتمدة فقط crates/bi-store/migrations/027_field_channels.sql وcrates/bi-store/tests/{field_channel_changes.rs,field_channels.rs,field_assistant_revocation.rs}
+
+عالج البند الثالث من docs/reports/delivery-channel-review.md في 027 غير المنشور. اسحب ربط المساعد المتأثر وسياساته غير المؤهلة ذريًا دون إحياء بعد سحب ثم إعادة حتى بلا طلب وسطهما. لا تبطل دورًا مستقلًا على مصدر آخر دون مبرر. اختبر ذلك. افحص أيضًا أثر تحديث مصدر مع تغير نسخته. لا تعديل لملف ترحيل قديم.
+
+## drafts — ضبط الاستيراد والمسودات ومراجعات التعديل
+الملفات المعتمدة فقط routes/admin/{edit_reviews/tests.rs,edit_reviews/field_tests.rs,edit_reviews.rs}
+
+افصل اختبارات الحماية الجديدة إلى وحدة اختبارات مستقلة، دون حذف أو تقليل التغطية. تجاوز tests.rs الحد الذي كشفه target/manager-qa/rules1.log.
+
+## mail-api — إعداد التقارير وتجربة الإرسال
+الملفات المعتمدة فقط routes/admin/{schedules/mod.rs,schedules/field_tests.rs,alerts/mod.rs,alerts/tests/protection.rs} وroutes/leave.rs
+
+عالج البند ٥ من docs/reports/delivery-channel-review.md. احجب تفاصيل التقارير والتنبيهات المتأثرة قبل عرض قيمها وتسمياتها أو المستلمين حتى عند التعليق، وفحص الحماية على القائمة بدفعة واحدة. لا تمنع الحذف والانسحاب الآمن. اختبر المنع والقنوات غير المتأثرة.
+
+## mail-delivery — سحب الموافقة قبل إرسال الرسالة
+الملفات المعتمدة فقط mail/{send.rs,mod.rs,tests.rs} وalerts/run.rs وreports/run.rs وalerts/measure.rs
+
+عالج البندين ٤ و٦ من docs/reports/delivery-channel-review.md. تحقق مباشرة قبل كتابة نص الرسالة وبعد كل انتظار أو إعادة. تجاوز المنسحب وحده مع حفظ العدادات وإيقاف القناة المحمية كلياً. اختبارات محلية فقط بلا إرسال أو شبكة. أعد استخدام أدوات التسليم بلا دوال متضخمة. إذا احتجت تمديدًا لبريد التجربة فحدد عقدك بدقة.
+
+## retry — ضبط إعادة المحاولة بعد إيقاف القنوات
+الملفات المعتمدة فقط crates/bi-store/src/repos/{alerts/checks.rs,reports/runs.rs} وcrates/bi-store/tests/{field_channel_retry.rs,field_alert_retry.rs}
+
+صحح البند ٧ من docs/reports/delivery-channel-review.md في المخزن والاختبارات. لا تعد جدولة إرسال قديم بعد إيقاف القناة وتأكد من ثبات النسخة عند الحفظ، واحتفظ بسجل انتهاء التشغيل والعدادات دون تغيير تواقيع المستخدمين المتزامنين بلا تنسيق.
+
+## layouts — تأمين استيراد تخطيط اللوحات
+الملفات المعتمدة فقط routes/admin/{layouts.rs,layouts/file.rs,layouts/manual.rs,layouts/tests.rs,layouts/access.rs,layouts/field_tests.rs}
+
+عالج البند الأول من docs/reports/delivery-write-review.md. امنع ظهور اللوحة المحجوبة في معاينة التخطيط وكل مخرجاتها قبل المطابقة والعد وفي التطبيق، وأعد التحقق داخل المعاملة مع اختبار تراجع كامل للتطبيق. لا تعدل المخزن خارج النطاق.
+
