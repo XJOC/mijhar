@@ -1,6 +1,7 @@
 //! Preview reads only layout metadata. The second request carries no Metabase
 //! credentials and commits every selected board in one local transaction.
 
+mod access;
 mod file;
 mod manual;
 mod matching;
@@ -10,8 +11,10 @@ mod tests;
 
 use std::collections::HashSet;
 
+use access::PreviewAccess;
 use axum::extract::{DefaultBodyLimit, State, rejection::JsonRejection};
 use axum::http::StatusCode;
+use axum::response::Response;
 use axum::routing::{post, put};
 use axum::{Json, Router};
 use bi_store::StoreError;
@@ -160,9 +163,18 @@ fn failed(error: FetchError) -> Preview {
 }
 
 async fn preview(
-    _admin: AdminUser,
+    access: PreviewAccess,
     State(state): State<AppState>,
     // Do not log a deserialization rejection from a credential-bearing body.
+    body: Result<Json<Request>, JsonRejection>,
+) -> Result<Response, AppError> {
+    let result = live(&access, &state.pool, body).await?;
+    access.deliver(&state.pool, result).await
+}
+
+async fn live(
+    access: &PreviewAccess,
+    pool: &SqlitePool,
     body: Result<Json<Request>, JsonRejection>,
 ) -> Result<Json<Preview>, AppError> {
     let Json(request) = body.map_err(|_| AppError::InvalidInput)?;
@@ -171,6 +183,7 @@ async fn preview(
         Err(err) => return Ok(Json(failed(err))),
     };
     if let Some(id) = request.dashboard_id {
+        access.check(id)?;
         let Some(remote) = source.dashboard_id() else {
             return Ok(Json(Preview::Failed { error: "link" }));
         };
@@ -178,13 +191,13 @@ async fn preview(
             Ok(board) => board,
             Err(err) => return Ok(Json(failed(err))),
         };
-        let snapshot = read(&state.pool, id).await?;
+        let snapshot = access.read(pool, id).await?;
         let review = matching::review(snapshot, board)?;
         return Ok(Json(Preview::List {
             items: vec![review],
         }));
     }
-    let local = snapshot::list(&state.pool, BOARD_LIMIT as i64).await?;
+    let local = access.list(pool).await?;
     if local.len() > BOARD_LIMIT {
         return Ok(Json(Preview::Failed { error: "limit" }));
     }
@@ -195,7 +208,7 @@ async fn preview(
         Ok(list) => list,
         Err(err) => return Ok(Json(failed(err))),
     };
-    all(&state.pool, &source, local, remote).await.map(Json)
+    all(access, pool, &source, local, remote).await.map(Json)
 }
 
 async fn read(pool: &SqlitePool, id: i64) -> Result<Snapshot, AppError> {
@@ -206,6 +219,7 @@ async fn read(pool: &SqlitePool, id: i64) -> Result<Snapshot, AppError> {
 }
 
 async fn all(
+    access: &PreviewAccess,
     pool: &SqlitePool,
     source: &Source,
     local: Vec<(i64, String)>,
@@ -223,7 +237,7 @@ async fn all(
                 Ok(board) if board.name.trim() == title.trim() => board,
                 _ => return Ok(Review::skipped(id, title, Status::Unavailable)),
             };
-            matching::review(read(pool, id).await?, board)
+            matching::review(access.read(pool, id).await?, board)
         })
         .buffered(2);
     let mut items = Vec::new();
@@ -246,16 +260,20 @@ struct Batch {
 }
 
 async fn apply(
-    _admin: AdminUser,
+    admin: AdminUser,
     State(state): State<AppState>,
     JsonBody(batch): JsonBody<Batch>,
 ) -> Result<StatusCode, AppError> {
     require((1..=BOARD_LIMIT).contains(&batch.boards.len()))?;
     let mut tx = snapshot::begin_batch(&state.pool).await?;
+    let blocked = access::blocked(&mut tx, &admin).await?;
     let mut seen = HashSet::new();
     let mut count = 0;
     for plan in batch.boards {
         require(seen.insert(plan.id) && !plan.tabs.is_empty())?;
+        if blocked.contains(&plan.id) {
+            return Err(AppError::Conflict);
+        }
         let board = snapshot::get(&mut tx, plan.id)
             .await
             .map_err(|err| match err {

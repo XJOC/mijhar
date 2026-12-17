@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use super::{
-    AdminUser, AppError, AppState, JsonBody, Review, fingerprint, matching,
+    AppError, AppState, JsonBody, PreviewAccess, Response, fingerprint, matching,
     partial::{self, Coverage, Matched},
-    read, require,
+    require,
 };
 
 const LIMIT: usize = 500;
@@ -122,16 +122,16 @@ pub(super) struct Input {
 }
 
 pub(super) async fn preview(
-    _admin: AdminUser,
+    access: PreviewAccess,
     State(state): State<AppState>,
     JsonBody(input): JsonBody<Input>,
-) -> Result<Json<Review>, AppError> {
+) -> Result<Response, AppError> {
     require(
         (1..=LIMIT).contains(&input.sources.len())
             && input.matches.len() == input.sources.len()
             && input.matches.iter().any(Option::is_some),
     )?;
-    let board = read(&state.pool, input.id).await?;
+    let board = access.read(&state.pool, input.id).await?;
     require(board.cards.len() <= LIMIT)?;
     let choices = Choices::new(&board, input.sources, input.matches)?;
     if choices.fingerprint != input.fingerprint {
@@ -157,5 +157,6 @@ pub(super) async fn preview(
         ));
     }
     let plan = partial::arrange(&board, &remote, &matched, &mut coverage);
-    matching::finish(board, coverage, plan, Some(choices)).map(Json)
+    let review = matching::finish(board, coverage, plan, Some(choices))?;
+    access.deliver(&state.pool, Json(review)).await
 }

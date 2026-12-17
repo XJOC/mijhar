@@ -274,3 +274,6 @@ async fn file_preview_rejects_invalid_empty_archived_and_duplicate_boards() {
         assert_eq!(result.status, StatusCode::UNPROCESSABLE_ENTITY);
     }
 }
+
+#[path = "field_tests.rs"]
+mod field_tests;

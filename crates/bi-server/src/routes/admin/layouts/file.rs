@@ -5,11 +5,13 @@ use std::collections::HashMap;
 
 use axum::Json;
 use axum::extract::{State, rejection::JsonRejection};
-use bi_store::repos::arrangement::snapshot::{self, CARD_LIMIT};
+use bi_store::repos::arrangement::snapshot::CARD_LIMIT;
 use metabase_import::fetch::layouts::{BOARD_LIMIT, Board};
 use serde::Deserialize;
 
-use super::{AdminUser, AppError, AppState, Preview, Review, matching, read, require};
+use super::{
+    AppError, AppState, Preview, PreviewAccess, Response, Review, SqlitePool, matching, require,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,8 +21,17 @@ pub(super) struct Upload {
 }
 
 pub(super) async fn preview(
-    _admin: AdminUser,
+    access: PreviewAccess,
     State(state): State<AppState>,
+    body: Result<Json<Upload>, JsonRejection>,
+) -> Result<Response, AppError> {
+    let result = uploaded(&access, &state.pool, body).await?;
+    access.deliver(&state.pool, result).await
+}
+
+async fn uploaded(
+    access: &PreviewAccess,
+    pool: &SqlitePool,
     body: Result<Json<Upload>, JsonRejection>,
 ) -> Result<Json<Preview>, AppError> {
     let Json(upload) = body.map_err(|_| AppError::InvalidInput)?;
@@ -41,10 +52,10 @@ pub(super) async fn preview(
         require(index.insert(board.id, board).is_none())?;
     }
     let local = if let Some(id) = upload.dashboard_id {
-        let board = read(&state.pool, id).await?;
+        let board = access.read(pool, id).await?;
         vec![(id, board.title)]
     } else {
-        snapshot::list(&state.pool, BOARD_LIMIT as i64).await?
+        access.list(pool).await?
     };
     if local.len() > BOARD_LIMIT {
         return Ok(Json(Preview::Failed { error: "limit" }));
@@ -56,7 +67,7 @@ pub(super) async fn preview(
             Err(status) => Review::skipped(id, title, status),
             Ok(remote) => {
                 let source = index.remove(&remote).ok_or(AppError::InvalidInput)?;
-                matching::review(read(&state.pool, id).await?, source)?
+                matching::review(access.read(pool, id).await?, source)?
             }
         };
         size += item.size();
