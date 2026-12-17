@@ -4,7 +4,7 @@ mod audience;
 use super::{Access, digest, grant, policy, proposal::Proposal};
 use crate::auth::{CurrentUser, new_session_id};
 use crate::error::AppError;
-use crate::routes::admin::dashboards;
+use crate::routes::admin::{dashboards, edit_reviews::revision};
 use crate::routes::input::{JsonBody, require};
 use crate::{rbac, state::AppState};
 use axum::{Json, extract::State};
@@ -47,7 +47,13 @@ struct Checked {
     viewers: usize,
     cards: Vec<DraftCard>,
     board: DashboardInput,
-    fingerprint: String,
+    context: String,
+}
+
+impl Checked {
+    fn fingerprint(&self, revision: i64) -> Result<String, AppError> {
+        digest(&(&self.context, revision))
+    }
 }
 
 async fn check(auth: &mut Access, request: Request) -> Result<Checked, AppError> {
@@ -60,7 +66,7 @@ async fn check(auth: &mut Access, request: Request) -> Result<Checked, AppError>
     let mut folder: Vec<_> = tree.path(id).map(|f| f.name.to_owned()).collect();
     folder.reverse();
     let viewers = audience::load(&mut auth.tx, &showing, binding.policy.project_id).await?;
-    let fingerprint = digest(&(
+    let context = digest(&(
         &auth.session,
         &binding.scope,
         &request,
@@ -76,7 +82,7 @@ async fn check(auth: &mut Access, request: Request) -> Result<Checked, AppError>
         viewers: viewers.count,
         cards,
         board,
-        fingerprint,
+        context,
     })
 }
 
@@ -89,7 +95,8 @@ pub(super) async fn preview(
     let mut auth = Access::browser(&state, &jar).await?;
     let checked = check(&mut auth, request).await?;
     let review_id = new_session_id()?;
-    let hash = digest(&(&review_id, checked.fingerprint))?;
+    let key = checked.fingerprint(revision(&mut auth.tx).await?)?;
+    let hash = digest(&(&review_id, key))?;
     assistant::review(&mut auth.tx, &auth.session, &hash).await?;
     auth.commit().await?;
     let cards = checked
@@ -118,18 +125,34 @@ pub(super) async fn publish(
 ) -> Result<Json<Imported>, AppError> {
     let mut auth = Access::browser(&state, &jar).await?;
     let checked = check(&mut auth, input.request).await?;
-    let hash = digest(&(input.review_id, &checked.fingerprint))?;
+    let key = checked.fingerprint(revision(&mut auth.tx).await?)?;
+    let hash = digest(&(&input.review_id, &key))?;
     if !assistant::approved(&mut auth.tx, &auth.session, &hash).await? {
         return Err(AppError::Conflict);
     }
     let saved = draft_import::save_in(
         &mut auth.tx,
         auth.user.user.id,
-        &checked.fingerprint,
+        &key,
         &checked.board,
         &checked.cards,
     )
     .await?;
+    // Inserts can advance the revision even when a different source is protected.
+    let post = checked.fingerprint(revision(&mut auth.tx).await?)?;
+    if post != key {
+        let retry = digest(&(&input.review_id, &post))?;
+        assistant::bind_receipt(
+            &mut auth.tx,
+            &auth.session,
+            &hash,
+            &retry,
+            saved.dashboard_id,
+            &key,
+            &post,
+        )
+        .await?;
+    }
     auth.commit().await?;
     Ok(Json(saved))
 }

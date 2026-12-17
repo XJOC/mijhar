@@ -243,3 +243,71 @@ BEGIN
     UPDATE field_state SET revision = revision + 1 WHERE id = 1;
     SELECT RAISE(ABORT, 'access revision unavailable') WHERE changes() <> 1;
 END;
+
+-- A protection change invalidates the selection even when the role still
+-- qualifies for a new one. Match the policy's source, not every role grant.
+CREATE VIEW field_assistant_links AS
+SELECT r.id AS role_id, f.project_id,
+       f.suspended = 0 AND f.source_revision > 0 AND
+       (r.is_admin = 1 OR EXISTS (
+           SELECT 1 FROM role_field_scopes sc
+           JOIN role_projects rp USING (role_id, project_id)
+           WHERE sc.role_id = r.id AND sc.project_id = f.project_id
+             AND sc.mode = 'all' AND sc.selection_json IS NULL AND rp.builder_only = 0
+       )) AS eligible
+FROM roles r JOIN field_sources f
+  ON f.project_id = CASE WHEN json_valid(r.assistant_policy)
+                         THEN json_extract(r.assistant_policy, '$.project_id') END;
+
+-- UPDATE OF assistant_policy runs assistant_role_changed from 025 even
+-- when the policy is retained. A skipped write must abort the parent edit.
+CREATE TRIGGER field_assistant_revoke INSTEAD OF DELETE ON field_assistant_links
+BEGIN
+    UPDATE roles SET assistant_policy = CASE WHEN OLD.eligible THEN assistant_policy END
+    WHERE id = OLD.role_id;
+    SELECT RAISE(ABORT, 'assistant revocation incomplete')
+    WHERE changes() <> 1 OR EXISTS (
+        SELECT 1 FROM user_roles u JOIN sessions s ON s.user_id = u.user_id
+        WHERE u.role_id = OLD.role_id AND (s.assistant_hash IS NOT NULL
+          OR s.assistant_scope IS NOT NULL OR s.assistant_review IS NOT NULL)
+    );
+END;
+
+-- A pre-existing protected source has no trustworthy selection history.
+DELETE FROM field_assistant_links;
+
+CREATE TRIGGER field_assistant_activation AFTER INSERT ON field_sources
+BEGIN
+    DELETE FROM field_assistant_links WHERE project_id = NEW.project_id;
+END;
+
+-- Connection rotation owns its revision increment but must still revoke.
+CREATE TRIGGER field_assistant_source AFTER UPDATE ON field_sources
+WHEN NEW.suspended <> OLD.suspended OR NEW.source_revision <> OLD.source_revision
+BEGIN
+    DELETE FROM field_assistant_links WHERE project_id = NEW.project_id;
+END;
+
+CREATE TRIGGER field_assistant_scope_remove AFTER DELETE ON role_field_scopes
+WHEN EXISTS (SELECT 1 FROM projects WHERE id = OLD.project_id)
+BEGIN
+    DELETE FROM field_assistant_links WHERE role_id = OLD.role_id AND project_id = OLD.project_id;
+END;
+
+CREATE TRIGGER field_assistant_scope_change AFTER UPDATE ON role_field_scopes
+WHEN NEW.mode <> OLD.mode OR NEW.selection_json IS NOT OLD.selection_json
+  OR NEW.role_id <> OLD.role_id OR NEW.project_id <> OLD.project_id
+BEGIN
+    DELETE FROM field_assistant_links
+    WHERE (role_id = OLD.role_id AND project_id = OLD.project_id)
+       OR (role_id = NEW.role_id AND project_id = NEW.project_id);
+END;
+
+-- A SQL downgrade can leave an 'all' scope in place. The grant trigger in
+-- 025 clears the session but does not remove the now-ineligible policy.
+CREATE TRIGGER field_assistant_sql_loss AFTER UPDATE OF builder_only ON role_projects
+WHEN NEW.builder_only = 1 AND OLD.builder_only = 0
+BEGIN
+    DELETE FROM field_assistant_links
+    WHERE role_id = OLD.role_id AND project_id = OLD.project_id AND NOT eligible;
+END;

@@ -178,3 +178,39 @@ pub async fn approved(
     .fetch_one(conn)
     .await?)
 }
+
+/// Move both keys within the publication transaction without extending approval.
+pub async fn bind_receipt(
+    conn: &mut SqliteConnection,
+    session: &str,
+    approved: &str,
+    retry: &str,
+    dashboard: i64,
+    original: &str,
+    receipt: &str,
+) -> Result<(), StoreError> {
+    let review = sqlx::query(
+        "UPDATE sessions SET assistant_review = ? WHERE id = ? AND assistant_review = ?
+         AND assistant_review_until > unixepoch() AND assistant_until > unixepoch()",
+    )
+    .bind(retry)
+    .bind(session)
+    .bind(approved)
+    .execute(&mut *conn)
+    .await?;
+    if review.rows_affected() != 1 {
+        return Err(StoreError::Conflict);
+    }
+    let saved = sqlx::query(
+        "UPDATE draft_imports SET fingerprint = ? WHERE dashboard_id = ? AND fingerprint = ?",
+    )
+    .bind(receipt)
+    .bind(dashboard)
+    .bind(original)
+    .execute(conn)
+    .await?;
+    if saved.rows_affected() != 1 {
+        return Err(StoreError::Conflict);
+    }
+    Ok(())
+}

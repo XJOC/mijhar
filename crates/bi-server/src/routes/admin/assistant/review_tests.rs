@@ -272,3 +272,57 @@ async fn same_viewers_need_new_approval_after_grant_change_or_restoration() {
     let fresh = approval_for_two(&w, &body).await;
     assert_eq!(post(&w, PUBLISH, &fresh).await.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn protected_retry_returns_the_same_ids_only_while_authorized() {
+    let (w, body, role) = protected_audience().await;
+    grant_all(&w, role).await;
+    let approved = approval_for_two(&w, &body).await;
+    let pool = &w.state.pool;
+    let revision = async || {
+        sqlx::query_scalar::<_, i64>("SELECT revision FROM field_state WHERE id=1")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    };
+    let before = revision().await;
+    let saved = post(&w, PUBLISH, &approved).await;
+    assert_eq!(saved.status, StatusCode::OK, "{saved:?}");
+    let after = revision().await;
+    assert!(after > before);
+    let retry = post(&w, PUBLISH, &approved).await;
+    assert_eq!(retry.status, StatusCode::OK, "{retry:?}");
+    assert_eq!(retry.body, saved.body);
+    assert_eq!(revision().await, after);
+
+    let mut changed = approved.clone();
+    changed["request"]["title"] = json!("Different board");
+    assert_eq!(
+        post(&w, PUBLISH, &changed).await.status,
+        StatusCode::CONFLICT
+    );
+    sqlx::query("DELETE FROM role_projects WHERE role_id=? AND project_id=?")
+        .bind(role)
+        .bind(w.db)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        post(&w, PUBLISH, &approved).await.status,
+        StatusCode::FORBIDDEN
+    );
+    grant_all(&w, role).await;
+    sqlx::query("UPDATE field_state SET revision=revision+2 WHERE id=1")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        post(&w, PUBLISH, &approved).await.status,
+        StatusCode::CONFLICT
+    );
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dashboards")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+}

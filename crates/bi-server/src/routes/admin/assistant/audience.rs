@@ -58,10 +58,6 @@ pub(super) async fn load(
     showing: &[i64],
     project: i64,
 ) -> Result<Audience, AppError> {
-    let revision: i64 = sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
-        .fetch_one(&mut *conn)
-        .await
-        .map_err(StoreError::from)?;
     let folders =
         serde_json::to_string(showing).map_err(|_| AppError::Internal("assistant encoding"))?;
     let mut rows = sqlx::query_as::<_, Viewer>(VIEWERS)
@@ -70,7 +66,7 @@ pub(super) async fn load(
         .fetch(conn);
     let mut count = 0;
     // Keep only the running digest, even for a folder shared with every account.
-    let mut fingerprint = digest(&(project, revision))?;
+    let mut fingerprint = digest(&project)?;
     while let Some(viewer) = rows.try_next().await.map_err(StoreError::from)? {
         if !rbac::sees_holding(viewer.role, viewer.can_build.is_some()) {
             continue;

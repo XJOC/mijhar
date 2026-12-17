@@ -1,6 +1,7 @@
 use super::tests::{LINK, World};
 use crate::test_support::{call, fixtures, roles};
 use axum::http::{Method, StatusCode};
+use bi_store::repos::folders::{self, FolderInput};
 use serde_json::{Value, json};
 
 async fn protect(w: &World) {
@@ -26,6 +27,35 @@ async fn retry(w: &World, cookie: &str, options: &Value) -> StatusCode {
         .await
         .unwrap()
         .status
+}
+
+async fn assert_sessions(w: &World, role: i64, sessions: i64, links: i64, reviews: i64) {
+    let counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(s.assistant_hash), count(s.assistant_scope),
+                count(s.assistant_review)
+         FROM sessions s JOIN user_roles u ON u.user_id=s.user_id WHERE u.role_id=?",
+    )
+    .bind(role)
+    .fetch_one(&w.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(counts, (sessions, links, links, reviews));
+}
+
+async fn preview(w: &World, cookie: &str, catalog: &Value) -> Value {
+    let request = json!({"title":"Board","draft":{"version":3,"link":catalog["link"],
+        "questions":[{"metric":0,"chart_type":"kpi"}]}});
+    let preview = call(
+        &w.state,
+        Method::POST,
+        "/api/v1/admin/assistant/review",
+        cookie,
+        Some(request.clone()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(preview.status, StatusCode::OK);
+    json!({"request":request,"review_id":preview.body["review_id"]})
 }
 
 #[tokio::test]
@@ -100,13 +130,18 @@ async fn scope_loss_revokes_every_session_without_disturbing_an_independent_link
     let old = w.options(&first).await;
     let token = w.issue(&first).await;
     let sibling = w.issue(&second).await;
-    assert_eq!(w.catalog(&token).await.status, StatusCode::OK);
+    let catalog = w.catalog(&token).await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    preview(&w, &first, &catalog.body).await;
+    assert_sessions(&w, role, 2, 2, 1).await;
     sqlx::query("DELETE FROM role_field_scopes WHERE role_id=?")
         .bind(role)
         .execute(pool)
         .await
         .unwrap();
-    assert_eq!(w.catalog(&token).await.status, StatusCode::FORBIDDEN);
+    assert_sessions(&w, role, 2, 0, 0).await;
+    assert_sessions(&w, w.role, 1, 1, 0).await;
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
     all(&w, role).await;
     assert!(w.options(&first).await.is_null());
     assert_eq!(retry(&w, &first, &old).await, StatusCode::FORBIDDEN);
@@ -124,6 +159,7 @@ async fn protection_and_source_revision_require_a_fresh_selection_even_for_admin
     let (token, _) = w.link().await;
     let legacy = w.options(&w.admin).await;
     protect(&w).await;
+    assert_sessions(&w, w.role, 1, 0, 0).await;
     assert_eq!(retry(&w, &w.admin, &legacy).await, StatusCode::CONFLICT);
     let current = w.options(&w.admin).await;
     assert_eq!(current["linked"], false);
@@ -134,13 +170,15 @@ async fn protection_and_source_revision_require_a_fresh_selection_even_for_admin
         .execute(&w.state.pool)
         .await
         .unwrap();
-    assert_eq!(w.catalog(&token).await.status, StatusCode::FORBIDDEN);
+    assert_sessions(&w, w.role, 1, 0, 0).await;
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(retry(&w, &w.admin, &current).await, StatusCode::CONFLICT);
     let token = w.issue(&w.admin).await;
     sqlx::query("UPDATE field_sources SET suspended=1")
         .execute(&w.state.pool)
         .await
         .unwrap();
+    assert_sessions(&w, w.role, 1, 0, 0).await;
     assert!(w.options(&w.admin).await.is_null());
     assert_eq!(
         w.put(w.role, w.policy()).await.status,
@@ -155,27 +193,17 @@ async fn protection_and_source_revision_require_a_fresh_selection_even_for_admin
 }
 
 #[tokio::test]
-async fn publish_rechecks_source_and_persists_revocation_on_denial() {
+async fn publish_rejects_a_review_already_revoked_by_source_rotation() {
     let w = World::new().await;
     protect(&w).await;
     let (token, catalog) = w.link().await;
-    let request = json!({"title":"Board","draft":{"version":3,"link":catalog["link"],
-        "questions":[{"metric":0,"chart_type":"kpi"}]}});
-    let preview = call(
-        &w.state,
-        Method::POST,
-        "/api/v1/admin/assistant/review",
-        &w.admin,
-        Some(request.clone()),
-    )
-    .await
-    .unwrap();
-    assert_eq!(preview.status, StatusCode::OK);
+    let approval = preview(&w, &w.admin, &catalog).await;
+    assert_sessions(&w, w.role, 1, 1, 1).await;
     sqlx::query("UPDATE field_sources SET source_revision=2")
         .execute(&w.state.pool)
         .await
         .unwrap();
-    let approval = json!({"request":request,"review_id":preview.body["review_id"]});
+    assert_sessions(&w, w.role, 1, 0, 0).await;
     let sent = call(
         &w.state,
         Method::POST,
@@ -186,8 +214,7 @@ async fn publish_rechecks_source_and_persists_revocation_on_denial() {
     .await
     .unwrap();
     assert_eq!(sent.status, StatusCode::FORBIDDEN);
-    let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions WHERE assistant_hash IS NOT NULL OR assistant_scope IS NOT NULL OR assistant_review IS NOT NULL").fetch_one(&w.state.pool).await.unwrap();
-    assert_eq!(remaining, 0);
+    assert_sessions(&w, w.role, 1, 0, 0).await;
     assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
 }
 
@@ -206,6 +233,7 @@ async fn losing_the_last_build_folder_removes_a_protected_policy() {
         .execute(pool)
         .await
         .unwrap();
+    assert_sessions(&w, role, 1, 0, 0).await;
     assert!(w.options(&cookie).await.is_null());
     sqlx::query("UPDATE role_folders SET can_build=1 WHERE role_id=?")
         .bind(role)
@@ -213,5 +241,40 @@ async fn losing_the_last_build_folder_removes_a_protected_policy() {
         .await
         .unwrap();
     assert!(w.options(&cookie).await.is_null());
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn catalog_forbids_a_retained_credential_after_loss_of_inherited_build_access() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let child = fixtures::subfolder(pool, w.folder, "Destination", 0).await;
+    let role = roles::role(pool, "Writer", &[(w.folder, true)], &[w.db]).await;
+    let (_, cookie) = roles::holder(pool, "writer@example.test", role).await;
+    protect(&w).await;
+    all(&w, role).await;
+    let mut policy = w.policy();
+    policy["folder_id"] = json!(child.id);
+    assert_eq!(w.put(role, policy).await.status, StatusCode::NO_CONTENT);
+    let token = w.issue(&cookie).await;
+    let catalog = w.catalog(&token).await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    preview(&w, &cookie, &catalog.body).await;
+
+    // Moving the destination changes inheritance without touching role_folders.
+    folders::update(
+        pool,
+        child.id,
+        &FolderInput {
+            parent_id: None,
+            name: child.name,
+            sort_order: 0,
+        },
+    )
+    .await
+    .unwrap();
+    assert_sessions(&w, role, 1, 1, 1).await;
+    assert_eq!(w.catalog(&token).await.status, StatusCode::FORBIDDEN);
+    assert_sessions(&w, role, 1, 0, 0).await;
     assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
 }
