@@ -11,6 +11,7 @@
 //! * A build grant of a role holds for its folder and everything under it.
 //!   SQL is read and written by admins and builders with the full database grant.
 
+pub(crate) mod browse;
 pub(crate) mod content;
 pub(crate) mod locks;
 

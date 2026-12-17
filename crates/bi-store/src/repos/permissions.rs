@@ -3,6 +3,7 @@
 //! `bi-server`).
 
 pub mod content;
+pub mod selection;
 
 use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 
