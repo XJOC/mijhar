@@ -318,3 +318,7 @@
 ## إكمال ربط النقل وإعادة المحاولة
 - csv-session في frontend/src/api/client.ts وfrontend/src/features/explorer/{exportTable.ts,exportTable.test.ts} فقط. ألغِ نقل الملف على تغيّر الحساب أو الإذن مع الحفاظ على بقية مستخدمي API.
 - بعد انتهاء mail-delivery تُضاف لمحادثة retry شريحة ثانية تقتصر على alerts/{run.rs,field_tests.rs} وreports/{run.rs,field_tests.rs} لإمرار المراجعة الأصلية دون إعادة قراءة متأخرة إلى record_at وfinish_run_at.
+
+## مصادقة تجربة البريد والكاش
+- mail-delivery خطوة لاحقة في reports/draft.rs وalerts/draft.rs وmail/tests.rs تمنع تسليم رسائل التجربة عند تغيّر الأهلية حتى آخر انتظار.
+- cache-revision وpublic وmail-run ستُفصل شرائح مسارات الكاش في الجولة التالية. لا تتغير قراءة الكاش مطلقاً في اختبارات cfg(test) عن الإنتاج. حظر أي مسار بديل يعيد نتائج دون بصمة ومعرّف مراجعة.
