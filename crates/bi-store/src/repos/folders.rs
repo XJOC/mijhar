@@ -8,6 +8,7 @@ use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 use crate::error::{StoreError, restricted};
 use crate::folder_tree::{FolderTree, MAX_DEPTH, MAX_FOLDERS};
 use crate::models::Folder;
+use crate::repos::permissions::advance_revision;
 
 /// The editable fields of a folder, for both create and move.
 #[derive(Debug, Clone)]
@@ -66,9 +67,7 @@ pub async fn update(
 ) -> Result<Folder, FolderError> {
     let mut tx = begin_save(pool).await?;
     let tree = read_tree(&mut *tx).await?;
-    if tree.get(id).is_none() {
-        return Err(StoreError::NotFound.into());
-    }
+    let previous = tree.get(id).ok_or(StoreError::NotFound)?;
     if let Some(parent) = input.parent_id
         && tree.path(parent).any(|folder| folder.id == id)
     {
@@ -84,6 +83,9 @@ pub async fn update(
     .bind(id)
     .fetch_one(&mut *tx)
     .await?;
+    if previous.parent_id != input.parent_id {
+        advance_revision(&mut tx).await?;
+    }
     tx.commit().await?;
     Ok(folder)
 }
@@ -138,13 +140,16 @@ async fn read_tree<'e>(executor: impl SqliteExecutor<'e>) -> Result<FolderTree, 
 /// A folder that still has folders or dashboards in it is `NotEmpty`. Grants
 /// on it go with it.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    let mut tx = begin_save(pool).await?;
     let done = sqlx::query("DELETE FROM folders WHERE id = ?")
         .bind(id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .map_err(restricted)?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);
     }
+    advance_revision(&mut tx).await?;
+    tx.commit().await?;
     Ok(())
 }
