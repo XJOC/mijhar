@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>مِجهَر · مقارنة تكلفة الشحن</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#101216; --panel:#16191e; --raised:#1c2026; --line:#343943; --seam:#262a31;
+  --ink:#e8eaed; --secondary:#b9bfc8; --muted:#9aa1ab; --accent:#4cb5d5;
+  --good:#6cc48a; --bad:#f08a7c; --warn:#e3b341; --skel:#22262d;
+  font:16px/1.6 Alyamama,"IBM Plex Sans Arabic",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+body {background:var(--bg);color:var(--ink);margin:0}
+main {max-inline-size:960px;margin:clamp(16px,6vw,64px) auto;padding-inline:16px}
+header,footer,.row {display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header {margin-block-end:16px}
+h1,h2,p {margin:0}
+h1 {line-height:1.35;font-size:26px;font-weight:600}
+h2 {font-size:16px;font-weight:600}
+small,.note,footer,summary {font-size:14px;color:var(--muted)}
+section {display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,34%);background:var(--panel);
+  border:1px solid var(--line);border-radius:6px}
+article,aside {padding:24px;min-inline-size:0}
+aside {border-inline-start:1px solid var(--seam)}
+label {display:grid;gap:4px;color:var(--secondary);font-size:14px;min-inline-size:0}
+aside label,aside p,details,button {margin-block-start:16px}
+select,input,button {font-weight:500;line-height:1.6;font-family:inherit;font-size:15px;color:var(--ink);
+  background:var(--raised);border:1px solid var(--muted);border-radius:4px;
+  min-block-size:36px;padding-inline:11px;min-inline-size:0;max-inline-size:100%}
+button,select,summary {cursor:pointer}
+:focus-visible {outline:2px solid var(--accent);outline-offset:4px}
+bdi {font-family:"JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
+.figure {margin-block:16px 4px}
+.figure bdi {font-size:32px;font-weight:500;letter-spacing:-.02em;line-height:1.2}
+.good {color:var(--good)}
+.bad {color:var(--bad)}
+.warn {color:var(--warn);margin-block-start:12px}
+.row {border-block-start:1px solid var(--seam);padding-block:12px;gap:4px;color:var(--secondary)}
+.row:first-child {margin-block-start:18px}
+.track {flex-basis:100%;block-size:8px;background:var(--raised);direction:ltr}
+.track span {display:block;block-size:100%;background:var(--accent)}
+.row + .row span {background:#6b727d}
+summary {color:#6cc6e2}
+details bdi {white-space:normal;overflow-wrap:anywhere;font-size:14px}
+details p {margin-block-start:8px}
+footer {justify-content:start;margin-block-start:18px}
+footer label {flex:1 1 160px}
+.skel {block-size:24px;inline-size:55%;background:var(--skel);margin-block:16px}
+.skel + .skel {block-size:12px;inline-size:80%}
+@media(max-width:760px){
+  section {grid-template-columns:minmax(0,1fr)}
+  article,aside {padding:16px}
+  aside {border-inline-start:0;border-block-start:1px solid var(--seam)}
+  select,input,button {min-block-size:44px}
+}
+</style>
+<main>
+  <header><h1>مقارنة الفترات</h1><small>مِجهَر · نموذج تفاعلي ببيانات تجريبية</small></header>
+  <section aria-label="معاينة بطاقة الرقم">
+    <article>
+      <div id="result" role="status" aria-atomic="true"></div>
+      <button id="retry" hidden>إعادة المحاولة</button>
+      <details id="math" hidden><summary>كيف حُسب التغيّر؟</summary><div id="steps"></div></details>
+    </article>
+    <aside>
+      <h2>فبراير 2024</h2>
+      <label>المقارنة مع
+        <select id="mode">
+          <option value="prior">الفترة السابقة مباشرة</option>
+          <option value="year">الفترة نفسها من العام السابق</option>
+          <option value="custom">فترة أختارها</option>
+        </select>
+      </label>
+      <div id="custom" hidden>
+        <label>بداية فترة الأساس
+          <input type="date" id="start" min="2023-01-01" value="2023-12-01" aria-describedby="hint">
+        </label>
+        <p class="note" id="hint"></p>
+      </div>
+      <p class="note" id="clock"></p>
+    </aside>
+  </section>
+  <footer aria-label="محاكاة النموذج">
+    <label>توقيت اللوحة
+      <select id="zone"><option value="UTC">التوقيت العالمي (UTC)</option>
+        <option value="Asia/Riyadh">الرياض (UTC+3)</option></select>
+    </label>
+    <label>الصلاحية
+      <select id="access"><option value="edit">مؤلف البطاقة</option>
+        <option value="view">مشاهد اللوحة</option><option value="none">سُحب الوصول</option></select>
+    </label>
+    <label>حالة التجربة
+      <select id="state"><option value="data">بيانات</option><option value="zero">الأساس صفر</option>
+        <option value="missing">الأساس غائب</option><option value="loading">تحميل</option>
+        <option value="empty">فارغ</option><option value="error">خطأ</option></select>
+    </label>
+  </footer>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const [mode, start, zone, access, state] = ['mode','start','zone','access','state'].map(byId);
+const [result, retry, math, steps] = ['result','retry','math','steps'].map(byId);
+const number = value => '<bdi dir="ltr">' + value.toLocaleString('en-US') + '</bdi>';
+const instant = new Date('2024-02-29T21:30:00Z');
+// UTC arithmetic here indexes civil dates, not elapsed hours in the board zone.
+const day = 86400000;
+const first = Date.UTC(2024,1,1);
+const iso = date => new Date(date).toISOString().slice(0,10);
+const dateLabel = date => new Date(date).toLocaleDateString('ar-EG-u-nu-latn',{
+  timeZone:'UTC',day:'numeric',month:'long',year:'numeric'
+});
+const range = (date,count) => dateLabel(date) + ' إلى ' + dateLabel(date+(count-1)*day);
+
+function periods(){
+  const local = new Intl.DateTimeFormat('en-GB',{
+    timeZone:zone.value,year:'numeric',month:'numeric',day:'numeric',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).formatToParts(instant);
+  const fields = Object.fromEntries(local.map(part => [part.type,part.value]));
+  const today = Date.UTC(+fields.year,+fields.month-1,+fields.day);
+  const closed = (today-first)/day;
+  const count = mode.value==='year' ? Math.min(28,closed) : closed;
+  const latest = first-count*day;
+  start.max = iso(latest);
+  const base = {prior:latest,year:Date.UTC(2023,1,1),custom:start.valueAsNumber}[mode.value];
+  byId('clock').innerHTML = 'آخر تنفيذ بتوقيت اللوحة<br>'+dateLabel(today)+' · '+
+    number(fields.hour+':'+fields.minute);
+  byId('hint').textContent = 'نحسب '+count+' يومًا من البداية. اختر من 1 يناير 2023 حتى '+dateLabel(latest)+'.';
+  return {base,count,closed};
+}
+
+// Synthetic daily shipping charges, in halalas.
+function sum(date,count){
+  let total = 0;
+  for(let i=0;i<count;i++){
+    const stamp = date+i*day;
+    total += stamp>=first ? 800 : stamp>=Date.UTC(2024,0,1) ? 1000 :
+      stamp<Date.UTC(2023,2,1) ? 640 : 900;
+  }
+  return total;
+}
+
+function bar(name,date,count,value,max){
+  return '<div class="row"><div>'+name+'<br><small>'+range(date,count)+'</small></div>'+
+    number(value)+'<div class="track" aria-hidden="true"><span style="inline-size:'+
+    (100*value/max)+'%"></span></div></div>';
+}
+
+function comparison(current,previous){
+  const diff = current-previous;
+  const better = diff<0;
+  const tone = diff===0 ? '' : better ? 'good' : 'bad';
+  const direction = diff===0 ? 'ثبات' : better ? '▼ انخفاض' : '▲ ارتفاع';
+  const verdict = diff===0 ? '' : better ? ' · تحسّن' : ' · تراجع';
+  const signed = diff>0 ? '+'+diff.toLocaleString('en-US') : diff;
+  steps.innerHTML = '<p>الفرق بالهللات</p>'+number(current.toLocaleString('en-US')+' − '+
+    previous.toLocaleString('en-US')+' = '+signed.toLocaleString('en-US'));
+  let change = '';
+  if(previous===0){
+    change = ' · لا نسبة لأن الأساس صفر';
+  } else {
+    const percent = (diff>0?'+':'')+(100*diff/previous).toFixed(1)+'%';
+    change = ' · '+number(percent);
+    steps.innerHTML += '<p>الفرق ÷ قيمة الأساس × 100</p>'+
+      number(diff.toLocaleString('en-US')+' ÷ '+previous.toLocaleString('en-US')+' × 100')+
+      ' ≈ '+number(percent);
+  }
+  math.hidden=false;
+  return '<p class="'+tone+'">'+direction+' '+number(signed)+' هللة'+change+verdict+'</p>';
+}
+
+function render(){
+  const denied = access.value==='none';
+  mode.disabled = start.disabled = access.value!=='edit';
+  byId('custom').hidden = mode.value!=='custom';
+  document.querySelector('aside').hidden = denied;
+  result.innerHTML = '';
+  steps.textContent = '';
+  math.hidden = retry.hidden = true;
+  if(denied){
+    math.open=false;
+    result.textContent='لم يعد لديك وصول إلى اللوحة.';
+    return;
+  }
+  const {base,count,closed} = periods();
+  if(mode.value==='custom' && mode.disabled && (!start.value || !start.validity.valid)){
+    mode.value='prior';
+    render();
+    return;
+  }
+  const title = '<h2>تكلفة الشحن</h2>';
+  if(mode.value==='custom' && (!start.value || !start.validity.valid)){
+    result.textContent='بداية الفترة غير صالحة. '+byId('hint').textContent;
+    return;
+  }
+  const messages = {
+    loading:'جارٍ تحميل الفترتين…<div class="skel"></div><div class="skel"></div>',
+    empty:'لا توجد بيانات لتكلفة الشحن في الفترة الحالية.',
+    error:'تعذّر تحميل الفترتين.'
+  };
+  if(messages[state.value]){
+    result.innerHTML=title+messages[state.value];
+    retry.hidden=state.value!=='error';
+    return;
+  }
+  const current=sum(first,count);
+  const previous=state.value==='zero'?0:sum(base,count);
+  const missing=state.value==='missing';
+  const max=Math.max(current,missing?0:previous);
+  const reason=closed===28?'فبراير لم يكتمل. استبعدنا يوم 29 الجاري.':
+    count===28?'استبعدنا 29 فبراير لغياب نظيره في 2023.':'شمل الحساب فبراير كاملًا.';
+  result.innerHTML=title+'<p class="figure">'+number(current)+' هللة</p>'+
+    (missing?'لا تتوفر مقارنة.':comparison(current,previous))+
+    '<p class="note">انخفاض التكلفة أفضل · '+count+' يومًا لكل فترة</p><div>'+
+    bar('الحالية',first,count,current,max)+
+    (missing?'<p>الأساس · '+range(base,count)+' · لا بيانات</p>':bar('الأساس',base,count,previous,max))+
+    '</div><p class="'+(count===28?'warn':'note')+'">'+reason+'</p>';
+}
+for(const control of [mode,start,zone,access,state]) control.addEventListener('change',render);
+start.addEventListener('input',render);
+retry.addEventListener('click',()=>{
+  state.value='data';
+  render();
+  math.querySelector('summary').focus();
+});
+render();
+</script>
+</html>
