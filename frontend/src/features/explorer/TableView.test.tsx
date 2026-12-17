@@ -18,8 +18,7 @@ const table: SchemaTable = {
 const database: WorkspaceDatabase = { id: 1, name: 'Shop', kind: 'mysql', is_active: true };
 const jump = pushTrail([], '/data/1/items?page=2', { revision: 'current', projectId: 1 });
 
-function render(state: unknown, databases: WorkspaceDatabase[], revision = 'current') {
-  const client = new QueryClient();
+function render(state: unknown, databases: WorkspaceDatabase[], revision = 'current', client = new QueryClient()) {
   client.setQueryData(ME_QUERY_KEY, {
     id: 1, role: 'viewer', name: '', email: '', access_revision: revision,
   } satisfies Me);
@@ -64,5 +63,23 @@ describe('TableView history', () => {
     expect(direct.html).not.toContain(t('explorer.back'));
     expect(direct.html).toContain('privateValue');
     expect(direct.queries).toHaveLength(1);
+  });
+});
+
+describe('TableView controls', () => {
+  it('keeps export and retry together before search when rows fail', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
+    await client.prefetchQuery({
+      queryKey: ['projects', 1, 'tables', 'orders', 'rows', 'page=1&per_page=50&filter_col=id&filter_val=privateValue'],
+      queryFn: () => Promise.reject(new Error('offline')),
+      retry: false,
+    });
+    const { html } = render(null, [database], 'current', client);
+    const download = html.indexOf(t('explorer.export_csv'));
+    const retry = html.indexOf(t('action.retry'));
+    expect(download).toBeGreaterThan(-1);
+    expect(retry).toBeGreaterThan(download);
+    expect(html.indexOf('role="search"')).toBeGreaterThan(retry);
+    expect(html.slice(html.lastIndexOf('<button', download), download)).toContain('max-phone:min-h-11');
   });
 });

@@ -29,10 +29,7 @@ export interface EditorHeaderProps {
   under?: ReactNode;
 }
 
-/**
- * The breadcrumb, the title edited in place, and the save row. On phones
- * the save row is a sticky sibling of the work area so wrapped messages reserve their full height.
- */
+// Keep actions in reading order: a sticky row can cover focused controls when its message wraps.
 export function EditorHeader(props: EditorHeaderProps) {
   const words = useSubjectText();
   return (
@@ -51,19 +48,19 @@ export function EditorHeader(props: EditorHeaderProps) {
         </div>
         {props.under}
       </div>
-      <div className="flex items-center gap-2 max-phone:sticky max-phone:order-last max-phone:flex-wrap max-phone:justify-end max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
-        <span role="status" className={`me-1.5 text-label max-phone:min-w-24 max-phone:flex-1 ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
+      <div className="flex items-center gap-2 max-phone:flex-wrap max-phone:justify-end max-phone:border-b max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
+        <span role="status" className={`me-1.5 text-label max-phone:min-w-0 max-phone:flex-1 max-phone:basis-24 max-phone:wrap-anywhere ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
           {props.note}
         </span>
         {props.errorLine ?? <RequestError error={props.saveError} />}
-        <Link to={props.cancelTo} className={`${buttonClass()} no-underline max-phone:h-10`}>
+        <Link to={props.cancelTo} className={`${buttonClass()} no-underline max-phone:h-auto max-phone:min-h-11 max-phone:whitespace-normal`}>
           {t('action.cancel')}
         </Link>
         <Button
           type="submit"
           variant={props.savePrimary ? 'primary' : 'secondary'}
           disabled={props.saveDisabled || props.saving}
-          className="max-phone:h-10"
+          className="max-phone:h-auto max-phone:min-h-11 max-phone:whitespace-normal"
         >
           {props.saving ? t('form.saving') : words('widgets.save')}
         </Button>

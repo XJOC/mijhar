@@ -18,13 +18,13 @@ const WORDS = {
 } as const;
 
 /** Both actions take the row away, so `onGone` moves the focus somewhere that stays. */
-function useRowActions(item: TrashItem, onGone: () => void) {
-  const said = (key: 'trash.restored' | 'trash.purged') => () => {
+export function useRowActions(item: TrashItem, onGone: () => void) {
+  function done() {
     onGone();
-    showToast({ text: t(key).replace('{name}', item.title) });
-  };
-  const restore = useAdminMutation(() => restoreTrashed(item), ITEM_VIEWS, said('trash.restored'));
-  const purge = useAdminMutation(() => purgeTrashed(item), ITEM_VIEWS, said('trash.purged'));
+    showToast({ text: t('share.done') });
+  }
+  const restore = useAdminMutation(() => restoreTrashed(item), ITEM_VIEWS, done);
+  const purge = useAdminMutation(() => purgeTrashed(item), ITEM_VIEWS, done);
   return { restore, purge };
 }
 

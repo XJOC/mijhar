@@ -49,9 +49,9 @@ export function saveBlob(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-type CsvRequest = (signal: AbortSignal) => Promise<{ blob: Blob; headers: Headers }>;
+type FileRequest = (signal: AbortSignal) => Promise<{ blob: Blob; headers: Headers }>;
 
-export async function downloadCsv(name: string, request: CsvRequest, cancel?: AbortSignal): Promise<ExportSummary> {
+export async function downloadFile(name: string, request: FileRequest, cancel?: AbortSignal): Promise<Headers> {
   const user = queryClient.getQueryData<Me>(ME_QUERY_KEY);
   if (!user?.access_revision || accessDenied()) throw new DOMException('Session unavailable', 'AbortError');
   const original = accessKey(user);
@@ -75,7 +75,7 @@ export async function downloadCsv(name: string, request: CsvRequest, cancel?: Ab
       throw new DOMException('Session changed', 'AbortError');
     }
     saveBlob(blob, name);
-    return readExportHeaders(headers);
+    return headers;
   } catch (error) {
     // A late authorization error must not affect a replacement session.
     signal.throwIfAborted();
@@ -84,6 +84,10 @@ export async function downloadCsv(name: string, request: CsvRequest, cancel?: Ab
     unsubscribe();
     stopWatching();
   }
+}
+
+export async function downloadCsv(name: string, request: FileRequest, cancel?: AbortSignal): Promise<ExportSummary> {
+  return readExportHeaders(await downloadFile(name, request, cancel));
 }
 
 type CsvCard = Pick<Widget, 'id' | 'title'>;

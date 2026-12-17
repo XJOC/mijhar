@@ -23,11 +23,11 @@ const DraftPreview = lazy(() => import('../questions/DraftPreview').then((module
 
 type Creation = CreateKind | 'draft';
 
-const TRIGGER = `${buttonClass()} max-phone:size-10 max-phone:border-0 max-phone:p-0 max-phone:text-ink-2`;
+const TRIGGER = `${buttonClass()} max-phone:size-11 max-phone:border-0 max-phone:p-0 max-phone:text-ink-2`;
 
 // A menu under the button, and a sheet from the bottom of a phone. `!` beats the place the script gives it.
 const MENU =
-  'fixed inset-auto m-0 w-75 max-w-[calc(100vw-16px)] rounded-md border border-seam-strong bg-panel p-1 text-ink max-phone:inset-x-0! max-phone:top-auto! max-phone:bottom-0! max-phone:w-auto max-phone:max-w-none max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3 max-phone:backdrop:backdrop-brightness-50';
+  'fixed inset-auto m-0 w-75 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain max-w-[calc(100vw-16px)] rounded-md border border-seam-strong bg-panel p-1 text-ink max-phone:inset-x-0! max-phone:top-auto! max-phone:bottom-0! max-phone:w-auto max-phone:max-w-none max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3 max-phone:backdrop:backdrop-brightness-50';
 
 const ITEM =
   'flex w-full items-start gap-3 rounded-sm px-2.5 py-2.25 text-start text-control hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-none aria-disabled:cursor-default aria-disabled:text-muted max-phone:min-h-12';
@@ -36,12 +36,18 @@ function Items({ items, onChoose }: { items: NewItem[]; onChoose: (item: NewItem
   return items.map((item) => (
     <button key={item.key} type="button" role="menuitem" aria-disabled={item.disabled} onClick={() => !item.disabled && onChoose(item)} className={ITEM}>
       <Icon name={item.icon} className={`mt-1 ${item.disabled ? 'text-muted' : 'text-ink-2'}`} />
-      <span className="min-w-0">
+      <span className="min-w-0 wrap-anywhere">
         <span className="block">{item.label}</span>
         <span className="block text-label-small text-muted">{item.line}</span>
       </span>
     </button>
   ));
+}
+
+// A reopened popover can retain the scroll position of the last focused row.
+export function focusNewMenu(panel: { scrollTop: number; querySelector(selector: string): Pick<HTMLElement, 'focus'> | null }) {
+  panel.scrollTop = 0;
+  panel.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
 }
 
 /** The button and its menu, a native popover: Escape and a press outside close it. */
@@ -54,8 +60,8 @@ function NewMenu({ items, onChoose, buttonRef }: { items: NewItem[]; onChoose: (
   useEffect(() => {
     const panel = menu.current;
     const onToggle = (event: Event) => {
-      if (event instanceof ToggleEvent && event.newState === 'open') {
-        panel?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+      if (panel && event instanceof ToggleEvent && event.newState === 'open') {
+        focusNewMenu(panel);
       }
     };
     panel?.addEventListener('toggle', onToggle);

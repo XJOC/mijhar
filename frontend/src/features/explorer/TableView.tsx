@@ -82,14 +82,32 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
     );
   }
 
+  const result = (
+    <ExplorerQueryView query={rows} projectId={projectId} loading={<Skeleton lines={10} />}>
+      {(page) => (
+        <DataTable
+          result={page.result}
+          sort={state.sort}
+          onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
+          renderCell={renderCell}
+          keyColumns={keyColumns}
+          columnHeader={(column) => <NamePair name={displayName(columnLabel(labels, table.name, column), column)} />}
+          emptyMessage="explorer.no_rows"
+          variant="page"
+        />
+      )}
+    </ExplorerQueryView>
+  );
+
   // On a wider screen the view takes the page's height, so the table can fill what is left.
   return (
-    <div className="flex h-full flex-col gap-4 max-phone:h-auto">
+    <div className="flex h-full flex-col gap-4 max-phone:h-auto max-phone:[&_button]:scroll-mt-topbar">
       <TableHeader projectId={projectId} table={table} labels={labels}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
         <TableAdminActions projectId={projectId} table={table.name} editing={names.editing} onToggleEditing={names.toggle} />
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
+      {rows.isError && result}
       <LabelsSlot projectId={projectId} table={table} names={names} />
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
@@ -103,24 +121,7 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
         onSearch={(search) => update({ ...state, page: 1, search })}
       />
       <Pager state={state} hasNext={rows.data?.hasNext ?? null} busy={rows.isFetching} onChange={update} />
-      <ExplorerQueryView
-        query={rows}
-        projectId={projectId}
-        loading={<Skeleton lines={10} />}
-      >
-        {(page) => (
-          <DataTable
-            result={page.result}
-            sort={state.sort}
-            onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
-            renderCell={renderCell}
-            keyColumns={keyColumns}
-            columnHeader={(column) => <NamePair name={displayName(columnLabel(labels, table.name, column), column)} />}
-            emptyMessage="explorer.no_rows"
-            variant="page"
-          />
-        )}
-      </ExplorerQueryView>
+      {!rows.isError && result}
     </div>
   );
 }

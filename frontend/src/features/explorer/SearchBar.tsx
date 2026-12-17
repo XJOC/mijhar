@@ -25,12 +25,12 @@ export function SearchBar({ columns, columnText = (column) => column, applied, o
   }
 
   return (
-    <form role="search" onSubmit={submit} className="flex flex-wrap items-center gap-2">
+    <form role="search" onSubmit={submit} className="flex flex-wrap items-center gap-2 max-phone:*:min-h-11 max-phone:*:scroll-mt-topbar">
       <select
         value={column}
         onChange={(event) => setColumn(event.target.value)}
         aria-label={t('explorer.search_column')}
-        className={`${inputClass} max-w-48 max-phone:max-w-none`}
+        className={`${inputClass} min-w-0 max-w-48 max-phone:max-w-none`}
       >
         {columns.map((name) => (
           <option key={name} value={name}>
@@ -44,9 +44,9 @@ export function SearchBar({ columns, columnText = (column) => column, applied, o
         onChange={(event) => setText(event.target.value)}
         aria-label={t('explorer.search_text')}
         placeholder={t('explorer.search_text')}
-        className={`${inputClass} min-w-0 max-w-xs flex-1 max-phone:max-w-none`}
+        className={`${inputClass} min-w-0 max-w-xs flex-1 max-phone:max-w-none max-phone:basis-40`}
       />
-      <Button type="submit" variant="primary">
+      <Button type="submit" variant="primary" className="max-phone:grow max-phone:basis-20">
         {t('explorer.search')}
       </Button>
       {applied !== null && <Button onClick={() => onSearch(null)}>{t('explorer.clear_search')}</Button>}

@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { newSources } from './newChoices';
-import { NewButton } from './NewButton';
+import { focusNewMenu, NewButton } from './NewButton';
 
 const DB: WorkspaceDatabase = { id: 1, name: 'Shop', kind: 'mysql', is_active: true };
 
@@ -109,5 +109,36 @@ describe('NewButton', () => {
     const html = render('admin', [], [DB]);
     const item = html.match(new RegExp(`<button[^>]*>${'.*?'}${t('new.sql')}`))?.[0];
     expect(item).toContain('aria-disabled="true"');
+  });
+});
+
+describe('NewButton popover', () => {
+  it('keeps long menus scrollable within the viewport without shrinking the targets', () => {
+    const html = render('viewer', [folder(2, 'Store'.repeat(12), true)], [DB]);
+    const panel = html.match(/<div[^>]*popover="auto"[^>]*>/)?.[0];
+    expect(panel).toContain('max-h-[calc(100dvh-16px)]');
+    expect(panel).toContain('overflow-y-auto');
+    expect(panel).toContain('overscroll-contain');
+    expect(html).toContain('wrap-anywhere');
+    expect(html).toContain('max-phone:size-11');
+    const rows = html.match(/<button[^>]*role="menuitem"[^>]*>/g) ?? [];
+    expect(rows).toHaveLength(6);
+    for (const row of rows) expect(row).toContain('max-phone:min-h-12');
+  });
+
+  it('returns to the first row before focusing it when reopened after scrolling', () => {
+    const focusedAt: number[] = [];
+    const panel = {
+      scrollTop: 120,
+      querySelector(selector: string) {
+        expect(selector).toBe('[role="menuitem"]');
+        return { focus: (options?: FocusOptions) => {
+          expect(options?.preventScroll).toBe(true);
+          focusedAt.push(panel.scrollTop);
+        } };
+      },
+    };
+    focusNewMenu(panel);
+    expect(focusedAt).toEqual([0]);
   });
 });

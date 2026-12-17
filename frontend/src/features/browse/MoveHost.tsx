@@ -10,10 +10,10 @@ import { useMoveDashboard, useMoveFolder } from './useBrowseActions';
 const UNDO_SECONDS = 8;
 
 /** The toast of a move, with the way back for a few seconds. */
-function moved(name: string, destination: string, undo: () => void) {
+function moved(undo: () => void) {
   showToast(
     {
-      text: t('browse.moved').replace('{name}', name).replace('{folder}', destination),
+      text: t('share.done'),
       action: { label: t('browse.undo'), run: undo },
     },
     UNDO_SECONDS,
@@ -42,14 +42,14 @@ function MoveDashboard({ projects, placed }: HostProps & { placed: Placed }) {
     if (chosen === TOP) {
       return;
     }
-    const name = findFolder(projects, chosen)?.at(-1)?.name ?? '';
     const back = () => move.mutate({ id: dashboard.id, folderId: folder.id });
     move.mutate(
       { id: dashboard.id, folderId: chosen },
       {
-        onSuccess: () => {
+        onSuccess: (_data, _variables, current) => {
+          if (!current?.()) return;
           edit({ kind: 'none' });
-          moved(dashboard.title, name, back);
+          moved(back);
         },
       },
     );
@@ -80,14 +80,14 @@ function MoveFolder({ projects, path }: HostProps & { path: FolderPath }) {
 
   function go(chosen: Destination) {
     const parentId = chosen === TOP ? null : chosen;
-    const name = parentId === null ? t('browse.move_top') : (findFolder(projects, parentId)?.at(-1)?.name ?? '');
     const back = () => move.mutate({ id: folder.id, parentId: parent });
     move.mutate(
       { id: folder.id, parentId },
       {
-        onSuccess: () => {
+        onSuccess: (_data, _variables, current) => {
+          if (!current?.()) return;
           edit({ kind: 'none' });
-          moved(folder.name, name, back);
+          moved(back);
         },
       },
     );

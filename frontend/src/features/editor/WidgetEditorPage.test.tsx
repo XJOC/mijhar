@@ -90,6 +90,29 @@ function expectHomeLink(html: string) {
   expect(html).toContain('href="/"');
 }
 
+test('phone save actions stay in reading order before the builder without covering focused controls', () => {
+  const html = render('/dashboards/3/cards/new');
+  const save = html.indexOf('type="submit"');
+  expect(save).toBeGreaterThan(0);
+  expect(html.indexOf(t('builder.switch'))).toBeGreaterThan(save);
+  const header = html.slice(html.indexOf('builder-workbench'), save);
+  expect(header).not.toMatch(/max-phone:(sticky|fixed|absolute|order-last)/);
+  expect(header).toContain('max-phone:min-h-11');
+  expect(html).toMatch(/<button type="submit"[^>]*max-phone:min-h-11/);
+});
+
+test('returning focus to the name clears the sticky phone top bar', () => {
+  const html = render('/dashboards/3/cards/new');
+  expect(html).toContain('max-phone:[&amp;_:focus]:scroll-mt-topbar');
+  expect(html).not.toContain('max-phone:[&amp;_:focus]:scroll-my-2');
+});
+
+test('phone builder lets wide actions and tab lists wrap within the work area', () => {
+  const html = render('/dashboards/3/cards/new');
+  expect(html).toContain('max-phone:[&amp;_[role=tablist]]:flex-wrap');
+  expect(html).toContain('max-phone:[&amp;_button.h-control]:whitespace-normal');
+});
+
 test('a widget gone from its dashboard links back home without asking for a refresh', () => {
   expectHomeLink(render('/cards/9/edit?dashboard=3'));
 });

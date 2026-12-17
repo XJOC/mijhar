@@ -33,3 +33,15 @@ it('keeps it marked on every settings page', () => {
 it('gives nobody else a way into the settings', () => {
   expect(render('/', 'viewer')).not.toContain('href="/settings');
 });
+
+it('reserves phone touch targets and moves actions below navigation on narrow screens', () => {
+  const html = render('/', 'admin');
+  const bar = html.match(/<header[^>]*>/)?.[0];
+  expect(bar).toContain('max-phone:[&amp;&gt;button]:min-w-11');
+  expect(bar).toContain('max-phone:[&amp;&gt;button]:min-h-11');
+  expect(bar).toContain('max-[320px]:grid');
+  expect(bar).toContain('max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto]');
+  expect(bar).not.toContain('max-phone:h-13');
+  expect(html).toContain('max-[320px]:col-span-full');
+  expect(button(html)).toContain('max-phone:size-11');
+});
