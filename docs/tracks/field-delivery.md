@@ -703,3 +703,42 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 اختبارات HTTP مستقلة لتتابع الصفحات وتجاوز ١٠٠ عنصر قابل للتأثر، التكرار، تبدّل جلسة المدير، سحب وإعادة المنحة، تغيير عدد أو هوية الجمهور أو تعليق بينما ننتظر، تعذّر التأكيد بلا كل الصفحات. اكتب أدوات اختبارك الخاصة لهذه الحالة في ملفاتك فقط ولا تعدّل live_tests.rs؛ يسجل وحدتك fields-live.
 
+
+## ملاحظات مراجع التصميم ومراجع التسليم
+راجع docs/reports/field-client-check.md والقواعد الملزمة في §٤ وdocs/design/review.md. الواجهة F ضمن frontend/src/features وS ضمن crates/bi-server/src. لا متصفح من محادثات التنفيذ ولا cargo ولا npm، المدير يتولاهما. لا إضعاف للفحص، وضوح النص وكبر مساحة الضغط ٤٤ على الجوال من معايير القبول، لا أزرار ثانوية أو عناصر مرئية جديدة بلا لزوم. after_write ضمن اتفاق المرحلة ٥ السابق. تجنّب إصلاحًا يوقف الرد الناجح بسبب كتابة ذاتية.
+
+## editor-clarity — مساحة المحرر وزر الحفظ على الهاتف
+الملفات المعتمدة فقط F editor/{EditorHeader.tsx,WidgetEditor.tsx,WidgetEditorPage.tsx,WidgetEditorPage.test.tsx,EditorHeader.test.tsx,QuestionEditorPage.tsx}
+
+شريط الحفظ يغطي «اكتب SQL بنفسك» وتبويبات الرسم والصفوف على الجوال، وعند ١٩٥ بكسل يحجب محدد المصدر وزري السؤال والعرض. افحص أدلة target/design-browse/shots وmetrics.json عند الحاجة داخل المسار. امنع الحجب والقص حتى عند التركيز على لوحة المفاتيح، بلا تقليص أحجام النص أو الأزرار أو تضييق المحتوى. حافظ على تصميم الحاسوب.
+
+## table-clarity — وضوح تنزيل الجدول والبحث عند التكبير
+الملفات المعتمدة فقط F explorer/{TableExport.tsx,TableHeader.tsx,SearchBar.tsx,TableView.tsx,TableView.test.tsx,TablePage.tsx}
+
+المراجع رصد عند ١٩٥ بكسل بعد التركيز على إعادة المحاولة تداخلاً مع البحث وخروج CSV من مساحة العرض. زر التنزيل ارتفاعه ٣٦ بدلاً من ٤٤ على الجوال، اجعله واضحاً. راجع أدلة target/design-browse/shots وmetrics.json في المسار. لا تصغّر العناصر، رتّبها دون حجب أو زحام.
+
+## late-xlsx — التحقق من الجلسة قبل حفظ Excel
+الملفات المعتمدة فقط F dashboards/{exportXlsx.ts,exportXlsx.test.ts,exportCsv.ts} وF export/{xlsx.ts,xlsx.test.ts} وfrontend/src/api/session.ts
+
+نفذ تصحيح الفجوة الأولى من field-client-check.md. إعادة فحص بعد تنزيل كامل وقبل الحفظ مباشرة، لا ملخص أو إشعار إذا سُحبت الجلسة أو تبدلت، نشر مشترك لمنطق CSV دون تكرار. اختبر نجاح وحجب وتأخير حقيقي بالوعد مع بيانات اختبار.
+
+## late-message — إخفاء أسماء الإشعارات بعد تغيير الدور
+الملفات المعتمدة فقط F trash/{TrashRow.tsx,TrashRow.test.tsx} وF browse/MoveHost.tsx وfrontend/src/components/{toast.ts,toast.test.ts} وF admin/adminQueries.ts
+
+اغلق الفجوة الثانية من field-client-check.md. لا تسرب اسم سابق في الإشعارات بعد تغير الحساب أو صلاحية، أو تحديث كاش قديم. استعمل نصوص نجاح عامة موجودة إن لزم. اختبر الاستعادة والحذف والتبديل بسحب الدور. لا تغييرات في i18n الآن.
+
+## late-trash — إعادة فحص جلسة قراءة المهملات
+الملفات المعتمدة فقط S routes/admin/{trash.rs,trash/tests/mod.rs,trash/tests/delivery.rs,trash/tests/questions.rs}
+
+اغلق فجوة قائمة المهملات قبل كل دفعة الواردة في field-client-check.md. احتفظ بقرار البناء وشرط مجلد وعالج اختلاف الجلسة بين استخراجين. اختبر السحب بعد الترويسات وثبات الحالة.
+
+## late-widget — حماية رد حفظ البطاقة بعد الكتابة
+الملفات المعتمدة فقط S routes/admin/{widgets.rs,widgets/place.rs,widgets/save.rs,widgets/body.rs,widgets/tests.rs,widgets/delivery_tests.rs}
+
+عالِج تسليم البطاقة وقرار فتح السؤال عقب الكتابة في field-client-check.md. استعمل BrowserAccess مع after_write في الاتفاق ١٦ بعد تغيير ذاتي وقبل جلب النتيجة المأذونة ومع تحقق جديد بأهلية الفاعل من المستخدم الحديث. حافظ على اختبارات القديم. اختبر السحب قبل استهلاك الرد.
+
+## late-question — حماية رد حفظ السؤال وقرار الفتح
+الملفات المعتمدة فقط S routes/admin/{questions.rs,questions/tests.rs,questions/delivery.rs,questions/delivery_tests.rs} وS routes/build.rs
+
+عالج تسليم السؤال عقب الكتابة في field-client-check.md عبر BrowserAccess بنفس المستخدم ومطابقة بعد الكتابة الناجحة الذاتية مع after_write ثم جلب النتيجة وفق المجلد والتبعيات الحالية، وdeliver قبل التسليم. أضف اختبارات حجب الرد قبل استهلاك الجسم. لا تعدّل عقد BuildUser العام دون تنسيق مع المدير.
+
