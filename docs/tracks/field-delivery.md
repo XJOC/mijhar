@@ -172,3 +172,7 @@
 
 ## browser-cache مراجعة أزرار الاسترداد
 ملفات التعديل frontend/src/features/auth/{AuthGuard.tsx,AuthGuard.test.tsx} وfrontend/src/components/{ErrorState.tsx,ErrorState.test.tsx} وfrontend/src/features/dashboards/ValueNotes.tsx. تطبيق ملاحظات المراجع بخصوص مساحة اللمس، لا تغيير عام لبقية الأزرار.
+
+## فحوص المدير ومراجعة الدوال
+تشمل البوابة just check وjust test-db وjust mem وjust mem-linux وصلة المساعد. تستخدم قواعد مولّدة فقط في حاويات مجهر المؤقتة المعزولة وملف SQLite محلي تحت target. يحذف المدير نواتجه الخاصة. لا تفعيل على بيانات حقيقية.
+- decision شريحة تنظيف ضمن rbac/content.rs وrbac/content_tests.rs وroutes/access.rs. راجع الوظائف غير المستخدمة بعد اجتماع الشرائح. اختبر استقلال قرار الحماية عن رؤية المجلد دون إنشاء دوال إنتاج للاختبارات فقط.
