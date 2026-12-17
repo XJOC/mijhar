@@ -8,11 +8,14 @@ use crate::error::StoreError;
 use crate::json_fields;
 use crate::models::{DatabaseGrant, FieldSourceState, Role, UserPermissions};
 
-// Reviews cover roles (even empty ones), their grants and their membership.
+// Reviews include inherited folder grants, so moving a subtree can invalidate them.
 pub(crate) async fn advance_revision(tx: &mut Transaction<'_, Sqlite>) -> Result<(), StoreError> {
-    sqlx::query("UPDATE field_state SET revision = revision + 1 WHERE id = 1")
+    let result = sqlx::query("UPDATE field_state SET revision = revision + 1 WHERE id = 1")
         .execute(&mut **tx)
         .await?;
+    if result.rows_affected() != 1 {
+        return Err(StoreError::Database(sqlx::Error::RowNotFound));
+    }
     Ok(())
 }
 
