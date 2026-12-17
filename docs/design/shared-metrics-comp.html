@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>صافي المبيعات · نموذج مِجهَر</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#101216; --panel:#16191e; --raised:#1c2026; --line:#262a31; --edge:#343943;
+  --ink:#e8eaed; --secondary:#b9bfc8; --muted:#9aa1ab; --accent:#4cb5d5;
+  --on:#08161b; --warn:#e3b341; --error:#f08a7c; --skel:#22262d;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Alyamama,"IBM Plex Sans Arabic",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main {max-inline-size:1000px;margin-inline:auto;padding:24px}
+.row, header, footer {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header, footer,.spread {justify-content:space-between}
+header {border-block-end:1px solid var(--line);padding-block-end:16px}
+h1,h2,h3,p {margin:0}
+h1 {font:600 26px/1.35 Alyamama,"IBM Plex Sans Arabic",system-ui,sans-serif}
+h2 {font-size:18px}
+h3 {font-size:16px}
+p,footer,label {color:var(--muted);font-size:14px}
+.tag {font-size:13px;padding-inline:8px;border:1px solid var(--edge);border-radius:4px;color:var(--muted)}
+select,button {font:inherit;font-size:15px;font-weight:500;color:var(--ink);background:var(--raised);
+  border:1px solid var(--edge);border-radius:4px;padding:6px 12px;min-block-size:40px;cursor:pointer}
+button:hover,select:hover {border-color:var(--muted)}
+.primary {background:var(--accent);color:var(--on);font-weight:600;border-color:transparent}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+bdi {font-family:var(--mono);font-feature-settings:"tnum" 1}
+section,footer,#status,#note {margin-block-start:20px}
+.board {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-block-start:12px}
+article,.definition,.message {background:var(--panel);padding:16px}
+.definition,.message {border:1px solid var(--line);border-radius:6px}
+.figure {margin-block:12px;font-size:14px;color:var(--secondary)}
+.figure bdi {font-size:32px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.calc {border-block-start:1px solid var(--line);padding-block-start:12px;color:var(--secondary)}
+.calc bdi {font-size:15px}
+.formula {margin-block:12px;color:var(--secondary)}
+.actions {border-block-start:1px solid var(--line);padding-block-start:12px;margin-block-start:12px}
+.warn {color:var(--warn)}
+.error {color:var(--error)}
+.bar {background:var(--skel);block-size:16px;inline-size:45%;margin-block:8px;border-radius:4px}
+.bar + .bar {block-size:36px;inline-size:70%}
+footer {border-block-start:1px solid var(--line);padding-block-start:12px}
+@media(max-width:760px){
+  main {padding:16px}
+  .board {grid-template-columns:minmax(0,1fr)}
+  select,button {min-block-size:44px}
+  header label,select {inline-size:100%}
+}
+</style>
+<main>
+<header>
+  <div class="row"><strong>مِجهَر</strong><span>نموذج المقاييس المشتركة</span><span class="tag">بيانات تجريبية</span></div>
+  <label>حالة التجربة
+    <select id="mode" autocomplete="off">
+      <option value="edit">مسؤول المقياس</option>
+      <option value="read">مشاهد اللوحتين</option>
+      <option value="conflict">تعارض وحدة المصدر</option>
+      <option value="revoked">سُحب إذن الاستخدام</option>
+      <option value="loading">تحميل</option>
+      <option value="empty">فترة بلا مبيعات</option>
+      <option value="error">خطأ في القراءة</option>
+    </select>
+  </label>
+</header>
+<p id="status" role="status" aria-atomic="true"></p>
+<div id="view"></div>
+<footer><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></footer>
+</main>
+<script>
+const mode = document.querySelector('#mode')
+const view = document.querySelector('#view')
+const statusLine = document.querySelector('#status')
+const sales = [
+  {city:'الرياض', gross:12000, returns:800, discounts:600},
+  {city:'جدة', gross:8000, returns:200, discounts:400}
+]
+let published = false
+let preview = false
+const number = value => '<bdi dir="ltr">' + value.toLocaleString('en-US') + '</bdi>'
+const formula = deduct => 'إجمالي المبيعات − المرتجعات' + (deduct ? ' − الخصومات' : '')
+
+function card(title, city, editor) {
+  const rows = sales.filter(row => !city || row.city === city)
+  const sum = key => rows.reduce((total,row) => total + row[key],0)
+  const gross = sum('gross')
+  const returns = sum('returns')
+  const discounts = sum('discounts')
+  const current = gross - returns - (published ? discounts : 0)
+  const result = preview ? current - discounts : current
+  const expression = [gross,returns]
+  if (published || preview) expression.push(discounts)
+  return `<article>
+    <h3>${title}</h3>
+    <p>${city || 'كل الفروع'} · ${preview ? 'بعد التعديل' : 'القيمة المعتمدة'}</p>
+    <div class="figure">${number(result)} ريال سعودي</div>
+    ${preview ? `<p>المعتمد ${number(current)} · ينخفض بمقدار ${number(discounts)} ريال</p>` : ''}
+    ${editor ? `<div class="calc row spread"><bdi dir="ltr">${expression.map(number).join(' − ')} = ${number(result)}</bdi>
+      <p>الخصومات ${number(discounts)} ريال</p></div>` : ''}
+  </article>`
+}
+
+function editorPanel() {
+  const action = preview
+    ? '<button class="primary" id="apply">اعتماد التعديل في اللوحتين</button><button id="cancel">إلغاء المعاينة</button>'
+    : '<button class="primary" id="preview">معاينة طرح الخصومات</button>'
+  return `<section class="definition">
+    <div class="row spread"><h2>تعريف المقياس</h2><p>المصدر المعتمد · سجل المبيعات اليومية</p></div>
+    <div class="formula">المعتمد · ${formula(published)}</div>
+    ${preview ? `<div class="formula">المقترح · ${formula(true)}</div>` : ''}
+    <p>نجمع مبالغ كل فرع بالريال السعودي بعد تطبيق فلاتر اللوحة. الإجمالي قبل الخصومات ويستبعد الضريبة.</p>
+    <div class="actions row spread">
+      ${published ? '<p>تستخدم اللوحتان التعريف المحدّث.</p><button id="reset">إعادة التجربة</button>' : action}
+    </div>
+  </section>
+  <p id="note">مشاركة أسماء الحقول والعمليات مع المساعد تتطلب إذنًا مستقلًا. لا يرسل هذا النموذج أي بيانات.</p>`
+}
+
+function render(message = '') {
+  const state = mode.value
+  const editor = state === 'edit'
+  const notices = {
+    loading:'جارٍ تحميل المقياس واللوحتين…',
+    empty:'لا توجد مبيعات في نوفمبر. اختر ديسمبر لعرض النتائج.',
+    error:'تعذّرت قراءة المقياس. أعد المحاولة.',
+    conflict:'توقّف المقياس. تغيّرت وحدة المرتجعات من الريال إلى الهللة. يلزم تصحيح المصدر وإعادة اعتماده.',
+    revoked:'توقّف المقياس. لم يعد لديك إذن باستخدامه. راجع المسؤول.'
+  }
+  statusLine.textContent = notices[state] || message ||
+    (editor ? 'تعديل التعريف يغيّر البطاقتين معًا.' : 'عرض فقط')
+  statusLine.className = state === 'error' ? 'error' : ['revoked','conflict'].includes(state) ? 'warn' : ''
+  if (notices[state]) {
+    if (state === 'loading') {
+      view.innerHTML = '<div class="board" aria-hidden="true">' +
+        '<article><div class="bar"></div><div class="bar"></div></article>'.repeat(2) + '</div>'
+    } else {
+      const label = {error:'إعادة المحاولة',empty:'عرض ديسمبر'}[state] || 'إعادة التجربة كمسؤول'
+      view.innerHTML = `<div class="message"><button id="resume">${label}</button></div>`
+    }
+    return
+  }
+  view.innerHTML = `<section>
+    <div class="row spread"><h1>صافي المبيعات</h1><p>ديسمبر ${number(2026)} · الإصدار المعتمد ${number(published ? 2 : 1)}</p></div>
+    <h2>${preview ? 'أثر التعديل على اللوحتين' : 'اللوحات التي تستخدم المقياس'}</h2>
+    <div class="board">${card('لوحة المبيعات',null,editor)}${card('لوحة الفروع','الرياض',editor)}</div>
+  </section>${editor ? editorPanel() : ''}`
+}
+
+mode.onchange = () => {
+  preview = false
+  render()
+}
+view.onclick = event => {
+  const id = event.target.id
+  if (id === 'resume') {
+    mode.value = 'edit'
+    render()
+    mode.focus()
+    return
+  }
+  if (mode.value !== 'edit') return
+  const messages = {
+    preview:'معاينة فقط. لم تتغيّر القيم المعتمدة.',
+    cancel:'أُلغيت المعاينة. بقيت القيم المعتمدة كما هي.',
+    apply:'اعتُمد طرح الخصومات في اللوحتين.',
+    reset:'عاد المقياس إلى الإصدار الأول.'
+  }
+  if (!Object.hasOwn(messages,id) || (id === 'apply' && !preview)) return
+  preview = id === 'preview'
+  published = id === 'apply'
+  render(messages[id])
+  view.querySelector('button').focus()
+}
+mode.value = 'edit'
+render()
+</script>
+</html>

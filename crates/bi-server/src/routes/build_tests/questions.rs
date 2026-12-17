@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 
 use super::*;
 
+mod suspended;
+
 pub(super) const QUESTIONS: &str = "/api/v1/admin/questions";
 
 /// The body of `POST` and `PUT /admin/questions`, a SQL question without

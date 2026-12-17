@@ -19,7 +19,7 @@ use sqlx::{SqliteConnection, SqlitePool};
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac::{self, FolderAccess, Reader};
-use crate::routes::access::used_project;
+use crate::routes::access::permitted_project;
 use crate::state::AppState;
 
 /// A signed-in user who builds somewhere: an admin, or the holder of a role
@@ -71,9 +71,9 @@ impl BuildUser {
         rbac::writes_sql(self.user.role, &self.perms, project_id)
     }
 
-    /// A database grant by itself allows structured questions.
+    /// Whether this builder can author structured questions on the database.
     pub fn uses(&self, project_id: i64) -> bool {
-        rbac::uses_database(self.user.role, &self.perms, project_id)
+        rbac::authors_questions(self.user.role, &self.perms, project_id)
     }
 
     /// Who an answer is for, once the user has been found to build there.
@@ -166,13 +166,13 @@ impl BuildUser {
         Ok(dashboard)
     }
 
-    /// A database the user uses; see `access::used_project`.
+    /// Load the database under the same authoring check as edits.
     pub async fn used_database(
         &self,
         pool: &SqlitePool,
         project_id: i64,
     ) -> Result<Project, AppError> {
-        used_project(pool, self.user.role, &self.perms, project_id).await
+        permitted_project(pool, self.user.role, project_id, |id| self.uses(id)).await
     }
 
     /// What an admin set on the dashboard, to ask `rbac::locks` about. Nothing

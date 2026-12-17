@@ -54,7 +54,14 @@ pub(super) async fn add(
         found => found?,
     };
     let filters = with_filters(&dashboard.filters, &question.filters);
-    if !user.is_admin() {
+    if user.is_admin() {
+        // Even a filter already present on the board belongs to the question.
+        super::super::questions::require_admin_sources(
+            user,
+            question.project_id,
+            &question.filters,
+        )?;
+    } else {
         require_may_add(state, user, &dashboard, &question, &filters).await?;
     }
     require(WIDTHS.contains(&body.width) && HEIGHTS.contains(&body.height))?;

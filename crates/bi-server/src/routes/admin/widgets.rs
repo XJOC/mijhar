@@ -183,9 +183,20 @@ pub async fn create(
     Ok((StatusCode::CREATED, body))
 }
 
+/// Admins bypass builder locks, but suspension applies to both the stored
+/// source and its replacement. Text cards have no source.
+pub(super) fn require_admin_source(user: &BuildUser, project: Option<i64>) -> Result<(), AppError> {
+    if project.is_some_and(|id| !user.uses(id) || !user.writes_sql(id)) {
+        return Err(AppError::Forbidden);
+    }
+    Ok(())
+}
+
 async fn create_own(state: &AppState, user: &BuildUser, body: NewWidget) -> Result<i64, AppError> {
     let (dashboard_id, mut fields) = body.split();
-    if !user.is_admin() {
+    if user.is_admin() {
+        require_admin_source(user, fields.project_id)?;
+    } else {
         fields = build::new_card(state, user, dashboard_id, fields).await?;
     }
     let input = fields.validate()?;
@@ -232,7 +243,10 @@ async fn update_own(
         }
         return Err(AppError::InvalidInput);
     }
-    if !user.is_admin() {
+    if user.is_admin() {
+        require_admin_source(user, card.widget.project_id)?;
+        require_admin_source(user, fields.project_id)?;
+    } else {
         fields = build::edited_card(state, user, &card, fields).await?;
     }
     let input = fields.validate()?;

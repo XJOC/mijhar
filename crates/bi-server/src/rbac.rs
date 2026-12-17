@@ -177,17 +177,36 @@ fn source_blocked(perms: &UserPermissions, id: i64) -> bool {
     perms.field_sources.get(&id) == Some(&FieldSourceState::Blocked)
 }
 
-/// Browsing and structured questions share the baseline grant. Authored SQL
-/// also covers row sources, filter queries and free-form calculated columns.
-pub(crate) fn writes_sql(role: Role, perms: &UserPermissions, id: i64) -> bool {
+enum DatabaseAction {
+    Browse,
+    Author,
+    WriteSql,
+}
+
+fn permits_database(role: Role, perms: &UserPermissions, id: i64, action: DatabaseAction) -> bool {
     if source_blocked(perms, id) {
         return false;
     }
+    // On protected sources the store includes only reviewed all-field grants.
     is_admin(role)
-        || perms
-            .databases
-            .iter()
-            .any(|g| g.project_id == id && g.is_active && !g.builder_only)
+        || perms.databases.iter().any(|grant| {
+            grant.project_id == id
+                && grant.is_active
+                && match action {
+                    DatabaseAction::Browse | DatabaseAction::Author => true,
+                    DatabaseAction::WriteSql => !grant.builder_only,
+                }
+        })
+}
+
+/// Structured questions require an authoring grant even if browsing expands.
+pub(crate) fn authors_questions(role: Role, perms: &UserPermissions, id: i64) -> bool {
+    permits_database(role, perms, id, DatabaseAction::Author)
+}
+
+/// Includes row sources, filter queries and free-form calculated columns.
+pub(crate) fn writes_sql(role: Role, perms: &UserPermissions, id: i64) -> bool {
+    permits_database(role, perms, id, DatabaseAction::WriteSql)
 }
 
 /// A saved stage can contain an expression even when the outer stage has none.
@@ -205,14 +224,7 @@ pub(crate) fn structured_card(def: Option<&BuilderDef>, has_rows: bool) -> bool 
 /// Whether the user uses the database `id`: what every explorer route and the
 /// search of a database's tables ask.
 pub fn uses_database(role: Role, perms: &UserPermissions, id: i64) -> bool {
-    if source_blocked(perms, id) {
-        return false;
-    }
-    is_admin(role)
-        || perms
-            .databases
-            .iter()
-            .any(|grant| grant.project_id == id && grant.is_active)
+    permits_database(role, perms, id, DatabaseAction::Browse)
 }
 
 #[cfg(test)]
@@ -275,6 +287,7 @@ mod tests {
                 (Role::Viewer, Reader::Builder),
             ] {
                 assert_eq!(uses_database(role, &user, 1), allowed);
+                assert_eq!(authors_questions(role, &user, 1), allowed);
                 assert_eq!(writes_sql(role, &user, 1), allowed);
                 assert_eq!(reads_sql(role, &user, reader, Some(1)), allowed);
                 assert!(reads_sql(role, &user, reader, Some(2)));
