@@ -14,6 +14,51 @@ use crate::routes::input::PathParams;
 use crate::test_support::{self, fixtures};
 
 #[tokio::test]
+async fn an_unrelated_lock_preserves_the_link_and_cache_until_revocation() {
+    use bi_store::models::Role;
+    use bi_store::repos::trash;
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (admin, _) = test_support::signed_in(pool, "locks@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let (project_id, dashboard_id, widget_id) = board(&state).await;
+    let folder = fixtures::folder(pool, "Other", 1).await;
+    let other = fixtures::dashboard(pool, folder.id, "Independent").await;
+    let (id, token) = make_link(&state, dashboard_id, json!({})).await;
+    let owner = Owner {
+        project_id,
+        dashboard_id,
+        widget_id,
+    };
+    let (revision, key) = cached(owner, FilterValues::new(), &state).await;
+    let before = trash::access_revision(pool).await.unwrap();
+    test_support::locks::public_link(pool, other.id, admin.id).await;
+    assert!(trash::access_revision(pool).await.unwrap() > before);
+    assert_eq!(
+        crate::query::cache::generation(pool).await.unwrap(),
+        revision
+    );
+    assert_eq!(open(&state, &token).await.status, StatusCode::OK);
+    let hit = run(&state, &token, widget_id).await;
+    assert_eq!(hit.status, StatusCode::OK);
+    assert_eq!(hit.body["rows"], json!([[7]]));
+
+    public_links::delete(pool, id).await.unwrap();
+    assert_eq!(
+        crate::query::cache::generation(pool).await.unwrap(),
+        revision
+    );
+    assert!(state.cache.get_at(revision, widget_id, &key).is_some());
+    assert_eq!(open(&state, &token).await.status, StatusCode::NOT_FOUND);
+    let denied = run(&state, &token, widget_id).await;
+    assert_eq!(denied.status, StatusCode::NOT_FOUND);
+    assert_eq!(denied.body, json!({"code":"public_link_not_found"}));
+    assert!(fixtures::query_logs(pool).await.is_empty());
+}
+
+#[tokio::test]
 async fn a_cached_result_stops_with_the_link() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (project, dashboard, widget) = board(&state).await;

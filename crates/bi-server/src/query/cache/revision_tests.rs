@@ -29,6 +29,11 @@ async fn a_late_write_after_revoke_and_restore_cannot_replace_the_current_result
     let (before, key) =
         test_support::warm_widget(&state, owner, FilterValues::new(), output(1)).await;
     assert!(cache.get_at(before, card.id, &key).is_some());
+    sqlx::query("UPDATE field_state SET lock_revision = lock_revision + 1 WHERE id = 1")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(generation(pool).await.unwrap(), before);
     fixtures::revoke_folder(pool, viewer.id, folder.id).await;
     fixtures::grant_folder(pool, viewer.id, folder.id).await;
     let after = generation(pool).await.unwrap();

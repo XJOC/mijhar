@@ -22,7 +22,13 @@ use crate::error::AppError;
 use crate::query::filters::FilterValues;
 
 pub(crate) async fn generation(pool: &SqlitePool) -> Result<i64, AppError> {
-    Ok(bi_store::repos::trash::access_revision(pool).await?)
+    // Delivery follows access changes only. An unrelated edit lock must not invalidate a link.
+    Ok(
+        sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
+            .fetch_one(pool)
+            .await
+            .map_err(bi_store::StoreError::from)?,
+    )
 }
 
 // Connection edits on an unprotected project need not advance field_state.
