@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
-import { t } from '../../../i18n';
+import { plural, t } from '../../../i18n';
 import { indexFolders } from './folderIndex';
 import { NO_GRANTS, type Grants } from './grants';
-import { RoleEditor } from './RoleEditor';
+import { focusResult, RoleEditor, SaveResult } from './RoleEditor';
 import { SideColumn } from './SideColumn';
 import type { RoleDatabaseView } from './useRoleData';
 
@@ -63,18 +63,26 @@ test('a role scope alone locks the row while ordinary databases keep their contr
   expect(html).not.toContain('/settings/databases/7/fields');
 });
 
-function editor(name: string) {
+function editor(name: string, saved = false) {
   const folder = { id: 2, name, path_only: false, folders: [], dashboards: [] };
   const index = indexFolders([{ ...folder, id: 1, name: 'Project', folders: [folder] }]);
-  const role = { id: 3, name: 'Readers', is_admin: false, users: 0, folders: [{ folder_id: 2, can_build: false }], databases: [] };
+  const role = { id: 3, name: 'Branch readers', is_admin: false, users: 0, folders: [{ folder_id: 2, can_build: false }], databases: [] };
   const data = { index, roles: [role], users: [], databases: [] };
-  const router = createMemoryRouter([{ path: '/', element: <RoleEditor data={data} role={role} /> }]);
+  const router = createMemoryRouter([{ path: '/', element: <RoleEditor data={data} role={role} /> }], {
+    initialEntries: [{ pathname: '/', state: { saved } }],
+  });
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }
+
+test('the role name counter stays on one line even when the input must shrink', () => {
+  const counter = editor('Orders', true).match(/<span class="([^"]+)"><bdi dir="ltr">14\/60<\/bdi><\/span>/);
+  expect(counter?.[1]).toContain('shrink-0');
+  expect(counter?.[1]).toContain('whitespace-nowrap');
+});
 
 test.each(['تقارير المبيعات', 'QuarterlySalesReports'])('narrow rows give %s its own line before the permission buttons', (name) => {
   const html = editor(name);
@@ -97,4 +105,42 @@ test('narrow save actions stack after the content without a sticky overlay', () 
   expect(footer.match(/min-h-11/g)).toHaveLength(2);
   expect(footer).toContain(t('action.cancel'));
   expect(footer).toContain(t('roles.save'));
+});
+
+test('the editor renders a single result on arrival after creating a role', () => {
+  expect(editor('Orders')).not.toContain(t('roles.saved_unused'));
+  const html = editor('Orders', true);
+  expect(html.split(t('roles.saved_unused'))).toHaveLength(2);
+  expect(html).toContain(t('roles.people_page'));
+});
+
+test('a save result focuses once and scrolls clear of the page header', () => {
+  const matches = vi.fn<HTMLElement['matches']>().mockReturnValueOnce(false).mockReturnValue(true);
+  const result = {
+    focus: vi.fn<HTMLElement['focus']>(),
+    scrollIntoView: vi.fn<HTMLElement['scrollIntoView']>(),
+    matches: matches as typeof matches & HTMLElement['matches'],
+  };
+  focusResult(result);
+  focusResult(null);
+  focusResult(result);
+  expect(matches).toHaveBeenCalledWith(':focus');
+  expect(result.focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  expect(result.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'center', inline: 'nearest' });
+});
+
+test('success with its effect, failure and conflict each have one focused announcement', () => {
+  const cases = [
+    { error: null, stale: false, message: plural('roles.saved_applies', 1, '1') },
+    { error: new Error(), stale: false, message: t('errors.network') },
+    { error: new Error(), stale: true, message: t('fieldRow.conflict') },
+  ];
+  for (const { error, stale, message } of cases) {
+    const html = renderToStaticMarkup(<SaveResult notice="saved" holders={1} error={error} stale={stale} />);
+    expect(html.split(message)).toHaveLength(2);
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toMatch(/aria-labelledby="([^"]+)".*id="\1"/);
+    expect(html).not.toMatch(/aria-live|role="(alert|status)"/);
+    if (stale) expect(html).toContain(t('fieldRow.reload'));
+  }
 });

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { ApiError, apiSend } from '../../../api/client';
@@ -45,32 +45,36 @@ function NoticeText({ notice, holders }: { notice: Notice; holders: number }) {
   );
 }
 
-function Status({ notice, error, holders, stale }: { notice: Notice | null; error: unknown; holders: number; stale: boolean }) {
-  if (stale) {
-    return (
-      <p role="alert" className="mt-2.5 flex flex-wrap items-center gap-x-2 text-control text-down">
-        {t('fieldRow.conflict')}
+export function focusResult(result: Pick<HTMLElement, 'focus' | 'scrollIntoView' | 'matches'> | null) {
+  if (result === null || result.matches(':focus')) return;
+  result.focus({ preventScroll: true });
+  result.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+
+export function SaveResult({ notice, error, holders, stale }: { notice: Notice | null; error: unknown; holders: number; stale: boolean }) {
+  const id = useId();
+  if (!stale && error === null && notice === null) return null;
+  const failed = stale || error !== null;
+  // Focus announces the result, so a live region here would read it twice.
+  return (
+    <div
+      key={stale ? 'conflict' : failed ? 'error' : notice}
+      ref={focusResult}
+      role="group"
+      aria-labelledby={id}
+      tabIndex={-1}
+      className={`mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm text-control focus:outline-2 focus:outline-offset-2 focus:outline-accent ${failed ? 'text-down' : 'text-up'}`}
+    >
+      <Icon name={failed ? 'warn' : 'check'} size={16} />
+      <span id={id} className="min-w-0 flex-[1_1_min(240px,75%)]">
+        {stale ? t('fieldRow.conflict') : error !== null ? errorMessage(error) : notice !== null && <NoticeText notice={notice} holders={holders} />}
+      </span>
+      {stale && (
         <button type="button" className="min-h-11 font-medium text-accent-text underline" onClick={() => window.location.reload()}>
           {t('fieldRow.reload')}
         </button>
-      </p>
-    );
-  }
-  if (error !== null) {
-    return (
-      <p role="alert" className="mt-2.5 flex items-center gap-2 text-label text-down">
-        <Icon name="warn" size={16} />
-        {errorMessage(error)}
-      </p>
-    );
-  }
-  return (
-    notice !== null && (
-      <p role="status" className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-up">
-        <Icon name="check" size={16} />
-        <NoticeText notice={notice} holders={holders} />
-      </p>
-    )
+      )}
+    </div>
   );
 }
 
@@ -173,7 +177,7 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
       <RoleTrail name={role === undefined ? t('roles.new') : draft.saved.name} />
       <StickyHead>
         <RoleHeader {...saving} name={draft.name} error={error} inputRef={nameInput} onName={draft.setName} />
-        <Status stale={stale} notice={notice} error={failure} holders={holders.length} />
+        <SaveResult stale={stale} notice={notice} error={failure} holders={holders.length} />
         <SentenceStrip index={index} databases={databases} grants={grants} />
         {lost !== '' && (
           <p role="status" className="mt-2.5 flex items-start gap-2 rounded-md border border-warn-line bg-warn-wash px-3 py-2.25 text-control text-pretty">
