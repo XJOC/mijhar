@@ -1,5 +1,17 @@
 # إعادة تدقيق قبول صلاحيات الحقول في مجهر ٢٫١١
 
+## تحديث بعد اختبارات التحقق والتراجع والربط
+
+**اكتملت تغطية الفجوات الست في نصوص الاختبارات.** يصف الجدول وقائمة الموانع أدناه المراجعة السابقة. لم أشغّل الاختبارات. تبقى نتائج التنفيذ والأرقام وأدلة البند ١٦ وقرار التفعيل لتقرير المدير.
+
+- **٣ و٦** — يختبر `completion.test.ts` زوال اقتراحات الأسماء المقتبسة والمتشابهة في المحرر نفسه. ويتحقق `removing_the_target_in_one_session_leaves_no_relation_or_filtered_jump` من اختفاء الطرف المسحوب ومنع القفز إليه مع بقاء المصدر متاحًا في الجلسة نفسها.
+- **١١** — يحسب `protected_sales_board_computes_city_totals_only_for_full_access` مجموع «ألف» ١٥٠ و«باء» ٧٠ من الصفوف للمؤهّل، ويفحص سجل التنفيذ وحجب البطاقتين ومخارجهما عن المحدّد دون استعلام إضافي.
+- **١٣** — يطلب `removing_a_protected_values_query_never_revives_the_second_token` الصفحة والتشغيل بالرمز الثاني بعد إزالة التبعية ويتوقع 404. تختبر وحدتا `alerts/live_tests/protected.rs` و`reports/live_tests/protected.rs` منع القياس وإعادة المحاولة والتسليم المتأخر بمقارنة القراءات واتصالات البريد المحلي والرسائل قبل الحماية وبعدها.
+- **١٤** — يغطي `AssistantDelivery.test.tsx` الصفحة والحوار أثناء التحقق وبعد الاستبدال والانتهاء والإلغاء وفقد الحق وإعادته، قبل كشف الملف وبعده. ويميّز `delayed_issue_body_cannot_match_a_restored_grant_with_identical_policy` الرد القديم عن الإصدار الجديد ويتحقق من رفض الرمز القديم حتى مع تطابق السياسة.
+- **١٥** — ينتظر `unreachable_catalog_with_valid_key_allows_local_revoke_and_suspension` انتهاء مهلة اتصال محلي بمفتاح صالح ثم يختبر السحب والتعليق. ويتحقق `interrupted_reductions_restore_all_grants_revisions_and_channels` من وقوع تقليص وحذف فعليين داخل المعاملة ثم يقارن المنح والمراجعات والقنوات بالأصل بعد التراجع الصريح.
+
+## المراجعة الأولى قبل الإضافات
+
 راجعت [الشروط الستة عشر](../design/field-access.md#acceptance) مقابل [المصفوفة السابقة](field-acceptance-matrix.md) وأجسام الاختبارات بعد شرائح القبول. **التفعيل معلّق**. هذه قراءة للشفرة دون تشغيل. «مغطّى» يعني وجود تحقق مباشر أو أدلة متكاملة قابلة للتشغيل. «جزئي» يحدّد ما لا يحسمه نجاح الاختبارات المذكورة. لم يثبت من نقص الدليل وحده تسريب فعلي.
 
 ## ما بقي قبل القبول
@@ -17,7 +29,7 @@
 
 | البند | الاختبارات الفعلية | الحكم وحدود الإثبات |
 |---|---|---|
-| ١ التثبيت والترقية | `R/workspace/upgrade_tests/legacy.rs` ‏`inherited_board_runs_on_both_opens`، وفي التخزين `upgrades_preserve_existing_access_sessions_and_content_on_both_opens`، وفي التفعيل `confirmation_limits_a_warm_card_and_new_roles_start_without_source_access` | **مغطّى.** تثبيت جديد وترقيات 022 و023 و025، فتحان لكل حالة، صفر مصادر مفعّلة، ونتيجة فعلية ٥٠ ثم ٧٠ من SQLite مولّدة. مقارنة التخزين تشمل سياسة 025. يفحص اختبار التفعيل دورًا جديدًا بحالة `none`. |
+| ١ التثبيت والترقية | `R/workspace/upgrade_tests/legacy.rs` `inherited_board_runs_on_both_opens`، وفي التخزين `upgrades_preserve_existing_access_sessions_and_content_on_both_opens`، وفي التفعيل `confirmation_limits_a_warm_card_and_new_roles_start_without_source_access` | **مغطّى.** تثبيت جديد وترقيات 022 و023 و025، فتحان لكل حالة، صفر مصادر مفعّلة، ونتيجة فعلية ٥٠ ثم ٧٠ من SQLite مولّدة. مقارنة التخزين تشمل سياسة 025. يفحص اختبار التفعيل دورًا جديدًا بحالة `none`. |
 | ٢ الوراثة | الاختبار الأول أعلاه يستدعي `permissions::check`، ومعه `only_confirmation_hides_the_board_and_revoke_narrows_one_live_session` و`all_respects_sql_level_and_suspension_even_for_admin` واختبار البطاقة الدافئة في ١ | **مغطّى.** مرور عبر الأب ورفض فتحه وفتح الجار والفرع بمنحة القاعدة وحدها، وتعطيل الحساب وتوقف المشروع وحدود البناء. تبقى اللوحة للمشاهد أثناء المعاينة ويحجبها الحفظ. |
 | ٣ الاكتشاف | `a_warm_full_catalog_never_widens_discovery_or_loses_the_selected_table`، `recent_views_hide_older_wider_access_and_keep_successful_opens`، `a_hidden_board_before_a_full_page_does_not_truncate_it`، `protected_favorites_do_not_consume_visible_slots`، `a_protected_source_beyond_the_outline_hides_the_whole_favorite` | **جزئي.** المخطط والتسميات والبحث والشجرة والحديثة والحدود والمصغرات مغطاة. اختبارات أسماء المحرك في ٥ و٦ منفصلة عن الإكمال. يلزم التأكد من عدم ظهور اقتراح قديم حتى عند بقاء محرر متاح لقاعدة مستقلة. |
 | ٤ الصفوف والملف | `alternating_grants_keep_physical_order_and_every_row_in_both_formats`، `invalid_pages_never_produce_output`، `row_and_byte_caps_drop_whole_rows_in_both_formats`، `adding_notes_and_foreign_keys_never_expands_either_grant`، `an_export_past_max_rows_is_cut_and_says_so` | **مغطّى بطبقات.** يقارن الأول الدورين والفراغ وترتيب الرأس دون معرّف زائد. يغطي المحرك حد ٢٠٠ ورفض ٢٠١، ويقارن المساعد `csv_limits` البايتات وحماية `=1+1` والقطع حول الحد للدورين. ترويسة القطع الموجبة مختبرة على المسار العام، وغيابها على المحدّد. |
