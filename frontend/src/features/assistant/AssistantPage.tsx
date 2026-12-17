@@ -29,17 +29,17 @@ function Snippet({ text, client }: { text: string; client: Client }) {
 
   return (
     <div className="grid min-w-0 gap-2 border-t border-seam pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-control text-ink-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-body text-ink-2">
           {client === 'codex' ? fillLtr(t('assistant.codex_hint'), { path: '~/.codex/config.toml' }) : t('assistant.json_hint')}
         </p>
-        <Button className="shrink-0 max-phone:min-h-11" onClick={() => void copyText()}>
+        <Button className="h-auto! min-h-11 whitespace-normal! py-1.5 text-body!" onClick={() => void copyText()}>
           {t(copy === 'done' ? 'pwdialog.copied' : 'pwdialog.copy')}
         </Button>
       </div>
-      {copy === 'failed' && <p role="status" className="text-label text-warn">{t('assistant.copy_failed')}</p>}
+      {copy === 'failed' && <p role="status" className="text-body text-warn">{t('assistant.copy_failed')}</p>}
       <textarea ref={field} aria-label={t('assistant.setup')} readOnly dir="ltr" autoComplete="off" spellCheck={false}
-        className={`${inputClass} min-w-0 field-sizing-content font-mono text-mono-small`} rows={client === 'codex' ? 7 : 14}
+        className={`${inputClass} min-w-0 field-sizing-content font-mono text-body!`} rows={client === 'codex' ? 7 : 14}
         value={text} onFocus={e => e.currentTarget.select()} />
     </div>
   );
@@ -50,7 +50,7 @@ function PathField({ name, path, change }: { name: keyof Paths; path: string; ch
   return (
     <Field label={t(`assistant.${name}`)} error={touched && !validPath(path, name) ? 'assistant.invalid_path' : undefined}>
       {props => <input {...props} dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
-        className={`${inputClass} min-w-0 font-mono text-mono-small`} value={path} placeholder={examples[name]}
+        className={`${inputClass} min-w-0 min-h-11! font-mono text-body!`} value={path} placeholder={examples[name]}
         maxLength={4096} onChange={e => change(e.target.value)} onBlur={() => setTouched(true)} />}
     </Field>
   );
@@ -64,14 +64,14 @@ function Setup() {
     <section className="grid min-w-0 gap-3">
       <h2 className="text-title font-semibold">{t('assistant.setup')}</h2>
       <div className="grid min-w-0 gap-1">
-        <p className="text-control text-ink-2">{fillLtr(t('assistant.paths'), { node: 'Node.js 22.13' })}</p>
-        <p className="text-label text-muted"><bdi dir="ltr" className="font-mono text-mono-small">
+        <p className="text-body text-ink-2">{fillLtr(t('assistant.paths'), { node: 'Node.js 22.13' })}</p>
+        <p className="text-body text-ink-2"><bdi dir="ltr" className="font-mono text-body!">
           {['server.mjs', 'client.mjs', 'protocol.mjs', 'tools.mjs'].join(' · ')}
         </bdi></p>
       </div>
-      <div className="grid min-w-0 gap-3 phone:grid-cols-2">
+      <div className="grid min-w-0 gap-3 phone:grid-cols-2 [&_label]:text-body [&_span]:text-body">
         <Field label={t('assistant.client')}>
-          {props => <select {...props} value={client} className={inputClass}
+          {props => <select {...props} value={client} className={`${inputClass} min-w-0 min-h-11! text-body!`}
             onChange={e => setClient(e.target.value === 'json' ? 'json' : 'codex')}>
             <option value="codex">{t('assistant.codex')}</option>
             <option value="json">{t('assistant.local_json')}</option>
@@ -81,7 +81,7 @@ function Setup() {
           <PathField key={name} name={name} path={paths[name]} change={value => setPaths({ ...paths, [name]: value })} />
         ))}
       </div>
-      <p className="text-label text-muted">{t('assistant.private_file')}</p>
+      <p className="text-body text-ink-2">{t('assistant.private_file')}</p>
       {text && <Snippet key={text} text={text} client={client} />}
     </section>
   );
@@ -95,7 +95,12 @@ export function AssistantPage() {
         <h1 className="text-headline font-semibold">{t('assistant.link')}</h1>
       </header>
       <div className="min-w-0 rounded-md border border-seam bg-panel p-4 max-phone:p-3">
-        <Assistant><Setup /></Assistant>
+        <Assistant>
+          <details className="min-w-0">
+            <summary className="min-h-11 cursor-pointer py-2.5 text-body font-semibold">{t('assistant.first_setup')}</summary>
+            <Setup />
+          </details>
+        </Assistant>
       </div>
     </section>
   );

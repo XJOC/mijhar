@@ -56,3 +56,31 @@ it('distinguishes an expired permission from a fresh session even on initial loa
   expect(html).not.toContain(t('assistant.revoke'));
   expect(html).not.toContain(t('assistant.show'));
 });
+
+it.each([false, true])('keeps paths inside a closed first-time setup disclosure (expired %s)', expired => {
+  const html = render({ ...available, expired });
+  const setup = html.match(/<details(?: class="[^"]*")?><summary[^>]*>.*?<\/details>/s)?.[0];
+  expect(setup).toContain(t('assistant.first_setup'));
+  expect(setup).toContain(t('assistant.setup'));
+  expect(setup).toContain(t('assistant.node'));
+  expect(setup).toContain(t('assistant.server'));
+  expect(setup).toContain(t('assistant.file'));
+  expect(setup).not.toContain(t('assistant.scope'));
+  expect(html).toContain('Sales');
+  expect(html).toContain(t('assistant.issue'));
+});
+
+it('prioritizes review over replacing an active grant', () => {
+  const html = render({ ...available, linked: true, grant: active });
+  expect(html).toMatch(/<details[^>]*><summary[^>]*>[^<]+<\/summary><fieldset/);
+  expect(html.indexOf(t('assistant.paste'))).toBeLessThan(html.indexOf(t('assistant.issue')));
+  expect(html).toContain(t('assistant.linked'));
+});
+
+it('offers a result focus target outside the tab order after retry', () => {
+  for (const status of [available, { ...available, linked: true, grant: active }]) {
+    const html = render(status);
+    expect(html).toMatch(/<p(?=[^>]*role="status")(?=[^>]*tabindex="-1")/i);
+    expect(html).not.toMatch(/autofocus/i);
+  }
+});
