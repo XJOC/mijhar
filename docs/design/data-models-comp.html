@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>مِجهَر · نموذج تجريبي لمصادر البيانات</title>
+<style>
+:root {
+ color-scheme:dark; --bg:#101216; --panel:#16191e; --raised:#1c2026; --line:#262a31; --edge:#343943;
+ --ink:#e8eaed; --soft:#b9bfc8; --muted:#9aa1ab; --accent:#4cb5d5; --on:#08161b; --warn:#e3b341;
+ --mono:"JetBrains Mono",ui-monospace,monospace; --pad:24px;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Alyamama,"IBM Plex Sans Arabic",system-ui,sans-serif}
+header {background:var(--panel);border-block-end:1px solid var(--line)}
+.wrap {max-inline-size:1060px;margin-inline:auto;padding-inline:var(--pad)}
+.row,label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row {justify-content:space-between;gap:12px}
+header .row {min-block-size:56px;padding-block:8px}
+main {padding-block:18px 24px}
+.heading {margin-block-start:18px}
+h1,h2,h3,p {margin:0;font-weight:400}
+h1,h2,h3,strong {font-weight:600}
+h1 {font-size:26px;line-height:1.35}
+h2,strong {font-size:18px}
+h3 {font-size:16px}
+p,label,small,summary {font-size:14px;color:var(--soft)}
+small {color:var(--muted)}
+button,input,select {font:inherit;font-size:15px;font-weight:500;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:4px;min-block-size:40px;padding-inline:11px;max-inline-size:100%;min-inline-size:0}
+button,summary,select {cursor:pointer}
+button {min-block-size:36px;background:var(--panel)}
+button:hover,summary:hover {background:var(--raised)}
+button.primary {background:var(--accent);color:var(--on);font-weight:600}
+:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+section {margin-block-start:16px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.cell,summary {padding-block:12px 14px;padding-inline:16px}
+section>*+*,details[open]>div {border-block-start:1px solid var(--line)}
+.pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair>*+* {border-inline-start:1px solid var(--line)}
+.fields {display:grid;grid-template-columns:1fr 1fr 2fr;gap:12px;align-items:center}
+.fields label {display:grid;gap:4px;min-inline-size:0}
+.fields input,.fields select {inline-size:100%}
+bdi {font:14px/1.6 var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.value {font-size:32px;font-weight:500;line-height:1.2}
+.result {margin-block:12px;min-block-size:40px}
+.warn {color:var(--warn)}
+table {inline-size:100%;border-collapse:collapse;font-size:14px}
+th,td {text-align:start;padding-block:6px;border-block-end:1px solid var(--line)}
+th {color:var(--soft);font-weight:500}
+.skeleton {block-size:14px;margin-block:12px;background:#22262d;max-inline-size:75%}
+.skeleton:last-child {max-inline-size:45%}
+@media(max-width:760px){
+ :root {--pad:12px}
+ .fields,.pair {grid-template-columns:minmax(0,1fr)}
+ .pair>*+* {border-inline-start:0;border-block-start:1px solid var(--line)}
+ .cell,summary {padding-inline:12px}
+ button,select,input {min-block-size:44px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap row"><strong>مِجهَر · مصادر البيانات</strong><small>نموذج تفاعلي مقترح · بيانات تجريبية</small></div></header>
+<main class="wrap">
+<div class="row">
+<label>الدور
+<select id="role">
+<option value="owner">ريم · مسؤولة النموذج</option>
+<option value="author">سعد · مؤلف الأسئلة</option>
+<option value="denied">مستهلك الفهرس بعد سحب الإذن</option>
+</select></label>
+<label>حالة العرض
+<select id="state"><option value="data">بيانات</option><option value="loading">تحميل</option>
+<option value="empty">فارغ</option><option value="error">خطأ</option></select></label>
+<button id="reset">إعادة التجربة</button>
+</div>
+<div id="view"></div>
+<p id="notice" role="status" aria-atomic="true"></p>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const role = byId('role'), state = byId('state'), view = byId('view');
+const rows = [
+ {id:101, city:'جدة', parcels:4, verified:3},
+ {id:102, city:'الرياض', parcels:6, verified:6},
+ {id:103, city:'جدة', parcels:2, verified:2},
+ {id:104, city:'الرياض', parcels:5, verified:4}
+];
+let phase, description, saved;
+function reset() {
+ phase = 'draft';
+ description = 'عدد الطرود التي خرجت من المستودع لكل شحنة';
+ saved = [false,false];
+ role.value = 'owner';
+ state.value = 'data';
+ render('بدأت تجربة جديدة.');
+}
+function panel(title,body) {
+ return '<section class="cell"><h2>'+title+'</h2>'+body+'</section>';
+}
+function unavailable() {
+ if(role.value === 'denied') return panel('تعذّر الوصول','<p>لا يمكنك استخدام هذا المصدر. راجع مسؤول الصلاحيات.</p>');
+ if(state.value === 'loading') return panel('جارٍ تحميل المصادر','<div class="skeleton"></div><div class="skeleton"></div>');
+ if(state.value === 'error') return panel('تعذّر تحميل المصادر','<button data-action="retry">إعادة المحاولة</button>');
+ if(state.value === 'empty') return panel('لا توجد مصادر مطابقة','<p>لم يطابق البحث أي مصدر.</p><button data-action="retry">مسح البحث</button>');
+ if(role.value === 'author' && phase === 'draft') return panel('الفهرس فارغ','<p>لم يُنشر أي نموذج بعد. اختر دور المسؤولة لنشر المصدر.</p>');
+ return '';
+}
+function fields(edit) {
+ return `<div class="cell fields"><h3>رقم الشحنة<br><bdi>shipment_id</bdi></h3><span>معرّف فريد</span><p>رقم واحد لكل شحنة، لا يُجمع.</p></div>
+ <div class="cell fields"><h3>المدينة<br><bdi>city</bdi></h3><span>فئة جغرافية</span><p>مدينة التسليم، للتجميع أو التصفية.</p></div>
+ <div class="cell fields"><h3>الطرود<br><bdi>${phase==='fixed'?'verified':'parcels'}</bdi></h3>
+ ${edit ? `<label>معنى الحقل<select id="meaning"><option value="">اختر المعنى</option><option>كمية قابلة للجمع</option><option>معرّف</option></select></label>
+ <label>وصف الحقل<input id="description" maxlength="100" required></label>` :
+ '<span>كمية قابلة للجمع</span><p id="definition"></p>'}</div>`;
+}
+function sample() {
+ const key = phase==='draft'||phase==='live' ? 'parcels':'verified';
+ return `<details><summary>صفوف السؤال المحفوظ · <bdi>${rows.length}</bdi> شحنات</summary>
+ <div class="cell"><table aria-label="عينة الشحنات"><thead><tr><th>رقم الشحنة</th><th>المدينة</th><th><bdi>${key}</bdi></th></tr></thead>
+ <tbody>${rows.map(r=>`<tr><td><bdi>${r.id}</bdi></td><td>${r.city}</td><td><bdi>${r[key]}</bdi></td></tr>`).join('')}</tbody></table></div></details>`;
+}
+function action(name,label,primary=true) {
+ return `<button data-action="${name}" class="${primary?'primary':''}">${label}</button>`;
+}
+function ownerStep() {
+ if(phase==='draft') return '<p>حدّد معنى الطرود وتحقّق من وصفها قبل النشر.</p>'+action('publish','نشر في الفهرس');
+ if(phase==='broken') return '<p class="warn">توقّف سؤال واحد من اثنين. راجعت ريم أن الحقل الجديد يقيس الطرود نفسها بعد تصحيح العدّ.</p>'+action('repair','اعتماد الربط الجديد');
+ if(phase==='fixed') return '<p>اعتمدت ريم الحقل المصحّح. انخفض المجموع من <bdi>17</bdi> إلى <bdi>15</bdi> وبقي عدد شحنات جدة ثابتًا.</p>';
+ if(!saved.every(Boolean)) return '<p>نُشر النموذج. انتقل إلى دور سعد لإنشاء سؤالين.</p>'+action('author','تجربة دور المؤلف');
+ return '<p>جرّب استبدال حقل الطرود في السؤال الأصلي بعد تدقيق العدّ.</p>'+action('break','محاكاة تغيير المصدر',false);
+}
+function question(i,title,formula,value,unit) {
+ const blocked = i===0 && phase==='broken';
+ const control = saved[i] ? '<small>سؤال محفوظ</small>' :
+ role.value==='author' ? action(String(i),'حفظ «'+title+'»',i===0||saved[0]) : '<small>لم يُحفظ بعد</small>';
+ return `<article class="cell"><h3>${title}</h3><p>${formula}</p><div class="result">
+ ${blocked?'<span class="warn">متوقف · حقل الطرود مفقود</span>':
+ `<bdi class="value">${value}</bdi> ${unit}`}</div>${control}</article>`;
+}
+function questions() {
+ const total = rows.reduce((sum,r)=>sum+(phase==='fixed'?r.verified:r.parcels),0);
+ return `<section><div class="cell row"><h2>أسئلة سعد · المحفوظ <bdi>${saved.filter(Boolean).length} / 2</bdi></h2>
+ <small>المصدر المشترك · الشحنات اليومية</small></div><div class="pair">
+ ${question(0,'كم طردًا أرسلنا؟','مجموع الطرود لكل المدن',total,'طردًا')}
+ ${question(1,'كم شحنة وُجّهت إلى جدة؟','عدد الصفوف حيث مدينة التسليم جدة',rows.filter(r=>r.city==='جدة').length,'شحنة')}
+ </div></section>`;
+}
+function render(message='',focus=false) {
+ const owner = role.value==='owner', draft = phase==='draft';
+ const status = draft?'مسودة':phase==='broken'?'يحتاج إلى مراجعة':'منشور';
+ const step = owner ? ownerStep() : saved.every(Boolean) && phase==='live' ?
+ '<p>ارتبط السؤالان بالمصدر. يمكن للمسؤولة الآن تجربة تغيير الحقل.</p>'+action('owner','العودة إلى ريم') :
+ '<p>استخدم الحقول الموصوفة في سؤالين من المنشئ المرئي.</p>';
+ view.innerHTML = unavailable() || `<div class="row heading"><h1>الشحنات اليومية</h1><small>فهرس العمليات · ${status}</small></div>
+ <p>«ابدأ من سؤال محفوظ» ينسخ التعريف مرة واحدة. هنا يتابع السؤالان تغييرات المصدر عبر نموذج واحد.</p>
+ ${draft?'':questions()}
+ <section><div class="cell row"><h2>حقول النموذج</h2><small>السؤال المحفوظ · شحنات اليوم المكتملة · منشئ مرئي</small></div>
+ ${phase==='broken'?'<div class="cell warn">اختفى <bdi>parcels</bdi> وظهر <bdi>verified</bdi>. يتطلب الربط موافقة المسؤولة.</div>':''}
+ ${fields(draft)}${sample()}<div class="cell row">${step}</div></section>`;
+ if(byId('description')) byId('description').value=description;
+ if(byId('definition')) byId('definition').textContent=description;
+ byId('notice').textContent=message;
+ if(focus) {
+  const heading=view.querySelector('h1,h2');
+  heading.tabIndex=-1;
+  heading.focus();
+ }
+}
+view.addEventListener('click',event=>{
+ const key=event.target.dataset.action;
+ if(!key) return;
+ let message='';
+ switch(key) {
+  case 'retry': state.value='data'; break;
+  case 'publish':
+   if(byId('meaning').selectedIndex!==1 || !byId('description').value.trim()) {
+    byId('notice').textContent='الطرود كمية قابلة للجمع. اختر هذا المعنى وأدخل وصفًا قبل النشر.';
+    byId(byId('meaning').selectedIndex!==1?'meaning':'description').focus();
+    return;
+   }
+   description=byId('description').value.trim();
+   phase='live'; message='نُشر النموذج.'; break;
+  case 'owner': case 'author': role.value=key; break;
+  case '0': case '1': saved[Number(key)]=true; message='حُفظ السؤال باستخدام النموذج.'; break;
+  case 'break': phase='broken'; message='توقّف جمع الطرود. بقي عدّ الشحنات متاحًا.'; break;
+  case 'repair': phase='fixed'; message='اعتمدت ريم الربط وأُعيد حساب مجموع الطرود.'; break;
+ }
+ render(message,true);
+});
+role.onchange=state.onchange=()=>render();
+byId('reset').onclick=reset;
+reset();
+</script>
+</body>
+</html>

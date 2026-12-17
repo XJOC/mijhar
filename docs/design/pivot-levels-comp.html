@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>مِجهَر | نموذج جدول المبيعات المحوري</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#101216; --panel:#16191e; --raised:#1c2026; --line:#262a31; --border:#343943;
+  --ink:#e8eaed; --secondary:#b9bfc8; --muted:#9aa1ab; --accent:#6cc6e2;
+  --warn:#e3b341; --grid:#21252c; --skel:#22262d;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Alyamama,"IBM Plex Sans Arabic",system-ui,sans-serif; font-variant-numeric:tabular-nums}
+main {max-inline-size:960px; margin:auto; padding:24px 16px}
+header,.controls,.bar {display:flex; align-items:center; flex-wrap:wrap; gap:12px}
+header,.bar {justify-content:space-between}
+header {border-block-end:1px solid var(--line); padding-block-end:12px}
+strong {font-size:18px; color:var(--accent)}
+h1,h2,strong,th {font-weight:600}
+h1 {font-size:26px; margin:24px 0 12px}
+h2 {font-size:16px; margin:0}
+label,header,p,thead {color:var(--muted); font-size:14px}
+label {display:grid; gap:4px; flex:1; min-inline-size:min(100%,180px)}
+select,button {font:inherit; font-size:15px; color:var(--ink); background:var(--panel); border:1px solid var(--border); border-radius:6px; padding-inline:11px; min-block-size:36px; min-inline-size:0}
+button,select {cursor:pointer}
+button:hover,select:hover,thead,tfoot {background:var(--raised)}
+:focus-visible {outline:2px solid var(--accent); outline-offset:2px}
+section {margin-block-start:18px; background:var(--panel); border:1px solid var(--line); border-radius:10px}
+.bar {padding:14px; border-block-end:1px solid var(--line)}
+.bar span {font-size:14px; color:var(--secondary)}
+p {margin:0; padding:12px 14px}
+.notice {color:var(--warn)}
+table {inline-size:100%; border-collapse:collapse; table-layout:fixed; font-size:15px}
+th,td {padding:10px 14px; border-block-end:1px solid var(--grid); text-align:end}
+th:first-child {inline-size:40%; text-align:start}
+thead th {font-weight:500; padding-block:8px; font-size:14px}
+td {color:var(--secondary)}
+td:last-child:not(.partial),tfoot td {color:var(--ink); font-weight:600}
+.total {border-inline-start:1px solid var(--line)}
+tfoot {border-block-start:1px solid var(--border)}
+tfoot td:last-child {color:var(--accent)}
+bdi {font:14px var(--mono)}
+.fold {display:flex; align-items:center; gap:8px; border:0; padding-inline:4px; font-weight:inherit}
+.fold::before {content:""; border:solid var(--accent); border-width:0 0 2px 2px; inline-size:6px; block-size:6px; transform:rotate(45deg)}
+.fold[aria-expanded=true]::before {transform:rotate(-45deg)}
+.city th {padding-inline-start:30px; font-weight:500}
+.leaf th {padding-inline-start:56px; color:var(--secondary); font-weight:400}
+.region th,.city th {padding-block:4px}
+.blank {color:var(--muted)}
+#retry {margin:0 14px 14px}
+.skeleton {height:36px; margin:12px 14px; background:var(--skel); border-radius:6px}
+@media(max-width:540px){
+  main {padding:12px 8px}
+  .controls {gap:8px}
+  select,button {min-block-size:44px}
+  th,td,thead th {padding:8px 4px}
+  th:first-child {inline-size:36%}
+  .city th {padding-inline-start:12px}
+  .leaf th {padding-inline-start:28px}
+  .fold {gap:6px; font-size:14px}
+  .fold::before {flex:none}
+  bdi,thead th {font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>مِجهَر</strong><span>نموذج تفاعلي · بيانات تجريبية</span></header>
+<h1>المبيعات حسب قناة الطلب</h1>
+<div class="controls">
+<label>المقياس
+<select id="metric">
+<option value="sum">المبيعات (ريال)</option>
+<option value="count">عدد الطلبات</option>
+<option value="avg">متوسط المبلغ (ريال)</option>
+<option value="buyers">المشترون المميزون</option>
+</select></label>
+<label>نطاق المشاهدة
+<select id="access">
+<option value="all">جميع المناطق</option>
+<option value="central">الوسطى فقط</option>
+<option value="none">سُحب الوصول</option>
+</select></label>
+<label>محاكاة استجابة المصدر
+<select id="state">
+<option value="ready">بيانات كاملة</option>
+<option value="partial">دون إجماليات القنوات</option>
+<option value="loading">تحميل</option>
+<option value="empty">لا طلبات</option>
+<option value="error">خطأ مؤقت</option>
+</select></label>
+</div>
+<section aria-label="الجدول المحوري">
+<div class="bar"><h2 id="heading" tabindex="-1"></h2><span>منطقة ← مدينة ← فرع</span></div>
+<div id="output"></div>
+</section>
+<p id="status" role="status"></p>
+</main>
+<script>
+const metric = document.querySelector('#metric');
+const access = document.querySelector('#access');
+const state = document.querySelector('#state');
+const output = document.querySelector('#output');
+const heading = document.querySelector('#heading');
+const statusLine = document.querySelector('#status');
+
+// One order per tuple. Buyer identities can cross channels and regions.
+const orders = [
+  ["الوسطى","الرياض","الندى","shop",10,"A"],
+  ["الوسطى","الرياض","الندى","web",15,"A"],
+  ["الوسطى","الرياض","الندى","web",25,"B"],
+  ["الوسطى","الرياض","الملز","web",20,"B"],
+  ["الوسطى","الخرج","السوق","shop",35,"C"],
+  ["الوسطى","الخرج","السوق","shop",-35,"C"],
+  ["الوسطى","الخرج","السوق","web",null,null],
+  ["الغربية","جدة","الصفا","shop",0,"A"],
+  ["الغربية","جدة","الصفا","web",90,"D"],
+  ["الغربية","مكة","النور","shop",140,"D"]
+];
+const channels = ["shop","web"];
+const expanded = new Set();
+const format = new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
+
+function aggregate(rows, key) {
+  if (!rows.length) return null;
+  if (key === "count") return rows.length;
+  if (key === "buyers") return new Set(rows.map(row => row[5]).filter(id => id !== null)).size;
+  const amounts = rows.map(row => row[4]).filter(amount => amount !== null);
+  if (!amounts.length) return null;
+  const sum = amounts.reduce((a,b) => a+b,0);
+  return key === "sum" ? sum : sum / amounts.length;
+}
+
+// Simulate independent source groupings before applying disclosure state.
+function source(rows, key, complete, path = []) {
+  const values = channels.map(channel => aggregate(rows.filter(row => row[3] === channel),key));
+  if (complete) values.push(aggregate(rows,key));
+  const depth = path.length;
+  const names = depth < 3 ? [...new Set(rows.map(row => row[depth]))] : [];
+  const children = names.map(name => source(rows.filter(row => row[depth] === name),key,complete,[...path,name]));
+  return {path,values,children};
+}
+
+function cells(values) {
+  return values.map((value,index) => {
+    const style = index === 2 ? "total" : "partial";
+    const text = value === null ? '<span class="blank" role="img" aria-label="بلا قيمة">—</span>'
+      : '<bdi dir="ltr">' + format.format(value) + '</bdi>';
+    return '<td class="'+style+'">'+text+'</td>';
+  }).join("");
+}
+
+function branches(nodes) {
+  return nodes.map(({path,values,children}) => {
+    const id = path.join("/");
+    const open = expanded.has(id);
+    const name = path.at(-1);
+    const kind = ["region","city","leaf"][path.length-1];
+    const label = children.length
+      ? `<button class="fold" data-path="${id}" aria-label="${path.join("، ")}" aria-expanded="${open}">${name}</button>`
+      : name;
+    return `<tr class="${kind}"><th scope="row">${label}</th>${cells(values)}</tr>`
+      + (open ? branches(children) : "");
+  }).join("");
+}
+
+function showTable() {
+  const complete = state.value === "ready";
+  const allowed = orders.filter(row => access.value === "all" || row[0] === "الوسطى");
+  const result = source(allowed,metric.value,complete);
+  const note = {
+    sum:"يدخل المرتجع بالسالب في المبيعات.",
+    count:"كل طلب يُحتسب مرة، حتى عند غياب المبلغ.",
+    avg:"المتوسط من مبالغ الطلبات المسجّلة، بما فيها الصفر.",
+    buyers:"يُحسب المشتري مرة واحدة في كل نطاق، ولو اشترى عبر القناتين. يُستبعد المعرّف المفقود."
+  }[metric.value];
+  output.innerHTML = `
+    ${complete ? "" : '<p class="notice">لم يرسل المصدر إجمالي القناتين معًا. أُخفي عمود الإجمالي.</p>'}
+    <table aria-labelledby="heading">
+      <thead><tr><th scope="col">المكان</th><th scope="col">المتجر</th><th scope="col">الويب</th>
+      ${complete ? '<th class="total" scope="col">الإجمالي</th>' : ""}</tr></thead>
+      <tbody>${branches(result.children)}</tbody>
+      <tfoot><tr><th scope="row">كامل النطاق</th>${cells(result.values)}</tr></tfoot>
+    </table>
+    <p>${note}</p>`;
+  statusLine.textContent = heading.textContent + (complete ? " · " : " · إجمالي القناتين غير متاح · ")
+    + "الصفر قيمة محسوبة، والشرطة (—) تعني غياب القيمة.";
+}
+
+function render() {
+  heading.textContent = metric.selectedOptions[0].text + " · " + access.selectedOptions[0].text;
+  output.replaceChildren();
+  const message = access.value === "none" ? "لم يعد لديك إذن لعرض هذه البطاقة." : {
+    loading:"جارٍ تحميل الطلبات…", empty:"لا طلبات ضمن النطاق المحدد.", error:"تعذّر تحميل الطلبات."
+  }[state.value];
+  if (!message) return showTable();
+  statusLine.textContent = message;
+  if (access.value === "none") return;
+  if (state.value === "loading") output.innerHTML = '<div class="skeleton" aria-hidden="true"></div>'.repeat(4);
+  if (state.value === "error") output.innerHTML = '<button id="retry">إعادة المحاولة</button>';
+}
+
+output.addEventListener("click",event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.id === "retry") {
+    state.value = "ready";
+    render();
+    heading.focus();
+    return;
+  }
+  const path = button.dataset.path;
+  if (expanded.has(path)) expanded.delete(path);
+  else expanded.add(path);
+  render();
+  Array.from(output.querySelectorAll("button")).find(item => item.dataset.path === path).focus();
+});
+access.onchange = () => {
+  expanded.clear();
+  if (access.value !== "none") {
+    expanded.add("الوسطى");
+    expanded.add("الوسطى/الرياض");
+  }
+  render();
+};
+metric.onchange = state.onchange = render;
+access.onchange();
+</script>
+</body>
+</html>
