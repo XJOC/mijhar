@@ -1,8 +1,13 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { hashKey, type QueryClient } from '@tanstack/react-query';
 
-import { errorMessage, isForbidden } from '../../../api/errors';
-import type { FilterValues, QueryResult, Widget } from '../../../api/types';
+import { apiGet } from '../../../api/client';
+import { accessDenied, accessKey } from '../../../api/session';
+import { errorMessage, isForbidden, isUnauthenticated } from '../../../api/errors';
+import type { DashboardView, FilterValues, Me, QueryResult, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
+import { ME_QUERY_KEY } from '../../auth/useMe';
+import { peekDashboard } from '../../dashboards/useDashboard';
+import { ExportFailure } from '../failure';
 import { widgetRunKey, widgetRunQuery } from '../../dashboards/useWidgetRun';
 import type { CardRun } from './cards';
 
@@ -39,7 +44,8 @@ async function runCard(client: QueryClient, widget: Widget, filters: FilterValue
       }
       throw error;
     }
-    return { status: 'failed', cause: isForbidden(error) ? t('widget.forbidden') : errorMessage(error) };
+    if (isForbidden(error) || isUnauthenticated(error)) throw error;
+    return { status: 'failed', cause: errorMessage(error) };
   }
 }
 
@@ -65,4 +71,35 @@ export async function runCards(
   };
   await Promise.all(Array.from({ length: Math.min(IN_FLIGHT, queue.length) }, worker));
   return runs;
+}
+
+type Board = Pick<DashboardView, 'id' | 'title' | 'filters' | 'tabs' | 'widgets'>;
+
+// Keep the original identity across both checks, even if the session cache changes during rendering.
+export function fileAccess(client: QueryClient, source: Board | Widget, signal?: AbortSignal) {
+  const original = client.getQueryData<Me>(ME_QUERY_KEY);
+  const denied = new ExportFailure(t('widget.forbidden'));
+  if (!original?.access_revision || accessDenied()) throw denied;
+  const key = accessKey(original);
+  const id = 'widgets' in source ? source.id : source.dashboard_id;
+
+  return async () => {
+    signal?.throwIfAborted();
+    const fresh = await peekDashboard(id, signal);
+    if (fresh.id !== id) throw denied;
+    if ('widgets' in source) {
+      const { title, filters, tabs, widgets } = fresh;
+      if (hashKey([title, filters, tabs, widgets]) !== hashKey([source.title, source.filters, source.tabs, source.widgets])) {
+        throw denied;
+      }
+    } else {
+      const card = fresh.widgets.find((item) => item.id === source.id);
+      if (!card || hashKey([card]) !== hashKey([source])) throw denied;
+    }
+    const me = await apiGet<Me>('/auth/me', signal);
+    const local = client.getQueryData<Me>(ME_QUERY_KEY);
+    signal?.throwIfAborted();
+    if (accessDenied() || !local || accessKey(local) !== key || accessKey(me) !== key) throw denied;
+    return fresh;
+  };
 }

@@ -17,7 +17,7 @@ import { buildDocument, type BuiltDocument, type PdfTab } from './document';
 import { MARGIN } from './geometry';
 import { readPdfColors } from './palette';
 import { renderPdf } from './render';
-import { runCards } from './runCards';
+import { fileAccess, runCards } from './runCards';
 import type { ExportOutcome } from '../useExportJob';
 
 interface Common {
@@ -58,24 +58,38 @@ function lostCards(cards: readonly PdfCard[]): ExportOutcome['lost'] {
  * Draws the pages and writes the file. Whatever goes wrong in the browser's own
  * drawing reads as one sentence, since the viewer can do nothing but try again.
  */
-async function finish(build: () => BuiltDocument, meta: PdfMeta, fileName: string, signal: AbortSignal): Promise<number> {
+async function finish(
+  build: () => BuiltDocument,
+  meta: PdfMeta,
+  fileName: string,
+  signal: AbortSignal,
+  check: ReturnType<typeof fileAccess>,
+): Promise<number> {
+  let file: Blob;
+  let pages: number;
   try {
     const colors = readPdfColors();
     const built = build();
     const bytes = await renderPdf({ html: built.html, footer: footerBand(colors, MARGIN.left), title: meta.title, author: meta.by, signal });
-    saveBlob(new Blob([bytes], { type: 'application/pdf' }), fileName);
-    return built.pages;
+    file = new Blob([bytes], { type: 'application/pdf' });
+    pages = built.pages;
   } catch (error) {
     if (signal.aborted) {
       throw error;
     }
     throw new ExportFailure(t('export.render_failed'));
   }
+  await check();
+  signal.throwIfAborted();
+  saveBlob(file, fileName);
+  return pages;
 }
 
 /** The dashboard's cards in scope as a PDF: runs what has not run, draws each card, lays out the pages, downloads. */
 export async function exportDashboardPdf(request: DashboardRequest): Promise<ExportOutcome> {
   const { dashboard, applied, signal } = request;
+  const check = fileAccess(request.client, dashboard, signal);
+  await check();
   const scope = exportScope(dashboard, request.openTabId);
   const queries = scope.flatMap((entry) => entry.widgets.filter(isQueryCard));
   request.onProgress(0, queries.length);
@@ -94,7 +108,7 @@ export async function exportDashboardPdf(request: DashboardRequest): Promise<Exp
   };
   const build = () => buildDocument({ meta, layout: request.layout, tabs }, { colors: readPdfColors() }, readLightLook().theme);
   const fileName = dashboardPdfName(dashboard.title, request.openTabId === null ? null : (scope[0]?.tab?.name ?? null), dashboard.id);
-  const pages = await finish(build, meta, fileName, signal);
+  const pages = await finish(build, meta, fileName, signal, check);
   const { queries: cards, tabs: tabCount } = countScope(scope);
   return { fileName, pages, sheets: 0, cards, tabs: tabCount, lost: lostCards(tabs.flatMap((tab) => tab.cards)) };
 }
@@ -102,6 +116,8 @@ export async function exportDashboardPdf(request: DashboardRequest): Promise<Exp
 /** One card as a PDF: the page's title is the card's, and the card takes the full width. */
 export async function exportCardPdf(request: CardRequest): Promise<ExportOutcome> {
   const { widget, applied, signal } = request;
+  const check = fileAccess(request.client, widget, signal);
+  await check();
   const runs = await runCards(request.client, [widget], applied, signal, () => undefined);
   const run = runs.get(widget.id) ?? null;
   if (run?.status === 'failed') {
@@ -119,6 +135,6 @@ export async function exportCardPdf(request: CardRequest): Promise<ExportOutcome
   };
   const build = () => buildCardDocument(card, meta, { colors: readPdfColors() }, readLightLook().theme);
   const fileName = cardPdfName(widget.title, widget.id);
-  const pages = await finish(build, meta, fileName, signal);
+  const pages = await finish(build, meta, fileName, signal, check);
   return { fileName, pages, sheets: 0, cards: 1, tabs: 1, lost: lostCards([card]) };
 }

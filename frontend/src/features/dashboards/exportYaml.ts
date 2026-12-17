@@ -1,4 +1,8 @@
-import type { DashboardView, Tab } from '../../api/types';
+import type { QueryClient } from '@tanstack/react-query';
+
+import type { DashboardView, Me, Tab } from '../../api/types';
+import { ME_QUERY_KEY } from '../auth/useMe';
+import { fileAccess } from '../export/pdf/runCards';
 import { exportFileName, saveBlob } from './exportCsv';
 
 type Scalar = string | number | boolean | null;
@@ -55,7 +59,12 @@ export function dashboardYaml(dashboard: DashboardView): string {
   ].join('\n');
 }
 
-export function downloadDashboardYaml(dashboard: DashboardView): void {
+export async function downloadDashboardYaml(dashboard: DashboardView, client: QueryClient): Promise<void> {
+  const check = fileAccess(client, dashboard);
+  if (client.getQueryData<Me>(ME_QUERY_KEY)?.role !== 'admin' || !(await check()).can_build) {
+    throw new Error('YAML access denied');
+  }
   const blob = new Blob([dashboardYaml(dashboard)], { type: 'application/yaml;charset=utf-8' });
+  if (!(await check()).can_build) throw new Error('YAML access denied');
   saveBlob(blob, exportFileName(dashboard.title, 'dashboard-' + String(dashboard.id), 'yaml'));
 }

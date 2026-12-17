@@ -136,7 +136,7 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
                 <>
                   <MenuRow close={close} item={{ label: t('layouts.title'), icon: 'grid', run: matchLayouts }} />
                   <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
-                  <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => downloadDashboardYaml(dashboard) }} />
+                  <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />
                 </>
               )}
             </>
