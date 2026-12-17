@@ -1,5 +1,7 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { hashKey, type QueryClient } from '@tanstack/react-query';
 
+import type { Me } from './types';
+import { ME_QUERY_KEY } from '../features/auth/useMe';
 import { loginPageUrl } from '../features/auth/loginUrls';
 
 /**
@@ -13,4 +15,65 @@ export function endSession(client: QueryClient, returnTo?: string): void {
   // A full page load, not router navigation: this also runs from the query
   // cache, outside any component, where no router is at hand.
   window.location.replace(loginPageUrl(returnTo));
+}
+
+const meHash = hashKey(ME_QUERY_KEY);
+let denied = false;
+const listeners = new Set<() => void>();
+
+export function accessDenied() {
+  return denied;
+}
+
+export function subscribeAccess(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function setDenied(value: boolean) {
+  if (denied === value) return;
+  denied = value;
+  for (const listener of listeners) listener();
+}
+
+function discardContent(client: QueryClient) {
+  // Removal destroys each query, aborting its signal even for inactive entries.
+  client.removeQueries({ predicate: (query) => query.queryHash !== meHash });
+  client.getMutationCache().clear();
+}
+
+export function denyAccess(client: QueryClient) {
+  if (!client.getQueryData(ME_QUERY_KEY)) return;
+  // Remounting the denied query would start the same request again.
+  setDenied(true);
+  discardContent(client);
+}
+
+export function accessKey(user: Me) {
+  return JSON.stringify([user.id, user.role, user.role_id, user.access_revision]);
+}
+
+/** Includes direct cache writes from password sign-in and setup. */
+export function trackAccess(client: QueryClient) {
+  let previous: string | undefined;
+  client.getQueryCache().subscribe((event) => {
+    if (event.query.queryHash !== meHash) return;
+    if (event.type === 'removed') {
+      previous = undefined;
+      setDenied(false);
+    } else if (event.type === 'updated' && event.action.type === 'success') {
+      const user = client.getQueryData<Me>(ME_QUERY_KEY);
+      if (!user) return;
+      // A direct sign-in can win the race with a pending check of the old cookie.
+      if (event.action.manual && event.query.state.fetchStatus !== 'idle') {
+        void event.query.cancel({ revert: true });
+      }
+      const next = accessKey(user);
+      if (previous !== next) {
+        previous = next;
+        discardContent(client);
+        setDenied(false);
+      }
+    }
+  });
 }

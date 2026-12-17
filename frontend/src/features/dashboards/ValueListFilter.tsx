@@ -135,7 +135,7 @@ export function ValueListFilter({ owner, filter, value, onApply }: ValueListFilt
   const chip = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const query = useFilterValues(owner, filter.name, wantsValues(open, value));
-  const read = query.data;
+  const read = query.isSuccess ? query.data : undefined;
   const list = read?.ok === true ? read.list : undefined;
   const gone = list === undefined ? [] : goneValues(value, list.options, list.truncated);
   const summary = chipSummary(value, (item) => list?.options.find((option) => option.value === item)?.label);

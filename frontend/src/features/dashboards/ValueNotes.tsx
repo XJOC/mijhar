@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { errorMessage } from '../../api/errors';
 import { Button, buttonClass } from '../../components/Button';
+import { RECOVERY_ACTION } from '../../components/ErrorState';
 import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
@@ -12,7 +13,7 @@ import type { FilterOwner } from './useFilterValues';
 import type { ValueList } from './valueList';
 
 function NoteBox({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col items-start gap-1 px-2.5 pt-3.5 pb-2.5 text-control text-ink-2 text-pretty">{children}</div>;
+  return <div className="flex min-h-0 flex-col items-start gap-1 overflow-y-auto wrap-anywhere px-2.5 pt-3.5 pb-2.5 text-control text-ink-2 text-pretty">{children}</div>;
 }
 
 const SUB = 'text-label text-muted';
@@ -91,8 +92,8 @@ export function FailedNote({ name, setupFor, error, hasValues, onRetry }: Failed
       <p role="alert" className="mt-1.5 text-ink-2">
         {errorMessage(error)}
       </p>
-      <div className="mt-2.5 flex flex-wrap gap-2">
-        <Button onClick={onRetry}>
+      <div className="mt-2.5 flex max-w-full shrink-0 flex-wrap gap-2">
+        <Button className={RECOVERY_ACTION} onClick={onRetry}>
           <Icon name="refresh" />
           {t('action.retry')}
         </Button>

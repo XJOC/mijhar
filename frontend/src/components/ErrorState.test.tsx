@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
 import { ApiError } from '../api/client';
+import { FailedNote } from '../features/dashboards/ValueNotes';
 import { t } from '../i18n';
 import { ErrorState, NotFound } from './ErrorState';
 
@@ -43,4 +44,30 @@ test('a page that does not exist says so and links back home', () => {
   );
   expect(html).toContain(t('page.not_found'));
   expect(html).toContain('href="/"');
+});
+
+function expectRecoveryTarget(tag: string | undefined) {
+  expect(tag).toContain('max-phone:min-h-11');
+  expect(tag).toContain('max-phone:min-w-11');
+  expect(tag).toContain('h-auto!');
+  expect(tag).toContain('max-w-full');
+  expect(tag).toContain('whitespace-normal!');
+  expect(tag).toContain('text-control');
+}
+
+test('home and retry allow larger text to wrap inside a phone touch target', () => {
+  expectRecoveryTarget(render(new ApiError(404, 'not_found')).match(/<a [^>]*>/)?.[0]);
+  expectRecoveryTarget(render(new ApiError(500, null)).match(/<button [^>]*>/)?.[0]);
+});
+
+test('a long filter name and the retained selection scroll with the retry action', () => {
+  const name = 'city'.repeat(40);
+  const html = renderToStaticMarkup(
+    <FailedNote name={name} hasValues setupFor={null} error={new ApiError(500, null)} onRetry={() => undefined} />,
+  );
+  expect(html).toContain(name);
+  expect(html).toContain(t('valuelist.failed_keep'));
+  expect(html).toContain('overflow-y-auto');
+  expect(html).toContain('wrap-anywhere');
+  expectRecoveryTarget(html.match(/<button [^>]*>/)?.[0]);
 });

@@ -6,6 +6,9 @@ import { t } from '../i18n';
 import { Button, buttonClass } from './Button';
 import { ShowColumnButton } from './ShowColumnButton';
 
+export const RECOVERY_ACTION =
+  'h-auto! min-h-control max-w-full whitespace-normal! wrap-anywhere text-center max-phone:min-h-11 max-phone:min-w-11';
+
 interface ErrorStateProps {
   error: unknown;
   onRetry: () => void;
@@ -15,7 +18,7 @@ interface ErrorStateProps {
 function HomeLink() {
   return (
     <div>
-      <Link to="/" className={`${buttonClass()} no-underline`}>
+      <Link to="/" className={`${buttonClass()} ${RECOVERY_ACTION} no-underline`}>
         {t('action.home')}
       </Link>
     </div>
@@ -45,7 +48,7 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
       {missing && <HomeLink />}
       {canRetry(error) && (
         <div>
-          <Button onClick={onRetry}>{t('action.retry')}</Button>
+          <Button className={RECOVERY_ACTION} onClick={onRetry}>{t('action.retry')}</Button>
         </div>
       )}
     </div>

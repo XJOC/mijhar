@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
-import { isUnauthenticated } from './errors';
-import { endSession } from './session';
+import { isForbidden, isUnauthenticated } from './errors';
+import { denyAccess, endSession, trackAccess } from './session';
 
 const FOUR_MINUTES_MS = 4 * 60 * 1000;
 
@@ -12,8 +12,8 @@ const FOUR_MINUTES_MS = 4 * 60 * 1000;
  * has a retry button instead.
  */
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: endSessionOn401 }),
-  mutationCache: new MutationCache({ onError: endSessionOn401 }),
+  queryCache: new QueryCache({ onError: handleAccessError }),
+  mutationCache: new MutationCache({ onError: handleAccessError }),
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
@@ -23,12 +23,12 @@ export const queryClient = new QueryClient({
   },
 });
 
-/**
- * A 401 from any query or mutation means the session ended while the user
- * worked, so the next sign-in brings them back to the same page.
- */
-function endSessionOn401(error: unknown): void {
+trackAccess(queryClient);
+
+function handleAccessError(error: unknown): void {
   if (isUnauthenticated(error)) {
     endSession(queryClient, window.location.pathname + window.location.search);
+  } else if (isForbidden(error)) {
+    denyAccess(queryClient);
   }
 }
