@@ -314,3 +314,7 @@
 
 ## search توسيع التحقق
 ضمن مهمة إعادة التحقق قبل الفهرس أضف crates/bi-engine/src/explorer.rs إلى ملفات البحث والشجرة المعتمدة لتبقى ستة. حافظ على الاستخدام السابق وتجنب اعتماد الخادم في المحرك.
+
+## إكمال ربط النقل وإعادة المحاولة
+- csv-session في frontend/src/api/client.ts وfrontend/src/features/explorer/{exportTable.ts,exportTable.test.ts} فقط. ألغِ نقل الملف على تغيّر الحساب أو الإذن مع الحفاظ على بقية مستخدمي API.
+- بعد انتهاء mail-delivery تُضاف لمحادثة retry شريحة ثانية تقتصر على alerts/{run.rs,field_tests.rs} وreports/{run.rs,field_tests.rs} لإمرار المراجعة الأصلية دون إعادة قراءة متأخرة إلى record_at وfinish_run_at.
