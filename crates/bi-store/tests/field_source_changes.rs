@@ -1,7 +1,8 @@
 mod common;
 
+use bi_store::StoreError;
 use bi_store::models::SealedPassword;
-use bi_store::repos::permissions::for_user;
+use bi_store::repos::permissions::{for_user, require_revision};
 use bi_store::repos::projects::{self, ConnectionInput};
 use common::TestResult;
 use sqlx::{Executor, SqlitePool};
@@ -167,5 +168,80 @@ async fn legacy_connection_change_does_not_enable_protection() -> TestResult<()>
         .fetch_one(&pool)
         .await?;
     assert_eq!(count, 0);
+    Ok(())
+}
+
+async fn revisions(pool: &SqlitePool) -> TestResult<(i64, i64, i64)> {
+    Ok(sqlx::query_as(
+        "SELECT revision, lock_revision, write_revision FROM field_state WHERE id = 1",
+    )
+    .fetch_one(pool)
+    .await?)
+}
+
+#[tokio::test]
+async fn legacy_password_and_restored_host_invalidate_only_pending_writes() -> TestResult<()> {
+    let (_dir, pool) = common::fresh_db().await?;
+    let mut input = common::project_input("sales");
+    input.connection = fields("a", 3306, "reader", Some(1));
+    projects::create(&pool, &input).await?;
+    input.name = "Display".into();
+    input.connection = fields("a", 3306, "reader", None);
+    projects::update(&pool, 1, &input).await?;
+    assert_eq!(revisions(&pool).await?, (0, 0, 0));
+
+    for (write, stale, connection) in [
+        (1, 0, fields("a", 3306, "reader", Some(2))),
+        (2, 1, fields("b", 3306, "reader", None)),
+        // The preview from before the round trip must still be stale.
+        (3, 1, fields("a", 3306, "reader", None)),
+    ] {
+        input.connection = connection;
+        projects::update(&pool, 1, &input).await?;
+        assert_eq!(revisions(&pool).await?, (0, write, write));
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+        assert!(matches!(
+            require_revision(&mut tx, stale).await,
+            Err(StoreError::Conflict)
+        ));
+        require_revision(&mut tx, write).await?;
+        tx.rollback().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn simultaneous_activity_and_connection_changes_advance_once() -> TestResult<()> {
+    let (_dir, pool) = common::fresh_db().await?;
+    let mut input = common::project_input("sales");
+    projects::create(&pool, &input).await?;
+    input.connection = ConnectionInput::EnvUrl("OTHER_KEY".into());
+    input.is_active = false;
+    projects::update(&pool, 1, &input).await?;
+    assert_eq!(revisions(&pool).await?, (1, 0, 1));
+
+    protect(&pool).await?;
+    input.db_name = "archive".into();
+    input.is_active = true;
+    projects::update(&pool, 1, &input).await?;
+    assert_eq!(revisions(&pool).await?, (2, 0, 2));
+    assert_eq!(state(&pool).await?, (true, 8, 2));
+    Ok(())
+}
+
+#[tokio::test]
+async fn skipped_write_revision_rejects_legacy_rotation() -> TestResult<()> {
+    let (_dir, pool) = common::fresh_db().await?;
+    let mut input = common::project_input("sales");
+    projects::create(&pool, &input).await?;
+    pool.execute(
+        "CREATE TRIGGER skip_lock BEFORE UPDATE OF lock_revision ON field_state
+         BEGIN SELECT RAISE(IGNORE); END",
+    )
+    .await?;
+    input.db_name = "archive".into();
+    assert!(projects::update(&pool, 1, &input).await.is_err());
+    assert_eq!(projects::get(&pool, 1).await?.db_name, "sales");
+    assert_eq!(revisions(&pool).await?, (0, 0, 0));
     Ok(())
 }

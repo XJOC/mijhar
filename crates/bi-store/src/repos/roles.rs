@@ -12,6 +12,7 @@ use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 use crate::error::{StoreError, restricted};
 use crate::repos::permissions::advance_revision;
 
+pub mod admin;
 mod field_grants;
 
 const MAX_ROLES: i64 = 500;
@@ -97,6 +98,13 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<WrittenRole, StoreError> 
 async fn load(pool: &SqlitePool, ids: RangeInclusive<i64>) -> Result<Vec<WrittenRole>, StoreError> {
     // One read transaction, so the three queries see the same roles.
     let mut tx = pool.begin().await?;
+    load_in(&mut tx, ids).await
+}
+
+async fn load_in(
+    tx: &mut Transaction<'_, Sqlite>,
+    ids: RangeInclusive<i64>,
+) -> Result<Vec<WrittenRole>, StoreError> {
     let roles: Vec<(i64, String, bool, i64)> = sqlx::query_as(
         "SELECT r.id, r.name, r.is_admin, COUNT(ur.user_id) FROM roles r \
          LEFT JOIN user_roles ur ON ur.role_id = r.id \
@@ -104,9 +112,9 @@ async fn load(pool: &SqlitePool, ids: RangeInclusive<i64>) -> Result<Vec<Written
     )
     .bind(ids.start())
     .bind(ids.end())
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut **tx)
     .await?;
-    let mut grants = grants_of(&mut tx, ids).await?;
+    let mut grants = grants_of(tx, ids).await?;
     Ok(roles
         .into_iter()
         .map(|(id, name, is_admin, users)| WrittenRole {
@@ -158,6 +166,16 @@ async fn grants_of(
 pub async fn create(pool: &SqlitePool, input: &RoleInput) -> Result<WrittenRole, StoreError> {
     let name = check(input)?;
     let mut tx = pool.begin().await?;
+    let id = create_in(&mut tx, name, &input.grants).await?;
+    tx.commit().await?;
+    get(pool, id).await
+}
+
+async fn create_in(
+    tx: &mut Transaction<'_, Sqlite>,
+    name: &str,
+    grants: &RoleGrants,
+) -> Result<i64, StoreError> {
     // The insert comes first: it takes the write lock, so the count it makes
     // still holds at the commit.
     let id: Option<i64> = sqlx::query_scalar(
@@ -165,13 +183,12 @@ pub async fn create(pool: &SqlitePool, input: &RoleInput) -> Result<WrittenRole,
     )
     .bind(name)
     .bind(MAX_ROLES)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?;
     let id = id.ok_or(StoreError::InvalidInput)?;
-    field_grants::save(&mut tx, id, &RoleGrants::default(), &input.grants).await?;
-    advance_revision(&mut tx).await?;
-    tx.commit().await?;
-    get(pool, id).await
+    field_grants::save(tx, id, &RoleGrants::default(), grants).await?;
+    advance_revision(tx).await?;
+    Ok(id)
 }
 
 /// Renames the role and updates its unprotected grants, in one transaction.
@@ -183,42 +200,58 @@ pub async fn update(
 ) -> Result<WrittenRole, StoreError> {
     let name = check(input)?;
     let mut tx = pool.begin().await?;
+    update_in(&mut tx, id, name, &input.grants).await?;
+    tx.commit().await?;
+    get(pool, id).await
+}
+
+async fn update_in(
+    tx: &mut Transaction<'_, Sqlite>,
+    id: i64,
+    name: &str,
+    grants: &RoleGrants,
+) -> Result<bool, StoreError> {
     let done = sqlx::query("UPDATE roles SET name = ? WHERE id = ? AND is_admin = 0")
         .bind(name)
         .bind(id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
     if done.rows_affected() == 0 {
-        return Err(unchanged(&mut *tx, id).await?);
+        return Err(unchanged(&mut **tx, id).await?);
     }
-    let current = grants_of(&mut tx, id..=id)
+    let current = grants_of(tx, id..=id)
         .await?
         .remove(&id)
         .unwrap_or_default();
-    if field_grants::save(&mut tx, id, &current, &input.grants).await? {
-        advance_revision(&mut tx).await?;
+    let changed = field_grants::save(tx, id, &current, grants).await?;
+    if changed {
+        advance_revision(tx).await?;
     }
-    tx.commit().await?;
-    get(pool, id).await
+    Ok(changed)
 }
 
 /// Its grants go with it. The admin role is a `Conflict`, and a role that any
 /// user holds, active or not, is `RoleInUse`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
     let mut tx = pool.begin().await?;
+    delete_in(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn delete_in(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM roles WHERE id = ? AND is_admin = 0")
         .bind(id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(|err| match restricted(err) {
             StoreError::NotEmpty => StoreError::RoleInUse,
             other => other,
         })?;
     if done.rows_affected() == 0 {
-        return Err(unchanged(&mut *tx, id).await?);
+        return Err(unchanged(&mut **tx, id).await?);
     }
-    advance_revision(&mut tx).await?;
-    tx.commit().await?;
+    advance_revision(tx).await?;
     Ok(())
 }
 

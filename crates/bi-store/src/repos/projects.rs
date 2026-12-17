@@ -167,6 +167,18 @@ async fn suspend_changed_source(
             .fetch_optional(&mut **tx)
             .await?;
     let Some(revision) = revision else {
+        // A password change or a restored endpoint can leave the preview identical.
+        // Activity changes already invalidate writes through the access revision.
+        if old.is_active == input.is_active {
+            let result = sqlx::query(
+                "UPDATE field_state SET lock_revision = lock_revision + 1 WHERE id = 1",
+            )
+            .execute(&mut **tx)
+            .await?;
+            if result.rows_affected() != 1 {
+                return Err(StoreError::Database(sqlx::Error::RowNotFound));
+            }
+        }
         return Ok(false);
     };
     origin::suspend_in(tx, old.id, revision).await?;

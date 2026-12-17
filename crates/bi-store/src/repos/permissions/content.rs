@@ -26,11 +26,27 @@ const MAX_PROJECTS: i64 = 65_536;
 const MAX_ENTRIES: usize = 262_144;
 
 pub async fn dependencies_in(conn: &mut SqliteConnection) -> Result<Dependencies, StoreError> {
+    load(conn, None).await
+}
+
+/// Include the proposed protection in the caller's snapshot without firing activation triggers.
+pub async fn dependencies_with_in(
+    conn: &mut SqliteConnection,
+    project_id: i64,
+) -> Result<Dependencies, StoreError> {
+    load(conn, Some(project_id)).await
+}
+
+async fn load(
+    conn: &mut SqliteConnection,
+    proposed: Option<i64>,
+) -> Result<Dependencies, StoreError> {
     // SQLx uses a savepoint when the caller already holds a transaction.
     let mut tx = conn.begin().await?;
-    let protected: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM field_sources)")
-        .fetch_one(&mut *tx)
-        .await?;
+    let protected = proposed.is_some()
+        || sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM field_sources)")
+            .fetch_one(&mut *tx)
+            .await?;
     let mut deps = Dependencies::default();
     if protected {
         let projects = sqlx::query_as::<_, (i64, bool)>(
@@ -43,7 +59,10 @@ pub async fn dependencies_in(conn: &mut SqliteConnection) -> Result<Dependencies
         if projects.len() > MAX_PROJECTS as usize {
             return Err(StoreError::InvalidInput);
         }
-        let projects = projects.into_iter().collect();
+        let mut projects: BTreeMap<_, _> = projects.into_iter().collect();
+        if let Some(id) = proposed {
+            *projects.get_mut(&id).ok_or(StoreError::InvalidInput)? = true;
+        }
         let mut remaining = MAX_ENTRIES;
         read_content(
             &mut tx,

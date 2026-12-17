@@ -158,6 +158,10 @@ async fn missing_scope_does_not_make_a_marked_source_editable() -> common::TestR
     let input = role("before", vec![], &[project]);
     let id = roles::create(&pool, &input).await?.id;
     protect(&pool, project, false).await?;
+    assert!(matches!(
+        roles::admin::list(&pool).await,
+        Err(StoreError::Conflict)
+    ));
     rejected(&pool, id, &role("after", vec![], &[])).await?;
     roles::update(&pool, id, &input).await?;
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM role_field_scopes")
@@ -183,5 +187,92 @@ async fn recreating_the_empty_viewer_advances_the_review_revision() -> common::T
     .await?;
     assert!(account.is_some());
     assert_eq!(revision(&pool).await?, before + 1);
+    Ok(())
+}
+
+async fn admin_stamp(
+    pool: &SqlitePool,
+) -> common::TestResult<bi_store::repos::sessions::AdminStamp> {
+    let access = bi_store::repos::sessions::find_active_access(pool, "editor")
+        .await?
+        .ok_or("inactive")?;
+    access
+        .admin_stamp("editor".into())
+        .ok_or_else(|| "not an admin".into())
+}
+
+async fn setup_scope_switch(pool: &SqlitePool) -> common::TestResult<(i64, i64, RoleInput)> {
+    use bi_store::repos::{sessions, users};
+    use std::time::Duration;
+
+    let user = users::create_admin(pool, "admin@example.invalid", "Editor").await?;
+    let expiry = sqlx::types::chrono::Utc::now().naive_utc() + Duration::from_secs(3600);
+    sessions::create(pool, "editor", user.id, expiry).await?;
+    let project = common::project(pool, "marked").await?.id;
+    let mut original = role("Before", vec![], &[project]);
+    original.grants.databases[0].builder_only = true;
+    let id = roles::create(pool, &original).await?.id;
+    protect(pool, project, false).await?;
+    Ok((id, project, original))
+}
+
+#[tokio::test]
+async fn scope_switch_invalidates_both_waiting_and_freshly_submitted_old_forms()
+-> common::TestResult<()> {
+    use bi_store::repos::roles::admin;
+    use std::time::Duration;
+    let (_dir, pool) = common::fresh_db().await?;
+    let (id, project, original) = setup_scope_switch(&pool).await?;
+    let fields = |scope: &str| {
+        serde_json::from_value::<admin::Fields>(serde_json::json!({
+            "name":"After","folders":[],"databases":[{"project_id":project,"builder_only":true,"field_scope":scope}]
+        }))
+    };
+    let stamp = admin_stamp(&pool).await?;
+    assert!(matches!(
+        admin::save(&pool, Some(id), fields("all")?, &stamp).await,
+        Err(StoreError::Conflict)
+    ));
+    sqlx::query("INSERT INTO role_field_scopes VALUES (?,?,'all',NULL)")
+        .bind(id)
+        .bind(project)
+        .execute(&pool)
+        .await?;
+    for (old, new) in [("all", "selected"), ("selected", "all")] {
+        let stamp = admin_stamp(&pool).await?;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+        sqlx::query("UPDATE role_field_scopes SET mode=?,selection_json=? WHERE role_id=?")
+            .bind(new)
+            .bind((new == "selected").then_some(SELECTION))
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        let mut pending = std::pin::pin!(admin::save(&pool, Some(id), fields(old)?, &stamp));
+        tokio::select! {
+            _ = &mut pending => panic!("save bypassed the writer"),
+            _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+        }
+        tx.commit().await?;
+        assert!(matches!(pending.await, Err(StoreError::Conflict)));
+        let fresh = admin_stamp(&pool).await?;
+        assert!(matches!(
+            admin::save(&pool, Some(id), fields(old)?, &fresh).await,
+            Err(StoreError::Conflict)
+        ));
+        assert_eq!(roles::get(&pool, id).await?.name, "Before");
+        let saved = admin::save(&pool, Some(id), fields(new)?, &fresh).await?;
+        assert!(!saved.changed_access);
+        if new == "selected" {
+            saved.read(&pool, &fresh).await?;
+            roles::update(&pool, id, &original).await?;
+        } else {
+            // The other writer wins the rename before the response is read.
+            roles::update(&pool, id, &original).await?;
+            assert!(matches!(
+                saved.read(&pool, &fresh).await,
+                Err(StoreError::Conflict)
+            ));
+        }
+    }
     Ok(())
 }
