@@ -1,33 +1,35 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import { useMe } from '../auth/useMe';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { readTableState, writeTableState, type TableState } from './tableState';
-import { popTrail, pushTrail, readTrail, type TrailState } from './trail';
+import { popTrail, pushTrail, readTrail } from './trail';
 
-/**
- * The table state from the URL, a setter that adds a history entry so the
- * browser's back button undoes it, and the trail of tables reached by
- * following relations.
- */
-export function useTableState(columns: ReadonlySet<string>) {
+export function useTableState(columns: ReadonlySet<string>, projectId: number) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const me = useMe();
+  const tree = useWorkspaceTree();
+  const database = tree.data?.databases.find((item) => item.id === projectId);
+  // The server binds the revision to the session as well as the effective grants.
+  const revision = me.data?.access_revision;
+  const full = database?.is_active && (database.field_scope === undefined || database.field_scope === 'all');
+  const scope = me.isSuccess && tree.isSuccess && revision && full ? { revision, projectId } : null;
+  const trail = readTrail(location.state, scope);
   const state = useMemo(() => readTableState(params, columns), [params, columns]);
-  const trail = readTrail(location.state);
-  const back = popTrail(trail);
+
+  if (trail === null) return me.isPending || tree.isPending ? undefined : null;
+  const back = scope && popTrail(trail, scope);
+  const goBack = back === null ? null : () => void navigate(back.to, { state: back.state });
+  const jumpState = scope && pushTrail(trail, location.pathname + location.search, scope);
 
   function update(next: TableState) {
-    // Paging or sorting within a table keeps the trail that led to it.
-    setParams(writeTableState(next), { state: location.state as unknown });
+    // Rebuild only the accepted trail; unrelated history fields never follow a page change.
+    const history = scope && back && { ...scope, explorerTrail: trail };
+    setParams(writeTableState(next), { state: history });
   }
-
-  /** The history state for a link that leaves this table by a relation. */
-  function jumpState(): TrailState {
-    return pushTrail(trail, location.pathname + location.search);
-  }
-
-  const goBack = back === null ? null : () => void navigate(back.to, { state: back.state });
 
   return { state, update, jumpState, goBack };
 }

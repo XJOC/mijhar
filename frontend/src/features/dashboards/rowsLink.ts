@@ -10,7 +10,18 @@ export interface RowsClick {
 
 /** What the click leaves in the history entry of the rows page: the card's figure for the value, which the page cannot ask for. */
 export interface RowsState {
+  access: string;
   figure: string | null;
+}
+
+// Only an absent history state is a direct link. Never replay an unverified jump as one.
+export function readRowsState(state: unknown, access: string): RowsState | null | undefined {
+  if (state === null) return null;
+  if (typeof state !== 'object' || !('access' in state) || state.access !== access || !('figure' in state)) {
+    return undefined;
+  }
+  const { figure } = state;
+  return figure === null || typeof figure === 'string' ? { access, figure } : undefined;
 }
 
 const CARD = 'card';

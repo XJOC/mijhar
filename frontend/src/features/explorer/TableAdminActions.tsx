@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Button, buttonClass } from '../../components/Button';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { authorable } from '../questions/access';
 import { buildsSomewhere } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { builderPath } from './builderLink';
@@ -36,15 +37,12 @@ function NamesButton({ editing, onToggleEditing }: Pick<AdminActionsProps, 'edit
   );
 }
 
-/**
- * Starting a question from this table, for whoever builds somewhere; they browse this database, being on its page.
- * Only MySQL and MariaDB have a builder; until the database is known, no link rather than a wrong one.
- */
 function AskLink({ projectId, table }: Pick<AdminActionsProps, 'projectId' | 'table'>) {
   const admin = useMe().data?.role === 'admin';
   const tree = useWorkspaceTree();
   const builds = admin || buildsSomewhere(tree.data?.projects ?? []);
-  if (!builds || tree.data?.databases.find((database) => database.id === projectId)?.kind !== 'mysql') {
+  const database = tree.data?.databases.find((item) => item.id === projectId);
+  if (!builds || database?.kind !== 'mysql' || !database.is_active || !authorable(database)) {
     return null;
   }
   return (

@@ -1,11 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { mutationOptions, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, apiGet, apiSend } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { RecentView } from '../../api/navigation';
+import { accessDenied, currentAccessKey } from '../../api/session';
 import type { WorkspaceTree } from '../../api/types';
 import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
+import { ME_QUERY_KEY } from '../auth/useMe';
+import { findDashboard } from '../workspace/treeModel';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { withFavorite } from './browseModel';
 
@@ -30,27 +33,48 @@ function failureText(error: unknown, favorite: boolean): string {
   return favorite && error instanceof ApiError && error.code === 'invalid_input' ? t('favorite.limit') : errorMessage(error);
 }
 
-/**
- * Stars or un-stars a dashboard. The star changes in the loaded tree at once and
- * goes back when the server refuses, so no list is asked for again.
- */
-export function useToggleFavorite() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, favorite }: Toggle) => apiSend<never>(favorite ? 'PUT' : 'DELETE', `/me/favorites/${String(id)}`),
-    onMutate: async ({ id, favorite }) => {
-      await queryClient.cancelQueries({ queryKey: WORKSPACE_TREE_KEY });
-      const before = queryClient.getQueryData<WorkspaceTree>(WORKSPACE_TREE_KEY);
-      if (before !== undefined) {
-        queryClient.setQueryData<WorkspaceTree>(WORKSPACE_TREE_KEY, withFavorite(before, id, favorite));
+export function favoriteOptions(client: QueryClient) {
+  const key = currentAccessKey(client);
+  const session = client.getQueryCache().find({ queryKey: ME_QUERY_KEY });
+  const current = () => key !== undefined && !accessDenied() && currentAccessKey(client) === key
+    && client.getQueryCache().find({ queryKey: ME_QUERY_KEY }) === session;
+
+  return mutationOptions({
+    mutationFn: async ({ id, favorite }: Toggle) => {
+      if (!current()) throw new DOMException('Session changed', 'AbortError');
+      try {
+        return await apiSend<never>(favorite ? 'PUT' : 'DELETE', `/me/favorites/${String(id)}`);
+      } catch (error) {
+        // The global mutation handler must not apply an old 401 or 403 to a new login.
+        if (!current()) throw new DOMException('Session changed', 'AbortError');
+        throw error;
       }
-      return { before };
     },
-    onError: (error, variables, context) => {
-      if (context?.before !== undefined) {
-        queryClient.setQueryData<WorkspaceTree>(WORKSPACE_TREE_KEY, context.before);
+    onMutate: async ({ id, favorite }) => {
+      if (!current()) return;
+      await client.cancelQueries({ queryKey: WORKSPACE_TREE_KEY });
+      if (!current()) return;
+      const tree = client.getQueryData<WorkspaceTree>(WORKSPACE_TREE_KEY);
+      if (!tree) return;
+      const previous = findDashboard(tree.projects, id)?.dashboard.favorite;
+      if (previous === undefined || previous === favorite) return;
+      client.setQueryData(WORKSPACE_TREE_KEY, withFavorite(tree, id, favorite));
+      // Even an identical refresh replaces the state. Don't retain a discarded tree.
+      const state = client.getQueryState(WORKSPACE_TREE_KEY);
+      if (state) return { expected: new WeakRef(state), previous };
+    },
+    onError: (error, { id, favorite }, context) => {
+      if (!current()) return;
+      const expected = context?.expected.deref();
+      if (context && expected && client.getQueryState(WORKSPACE_TREE_KEY) === expected) {
+        client.setQueryData<WorkspaceTree>(WORKSPACE_TREE_KEY, (tree) =>
+          tree && withFavorite(tree, id, context.previous));
       }
-      showToast({ text: failureText(error, variables.favorite) });
+      showToast({ text: failureText(error, favorite) });
     },
   });
+}
+
+export function useToggleFavorite() {
+  return useMutation(favoriteOptions(useQueryClient()));
 }

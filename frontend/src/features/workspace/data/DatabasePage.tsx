@@ -18,7 +18,7 @@ import { useBuilderSchema } from '../../builder/useBuilderData';
 import { ExplorerQueryView } from '../../explorer/ExplorerQueryView';
 import { useLabelIndex } from '../../explorer/labelsQuery';
 import { filterTables, parseProjectId } from '../../explorer/schema';
-import { usesDatabase } from '../../questions/access';
+import { authorable } from '../../questions/access';
 import { Monogram } from '../Monogram';
 import { folderOf } from '../treeModel';
 import { useWorkspaceTree } from '../useWorkspaceTree';
@@ -100,16 +100,11 @@ export function DatabasePage() {
   const labels = useLabelIndex(projectId ?? 0, schema.data, projectId !== null);
   const [text, setText] = useState('');
   const database = tree.data?.databases.find((item) => item.id === projectId);
-  const folder =
-    tree.data === undefined || database === undefined
-      ? undefined
-      : newChoices(
-          tree.data.projects,
-          admin,
-          { dashboardId: null, folderId: null },
-          usesDatabase(admin, tree.data.databases, database.id),
-        )?.question?.folder;
-  const sqlTo = folder === undefined || database === undefined || database.builder_only ? null : newQuestionAddress(folderOf(folder).id, { sql: true, databaseId: database.id });
+  const canWriteSql = database?.is_active && authorable(database) && !database.builder_only;
+  const folder = tree.data && canWriteSql
+    ? newChoices(tree.data.projects, admin, { dashboardId: null, folderId: null }, true)?.question?.folder
+    : undefined;
+  const sqlTo = folder && database ? newQuestionAddress(folderOf(folder).id, { sql: true, databaseId: database.id }) : null;
 
   if (projectId === null || (tree.isSuccess && database === undefined)) {
     return <NotFound message={t('page.not_found')} />;

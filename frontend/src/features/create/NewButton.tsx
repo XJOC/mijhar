@@ -15,7 +15,7 @@ import { routePlace } from '../workspace/currentProject';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import type { CreateKind } from './CreateDialog';
 import { newItemAddress, newItems, type NewItem } from './newItems';
-import { newChoices, type NewChoices } from './newChoices';
+import { newChoices, newSources, type NewChoices } from './newChoices';
 
 const CreateDialog = lazy(() => import('./CreateDialog').then((module) => ({ default: module.CreateDialog })));
 
@@ -141,16 +141,14 @@ export function NewButton() {
 
   const place = routePlace(location.pathname, location.search);
   const table = useMatch('/data/:id/:table')?.params.table;
-  const choices = tree.data === undefined ? null : newChoices(tree.data.projects, admin, place, tree.data.databases.some((db) => !db.builder_only || db.kind === 'mysql'));
+  if (tree.data === undefined) {
+    return null;
+  }
+  const { hasDatabase, sqlDatabases, allowSql, source } = newSources(tree.data.databases, place.projectId, table);
+  const choices = newChoices(tree.data.projects, admin, place, hasDatabase);
   if (choices === null) {
     return null;
   }
-
-  const databases = tree.data?.databases.filter((database) => database.is_active) ?? [];
-
-  const sqlDatabases = databases.filter((db) => !db.builder_only);
-  const database = databases.find((item) => item.id === place.projectId);
-  const source = database && { databaseId: database.id, table: database.kind === 'mysql' ? table ?? null : null };
 
   function choose(item: NewItem) {
     const address = choices === null ? null : newItemAddress(item, choices, location, source);
@@ -163,8 +161,8 @@ export function NewButton() {
 
   return (
     <>
-      <NewMenu items={newItems(choices, sqlDatabases.length > 0, admin || (database ? !database.builder_only : sqlDatabases.length > 0))} onChoose={choose} buttonRef={button} />
-      {(creating === 'dashboard' || creating === 'folder' || creating === 'draft') && (
+      <NewMenu items={newItems(choices, sqlDatabases.length > 0, allowSql)} onChoose={choose} buttonRef={button} />
+      {(creating === 'dashboard' || creating === 'folder' || (creating === 'draft' && sqlDatabases.length > 0)) && (
         <Creating
           kind={creating}
           choices={choices}

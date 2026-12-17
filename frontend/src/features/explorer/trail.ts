@@ -1,29 +1,41 @@
-// The tables passed through by following relations, kept in the history
-// entry's state so the in-page back button and the browser's agree.
-
-/** Older steps are dropped past this, so a long chain of jumps cannot grow the history state without end. */
+/** Bound the history state even for a long chain of jumps. */
 export const MAX_TRAIL = 20;
 
-export interface TrailState {
+interface TrailScope {
+  revision: string;
+  projectId: number;
+}
+
+interface TrailState extends TrailScope {
   explorerTrail: string[];
 }
 
-/** The trail in a history entry's state, or an empty one when the entry has none. */
-export function readTrail(state: unknown): string[] {
-  if (typeof state !== 'object' || state === null || !('explorerTrail' in state)) {
-    return [];
+function tableStep(step: unknown, projectId: number): boolean {
+  const prefix = `/data/${String(projectId)}/`;
+  if (typeof step !== 'string' || !step.startsWith(prefix)) return false;
+  const name = step.slice(prefix.length).split('?', 1)[0];
+  return !!name && !/[/\\#\s]/.test(name) && !/^(?:\.|%2e){1,2}$/i.test(name);
+}
+
+/** A direct link starts empty. A rejected jump also invalidates its URL parameters. */
+export function readTrail(state: unknown, scope: TrailScope | null): string[] | null {
+  if (typeof state !== 'object' || state === null) return [];
+  if (!('explorerTrail' in state)) return 'revision' in state || 'projectId' in state ? null : [];
+  if (!scope?.revision || !('revision' in state) || state.revision !== scope.revision ||
+      !('projectId' in state) || state.projectId !== scope.projectId) return null;
+  const trail: unknown = state.explorerTrail;
+  if (!Array.isArray(trail) || trail.length > MAX_TRAIL) return null;
+  for (const step of trail) {
+    if (!tableStep(step, scope.projectId)) return null;
   }
-  const trail = state.explorerTrail;
-  return Array.isArray(trail) && trail.every((step) => typeof step === 'string') ? trail : [];
+  return trail;
 }
 
-/** The state for a jump away from `here`. */
-export function pushTrail(trail: string[], here: string): TrailState {
-  return { explorerTrail: [...trail, here].slice(-MAX_TRAIL) };
+export function pushTrail(trail: string[], here: string, scope: TrailScope): TrailState {
+  return { ...scope, explorerTrail: [...trail, here].slice(-MAX_TRAIL) };
 }
 
-/** Where the back button goes, and the state to carry there; null when there is nowhere to go back to. */
-export function popTrail(trail: string[]): { to: string; state: TrailState } | null {
+export function popTrail(trail: string[], scope: TrailScope): { to: string; state: TrailState } | null {
   const to = trail.at(-1);
-  return to === undefined ? null : { to, state: { explorerTrail: trail.slice(0, -1) } };
+  return to === undefined ? null : { to, state: { ...scope, explorerTrail: trail.slice(0, -1) } };
 }

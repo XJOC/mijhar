@@ -1,16 +1,17 @@
-import { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 
 import { ApiError } from '../../../api/client';
 import { canRetry, errorMessage } from '../../../api/errors';
-import type { DashboardView, QueryResult } from '../../../api/types';
+import { accessDenied, accessKey } from '../../../api/session';
+import type { DashboardView, FilterValues, RowsBy, Widget } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { t } from '../../../i18n';
+import { useMe } from '../../auth/useMe';
 import { isQueryCard } from '../cardKind';
 import { cardEditorPath } from '../cardTools';
 import { fill } from '../drill';
 import { readFilterValues } from '../filters';
-import { boardPath, readRowsClick } from '../rowsLink';
+import { boardPath, readRowsClick, readRowsState, type RowsState as Jump } from '../rowsLink';
 import { clickedLabel, filtersInForce } from '../rowsText';
 import { useRows } from '../useRows';
 import { RowsHeader } from './RowsHeader';
@@ -67,57 +68,77 @@ function Empty({ value, board }: { value: string; board: string }) {
   );
 }
 
-/**
- * The rows behind one mark (DESIGN.md, rows page): one request when the page
- * opens, with the dashboard's filters and the clicked value read from the
- * address. The five states take the table's place and leave the header and the
- * condition chips where they are.
- */
 export function RowsScreen({ dashboard }: { dashboard: DashboardView }) {
   const [params] = useSearchParams();
+  const location = useLocation();
+  const me = useMe();
+  const board = `/dashboards/${String(dashboard.id)}`;
+  const jump = me.isSuccess && me.data.access_revision && !accessDenied() ? readRowsState(location.state, accessKey(me.data)) : undefined;
   const click = readRowsClick(params);
-  const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
-  const widget = click === null ? undefined : dashboard.widgets.find((one) => one.id === click.card);
-  const card = widget !== undefined && isQueryCard(widget) && widget.rows === true ? widget : null;
-  const by = useMemo(() => (click === null ? null : { column: click.column, value: click.value }), [click]);
-  const rows = useRows(card?.id ?? 0, applied, by ?? { column: '', value: '' }, card !== null && by !== null);
-  const board = boardPath(dashboard.id, dashboard.filters, applied);
-  const data: QueryResult | null = rows.isSuccess ? rows.data : null;
+  const card = dashboard.widgets.find((one) => one.id === click?.card);
+  const actions = <BackAction to={board} />;
 
-  let body = <RowsLoading />;
-  if (click === null || by === null) {
-    body = <RowsState title={t('rows.bad_link_title')} body={t('rows.bad_link_body')} actions={<BackAction to={board} />} />;
-  } else if (card === null) {
-    body = <RowsState title={t('rows.gone_title')} body={t('rows.gone_body')} actions={<BackAction to={board} />} />;
-  } else if (rows.isError) {
-    // The server says who builds here and what is locked against them.
-    const editable = dashboard.can_build && dashboard.lock === null && card.locked !== true;
-    body = <Failure error={rows.error} board={board} editTo={editable ? cardEditorPath(card) : undefined} onRetry={() => void rows.refetch()} />;
-  } else if (data !== null && data.rows.length === 0) {
-    body = <Empty value={by.value} board={board} />;
-  } else if (data !== null) {
-    body = <RowsTable result={data} clicked={by.column} readAt={rows.dataUpdatedAt} />;
+  let body;
+  if (jump === undefined) {
+    body = <RowsState title={t('rows.forbidden_title')} body={t('rows.forbidden_body')} actions={actions} />;
+  } else if (!click) {
+    body = <RowsState title={t('rows.bad_link_title')} body={t('rows.bad_link_body')} actions={actions} />;
+  } else if (!card || !isQueryCard(card) || !card.rows) {
+    body = <RowsState title={t('rows.gone_title')} body={t('rows.gone_body')} actions={actions} />;
+  } else {
+    body = (
+      <RowsContent
+        dashboard={dashboard}
+        board={board}
+        card={card}
+        jump={jump}
+        by={{ column: click.column, value: click.value }}
+        applied={readFilterValues(dashboard.filters, params)}
+      />
+    );
   }
+  return <div className={PAGE}>{body}</div>;
+}
 
+interface RowsContentProps {
+  dashboard: DashboardView;
+  board: string;
+  card: Widget;
+  jump: Jump | null;
+  by: RowsBy;
+  applied: FilterValues;
+}
+
+function RowsContent({ dashboard, board, card, jump, by, applied }: RowsContentProps) {
+  const rows = useRows(card.id, applied, by, true);
+  if (rows.isError) {
+    const editable = dashboard.can_build && dashboard.lock === null && card.locked !== true;
+    return <Failure error={rows.error} board={board} editTo={editable ? cardEditorPath(card) : undefined} onRetry={() => void rows.refetch()} />;
+  }
+  if (!rows.isSuccess) return <RowsLoading />;
+
+  const hasRows = rows.data.rows.length > 0;
   return (
-    <div className={PAGE}>
+    <>
       <RowsHeader
         dashboard={dashboard}
         card={card}
-        value={by === null ? null : by.value}
+        jump={jump}
         by={by}
         applied={applied}
-        hasRows={data !== null && data.rows.length > 0}
+        hasRows={hasRows}
         refreshing={rows.isFetching}
         onRefresh={() => void rows.refetch()}
       />
-      {by !== null && (
-        <RowsScope
-          clicked={{ label: clickedLabel(by.column, dashboard.filters), text: by.value }}
-          filters={filtersInForce(dashboard.filters, applied)}
-        />
+      <RowsScope
+        clicked={{ label: clickedLabel(by.column, dashboard.filters), text: by.value }}
+        filters={filtersInForce(dashboard.filters, applied)}
+      />
+      {hasRows ? (
+        <RowsTable result={rows.data} clicked={by.column} readAt={rows.dataUpdatedAt} />
+      ) : (
+        <Empty value={by.value} board={boardPath(dashboard.id, dashboard.filters, applied)} />
       )}
-      {body}
-    </div>
+    </>
   );
 }

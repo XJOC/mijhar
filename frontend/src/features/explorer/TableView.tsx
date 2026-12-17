@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import type { Cell, SchemaRelation, SchemaTable } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -17,7 +17,7 @@ import { TableAdminActions } from './TableAdminActions';
 import { TableExport } from './TableExport';
 import { TableHeader } from './TableHeader';
 import { plainName } from './plainName';
-import { jumpPath, nextSort } from './tableState';
+import { jumpPath, nextSort, tablePath } from './tableState';
 import { useLabelsEditing } from './useLabelsEditing';
 import { useTableRows } from './useTableRows';
 import { useTableState } from './useTableState';
@@ -44,20 +44,39 @@ function useTableShape(table: SchemaTable) {
   return { columns, relations, keyColumns };
 }
 
-export function TableView({ projectId, table, labels }: { projectId: number; table: SchemaTable; labels: LabelIndex }) {
-  const { columns, relations, keyColumns } = useTableShape(table);
+interface TableProps {
+  projectId: number;
+  table: SchemaTable;
+  labels: LabelIndex;
+}
+
+export function TableView(props: TableProps) {
+  const shape = useTableShape(props.table);
+  const navigation = useTableState(shape.columns, props.projectId);
+  if (navigation === undefined) return <Skeleton lines={10} />;
+  if (navigation === null) return <Navigate replace to={tablePath(props.projectId, props.table.name)} />;
+  return <TableContent {...props} navigation={navigation} shape={shape} />;
+}
+
+interface ContentProps extends TableProps {
+  navigation: NonNullable<ReturnType<typeof useTableState>>;
+  shape: ReturnType<typeof useTableShape>;
+}
+
+function TableContent({ projectId, table, labels, navigation, shape }: ContentProps) {
+  const { relations, keyColumns } = shape;
   const names = useLabelsEditing();
-  const { state, update, jumpState, goBack } = useTableState(columns);
+  const { state, update, jumpState, goBack } = navigation;
   const rows = useTableRows(projectId, table.name, state);
 
   function renderCell(column: string, cell: Cell, raw: boolean) {
     const relation = relations.get(column);
     const to = relation === undefined ? null : jumpPath(projectId, relation, cell, state.perPage);
-    if (to === null) {
+    if (to === null || jumpState === null) {
       return <CellText cell={cell} raw={raw} />;
     }
     return (
-      <Link to={to} state={jumpState()} className="text-accent-text">
+      <Link to={to} state={jumpState} className="text-accent-text">
         <CellText cell={cell} raw={raw} />
       </Link>
     );

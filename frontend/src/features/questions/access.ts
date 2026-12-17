@@ -3,9 +3,13 @@
 import type { WorkspaceDatabase, WorkspaceFolder } from '../../api/types';
 import { allDashboards, folderOf, folderPaths, type FolderPath, type Placed } from '../workspace/treeModel';
 
-/** Whether the role uses the database; the admin uses every one. */
-export function usesDatabase(admin: boolean, databases: readonly Pick<WorkspaceDatabase, 'id'>[], databaseId: number): boolean {
-  return admin || databases.some((database) => database.id === databaseId);
+export function authorable(database: Pick<WorkspaceDatabase, 'field_scope'>): boolean {
+  return database.field_scope === undefined || database.field_scope === 'all';
+}
+
+/** The tree also lists sources granted for browsing alone. */
+export function usesDatabase(admin: boolean, databases: readonly Pick<WorkspaceDatabase, 'id' | 'field_scope'>[], databaseId: number): boolean {
+  return admin || databases.some((database) => database.id === databaseId && authorable(database));
 }
 
 /** The folders a question may be saved in: those they build in. */

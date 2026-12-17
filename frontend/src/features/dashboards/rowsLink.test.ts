@@ -2,13 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import type { DashboardFilter } from '../../api/types';
 import { clickedLabel, filtersInForce, rowsFooter } from './rowsText';
-import { boardPath, readRowsClick, rowsPath } from './rowsLink';
+import { boardPath, readRowsClick, readRowsState, rowsPath } from './rowsLink';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
   return { name, label: name, kind: 'text', multiple: false, allowed_values: [], ...extra };
 }
 
 const filters = [filter('city', { label: 'المدينة', multiple: true }), filter('from', { kind: 'date' })];
+
+describe('rows history', () => {
+  it('distinguishes a direct link from an expired or malformed jump', () => {
+    expect(readRowsState(null, 'current')).toBeNull();
+    expect(readRowsState({ figure: 'old' }, 'current')).toBeUndefined();
+    expect(readRowsState({ access: 'old', figure: 'old' }, 'current')).toBeUndefined();
+    expect(readRowsState({ access: 'current', figure: 42 }, 'current')).toBeUndefined();
+    expect(readRowsState({ access: 'current', figure: null }, 'current')).toEqual({ access: 'current', figure: null });
+  });
+});
 
 describe('the rows page address', () => {
   it('writes the click and the dashboard filters, and reads the click back with an Arabic value', () => {

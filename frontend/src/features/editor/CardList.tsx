@@ -11,6 +11,7 @@ import { settleSize } from '../dashboards/arrange/resize';
 import { isArranged, orderWidgets } from '../dashboards/grid';
 import { tabWidgets } from '../dashboards/tabs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
+import { authorable } from '../questions/access';
 import { LazyAddQuestion } from '../questions/lazyDialogs';
 import { questionKeys } from '../../api/questions';
 import { useWorkspaceTree, WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
@@ -21,10 +22,14 @@ import { sentCard } from './widgetInput';
 import { WidgetRow } from './WidgetRow';
 import { moveToTab, moveWidget, type WidgetChange } from './widgetList';
 
-/** The databases the person's role uses, by id; the admin uses every one, so theirs are not asked. */
-function useUsedDatabases(): ReadonlySet<number> {
+/** Sources available for adding cards and placing saved questions. */
+function useCardPermissions(admin: boolean) {
   const tree = useWorkspaceTree();
-  return new Set(tree.data?.databases.map((database) => database.id));
+  const used = new Set(tree.isSuccess ? tree.data.databases.filter(authorable).map((database) => database.id) : []);
+  const noDatabase = !admin && used.size === 0;
+  // A saved question's card is only placed and sized here, which its database does not hold back.
+  const foreign = (widget: Widget) => !admin && (widget.question ?? null) === null && widget.project_id !== null && !used.has(widget.project_id);
+  return { noDatabase, foreign };
 }
 
 /** Where an arranged tab's cards are moved, since the list cannot. */
@@ -72,9 +77,7 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
   const save = useSaveChanges(dashboard, admin, invalidate);
   const ordered = orderWidgets(dashboard.widgets);
   const widgets = tabWidgets(ordered, tab);
-  const used = useUsedDatabases();
-  // A saved question's card is only placed and sized here, which its database does not hold back.
-  const foreign = (widget: Widget) => !admin && (widget.question ?? null) === null && widget.project_id !== null && !used.has(widget.project_id);
+  const { noDatabase, foreign } = useCardPermissions(admin);
   // An arranged tab's order is its places, which the server keeps: moving up and down would do nothing.
   const arranged = isArranged(widgets);
   // A move renumbers the cards it passes, so one that would write to a locked card is not offered.
@@ -102,7 +105,7 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
           {tab === null ? t('tabs.cards_all') : t('tabs.cards_of').replace('{name}', tab.name)}
           <span className="ms-1.5 font-mono text-mono-small font-normal text-muted">{widgets.length}</span>
         </h3>
-        <AddCardMenu dashboardId={dashboard.id} tab={tab} noDatabase={!admin && used.size === 0} onAddQuestion={() => setAdding(true)} />
+        <AddCardMenu dashboardId={dashboard.id} tab={tab} noDatabase={noDatabase} onAddQuestion={() => setAdding(true)} />
       </div>
       {widgets.length === 0 ? (
         <p className="text-control text-muted">{tab === null ? t('widgets.empty') : t('tabs.empty_list').replace('{name}', tab.name)}</p>
@@ -128,7 +131,7 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
       )}
       {arranged && <ArrangedHint dashboardId={dashboard.id} tab={tab} />}
       <RequestError error={save.error} />
-      {adding && <LazyAddQuestion dashboard={dashboard} tab={tab} onClose={added} />}
+      {adding && !noDatabase && <LazyAddQuestion dashboard={dashboard} tab={tab} onClose={added} />}
     </div>
   );
 }

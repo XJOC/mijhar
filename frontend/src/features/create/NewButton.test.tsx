@@ -7,6 +7,7 @@ import type { Me, WorkspaceDatabase, WorkspaceFolder, WorkspaceTree } from '../.
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { newSources } from './newChoices';
 import { NewButton } from './NewButton';
 
 const DB: WorkspaceDatabase = { id: 1, name: 'Shop', kind: 'mysql', is_active: true };
@@ -20,18 +21,50 @@ const folder = (id: number, name: string, can_build: boolean): WorkspaceFolder =
   dashboards: [],
 });
 
-function render(role: Me['role'], projects: WorkspaceFolder[], databases: WorkspaceDatabase[]): string {
+function render(role: Me['role'], projects: WorkspaceFolder[], databases: WorkspaceDatabase[], path = '/'): string {
   const client = new QueryClient();
   client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'a@example.com', name: '', role } satisfies Me);
   client.setQueryData(WORKSPACE_TREE_KEY, { projects, databases } satisfies WorkspaceTree);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[path]}>
         <NewButton />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
+
+describe('NewButton field scopes', () => {
+  const selected: WorkspaceDatabase = { ...DB, builder_only: true, field_scope: 'selected' };
+  const full: WorkspaceDatabase = { ...DB, id: 7, builder_only: false, field_scope: 'all' };
+  const projects = [folder(2, 'Store', true)];
+
+  it('keeps folder creation but hides question actions for browse-only access', () => {
+    const html = render('viewer', projects, [selected], '/data/1/orders');
+    expect(html).toContain(t('browse.new_folder'));
+    expect(html).not.toContain(t('question.new'));
+    expect(html).not.toContain(t('new.sql'));
+    expect(html).not.toContain(t('draft.title'));
+  });
+
+  it('keeps a general question without carrying the restricted table to another database', () => {
+    const databases = [selected, full];
+    const html = render('viewer', projects, databases, '/data/1/orders');
+    expect(html).toContain(t('question.new'));
+    expect(html).not.toContain(t('new.sql'));
+    const sources = newSources(databases, 1, 'orders');
+    expect(sources.source).toBeUndefined();
+    expect(sources.sqlDatabases).toEqual([full]);
+    expect(render('viewer', projects, databases)).toContain(t('new.sql'));
+  });
+
+  it('preserves the exact active source and table for an allowed question', () => {
+    const databases = [selected, full];
+    expect(newSources(databases, 7, 'orders').source).toEqual({ databaseId: 7, table: 'orders' });
+    expect(render('viewer', projects, databases, '/data/7/orders')).toContain(t('new.sql'));
+    expect(newSources(databases, 99, 'orders').source).toBeUndefined();
+  });
+});
 
 describe('NewButton', () => {
   it('shows "استعلام SQL" beside "سؤال" for an admin and for a builder who uses a database', () => {

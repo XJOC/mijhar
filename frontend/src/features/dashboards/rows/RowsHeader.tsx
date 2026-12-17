@@ -16,14 +16,9 @@ import { boardPath, type RowsState } from '../rowsLink';
 // How long "copied" stays on the button.
 const COPIED_MS = 2000;
 
-function cameFromBoard(state: unknown): state is RowsState {
-  return typeof state === 'object' && state !== null && 'figure' in state;
-}
-
 /** Back goes to the previous page when that was the board, so the mark's place and focus return; else to the board by address. */
-function BackLink({ to }: { to: string }) {
+function BackLink({ to, fromBoard }: { to: string; fromBoard: boolean }) {
   const navigate = useNavigate();
-  const fromBoard = cameFromBoard(useLocation().state);
   return (
     <Link
       to={to}
@@ -57,10 +52,9 @@ function CopyLink() {
 
 interface RowsHeaderProps {
   dashboard: DashboardView;
-  card: Pick<Widget, 'id' | 'title'> | null;
-  /** The clicked value; the headline says it. Null when the link names nothing. */
-  value: string | null;
-  by: RowsBy | null;
+  card: Pick<Widget, 'id' | 'title'>;
+  jump: RowsState | null;
+  by: RowsBy;
   applied: FilterValues;
   /** The table has rows to refresh and to download. */
   hasRows: boolean;
@@ -69,17 +63,16 @@ interface RowsHeaderProps {
 }
 
 /** The breadcrumb, the headline that names the value, where it comes from, and the page's actions. */
-export function RowsHeader({ dashboard, card, value, by, applied, hasRows, refreshing, onRefresh }: RowsHeaderProps) {
+export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refreshing, onRefresh }: RowsHeaderProps) {
   const crumbs = useDashboardCrumbs(dashboard.id);
   const board = boardPath(dashboard.id, dashboard.filters, applied);
   const location = useLocation();
-  const state: unknown = location.state;
-  const figure = cameFromBoard(state) ? state.figure : null;
+  const figure = jump?.figure ?? null;
   const download = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => download.current?.abort(), [location.key]);
   const csv = useMutation({
     mutationFn: async () => {
-      if (!card || !by || !download.current) throw new Error('no card');
+      if (!download.current) throw new Error('no card');
       return exportRowsCsv(card, applied, by, download.current.signal);
     },
   });
@@ -88,7 +81,7 @@ export function RowsHeader({ dashboard, card, value, by, applied, hasRows, refre
     download.current = new AbortController();
     csv.mutate();
   }
-  const source = card === null ? '' : fill(t(figure === null ? 'rows.source' : 'rows.source_figure'), { card: card.title, figure: figure ?? '' });
+  const source = fill(t(figure === null ? 'rows.source' : 'rows.source_figure'), { card: card.title, figure: figure ?? '' });
 
   return (
     <>
@@ -96,14 +89,14 @@ export function RowsHeader({ dashboard, card, value, by, applied, hasRows, refre
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-headline font-semibold text-balance">
-            {value === null ? t('rows.crumb') : fill(t('rows.title'), { value })}
+            {fill(t('rows.title'), { value: by.value })}
           </h1>
           {source !== '' && <p className="mt-0.5 text-control text-muted text-pretty">{source}</p>}
         </div>
         <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
-          <BackLink to={board} />
+          <BackLink to={board} fromBoard={jump !== null} />
           <CopyLink />
-          <IconButton label={t('rows.refresh')} onClick={onRefresh} disabled={refreshing || card === null}>
+          <IconButton label={t('rows.refresh')} onClick={onRefresh} disabled={refreshing}>
             <Icon name="refresh" />
           </IconButton>
           <button type="button" onClick={startCsv} disabled={!hasRows || csv.isPending} className={buttonClass()}>

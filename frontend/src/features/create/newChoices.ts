@@ -1,7 +1,8 @@
 // What "جديد" offers on this page: admins create everything, and a person who
 // builds somewhere creates folders, dashboards and cards there (PROJECT_PLAN
 // 2.32). Which folders those are comes from the server, as `can_build`.
-import type { WorkspaceFolder } from '../../api/types';
+import type { WorkspaceDatabase, WorkspaceFolder } from '../../api/types';
+import { authorable } from '../questions/access';
 import { findDashboard, findFolder, folderOf, folderPaths, type FolderPath } from '../workspace/treeModel';
 
 export type CardChoice =
@@ -29,6 +30,19 @@ export interface NewChoices {
 export interface Place {
   dashboardId: number | null;
   folderId: number | null;
+}
+
+/** A general question may still be available, but only the current database can supply its table. */
+export function newSources(databases: readonly WorkspaceDatabase[], projectId: number | null, table: string | undefined) {
+  const available = databases.filter((db) => db.is_active && authorable(db) && (!db.builder_only || db.kind === 'mysql'));
+  const current = available.find((db) => db.id === projectId);
+  const sqlDatabases = available.filter((db) => !db.builder_only);
+  return {
+    hasDatabase: available.length > 0,
+    sqlDatabases,
+    allowSql: projectId === null ? sqlDatabases.length > 0 : current !== undefined && !current.builder_only,
+    source: current && { databaseId: current.id, table: current.kind === 'mysql' ? table ?? null : null },
+  };
 }
 
 /** Null for a person who may create nothing, who then sees no button. */

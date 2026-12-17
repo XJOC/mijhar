@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../../api/client';
+import { accessKey } from '../../../api/session';
 import type { DashboardView, Me, QueryResult, Widget } from '../../../api/types';
 import { ME_QUERY_KEY } from '../../auth/useMe';
 import { rowsPath } from '../rowsLink';
@@ -31,15 +32,16 @@ const dashboard: DashboardView = {
   filters_locked: false,
 };
 
-const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin' };
+const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin', access_revision: 'r1' };
 
 type Seed = { data: QueryResult } | { error: ApiError } | null;
 
-function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, filters, applied)): string {
+function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, filters, applied), state: unknown = null): string {
+  const { pathname, search, searchParams } = new URL(path, 'https://example.test');
   // A seeded failure is shown as it is; by default a mounted failed query would start again.
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   client.setQueryData(ME_QUERY_KEY, admin);
-  const key = ['widgets', card, 'rows', applied, by];
+  const key = ['widgets', card, 'rows', { city: searchParams.getAll('city') }, by];
   if (seed !== null && 'data' in seed) {
     client.setQueryData(key, seed.data);
   } else if (seed !== null) {
@@ -47,7 +49,7 @@ function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, fi
   }
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[{ pathname, search, state }]}>
         <RowsScreen dashboard={dashboard} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -58,6 +60,54 @@ const result = (count: number, truncated: boolean): QueryResult => ({
   columns: ['id', 'city', 'amount'],
   rows: Array.from({ length: count }, (_, index) => [index + 1, 'الرياض', '40.50']),
   truncated,
+});
+
+const filtered = rowsPath(3, { card: 5, ...by }, filters, { city: ['private-filter'] });
+const jump = { access: accessKey(admin), figure: 'private-figure' };
+
+function expectHidden(html: string) {
+  expect(html).not.toContain(by.value);
+  expect(html).not.toContain('private-');
+  expect(html).not.toContain('الطلبات حسب المدينة');
+  expect(html).not.toContain('شروط الصفوف');
+  expect(html).not.toContain('<table');
+  expect(html).not.toContain('CSV');
+  expect(html).not.toContain('/dashboards/3?');
+}
+
+describe('rows access and history', () => {
+  it.each([
+    { ...admin, id: 2 },
+    { ...admin, access_revision: 'r0' },
+  ])('rejects a previous access key even with cached rows', (previous) => {
+    const html = render(5, { data: result(1, false) }, filtered, { ...jump, access: accessKey(previous) });
+    expectHidden(html);
+    expect(html).toContain('href="/dashboards/3"');
+    expect(html).toContain('الصفوف تحتاج صلاحية');
+  });
+
+  it('only shows the figure for a current jump and preserves verified direct filters', () => {
+    const seed = { data: result(1, false) };
+    expect(render(5, seed, filtered, jump)).toContain(jump.figure);
+    const direct = render(5, seed, filtered);
+    expect(direct).toContain('href="/dashboards/3?city=private-filter"');
+    expect(direct).toContain('صف واحد');
+    expect(direct).not.toContain(jump.figure);
+  });
+
+  it.each([403, 404, 504])('hides details and filtered links after a %i response', (status) => {
+    const seed = { error: new ApiError(status, 'forbidden') };
+    for (const state of [jump, null]) {
+      const html = render(5, seed, filtered, state);
+      expectHidden(html);
+      expect(html).toContain('href="/dashboards/3"');
+    }
+  });
+
+  it('withholds details while loading and for missing cards', () => {
+    expectHidden(render(5, null, filtered, jump));
+    expectHidden(render(6, null));
+  });
 });
 
 describe('the rows page', () => {

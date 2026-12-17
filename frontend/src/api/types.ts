@@ -65,6 +65,8 @@ export interface WorkspaceFolder {
 }
 
 export interface WorkspaceDatabase extends Pick<Project, 'id' | 'name' | 'kind' | 'is_active'> {
+  /** Protected sources also send builder_only explicitly, always true for selected. */
+  field_scope?: 'all' | 'selected';
   builder_only?: boolean;
 }
 
