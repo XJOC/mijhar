@@ -6,11 +6,16 @@ import { NO_GRANTS } from './grants';
 import { ProtectedDatabase, revealSourceLink } from './ProtectedDatabase';
 
 test('keyboard focus reveals the link even when the browser considers it in view', () => {
-  const link = { matches: vi.fn().mockReturnValue(true), scrollIntoView: vi.fn() };
+  // Vitest retains only the string overload, which covers the :focus-visible selector.
+  const matches = vi.fn<HTMLElement['matches']>().mockReturnValue(true);
+  const link = {
+    matches: matches as typeof matches & HTMLElement['matches'],
+    scrollIntoView: vi.fn<HTMLElement['scrollIntoView']>(),
+  };
   revealSourceLink(link);
-  expect(link.matches).toHaveBeenCalledWith(':focus-visible');
+  expect(matches).toHaveBeenCalledWith(':focus-visible');
   expect(link.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-  link.matches.mockReturnValue(false);
+  matches.mockReturnValue(false);
   revealSourceLink(link);
   expect(link.scrollIntoView).toHaveBeenCalledTimes(1);
 });
