@@ -672,3 +672,34 @@ E ضمن crates/bi-engine/src. يوفّر field-catalog في bi_engine::explorer
 
 نفذ apply والتحقق الذري من الفروق الفعلية وتراجع منتصف الحفظ وسياسات الربط المؤهلة دون إحياء الجلسات. اختبر المشغلات والإبقاء على منح غير معدلة وتبديل المستوى وأثر الفقد دون زيادة أولية. لا نشر أو التزام معاملة، يملكه المسار الجامع.
 
+
+## ربط خادم التجربة
+تشترك هذه البنود مع اتفاق المرحلة الخامسة. تملك fields-routes تعريف pub(crate) mod fields; في routes/admin/mod.rs وpub(crate) mod reviews; في fields.rs وتسجيل #[cfg(all(test,feature="live-db"))] mod live_tests; فقط، ويضيف fields-live داخل live_tests.rs سطر mod pages; لشريحة fields-pages. بقية الواجبات:
+- AdminAccess(access):AdminAccess لكل طرق الحقول مع access.admin_stamp()?.require(&mut tx) داخل معاملة الكتابة. في S auth/access.rs وحده يضيف fields-routes pub(crate) fn review_owner(&self)->Result<String,AppError> معرّف الجلسة المخزن من super::session::current_stored_id(&self.jar) دون إظهاره، وpub(crate) async fn after_write(&self,pool:&SqlitePool)->Result<Self,AppError> يعيد استخراج BrowserAccess من الجلسة الخاصة نفسها فقط بعد نجاح الكتابة الذاتية وبنفس الحساب والدور والإسناد والنشاط، لا يسمح لدور مختلف، لا يستخدم لتقديم بيانات احتُسبت قبل الكتابة. لا يفتح أي اسم محجوب. للحفظ الذي يعيد بيانات خاصة تُجلب النتيجة بتفويض جديد. غيّر الاستجابات الحساسة إلى deliver عبر البصمة المناظرة. 
+- تحت /api/v1/admin/projects/{id}/fields وفق القسم ٨ وبالمدخلات المتفق عليها: GET وGET ?role_id=، POST /preview يُرجع {impact:{items,total},next,review} صفحات ١٠٠. PUT وPOST /revoke وPOST /suspend تُرجع {revision}. أضف GET /catalog بقائمة {tables:[{name,columns:[{name,column_type}]}]} للاختيار فقط، دون صفوف. رفض غير MySQL بـ422 source_kind_unsupported في أي طريق تفعيل. الملفات تجميعية في S routes/admin والأنواع تحت A. مخزن state.field_reviews.await عبر lock قصير لا انتظار اتصال تحته. مراجعة جلسة واحدة مالكها access.review_owner()?. في PUT استهلك الرمز مرة، حمّل لقطة والفهرس قبل الكاتب ثم BEGIN IMMEDIATE وأعد التحقق من جلسة المدير ونسخة الاتصال واللقطة وأعد build وassess عند start=0 من المعاملة وقارن stamp ثم apply فـcommit. أعد إبطال الذاكرة والمجمع بعد كل تعديل. preview يحسب داخل معاملة قراءة حديثة بغير كتابة. حماية Origin الموجودة وحجم 256KiB. لا إضعاف عقد النسخة السابقة.
+
+## fields-routes — ربط المعاينة والموافقة والسحب بالخادم
+الملفات المعتمدة فقط S routes/admin/{mod.rs,fields.rs} وA {requests.rs,commit.rs,tests.rs} وS auth/access.rs
+
+أنت مالك الجمع. سجّل جميع وحدات model,snapshot,plan,catalog,impact,reviews,write,revoke وrequests وcommit وtests وlive_tests تحت fields. طبق العقد كما في اتفاق الربط الإضافي، ادرس الحماية CSRF والطلب 256KiB وno-store وإرجاع 409. لا تثق بالجمهور أو البصمات من العميل. احتفظ بالمسودات محليا فقط. اختبر رفض بلا إدارة ومحرك غير مدعوم وسحب عند الانقطاع.
+
+## fields-memory — مخزن المراجعات المحدود في حالة الخادم
+الملفات المعتمدة فقط S state.rs وS routes/mod.rs وS auth/session.rs
+
+أضف إلى AppState حقلا pub(crate) field_reviews: Arc<tokio::sync::Mutex<crate::routes::admin::fields::reviews::Reviews>> وافتراضيًا Arc::default(). أتح routes::admin كـ pub(crate) عند الحاجة. ضع في session.rs أو استخدم عند وجوده current_stored_id(&CookieJar) كمعرف جلسة مخزن، لا كشف للرمز أو تغيير بروتوكول. لا تعدل ملفات أخرى.
+
+## fields-live — اختبارات تفعيل تجريبية من البداية للنهاية
+الملفات المعتمدة فقط A live_tests.rs وlive_tests/{activation.rs,local.rs,stale.rs,helpers.rs,channels.rs}
+
+اختبارات محور القبول على HTTP الفعلي بميزة live-db من دون فتح شبكة بنفسك. جرّب GET,preview,PUT,سحب,تعليق على projection_race ببيانات sales_orders واختبر 409 عند إعادة وتغيير ورفض من غير مدير. جهّز أدوار مبيعات ومطابقة ومجلد فقط، واختبر المخرجات بعد التفعيل وسحب amount وانقطاع الفهرس. للمدير مفتاح اختبار مولّد لأن الإثبات لازم.
+
+## fields-roles — منع تغيير النطاقات من شاشة دور قديمة
+الملفات المعتمدة فقط S routes/admin/{roles.rs,roles/tests.rs} وD {roles.rs,roles/field_grants.rs,roles/admin.rs} وcrates/bi-store/tests/role_field_grants.rs
+
+نفّذ الجزء الأول فقط من docs/reports/field-role-plan.md في دور الإدارة. حافظ على عقد القديم اختبر 409 عند تغيير ضمني وردّ field_scope وbuilder_only صريح، اجعل التحقق داخل معاملة الكتابة عبر AdminAccess. استخدم access.after_write(&state.pool).await? للحصول على BrowserAccess جديد بعد تغيير ذاتي كما في الاتفاق وحده، وافحص صلاحية الإدارة عليه.
+
+## fields-pages — اختبار تجاوز الصفحات وتغيّر الجمهور
+الملفات المعتمدة فقط A live_tests/pages.rs وA live_tests/pages/{setup.rs,conditions.rs}
+
+اختبارات HTTP مستقلة لتتابع الصفحات وتجاوز ١٠٠ عنصر قابل للتأثر، التكرار، تبدّل جلسة المدير، سحب وإعادة المنحة، تغيير عدد أو هوية الجمهور أو تعليق بينما ننتظر، تعذّر التأكيد بلا كل الصفحات. اكتب أدوات اختبارك الخاصة لهذه الحالة في ملفاتك فقط ولا تعدّل live_tests.rs؛ يسجل وحدتك fields-live.
+
