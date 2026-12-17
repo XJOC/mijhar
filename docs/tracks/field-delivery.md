@@ -352,3 +352,8 @@
 
 ## mail-delivery مراجعة أخيرة
 اعتماد mail/{mod.rs,send.rs,tests.rs} لإصلاح استعلامات ربط الاشتراك وترتيب استدعاء الدالة عند الاختبار. شغّل المنطق الفعلي نفسه للحماية ولا تستخدم استثناءات لتمرير فحص.
+
+## علاج رفض ردّ حفظ قناة سليمة
+- lock-revision يملك حصراً crates/bi-store/migrations/028_field_lock_revision.sql وcrates/bi-store/tests/{field_lock_revision.rs,field_access_migration.rs}. افصل قفل تعديل المحتوى عن مراجعة تسليم الصلاحية في 028 غير المنشور. أضف عداد lock_revision إلى field_state افتراضي 0، وعمود write_revision محسوب افتراضيًا VIRTUAL يساوي revision + lock_revision مع حظر تجاوز INTEGER. مشغّلات 028 ترفع lock_revision فقط، ولا تغيّر مشغلات الحماية أو 026 و027. اختبر بقاء مراجعة الصلاحية ثابتة وزيادة مراجعة الكتابة على القفل وبقاء الفشل المغلق والتراجع الذري. اجعل اختبارات المعرّف في الترحيل تستخدم أسماء الأعمدة صراحةً لتظل مفيدة.
+- stamp يملك حصراً crates/bi-store/src/repos/{permissions.rs,trash.rs} وcrates/bi-server/src/{routes/build.rs,routes/admin/edit_reviews/review.rs} وcrates/bi-store/tests/field_write_revision.rs. تستعمل require_revision وtrash::access_revision وBuildUser::load ومراجعة التحرير والمسودة العمود field_state.write_revision بدل revision لتحفظ كلا الشرطين. لا تغيّر مراجعة جلسة المتصفح ولا الحماية وقت التسليم مطلقًا. اختبر أن تغيير القفل يبطل الكتابة وأن سحب الحق يبطلها أيضًا بدون إضعاف.
+
