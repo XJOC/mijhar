@@ -28,7 +28,7 @@ use crate::routes::admin::dashboards::{
 use crate::routes::admin::widgets::build::{
     Saved, card_database, kept_card, writes_query, written_card,
 };
-use crate::routes::admin::widgets::{WidgetUpdate, project_must_exist};
+use crate::routes::admin::widgets::{WidgetUpdate, analytics, project_must_exist};
 use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
@@ -94,9 +94,11 @@ pub(super) fn validated_fields(
     content: WidgetUpdate,
 ) -> Result<QuestionInput, AppError> {
     require(!content.chart_type.is_text())?;
-    let card = content.validate()?;
-    // An opening selection belongs to the dashboard, not its shared question.
-    require(filters_fit(&filters) && filters.iter().all(|f| f.default_values.is_empty()))?;
+    analytics::require_question(&content.visual_config, &filters)?;
+    let card = content.validate_card()?;
+    // Opening selections and links belong to the dashboard that owns both lists.
+    require(filters_fit(&filters))?;
+    require(filters.iter().all(|f| f.default_values.is_empty()))?;
     let project_id = card.project_id.ok_or(AppError::InvalidInput)?;
     Ok(QuestionInput {
         folder_id,
@@ -163,11 +165,13 @@ pub async fn create(
     let (folder_id, mut filters, mut content) = body.split();
     if user.is_admin() {
         require_admin_sources(&user, project_id, &filters)?;
-    } else {
+    }
+    if !user.is_admin() || analytics::regenerate(&content, None) {
         user.require_folder(folder_id)?;
         let database = card_database(&state, &user, &content).await?;
         keep_values_queries(&user, &mut filters, &[])?;
-        content = written_card(&user, content, database.as_ref(), None)?;
+        analytics::require_question(&content.visual_config, &filters)?;
+        content = written_card(&state, &user, content, database.as_ref(), None).await?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
     delivery::check_writer(&state, &browser, &user).await?;
@@ -192,7 +196,8 @@ pub async fn update(
     if user.is_admin() {
         require_admin_sources(&user, saved.project_id, &saved.filters)?;
         require_admin_sources(&user, project_id, &filters)?;
-    } else {
+    }
+    if !user.is_admin() || analytics::regenerate(&content, Some(&saved.visual_config)) {
         (filters, content) = edited(&state, &user, &saved, folder_id, filters, content).await?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
@@ -202,9 +207,8 @@ pub async fn update(
     delivery::answer(state, browser, question.id).await
 }
 
-/// A change of `saved` by someone who is not an admin: building in its folder
-/// and the new one, under the lock, and on a database they do not use the
-/// title and the looks alone.
+/// Generated queries go through the same source checks for every author.
+/// A builder without the database can only change the title and appearance.
 async fn edited(
     state: &AppState,
     user: &BuildUser,
@@ -232,8 +236,10 @@ async fn edited(
         &filters,
     ))?;
     keep_values_queries(user, &mut filters, &saved.filters)?;
+    analytics::require_question(&content.visual_config, &filters)?;
+    analytics::check_placements(&state.pool, saved.id, &content.visual_config).await?;
     let content = if writes {
-        written_card(user, content, database.as_ref(), Some(held))?
+        written_card(state, user, content, database.as_ref(), Some(held)).await?
     } else {
         kept_card(content, held)?
     };
