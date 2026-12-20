@@ -484,3 +484,19 @@ i18n-join مخوّل بتصحيح الفواصل وأخطاء JSON في target/p
 حدّث حالة ٢٫١١ المنشورة وخريطة ٢٫١٢ على أساس العقود الفعلية كمحتوى حزمة الإصدار المقرر. اذكر نطاقات التنفيذ وحدود ما تبقى مقابل Metabase ولا تخلط ميزات جدول الإصدار بحزم المقارنة ولا تدّع مطابقة حية أو نشرًا. تجنب أي إعادة تصميم أو CSS وحافظ على بساطة المحتوى. اكتب منطق العد والمراجع في target/pm/roadmap.txt لمراجعة المدير.
 ## توافق مفاتيح الترجمة
 يتولى i18n-join وحده الآن إعادة تسمية timeEditor.zero إلى timeEditor.zeroBase في target/pm/time-editor.{ar,en}.json وF editor/PeriodSettings.tsx وأية إشارة حرفية إليه في F editor/PeriodEditor.test.tsx. تحتفظ بقية النصوص بملّاكها. لا تعطيل لفحص الجمع.
+## schema-list — تحديث عقد فحص الجداول
+الملفات المعتمدة فقط crates/bi-store/tests/db.rs فقط
+
+شغّلت cargo test -p bi-store. راجع target/pm/store1.log والخطأ creates_schema_in_empty_file بعد 030. وسّع القائمة الحرفية المتوقعة بالجداول الجديدة الصحيحة وفق الترحيل دون التأثير على أي شرط آخر أو قبول عناصر متغيرة.
+
+
+## catalog-send — مراجعة تزامن استدعاء مصدر الفهرس
+الملفات المعتمدة فقط target/pm/send-diagnosis.txt فقط
+
+اقرأ target/pm/rsend.log وtarget/pm/r5.log وS routes/catalog/source.rs ورصد مصدر رسائل Send عامة عند عمليات الفهرس وquestions::list. حدّد العلاج الأدنى في source.rs لزميل model-resolve مع مثال مقتضب ولا تعدّل المنتج أو تشغل Cargo.
+
+
+## design-roadmap — فحص وضوح خارطة الطريق وصفحة المقارنة
+الملفات المعتمدة فقط target/qa-roadmap/visual.py وdocs/reports/analytics-roadmap-design.md
+
+مراجعة مستقلة لصفحتي docs/roadmap.html وdocs/metabase-progress.html الجاري تحديثهما لهذا الإصدار. حضّر target/qa-roadmap/visual.py بالاستفادة من target/qa/usage.md لتشغيل معزول headless بواسطة المدير دون شبكة وبيانات مولدة من الملفين فقط بلا file://. لا تشغّل بنفسك. التقط عند التشغيل أدلة آلية لعرضهما واستجابتهما وقياساتهما والحالات المنطبقة على المستند الساكن وخاصة التكبير والأزرار والتركيز. التقرير بعد وصول الأدلة لاحقاً فقط.
