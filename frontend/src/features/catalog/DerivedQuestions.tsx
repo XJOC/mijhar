@@ -130,6 +130,11 @@ function useSave(scope: Scope, select: (id: number) => void) {
   return { submit, pending: save.isPending, error: save.error, reset: save.reset };
 }
 
+// Native Tab scrolling may stop with the focus ring clipped at the edge of the scrollport.
+export function revealControl(control: Pick<HTMLElement, 'matches' | 'scrollIntoView'>) {
+  if (control.matches(':focus-visible')) control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 function Questions({ scope, items }: { scope: Scope; items: ModelQuestion[] }) {
   const client = useQueryClient();
   const [choice, choose] = useState<number | 'new' | null>(null);
@@ -151,7 +156,7 @@ function Questions({ scope, items }: { scope: Scope; items: ModelQuestion[] }) {
   if (conflict(save.error)) return <Review stale />;
   const creating = choice === 'new';
   return (
-    <section className="flex min-w-0 flex-col gap-4 text-body wrap-anywhere">
+    <section className="flex min-w-0 flex-col gap-4 text-body wrap-anywhere" onFocus={(event) => revealControl(event.target)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-title font-semibold">{t(creating ? 'derivedUi.new' : 'derivedUi.title')}</h2>
         <Button className={derivedAction} variant={creating ? 'secondary' : 'primary'} disabled={save.pending}

@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { DerivedForm } from './DerivedForm';
-import { DerivedAnswer, DerivedQuestions } from './DerivedQuestions';
+import { DerivedAnswer, DerivedQuestions, revealControl } from './DerivedQuestions';
 import { canSum, derivedRequest, newDerived, readStep, resultState } from './derived';
 
 const parcels: ModelField = {
@@ -125,6 +125,46 @@ test('the author sees the destination and only approved sum choices, without exp
   expect(html).toContain('الطرود');
   expect(html).toContain('طرد');
   expect(html).not.toMatch(/private-stamp|row-stamp|shipment_id|parcels|SQL|<a /);
+});
+
+test('the form keeps native tab order and exposes the full destination and timing at save', () => {
+  const destination = 'الشحنات المكتملة بعد المراجعة اليومية – ' + 'West04'.repeat(8);
+  const html = renderToStaticMarkup(
+    <DerivedForm model={model} folderId={5} destination={destination} onSave={() => undefined} pending={false} error={null} />,
+  );
+  const controls = [...html.matchAll(/<(input|select|button)\b[^>]*>/g)];
+  expect(controls.map((match) => match[1])).toEqual(['input', 'select', 'select', 'button']);
+  for (const [tag] of controls) {
+    expect(tag).not.toMatch(/\s(?:tabindex|disabled)=/i);
+    expect(tag).toContain('min-h-11');
+    expect(tag).toContain('min-w-11');
+    expect(tag).toContain('scroll-mb-3');
+    expect(tag).toContain('max-phone:scroll-mt-16');
+    expect(tag).toContain('max-[320px]:scroll-mt-28');
+  }
+  const save = controls.at(-1)?.[0] ?? '';
+  expect(save).toContain('type="submit"');
+  expect(save).toContain('max-phone:w-full');
+  const summary = save.match(/aria-describedby="([^"]+)"/)?.[1];
+  expect(summary).toBeTruthy();
+  const details = html.slice(html.indexOf('id="' + summary + '"'), html.indexOf(save));
+  expect(details).toMatch(/<bdi class="[^"]*wrap-anywhere[^"]*">/);
+  expect(details).toContain(destination);
+  expect(details).toContain(t('derivedUi.saveNote'));
+});
+
+test('visible keyboard focus reveals the nearest edge without shifting the page on pointer focus', () => {
+  const moves: (boolean | ScrollIntoViewOptions | undefined)[] = [];
+  let keyboard = false;
+  const control = {
+    matches: ((selector: string) => keyboard && selector === ':focus-visible') as HTMLElement['matches'],
+    scrollIntoView: (options?: boolean | ScrollIntoViewOptions) => { moves.push(options); },
+  };
+  revealControl(control);
+  expect(moves).toEqual([]);
+  keyboard = true;
+  revealControl(control);
+  expect(moves).toEqual([{ block: 'nearest', inline: 'nearest' }]);
 });
 
 const author: Me = { id: 4, name: '', role: 'viewer', email: '', access_revision: 'one' };

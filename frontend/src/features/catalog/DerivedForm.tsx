@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 
 import type { Model, ModelField, ModelStep, NewDerived } from '../../api/catalogTypes';
 import { Button } from '../../components/Button';
@@ -7,8 +7,9 @@ import { t } from '../../i18n';
 import { columnKind } from '../builder/columnKind';
 import { canSum, filterProblem, nameProblem, newDerived, readStep } from './derived';
 
-export const derivedAction = 'min-h-11 min-w-11 h-auto! max-w-full whitespace-normal! wrap-anywhere py-1.5';
-export const derivedInput = `${inputClass} min-h-11! min-w-0`;
+const focusSpace = 'scroll-mt-3 scroll-mb-3 max-phone:scroll-mt-16 max-[320px]:scroll-mt-28';
+export const derivedAction = `${focusSpace} min-h-11 min-w-11 h-auto! max-w-full whitespace-normal! wrap-anywhere py-1.5`;
+export const derivedInput = `${inputClass} ${focusSpace} min-h-11! min-w-11!`;
 
 export function unitLabel(field: ModelField) {
   if (field.meaning === 'money') return field.unit === 'riyal' ? t('money.riyal') : t('derivedUi.halala');
@@ -108,6 +109,7 @@ function Filter({ fields, field, value, choose, change, attempted }: FilterProps
 }
 
 export function DerivedForm({ model, folderId, destination, onSave, pending, error }: FormProps) {
+  const summaryId = useId();
   const [name, setName] = useState('');
   const [measure, setMeasure] = useState('');
   const [condition, setCondition] = useState('');
@@ -136,7 +138,7 @@ export function DerivedForm({ model, folderId, destination, onSave, pending, err
       <fieldset disabled={pending} className="grid min-w-0 gap-3">
         <Field label={t('question.name')} error={attempted || name ? nameProblem(name) ?? undefined : undefined}>
           {(attrs) => (
-            <input {...attrs} name="name" className={derivedInput} dir="auto" required
+            <input {...attrs} name="name" autoFocus className={derivedInput} dir="auto" required
               value={name} onChange={(e) => setName(e.target.value)} />
           )}
         </Field>
@@ -146,16 +148,19 @@ export function DerivedForm({ model, folderId, destination, onSave, pending, err
             choose={(key) => { setCondition(key); setValue(''); }} attempted={attempted} />
         </div>
       </fieldset>
-      <div className="flex flex-col gap-1 border-t border-seam pt-3 text-ink-2">
-        {fields && (fields.field || fields.filter) && <Calculation fields={fields} value={step.filter_value} />}
-        <p>{t('question.folder')} · <bdi className="font-medium">{destination}</bdi></p>
-        <p className="text-control">{t('derivedUi.saveNote')}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" className={derivedAction} disabled={pending || (attempted && invalid)}>
+      <div className="flex min-w-0 items-center gap-4 border-t border-seam pt-3 max-phone:flex-col max-phone:items-stretch">
+        <div id={summaryId} className="flex min-w-0 flex-col gap-1 text-ink-2 phone:flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            {fields && (fields.field || fields.filter) && <Calculation fields={fields} value={step.filter_value} />}
+            <p className="min-w-0">{t('question.folder')} · <bdi className="font-medium wrap-anywhere">{destination}</bdi></p>
+          </div>
+          <p className="text-control">{t('derivedUi.saveNote')}</p>
+          <RequestError error={error} />
+        </div>
+        <Button type="submit" variant="primary" aria-describedby={summaryId}
+          className={`${derivedAction} shrink-0 max-phone:w-full`} disabled={pending || (attempted && invalid)}>
           {pending ? t('form.saving') : t(error ? 'action.retry' : 'question.save')}
         </Button>
-        <RequestError error={error} />
       </div>
     </form>
   );
