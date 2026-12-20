@@ -370,3 +370,51 @@ Metric {id:i64, model_id:i64, revision:i64, name:String, formula:MetricFormula}.
 الملفات المعتمدة فقط S routes/catalog/{placement.rs,placement/*.rs}
 
 نفذ handler placement::place بأمان بكل الأقفال على KPI خاص في لوحة مؤهلة وفق عقد خدمات الفهرس. وفر دالة جلب وفحص تشغيل بطاقة بعد الأذونات تحفظ المرجع ولا تسمح بقناة بديلة أو نص تنفيذي عند تغيّر المصدر. راجع metric-run وcatalog-metrics. وثق العقد فورا لمالك الدمج في target/pm/metric-place.txt.
+## واجهة الفهرس داخل مجهر
+يملك catalog-home صفحة /catalog?project=P&folder=F ومعامل اختياري question=Q للاعتماد من السؤال أو model=M لاختيار نموذج أو view=metrics للوصول للمقاييس. لا عناوين أو SQL في الرابط. واجهة RTL/LTR مركزها مهمة واحدة وخط مقروء، انتقال بالعناوين وإجراءات واضحة وإخفاء التفاصيل غير اللازمة. راجعوا أدلة target/pm/design-models.md وdesign-metrics.md وdocs/design والأمثلة. التنفيذ من API حقيقي ولا عيّنات خارج الاختبارات. مصادر الأنواع والدوال frontend/src/api/catalogTypes.ts وcatalog.ts من دور catalog-router، راجعوا target/pm/catalog-router.txt. مكوّنات named export بأسماء ملفاتها تحت F catalog.
+- ModelEditor({ projectId:number,folderId:number,questionId:number,model:Model|null,onDone:(model:Model|null)=>void,onCancel:()=>void }) للمسؤول عن المسودة والتعديل والسحب.
+- DerivedQuestions({model:Model,folderId:number}) للإنشاء والاختيار والقراءة.
+- Metrics({model:Model,folderId:number,admin:boolean}) لإدارة القائمة واختيار المقياس والتحرير.
+- PlaceMetric({metric:Metric, model:Model,folderId:number,onDone:(dashboardId:number)=>void,onCancel:()=>void}) لإضافة المقياس إلى لوحة.
+- يربط catalog-home المكونات الثلاثة الأولى في شاشة واحدة مع إظهار المُختار فقط، وmetrics-ui الرابع عند اختيار الإضافة. افحص إبطال الصلاحية وطلبات الجيل السابق وعدم إبقاء البيانات بعد السحب. اكتبوا تعليمات الاختبار فورًا في target/pm/<id>.txt.
+
+## catalog-home — صفحة الفهرس ومدخل المنشئ
+الملفات المعتمدة فقط frontend/src/App.tsx وF {catalog/Catalog*.tsx,catalog/lazyRoute.tsx,catalog/catalog*.ts,questions/QuestionHeader.tsx,builder/TablePanel.tsx} وtarget/pm/catalog-home.{ar,en}.json
+
+نفذ واجهة الفهرس وطرق الوصول وفق العقد، بدءًا من سؤال منشئ محفوظ ومن جدول المنشئ كتجربة تأليف مرتبطة بالسياق. احمِ الدخول والرؤية والمراجعة والحالات. وثق طرق الدخول للاختبارات وقبول التصميم.
+
+
+## models-ui — تجربة نشر النموذج ومراجعة البدائل
+الملفات المعتمدة فقط F catalog/{Model*.tsx,model*.ts} وtarget/pm/models-ui.{ar,en}.json
+
+نفذ تجربة ModelEditor البسيطة للنشر والتعديل ومعاني الحقول ووحداتها وعينة الصفوف وإعادة ربط البديل والتغيّر قبل الاعتماد والسحب وفق عقد الفهرس. اختبر وخاطب مراجع التصميم عبر ملفك.
+
+
+## derived-ui — بناء سؤال من حقل معتمد
+الملفات المعتمدة فقط F catalog/{Derived*.tsx,derived*.ts} وtarget/pm/derived-ui.{ar,en}.json
+
+نفذ DerivedQuestions لتأليف الأسئلة المشتقة وعرض النتائج والتعامل مع انقطاع ربط حقل وعودة الاعتماد. حقق شروط docs/design/data-models.md مع الاختبارات.
+
+
+## metrics-ui — تعريف المقياس ومراجعة أثر النشر
+الملفات المعتمدة فقط F catalog/{Metric*.tsx,metric*.ts} وtarget/pm/metrics-ui.{ar,en}.json
+
+نفذ Metrics لإظهار المقاييس وإنشاء مقياس وحقول النقد والتحقق من الوحدة ومعاينة أثر التعديل وضبط القيم السابقة واللاحقة وإلغاء المراجعة واعتمادها، واستدعاء PlaceMetric. اختبر.
+
+
+## placement-ui — اختيار لوحة وفرع وفترة لمقياس
+الملفات المعتمدة فقط F catalog/{Place*.tsx,place*.ts} وtarget/pm/placement-ui.{ar,en}.json
+
+نفذ نموذج إضافة موضع على لوحة يملك المؤلف صلاحيتها بتبويبها وفترة وشرط فرع عند الطلب والعودة للوحة وتحديثها. اختبر عدم كشف المحجوب ووضوح الأثر.
+
+
+## editor-bridge — ربط إعدادات الرسوم بالحفظ والمعاينة
+الملفات المعتمدة فقط F editor/{SettingsColumn.tsx,ColumnsGroup.tsx,typeColumns.ts,typeConfig.ts,typeConfig.test.ts,widgetInput.ts,widgetInput.test.ts,useBuilderPreview.ts,useCardRuns.ts,previewInput.ts,previewInput.test.ts,useCardDraft.ts,useSaveCard.ts} وtarget/pm/editor-bridge.{ar,en}.json
+
+نفذ ربط الخصائص للأدوار pivot-editor وtime-editor وlink-draft طبق تواقيع target/pm الخاصة بها. الحفاظ على الحقول في التحرير والحفظ، منع النقل لسؤال أو نوع غير مناسب، preview.pivot_visual مع المنشئ، منع نتيجة عادية مضللة للفترة. اختبر واذكر ما تحتاج للتوسعة فوراً.
+
+
+## link-return — التراجع وحجب الوجهة عند فقدان الإذن
+الملفات المعتمدة فقط F dashboards/{DashboardScreen.tsx,DashboardPage.tsx,DashboardPage.test.tsx,MarkTable.tsx,boardReturn*.ts,BoardReturn*.tsx,useDashboard.ts} وtarget/pm/link-return.{ar,en}.json
+
+نسق مع target/pm/link-menu.txt والنص في DrillProvider. نفذ العودة الآمنة للشاشة والتمرير وتبويب المصدر والأثر المفيد مع حجب الوجهة أو بيانات سابقة عند المنع أو التراجع، ودعم الجدول إن أجازه محرر العلامات. اتبع plan-links.md في نطاقك واختبر.
