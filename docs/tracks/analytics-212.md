@@ -482,3 +482,5 @@ i18n-join مخوّل بتصحيح الفواصل وأخطاء JSON في target/p
 الملفات المعتمدة فقط docs/{progress.md,metabase-progress.html,roadmap.html} والملف المؤقت target/pm/roadmap.txt
 
 حدّث حالة ٢٫١١ المنشورة وخريطة ٢٫١٢ على أساس العقود الفعلية كمحتوى حزمة الإصدار المقرر. اذكر نطاقات التنفيذ وحدود ما تبقى مقابل Metabase ولا تخلط ميزات جدول الإصدار بحزم المقارنة ولا تدّع مطابقة حية أو نشرًا. تجنب أي إعادة تصميم أو CSS وحافظ على بساطة المحتوى. اكتب منطق العد والمراجع في target/pm/roadmap.txt لمراجعة المدير.
+## توافق مفاتيح الترجمة
+يتولى i18n-join وحده الآن إعادة تسمية timeEditor.zero إلى timeEditor.zeroBase في target/pm/time-editor.{ar,en}.json وF editor/PeriodSettings.tsx وأية إشارة حرفية إليه في F editor/PeriodEditor.test.tsx. تحتفظ بقية النصوص بملّاكها. لا تعطيل لفحص الجمع.
