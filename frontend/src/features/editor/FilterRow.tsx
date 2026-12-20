@@ -5,6 +5,7 @@ import { t, type MessageKey } from '../../i18n';
 import { LockLine } from '../dashboards/Lock';
 import { subjectKey, useSubject } from '../questions/words';
 import { FILTER_KINDS, queryUnread, type FilterDraft } from './filterInput';
+import type { LinkEditor } from './linkedFilters';
 import { RangeToField } from './RangeToField';
 import { Segmented } from './Segmented';
 import type { Preview } from './usePreview';
@@ -17,6 +18,7 @@ const KIND_LABEL: Record<FilterKind, MessageKey> = {
 };
 
 interface FilterRowProps {
+  link?: LinkEditor;
   draft: FilterDraft;
   nameError: MessageKey | undefined;
   /** A failed check of the values query before saving. */
@@ -35,7 +37,7 @@ interface FilterRowProps {
 }
 
 /** One filter of the dashboard; nothing is sent until the whole list is saved. A held one is only read. */
-export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary, queryLocked }: FilterRowProps) {
+export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary, queryLocked, link }: FilterRowProps) {
   const held = draft.kept !== undefined;
   const subject = useSubject();
   // A query of a database they do not use says so under its source instead.
@@ -63,7 +65,7 @@ export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoi
       <FilterKindFields draft={draft} onChange={onChange} />
       <RangeToField draft={draft} choices={rangeChoices} error={rangeError === undefined ? undefined : subjectKey(subject, rangeError)} onChange={onChange} />
       </fieldset>
-      <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} queryLocked={queryLocked} />
+      <ValuesSourceGroup link={link} draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} queryLocked={queryLocked} />
       {!held && (
         <div className="@min-[560px]:col-span-2">
           <Button variant="danger" onClick={onRemove}>
