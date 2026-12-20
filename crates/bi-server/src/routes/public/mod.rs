@@ -62,6 +62,8 @@ async fn open_link(state: &AppState, token: &str) -> Result<Delivery, AppError> 
 }
 
 #[cfg(test)]
+mod board_link_tests;
+#[cfg(test)]
 mod field_tests;
 #[cfg(test)]
 mod relative_tests;

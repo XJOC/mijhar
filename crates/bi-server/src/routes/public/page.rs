@@ -90,7 +90,11 @@ impl PublicDashboard {
                     title: widget.title,
                     chart_type: widget.chart_type,
                     body: widget.body,
-                    visual_config: widget.visual_config,
+                    // A public token grants no access to another board or its filter names.
+                    visual_config: VisualConfig {
+                        board_link: None,
+                        ..widget.visual_config
+                    },
                     position: widget.position,
                     width: widget.width,
                     height: widget.height,
