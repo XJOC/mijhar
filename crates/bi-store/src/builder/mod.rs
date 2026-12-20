@@ -18,7 +18,7 @@ mod validate;
 
 use serde::{Deserialize, Serialize};
 
-pub use generate::generate_sql;
+pub use generate::{generate_pivot_sql, generate_sql};
 pub use validate::{BuilderIssue, Rule, validate};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
