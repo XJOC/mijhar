@@ -1,9 +1,14 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { hashKey } from '@tanstack/react-query';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 
 import type { DashboardFilter, FilterValues } from '../../api/types';
-import { actionsOf, type DrillAction } from './drill';
+import { linksFor } from './boardJump';
+import { opensMenu, type DrillAction } from './drill';
 import { DrillContext, NoteContext, type DrillApi, type PickRequest } from './drillContext';
 import { MarkMenu } from './MarkMenu';
+import { useBoardLink } from './useBoardLink';
+import { useDashboard } from './useDashboard';
 import { useFilterNote } from './useFilterNote';
 import { useShowRows } from './useShowRows';
 
@@ -17,50 +22,68 @@ interface DrillProviderProps {
   children: ReactNode;
 }
 
-/**
- * Makes the dashboard's filters and the cards' rows the target of the marks. A
- * mouse click runs its one action at once; two actions, or a touch, open a
- * menu. The same value twice clears the filter. Nothing here runs a query:
- * the filter changes and the cards that use it run as for any filter change,
- * and the rows page asks for its own rows when it opens.
- */
+type LocalAction = Exclude<DrillAction, 'board'>;
+type MenuProps = Pick<DrillProviderProps, 'dashboardId' | 'filters' | 'applied'> & {
+  request: PickRequest;
+  onClose: () => void;
+  run: (request: PickRequest, action: LocalAction) => void;
+};
+
+function ActionMenu(props: MenuProps) {
+  const { board, chooseBoard } = useBoardLink(props);
+  const { request, applied, onClose, run } = props;
+  function choose(action: DrillAction) {
+    if (action === 'board') {
+      void chooseBoard();
+      return;
+    }
+    onClose();
+    run(request, action);
+    if (action === 'filter') request.returnTo?.focus();
+  }
+  return <MarkMenu request={request} applied={applied} board={board} onClose={onClose} onChoose={choose} />;
+}
+
+type ActiveMenu = Pick<MenuProps, 'request' | 'filters' | 'applied'> & { entry: string; visit: number };
+
 export function DrillProvider({ dashboardId, filters, applied, onChange, children }: DrillProviderProps) {
-  const [menu, setMenu] = useState<PickRequest | null>(null);
+  const [menu, setMenu] = useState<ActiveMenu | null>(null);
+  const visit = useRef(0);
+  const { key } = useLocation();
+  // Observe the signed-in board already on screen. No prefetch of linked boards.
+  const widgets = useDashboard(dashboardId, false).data?.widgets;
+  const links = useMemo(() => linksFor(dashboardId, widgets ?? []), [dashboardId, widgets]);
   const { filterBy, noteApi } = useFilterNote(applied, onChange);
   const showRows = useShowRows(dashboardId, filters, applied);
   const run = useCallback(
-    (request: PickRequest, action: DrillAction) => (action === 'filter' ? filterBy(request) : showRows(request)),
+    (request: PickRequest, action: LocalAction) => (action === 'filter' ? filterBy(request) : showRows(request)),
     [filterBy, showRows],
   );
   const pick = useCallback(
     (request: PickRequest) => {
-      const actions = actionsOf(request.target);
-      if (actions.length === 1 && !request.point.touch) {
-        run(request, actions[0] ?? 'filter');
-      } else if (actions.length > 0) {
-        setMenu(request);
+      if (opensMenu(request.target, request.point.touch)) {
+        setMenu({ request, entry: key, filters, applied, visit: ++visit.current });
+      } else if (request.target.filter || request.target.rows) {
+        run(request, request.target.filter ? 'filter' : 'rows');
       }
     },
-    [run],
+    [run, key, filters, applied],
   );
   const closeMenu = useCallback(() => setMenu(null), []);
-  const drill = useMemo<DrillApi>(() => ({ filters, applied, pick }), [filters, applied, pick]);
+  const drill = useMemo<DrillApi>(() => ({ filters, applied, pick, links }), [filters, applied, pick, links]);
+  const changedLink = menu?.request.target.link && menu.request.target.link !== links.get(menu.request.cardId);
+  const changedValues = menu && menu.applied !== applied && hashKey([menu.applied]) !== hashKey([applied]);
+  if (menu && (menu.entry !== key || menu.filters !== filters || changedValues || changedLink)) {
+    setMenu(null);
+  }
 
   return (
     <DrillContext value={drill}>
       <NoteContext value={noteApi}>{children}</NoteContext>
       {menu !== null && (
-        <MarkMenu
-          request={menu}
-          applied={applied}
-          onClose={closeMenu}
-          onChoose={(action) => {
-            closeMenu();
-            run(menu, action);
-            if (action === 'filter') {
-              menu.returnTo?.focus();
-            }
-          }}
+        <ActionMenu
+          key={menu.visit} request={menu.request} dashboardId={dashboardId} filters={filters}
+          applied={menu.applied} onClose={closeMenu} run={run}
         />
       )}
     </DrillContext>

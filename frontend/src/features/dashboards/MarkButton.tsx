@@ -11,27 +11,34 @@ interface MarkButtonProps {
 
 /** A row that dims beside the lit one; the row holding the button is its positioning box. */
 export function markRowClass(marks: Marks, index: number): string {
-  if (!marks.active || marks.target(index) === null) {
+  const target = marks.target(index);
+  if (!marks.active || target === null) {
     return '';
   }
-  return `relative ${marks.dimming && !marks.lit(index) ? 'opacity-55' : ''}`;
+  const hitArea = target.link ? 'min-h-11 ' : '';
+  return `relative ${hitArea}${marks.dimming && !marks.lit(index) ? 'opacity-55' : ''}`;
 }
 
 /**
  * The whole row as one button laid over it, so a thin bar is as easy to hit as
- * its label. A mark that cannot filter has none: no pointer, no tab stop.
+ * its label. A mark without actions has no pointer or tab stop.
  */
 export function MarkButton({ marks, index, name, figure }: MarkButtonProps) {
-  if (marks.target(index) === null) {
+  const target = marks.target(index);
+  if (target === null) {
     return null;
   }
+  const hint = marks.hint(index) ?? undefined;
+  const label = marks.label(index, name, figure);
   return (
     <button
       type="button"
       data-mark
-      data-value={marks.target(index)?.value}
-      title={marks.hint(index) ?? undefined}
-      aria-label={marks.label(index, name, figure)}
+      data-column={target.link?.column}
+      data-value={target.value}
+      title={target.link && hint ? `${label} · ${hint}` : hint}
+      aria-label={label}
+      aria-description={target.link ? hint : undefined}
       aria-haspopup={marks.menu(index) ? 'menu' : undefined}
       aria-current={marks.lit(index) ? 'true' : undefined}
       tabIndex={marks.tabIndex(index)}
