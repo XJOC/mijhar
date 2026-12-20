@@ -51,7 +51,9 @@ mod tests {
             "/api/v1/catalog/questions?model_id=3&folder_id=2&model_source_id=1",
             "/api/v1/catalog/metrics?model_id=3&folder_id=2&folder_id=4",
         ] {
-            let sent = call(&state, Method::GET, path, &cookie, None).await.unwrap();
+            let sent = call(&state, Method::GET, path, &cookie, None)
+                .await
+                .unwrap();
             assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{path}");
         }
     }

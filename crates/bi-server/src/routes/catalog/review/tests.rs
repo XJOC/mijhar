@@ -206,7 +206,9 @@ async fn discard_is_private_to_the_reviewing_session_and_catalog() {
         ("/api/v1/admin/edits/discard", cookie.as_str()),
     ] {
         let body = Some(json!({"review_id": id}));
-        let reply = call(&state, Method::POST, path, session, body).await.unwrap();
+        let reply = call(&state, Method::POST, path, session, body)
+            .await
+            .unwrap();
         assert_eq!(reply.status, StatusCode::NO_CONTENT);
     }
     let mut tx = writer(&state, &browser).await;

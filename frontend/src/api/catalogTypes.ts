@@ -109,6 +109,7 @@ export interface MetricDraft {
 
 export interface Metric extends MetricDraft {
   id: number;
+  readonly active?: false;
 }
 
 export interface Impact {

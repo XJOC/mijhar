@@ -162,7 +162,11 @@ fn a_dashboard_value_cannot_overwrite_the_branch_or_change_the_query() {
     let rendered = render(&proposal(), &bindings, &filters, &values);
     assert!(!rendered.sql.contains(branch));
     assert!(rendered.sql.contains("`metric_source`.`sale_day` >= ?"));
-    assert!(rendered.sql.contains("`metric_source`.`sale_day` < ? + INTERVAL 1 DAY"));
+    assert!(
+        rendered
+            .sql
+            .contains("`metric_source`.`sale_day` < ? + INTERVAL 1 DAY")
+    );
     assert!(rendered.sql.contains("`metric_source`.`city` IN (?)"));
     assert_eq!(
         rendered.binds,
@@ -258,9 +262,8 @@ async fn approved(state: &AppState) -> (Model, Source) {
 async fn binding_never_falls_back_to_names_after_a_source_change() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (mut model, mut source) = approved(&state).await;
-    let bind_card = |source: &Source, model: &Model| {
-        bind(source, model, &formula(), &period(), &dates())
-    };
+    let bind_card =
+        |source: &Source, model: &Model| bind(source, model, &formula(), &period(), &dates());
     let bound = bind_card(&source, &model).unwrap();
     assert!(!bound.sql.contains("before_net_sales"));
     source.columns[2].stamp = "changed".into();

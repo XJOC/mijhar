@@ -80,8 +80,10 @@ pub(crate) async fn place(
         board.folder_id,
     )
     .await?;
-    let (placed, revision) =
-        save(pool, &browser, &builder, &board, &draft, &published, &source).await?;
+    let (placed, revision) = save(
+        pool, &browser, &builder, &board, &draft, &published, &source,
+    )
+    .await?;
     state.cache.forget_dashboard(board.id);
     let current = browser.after_write(pool).await?;
     if trash::access_revision(pool).await? != revision {

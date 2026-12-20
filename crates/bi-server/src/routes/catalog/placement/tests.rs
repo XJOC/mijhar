@@ -247,7 +247,12 @@ async fn no_partial_card_after_a_stale_source_bad_tab_or_concurrent_schedule() {
     sales.source.row_stamp = sales.published.model.definition.row_stamp.clone();
     pins::schedule_on(pool, sales.board.id, admin.id).await;
     assert!(sales.save(pool, &access, &user).await.is_err());
-    assert!(widgets::list(pool, sales.board.id).await.unwrap().is_empty());
+    assert!(
+        widgets::list(pool, sales.board.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -280,7 +285,12 @@ async fn a_builder_cannot_use_a_known_metric_without_the_origin_and_database_gra
         assert_eq!(sent.body, json!({"code":"not_found"}));
     }
     assert!(fixtures::query_logs(pool).await.is_empty());
-    assert!(widgets::list(pool, sales.board.id).await.unwrap().is_empty());
+    assert!(
+        widgets::list(pool, sales.board.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -294,7 +304,12 @@ async fn revoking_access_before_commit_discards_the_placement() {
         .await
         .unwrap();
     assert!(sales.save(pool, &access, &user).await.is_err());
-    assert!(widgets::list(pool, sales.board.id).await.unwrap().is_empty());
+    assert!(
+        widgets::list(pool, sales.board.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]

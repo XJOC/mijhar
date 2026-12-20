@@ -113,7 +113,7 @@ mod tests {
     use super::super::tests::{columns, draft};
     use super::super::{ModelDraft, definition};
     use super::{AppError, Source, run};
-    use crate::routes::catalog::calculation::preflight::{access, queued};
+    use crate::routes::catalog::calculation::preflight::{access, queued, unconfigured};
     use crate::test_support::{self, fixtures};
 
     #[tokio::test]
@@ -121,13 +121,8 @@ mod tests {
         let (_dir, mut state) = test_support::state().await.unwrap();
         state.limiter = Arc::new(QueryLimiter::new(1));
         let pool = &state.pool;
-        let mut project = fixtures::project(pool, "shipments", true).await;
-        project.env_url_key = None;
-        project.db_host = Some("generated".into());
-        project.db_port = Some(1);
-        project.db_user = Some("reader".into());
         let source = Source {
-            project,
+            project: unconfigured(pool).await,
             def: serde_json::from_value(json!({
                 "version":1, "table":"shipments", "columns":[], "conditions":[], "joins":[],
                 "computed":[], "breakdowns":[], "measures":[], "sort":[], "limit":null

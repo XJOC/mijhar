@@ -16,6 +16,7 @@ struct MetricRow {
     id: i64,
     model_id: i64,
     revision: i64,
+    active: bool,
     name: String,
     formula_json: String,
 }
@@ -66,6 +67,20 @@ async fn list(
     model_id: i64,
     review: bool,
 ) -> Result<Vec<Metric>, StoreError> {
+    Ok(metrics_with_status_in(conn, model_id, review)
+        .await?
+        .into_iter()
+        .map(|(metric, _)| metric)
+        .collect())
+}
+
+/// Read the flag and revision together. Only publishers may list stopped
+/// definitions. Execution and placement still require `metric_in`.
+pub async fn metrics_with_status_in(
+    conn: &mut SqliteConnection,
+    model_id: i64,
+    include_stopped: bool,
+) -> Result<Vec<(Metric, bool)>, StoreError> {
     let rows = sqlx::query_as::<_, MetricRow>(
         "SELECT t.* FROM catalog_metrics t
          JOIN catalog_live_models m ON m.id = t.model_id
@@ -73,14 +88,19 @@ async fn list(
          ORDER BY t.id LIMIT ?",
     )
     .bind(model_id)
-    .bind(review)
+    .bind(include_stopped)
     .bind(MAX_ENTRIES + 1)
     .fetch_all(conn)
     .await?;
     if rows.len() > MAX_ENTRIES as usize {
         return Err(StoreError::InvalidInput);
     }
-    rows.into_iter().map(MetricRow::decode).collect()
+    rows.into_iter()
+        .map(|row| {
+            let active = row.active;
+            Ok((row.decode()?, active))
+        })
+        .collect()
 }
 
 // These are references into the approved definition. Checking the live

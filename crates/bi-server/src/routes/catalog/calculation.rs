@@ -1,6 +1,8 @@
 //! A metric is executable only against the live, approved outputs of its model.
 //! Neither the generated SQL nor review columns go into a widget or the cache.
 
+#[cfg(test)]
+pub(super) mod preflight;
 mod result;
 mod scope;
 #[cfg(test)]
@@ -209,7 +211,14 @@ async fn execute(
         },
     };
     // As in the schema check, don't reuse a pool keyed only by the project id.
-    let execution = executor::execute(&Sources::new(), &state.limiter, &source, &query).await;
+    let execution = executor::execute_checked(
+        &Sources::new(),
+        &state.limiter,
+        &source,
+        &query,
+        browser.recheck(&state.pool),
+    )
+    .await?;
     let result = query::logged(state, context, execution).await;
     browser.recheck(&state.pool).await?;
     result

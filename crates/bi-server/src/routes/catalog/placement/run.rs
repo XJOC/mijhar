@@ -21,7 +21,10 @@ use crate::state::AppState;
 /// a metric. The reference survives withdrawal of the original question.
 pub(crate) async fn is_metric(pool: &SqlitePool, widget: &Widget) -> Result<bool, AppError> {
     let mut conn = pool.acquire().await.map_err(StoreError::from)?;
-    if catalog::metric_use_in(&mut conn, widget.id).await?.is_some() {
+    if catalog::metric_use_in(&mut conn, widget.id)
+        .await?
+        .is_some()
+    {
         marker(widget)?;
         return Ok(true);
     }

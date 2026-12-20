@@ -17,7 +17,9 @@ async fn only_linked_cards_get_the_marker_and_never_authoring_fields() {
     let project = page.published.model.project_id;
     let mut ordinary = card_input(&page.draft, project, "riyal", 0).unwrap();
     ordinary.sql_query = "SELECT 42 AS net_sales".into();
-    widgets::create(pool, page.board.id, &ordinary).await.unwrap();
+    widgets::create(pool, page.board.id, &ordinary)
+        .await
+        .unwrap();
     cards::widget_of(pool, page.board.id, project, ChartType::Text).await;
     let id = page.place(pool).await;
     let (viewer, cookie) = page.viewer(pool).await;
@@ -99,7 +101,9 @@ async fn the_marker_does_not_bypass_source_protection_even_in_peek() {
         .await
         .unwrap();
     for uri in [page.uri(), format!("{}?peek=1", page.uri())] {
-        let sent = call(&state, Method::GET, &uri, &cookie, None).await.unwrap();
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         assert_eq!(sent.body, json!({"code":"forbidden"}));
     }
@@ -178,7 +182,9 @@ async fn a_changed_placement_invalidates_pending_json_and_withdrawal_keeps_the_m
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    let fresh = call(&state, Method::GET, &uri, &page.admin, None).await.unwrap();
+    let fresh = call(&state, Method::GET, &uri, &page.admin, None)
+        .await
+        .unwrap();
     assert_eq!(fresh.status, StatusCode::OK);
     assert_private(&fresh.body["widgets"][0]);
     assert!(fixtures::query_logs(pool).await.is_empty());

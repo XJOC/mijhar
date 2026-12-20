@@ -20,7 +20,10 @@ pub(super) async fn check_linked(
     board: &Dashboard,
     project_id: i64,
 ) -> Result<(), AppError> {
-    if board.filters.iter().any(|filter| filter.depends_on.is_some())
+    if board
+        .filters
+        .iter()
+        .any(|filter| filter.depends_on.is_some())
         && (builder.perms().field_sources.contains_key(&project_id)
             || !unprotected_dashboard(pool, board.id).await?)
     {

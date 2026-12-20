@@ -102,7 +102,14 @@ pub(crate) async fn run(
     approved.check(&state.pool).await?;
     // A shared pool keyed only by project id could still point at the
     // connection preceding the one checked against the live schema.
-    let execution = executor::execute(&Sources::new(), &state.limiter, &source, &query).await;
+    let execution = executor::execute_checked(
+        &Sources::new(),
+        &state.limiter,
+        &source,
+        &query,
+        approved.check(&state.pool),
+    )
+    .await?;
     let output = query::logged(&state, context, execution).await;
     approved.check(&state.pool).await?;
     let output = output?;
