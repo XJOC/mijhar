@@ -15,6 +15,7 @@ import { toChartData, type ChartData, type PlotType, type Series } from './chart
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
+import { UnverifiedPeriod } from './KpiCard';
 import { plotColors } from './palette';
 import { PieNames } from './PieNames';
 import { PieTotal } from './PieTotal';
@@ -71,7 +72,12 @@ function chartDrill(marks: Marks, series: Series | undefined): ChartDrill {
  * Bar list): a label, a bar and the exact value per row, which a canvas cannot
  * match for reading. Dates and long series stay columns (see barLayout).
  */
-export function ResultChart({ result, visual, type, label, cols, rows, stamp }: ResultChartProps) {
+export function ResultChart(props: ResultChartProps) {
+  if (props.visual.period !== undefined || props.result.period !== undefined) return <UnverifiedPeriod />;
+  return <Plot {...props} />;
+}
+
+function Plot({ result, visual, type, label, cols, rows, stamp }: ResultChartProps) {
   const look = useChartLook();
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
