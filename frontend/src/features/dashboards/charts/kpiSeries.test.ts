@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
-import { formatCell } from './format';
+import { formatCell, formatPercent } from './format';
 import { changeTone } from './kpi';
 import { computeKpiSeries, type KpiSeries } from './kpiSeries';
 
@@ -242,4 +242,20 @@ test('a period comparison requires series mode and a scale the card can display'
   const input = result(daily.columns, [['2024-02-01', '0.' + '0'.repeat(101)], ['2024-02-02', 4]]);
   const computed = computeKpiSeries(input, dailyVisual, twoDays);
   expect(computed.ok && computed.periods).toEqual({ status: 'overflow' });
+});
+
+test('trailing zeros preserve the amount scale without changing the rounded percentage', () => {
+  for (const decimals of [2, 14, 30]) {
+    const suffix = '0'.repeat(decimals - 2);
+    const rows = [
+      ['2024-01-30', '50.00' + suffix], ['2024-01-31', '50.00' + suffix],
+      ['2024-02-01', '50.00' + suffix], ['2024-02-02', '50.35' + suffix],
+    ];
+    const computed = computeKpiSeries(result(daily.columns, rows), dailyVisual, twoDays);
+    if (!computed.ok || computed.periods.status !== 'ok') throw new Error('expected a complete comparison');
+    expect(computed.decimals).toBe(decimals);
+    expect(computed.periods.difference).toBe(0.35);
+    expect(formatPercent(computed.periods.change)).toBe('+0.4%');
+    expect(computed.periods.change).toBe(0.0035);
+  }
 });

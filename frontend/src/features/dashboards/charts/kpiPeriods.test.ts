@@ -255,3 +255,27 @@ test('trailing DECIMAL zeros do not change a ratio when the integer units exceed
   ];
   expect(computeKpiPeriods(rows, options)).toMatchObject({ status: 'ok', difference: 0.05, change: 0.0005 });
 });
+
+test('different DECIMAL scales keep the sign of the exact change against a negative base', () => {
+  const options = { ...february, endExclusive: '2024-02-02' };
+  for (const [current, difference, change, tone] of [
+    ['-99.65', 0.35, 0.0035, 'good'],
+    ['-100.35', -0.35, -0.0035, 'bad'],
+    ['-100', 0, 0, 'flat'],
+  ] as const) {
+    const rows = [
+      { label: '2024-01-31', value: '-100.000000000000000000' },
+      { label: '2024-02-01', value: current },
+    ];
+    expect(computeKpiPeriods(rows, options)).toMatchObject({ status: 'ok', base: -100, difference, change, tone });
+  }
+});
+
+test('a one-unit change remains visible when the scaled totals exceed safe integer precision', () => {
+  const rows = [
+    { label: '2024-01-31', value: '1000000000000000.0' },
+    { label: '2024-02-01', value: '1000000000000000.1' },
+  ];
+  const options = { ...february, endExclusive: '2024-02-02' };
+  expect(computeKpiPeriods(rows, options)).toMatchObject({ status: 'ok', difference: 0.1, change: 1e-16, tone: 'good' });
+});

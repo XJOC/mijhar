@@ -168,6 +168,26 @@ function exactNumber(amount: Decimal): number | null {
   return converted !== undefined && subtract(amount, converted).units === 0n ? value : null;
 }
 
+function greatestCommonDivisor(a: bigint, b: bigint): bigint {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a < 0n ? -a : a;
+}
+
+// Subtraction already aligned the two scales. Reduce before conversion so trailing
+// DECIMAL zeros cannot change which side of a rounding boundary the ratio falls on.
+function periodChange(delta: Decimal, base: Decimal): number | null {
+  const baseUnits = base.units * 10n ** BigInt(delta.scale - base.scale);
+  const divisor = greatestCommonDivisor(delta.units, baseUnits);
+  const reducedBase = baseUnits / divisor;
+  const reducedDelta = delta.units / divisor;
+  const previous = Number(reducedBase);
+  const current = Number(reducedBase + reducedDelta);
+  if (Number.isSafeInteger(current) && Number.isSafeInteger(previous)) return changeRatio(current, previous);
+
+  // Nearby large totals may become the same number. Keep their exact difference.
+  return Number(reducedDelta) / Math.abs(previous);
+}
+
 /** One authorized additive value per civil day. Missing rows and NULLs both invalidate that entire side. */
 export function computeKpiPeriods(points: readonly DailyPoint[], options: KpiPeriodOptions, better: Better = 'up'): KpiPeriods {
   const matched = matchDays(options);
@@ -200,13 +220,7 @@ export function computeKpiPeriods(points: readonly DailyPoint[], options: KpiPer
   const tone = changeTone(difference, better);
   if (base === 0) return { ...matched, status: 'zero_base', current, base, difference, change: null, tone };
 
-  // Subtracting nearby fractions in binary can move a percentage across its rounding boundary.
-  const units = (amount: Decimal) => Number(amount.units * 10n ** BigInt(delta.scale - amount.scale));
-  const currentUnits = units(currentSum);
-  const baseUnits = units(baseSum);
-  const change = Number.isSafeInteger(currentUnits) && Number.isSafeInteger(baseUnits)
-    ? changeRatio(currentUnits, baseUnits)
-    : difference / Math.abs(base);
+  const change = periodChange(delta, baseSum);
   if (change === null || !Number.isFinite(change)) return { status: 'overflow' };
   return { ...matched, status: 'ok', current, base, difference, change, tone };
 }
