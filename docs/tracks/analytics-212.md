@@ -320,3 +320,53 @@ Metric {id:i64, model_id:i64, revision:i64, name:String, formula:MetricFormula}.
 الملفات المعتمدة فقط S routes/catalog/{source.rs,source/*.rs}
 
 نفذ حل المصدر الحالي والتحقق من الاستقلال وبصمات الصف والمخرجات وإرجاع الحقول المتاحة فعلاً كما في عقد الفهرس. استخدم model_source_for وcolumns مع فحص مخطط حي للمنشئ ونسخة أخرى موثوقة للمقياس المنشور دون اشتراط حق مستقل على القاعدة للقارئ. افصل إعادة التحقق الآمن عن النشر وربط الأعمدة. غطّ حذف parcels وبقاء عدّ جدة وتوقف الجميع إن تغيّر الصف. اكتب فورًا عقد الاستعمال قبل التعديل في target/pm/model-resolve.txt.
+## واجهة خدمات الفهرس
+مسارات موقعة /api/v1/catalog مع حق التأليف الفعلي والجلسة والحماية من CSRF، جميع json المحددة رشيدة الحجم وdeny_unknown_fields. اعتمد عقد الفهرس أعلاه، وحدّ ٢٠٠ حقل و٦٤KiB لكل تعريف و٥٠٠ تعريف أو استخدام. أسماء handlers موضوعة بين قوسين. يعتمد واجهة المراجعة قرارا ذرياً مع بصمة المصدر والحقول والمراجعة والاتصال وجميع الاستخدامات وأذونات الجلسة. يمثل review_id نصًا معتماً، صالح لعشر دقائق للمستخدم والجلسة، استخدام واحد. عقدا Apply<T> {review_id:String, draft:T} وReview {review_id:String} عامّان.
+- GET /models?project_id=P&folder_id=F (models::list) -> Model[] للمأذونين. اختبارات المستخدم الحالي قبل ووقت التسليم. لا مسودات ولا إفشاء، تظهر النماذج النشطة فقط إلا للمدير الذي يرى الموقوفة. اختيار الحقول المتاحة عبر GET /questions?model_source_id=I&project_id=P&folder_id=F -> {columns:[{name,type}]} من model-eligibility.
+- POST /models/preview (models::preview) يقبل ModelDraft ويرد ModelReview {review_id:String,affected:Vec<String> بأسماء المشتقات والمقاييس بعد التحقق الكامل,sample:QueryResult} لعينة مصرح بها محدودة إلى ١٠ صفوف. POST /models/apply (models::apply) يقبل Apply<ModelDraft> ويرد Model بعد اعتماد صريح. POST /models/stop (models::stop) يقبل Stop {id:i64, revision:i64} ويوقف الاعتماد والمستهلكين فورًا ويرد 204.
+- GET /questions?model_id=M&folder_id=F (derived::list) -> ModelQuestion[]. POST /questions (derived::save) يقبل NewDerived {model_id:i64,revision:i64,folder_id:i64,name:String,step:ModelStep} ويرد ModelQuestion. POST /questions/{id}/run (derived::run) بلا جسم يرد QueryResult للخطوات الموثوقة فقط، مع 409 عند تعذر إعادة الاعتماد و404 عند المنع. لا يأخذ SQL ولا يعرضه ولا يقبل توليد لوحة.
+- GET /metrics?model_id=M&folder_id=F (metrics::list) -> Metric[] للمؤلف المأذون. POST /metrics/preview (metrics::preview) يقبل MetricDraft {id?:i64,revision:i64,model_id:i64,name:String,formula:MetricFormula} ويرد MetricReview {review_id:String,uses:Vec<Impact>} حيث Impact {widget_id:i64,dashboard:String,scope:String,before?:String,after?:String,delta?:String} للمبالغ النصية، فلا تعتبر القيمة المعدومة صفرًا. استخرج الاستخدامات من المخزن وافحص جميع الأذونات والإصدارات واعرض أثر النشر الفعلي على كل بطاقة بمجموعها ونطاقها، وعند الإصدار الأول بلا بطاقة يسمح بقائمة فارغة مع التحقق من سلامة التنفيذ. POST /metrics/apply (metrics::apply) يقبل Apply<MetricDraft> ويرد Metric.
+- POST /discard (review::discard) يقبل Review ويرد 204. POST /place (placement::place) يقبل NewPlacement {metric_id:i64,revision:i64,dashboard_id:i64,tab_id?:i64,title:String,bindings:MetricBindings} ويرد Placed {widget_id:i64}. يوقّع وصول المؤلف للوحة والمصدر، ينشئ موضعًا خاصًا kpi غير قابل للتحويل إلى سؤال مع SQL علامة فارغة غير قابلة للتنفيذ، وعرض نشط من المرجع فقط في اللوحة الخاصة. تثبت مراجع الفلاتر ويمنع التجاوز في التشغيل والتصدير وكل القنوات.
+كل أنواع المدخلات والمخرجات السابقة الإضافية باستثناء QueryResult وModelReview تنشأ مركزياً في S routes/catalog/types.rs بمرئية pub(crate) يعاد التصدير عبر super::* في S routes/catalog.rs. يُرجع صاحب models الاستجابة ذات العينة وكذلك derived::run عبر بناء جسم JSON محدود مأمون وفق query الفعلي.
+اعتماد المسارات للقراءة والنشر فقط دون إضافات استباقية. اكتب واجهتك في target/pm/<id>.txt عند الحاجة ولا تنتظر إلى النهاية.
+
+## catalog-router — توحيد العقود وتسجيل المسارات
+الملفات المعتمدة فقط S routes/{mod.rs,catalog.rs,catalog/types.rs} وS query/mod.rs وfrontend/src/api/{catalog.ts,catalogTypes.ts,catalog.test.ts}
+
+نفذ تسجيل المسارات والعقود Rust دون تنفيذ المعالجات التي يملكها آخرون، وأنواع ودوال العميل المطابقة لجميع العقود طبق أسمائها واعتمد مسارات API الحالية. سجّل أيضا pub(crate) mod periods وpub(crate) mod pivot وpub(crate) mod board_links وroute POST /widgets/{id}/board-link->board_links::open وpub(crate) mod filter_values في routes/mod.rs وpub(crate) mod pivot في query/mod.rs. أضف pub(crate) mod calculation داخل catalog. اكتب تواقيع TS فورا في target/pm/catalog-router.txt.
+
+
+## catalog-review — مراجعة ذرية وتأكيد تبعيات النشر
+الملفات المعتمدة فقط S routes/catalog/{review.rs,review/*.rs} وD repos/edit_reviews.rs لإضافة واجهة آمنة عند الحاجة
+
+نفذ خدمة مراجعة مشتركة للنماذج والمقاييس وفق عقد HTTP، باستعمال edit_reviews وشرط المدير المدمج والجلسة والحدود والتحقق من بصمات الطلب والمراجعة الدلالية. اكتب تواقيع Rust للزملاء فورًا في target/pm/catalog-review.txt بما فيها discard.
+
+
+## model-publish — مسودة النموذج وعينة صفوفه واعتماده
+الملفات المعتمدة فقط S routes/catalog/{models.rs,models/*.rs}
+
+نفذ جميع handlers models وربطها بالمصدر والمراجعة والتخزين وفق عقد الفهرس. اتبع تواقيع بقية الفريق في target/pm/ عند ورودها. امنع الخطأ في المعنى والوحدة أو كشف بيانات. اختبر الفروع.
+
+
+## model-run — تشغيل الأسئلة المبنية على نموذج
+الملفات المعتمدة فقط S routes/catalog/{derived.rs,derived/*.rs}
+
+نفذ جميع handlers derived بالمنشئ فعليًا عبر مخرجات model-resolve وcatalog-store وفق العقد. اربط الهوية والصلاحيات عند كل قراءة، امنع تجاوزها، اختبر الاستقلال والانقطاع وإعادة الاعتماد.
+
+
+## metric-run — توليد استعلام المقياس واعتماد حقوله
+الملفات المعتمدة فقط S routes/catalog/{calculation.rs,calculation/*.rs} وS routes/questions/metric/{expression.rs,tests.rs} عند حاجة توسيع التوليد فقط
+
+نفذ حل مرجع المقياس وإنتاج SQL موثوق من المصدر مع متغيرات الفترة وقيد الفرع باستخدام metric-formula وmodel-resolve، وحساب المعتمد والمقترح من اللقطة نفسها لمراجعة الأثر (مع دلتا دقيقة) عبر query وأذونه وحدوده. وفر دوال للربط والتشغيل والمعاينة وعلنها سريعاً في target/pm/metric-run.txt. لا تكتب في widgets.
+
+
+## metric-publish — حساب أثر التعديل على كل لوحة
+الملفات المعتمدة فقط S routes/catalog/{metrics.rs,metrics/*.rs}
+
+نفذ handlers metrics وفق واجهة الفهرس. استخدم خدمة catalog-review وmetric-run للحساب وcatalog-metrics للحفظ واقرأ target/pm/*.txt عند ورودها. لا نتائج جزئية، لا اعتماد لمعاينة تغيرت، اختبر التزامن.
+
+
+## metric-place — التأليف ووضع مقياس مشترك في لوحة
+الملفات المعتمدة فقط S routes/catalog/{placement.rs,placement/*.rs}
+
+نفذ handler placement::place بأمان بكل الأقفال على KPI خاص في لوحة مؤهلة وفق عقد خدمات الفهرس. وفر دالة جلب وفحص تشغيل بطاقة بعد الأذونات تحفظ المرجع ولا تسمح بقناة بديلة أو نص تنفيذي عند تغيّر المصدر. راجع metric-run وcatalog-metrics. وثق العقد فورا لمالك الدمج في target/pm/metric-place.txt.
