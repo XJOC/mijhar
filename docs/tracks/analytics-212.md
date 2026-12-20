@@ -600,3 +600,6 @@ link-return يتولى مشكلة تغيّر موضع البطاقة بعد ال
 الملفات المعتمدة فقط F editor/{BoardLinkEditor.tsx,ClickGroup.tsx,ClickGroup.test.tsx,WidgetEditor.tsx,CardEditor.tsx,SettingsColumn.tsx} وtarget/pm/editor-fit.{ar,en}.json
 
 راجع target/pm/design-links.md وصور narrow-ar ولقطات الحقول. أظهر اسم الوجهة المختارة كاملاً في موضع مفيد حتى عندما تضيق قائمة الاختيار، وتتبّع تجاوز العرض بمقدار ١ في المحرر العربي. لا تضع overflow: hidden على الصفحة ولا تصغير. احتفظ بعمل المحرر للآخرين واختبر.
+## استكمال المستورد
+import-pins يملك tools/metabase-import/src/{mailings/alerts.rs,mailings/reports.rs,report/mailings.rs} لتخطي الاشتراك والتنبيه غير المؤهلين بسبب واضح في التخطيط دون إعادة توجيه. يتولى إصلاح عيّنة mailings_pins.rs في lint3.log.
+import-note يملك docs/deploy/{install,local-trial}.md وtools/metabase-import/src/plan/{folder,questions}.rs لتقييد نفي الكتابة المطلق مع إبقاء الخيارات كما هي.
