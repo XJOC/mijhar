@@ -603,3 +603,5 @@ link-return يتولى مشكلة تغيّر موضع البطاقة بعد ال
 ## استكمال المستورد
 import-pins يملك tools/metabase-import/src/{mailings/alerts.rs,mailings/reports.rs,report/mailings.rs} لتخطي الاشتراك والتنبيه غير المؤهلين بسبب واضح في التخطيط دون إعادة توجيه. يتولى إصلاح عيّنة mailings_pins.rs في lint3.log.
 import-note يملك docs/deploy/{install,local-trial}.md وtools/metabase-import/src/plan/{folder,questions}.rs لتقييد نفي الكتابة المطلق مع إبقاء الخيارات كما هي.
+## استكمال أهلية الإجراءات
+يوسّع editor-lock إلى F admin/alerts/{useEditorData.ts,AlertEditorPage.tsx,useEditorData.test.ts,AlertEditorPage.test.tsx} لتمييز الرابط المباشر إلى بطاقة موجودة غير متاحة للتنبيه عن الحذف دون كشف بيانات محجوبة، ويمتد إلى F admin/reports/{reportDraft.ts,reportDraft.test.ts} لمنع المعاينة والجدولة حيث يرفضهما الخادم وإظهار السبب. لا توسيع لطريقة الإرسال. يكمل card-safety تطابق شرط جرس اللوحة عند ربط الفلاتر ضمن ملفاته. يحتفظ التنزيل الجماعي بالمنع الآمن على مستوى اللوحة كما هو.
