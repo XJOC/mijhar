@@ -500,3 +500,19 @@ i18n-join مخوّل بتصحيح الفواصل وأخطاء JSON في target/p
 الملفات المعتمدة فقط target/qa-roadmap/visual.py وdocs/reports/analytics-roadmap-design.md
 
 مراجعة مستقلة لصفحتي docs/roadmap.html وdocs/metabase-progress.html الجاري تحديثهما لهذا الإصدار. حضّر target/qa-roadmap/visual.py بالاستفادة من target/qa/usage.md لتشغيل معزول headless بواسطة المدير دون شبكة وبيانات مولدة من الملفين فقط بلا file://. لا تشغّل بنفسك. التقط عند التشغيل أدلة آلية لعرضهما واستجابتهما وقياساتهما والحالات المنطبقة على المستند الساكن وخاصة التكبير والأزرار والتركيز. التقرير بعد وصول الأدلة لاحقاً فقط.
+## metric-read — تسليم موضع المقياس دون بيانات التأليف
+الملفات المعتمدة فقط S routes/{dashboards.rs,admin/widgets/body.rs,admin/widgets/metric_view.rs} وfrontend/src/api/types.ts لحقل Widget فقط وS routes/catalog/placement/page_tests.rs مع تسجيل داخلي فقط في placement.rs
+
+نفذ عبر GET لوحة عضو مسجل إضافة shared_metric?:true فقط للبطاقة المرتبطة فعلاً. افحص الربط بدون استعلامات منفصلة لكل بطاقة أو كاش قديم. احجب SQL وrows وbuilder وأذونات المصدر ومراجع المقياس ومعرّف القاعدة عن المشاهد. لا كشف للبيانات الوصفية في العام. حافظ على إشارات الأقفال وboard_link. اختبر.
+
+
+## card-safety — السلوك الآمن للبطاقة والتنزيلات
+الملفات المعتمدة فقط F dashboards/{CardBody.tsx,WidgetBody.tsx,WidgetCard.tsx,WidgetHeader.tsx,CardMenu.tsx,TabBoard.tsx,useWidgetRun.ts,useWidgetRun.test.ts,CardStates.test.tsx,AnalyticCard*.tsx,DashboardHeader.tsx,DownloadMenu.tsx,useCardExport.ts} وF editor/{PreviewCard.tsx,PreviewCard.test.tsx,WidgetRow.tsx} وtarget/pm/card-safety.{ar,en}.json
+
+نفذ توصيات target/pm/time-view.txt مع الوضع المماثل للبطاقة ذات widget.shared_metric?:true. لا إعادة نتائج الدورتين عندما تتغير مراجعات الأذونات أو البيانات ولا ظهور البديل أو المخبأ عند الفشل. أوقف الإجراء غير المدعوم عند المقياس والفترة بما فيه التنزيل الفردي والكامل والتنبيه وتحرير مرجع المقياس كنص. احتفظ بخيارات التقاطعات للمحوري حيث يدعمها الخادم. طبّق إعادة التركيز بعد إعادة المحاولة وبوابة حالات البطاقة. وضح مواضع إضافية إن لزم.
+
+
+## release-qa — مراجعة الترقية وسلامة عيّنة مجهر
+الملفات المعتمدة فقط target/pm/upgrade.py وtarget/pm/upgrade.md فقط
+
+اكتب فحص مدير مؤقت عبر sqlite3 وPython قياسي يستخدم بيانات مصطنعة فقط في target/pm/upgrade ويطبق 001..029 ثم 030 من المخزن الفعلي وفق تراكيب المشروع. تحقق من بقاء نموذج مصطنع من لوحة وبطاقة وأذونات وحالة الحقول والأقفال وتسلسل الإصدارات وحذف/سحب الأصل مع الاحتفاظ بالربط. دون خدمات أو شبكة أو أي ملف خارجي. اختبره واذكر نتائج ملموسة وحدود طريقة الفحص.
