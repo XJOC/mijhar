@@ -581,3 +581,7 @@ catalog-home يملك F editor/QuestionEditor.tsx لتمرير سياق المج
 الملفات المعتمدة فقط F dashboards/{TabBoard.tsx,arrange/mounted.test.tsx,arrange/ArrangedCards.tsx,ChannelBoard.tsx} لإصلاح الاختبارين المرتبطين بوضع الترتيب فقط
 
 راجع إخفاقي mounted.test.tsx في target/pm/tests7.log وحدّد مصدر استخدام hooks في الاستدعاء العادي. عالج الجذر في نطاقك، طبّق قواعد React والتزم اتساق مواضع البطاقة والتقاء الصلاحيات واحتفظ بكل التأكيدات. لا تمس تعديلات card-safety. تجنب تغيير المظهر.
+## توافق المعاملات والقيود
+توسعة channels-lock إلى D repos/dashboards.rs وD repos/dashboards/analytics.rs وS reports/load.rs واختباراتها لتثبيت سلامة تعريف الفلاتر داخل المعاملة وحجب كامل التقارير عند فشل شرط المشاركة. لا تُنقل صلاحيات إلى محتوى أحدث.
+توسعة filter-wire في tools/metabase-import/src/dashboard_filters.rs لفصل مسؤولية في دالة filters عند تجاوز ٦٠ سطرًا.
+توسعة save-bridge في D repos/questions/{write,place}.rs لمطابقة السؤال ومواضعه داخل المعاملة في الوضع المتعدد والفترة عند الإدراج والتحويل، وتنسيق D repos/widgets/link_checks.rs مع link-save، مع احتفاظ الأخير بملكية ذلك الملف.
