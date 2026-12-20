@@ -201,3 +201,5 @@
 الملفات المعتمدة فقط F dashboards/{DashboardContent.tsx,FilterBar.tsx,FilterField.tsx,ValueListFilter.tsx,filters.ts,filters.test.ts,linked*.ts,Linked*.tsx,useLinked*.ts} وtarget/pm/filter-view.{ar,en}.json
 
 نفذ تدفق إدخال الفلاتر والتحقق وفق وثيقة القبول والحالات المتزامنة والسجل وتغيّر الصلاحية وحماية البيانات والإجراءات حتى الحسم. لا تكسر المستقل ولا تعرض بيانات سابقة. استخدم عقد filter-fetch.txt. اكتب في target/pm/filter-view.txt عقد الاختبار.
+## توسعة الفلاتر
+filter-wire يملك S rbac/locks.rs للتحقق من تطابق depends_on واختباره. filter-editor يملك F editor/filterInput.ts وF editor/ValuesSource.tsx لحفظ التبعية والتقييد. المعاينة غير المحفوظة تشرح أثر التقييد فقط، لا تنفذ استعلاما غير متحقق.
