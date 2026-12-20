@@ -13,7 +13,7 @@ A read-only alternative to Metabase that speaks your language, right-to-left inc
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 
-[Quick start](#quick-start) · [Migration](#moving-from-metabase) · [Install guide](docs/deploy/install.md) · [Performance and features by release](docs/releases/history.md) · [العربية](README.ar.md)
+[Quick start](#quick-start) · [Analytics](docs/analytics.md) · [Migration](#moving-from-metabase) · [Install guide](docs/deploy/install.md) · [Performance and features by release](docs/releases/history.md) · [العربية](README.ar.md)
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark)" type="image/webp" srcset="docs/assets/dashboard-dark.webp" />
@@ -26,13 +26,11 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 </div>
 
-## Table and column permissions in v2.11.0
+## Analytics in v2.12.0
 
-Upgrading leaves permissions unchanged. Only an administrator can enable protection for a MySQL or MariaDB connection. Open **Field permissions** on the connection. For first activation, keep or reduce each non-admin role’s existing grant, review every page of the impact preview and confirm. Roles without a grant keep no access. PostgreSQL and SQLite are excluded.
+[Try six tasks with four sample orders](docs/analytics.md). Link region and city filters, open another dashboard from a bar, compare complete days and count buyers across pivot levels. Then approve a data model and review how a discount changes a shared sales metric.
 
-- **Browse selected columns** on supported MySQL 8 and MariaDB 11 configurations lets people search, sort, filter and export CSV from one base table at a time. They see **all rows** and the full contents of each selected cell. New columns stay excluded. This scope grants no relationships, query builder or SQL access.
-- **Saved questions and dashboards** require folder access and all fields on every protected source they use. One card or filter on a second source can hide the entire dashboard, even a page showing only totals. Protected dashboards lose public links, alerts and scheduled reports.
-- **All fields** includes future additions. Suspend the source before changing its schema or connection target, then review all roles before resuming. [Administrator’s guide](docs/deploy/fields-en.md) · [العربية](docs/deploy/fields.md)
+**Check access first.** Links grant no access. Non-admins need folder access and **All fields** on every protected source a dashboard uses. Browsing selected columns still exposes **all rows**. [Field permissions and safe schema changes](docs/deploy/fields-en.md)
 
 ## Mijhar vs Metabase
 
@@ -70,10 +68,10 @@ Mijhar is [open source](LICENSE) with **no per-user fees**.
 
 ## Quick start
 
-Start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
+For a new **v2.12.0** installation, check that the tag is available in [Releases](https://github.com/XJOC/mijhar/releases) and start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
 
 ```sh
-docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest
+docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.0
 ```
 
 1. Open <http://localhost:8080> using that exact address. Create the admin account with your name, email and a password of 10 to 128 characters.
@@ -90,9 +88,9 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 - **Build one dashboard from several databases.** Write SQL for any supported database or use the visual builder for MySQL and MariaDB. Save questions, choose from 15 visualizations and arrange cards across tabs.
 - **Explore a number.** Click a chart to filter the dashboard or inspect its rows. Follow relationships in the table explorer, then send a link with your filters intact.
 - **Use it in any language.** The interface ships complete in English and Arabic, with machine translations in German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese. A new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
-- **Keep the team informed.** Set email alerts, schedule reports, share a public link or export to Excel, PDF and CSV.
+- **Keep the team informed.** Eligible dashboards support email alerts, scheduled reports, public links and exports to Excel, PDF and CSV. [Check sharing limits](docs/analytics.md#sharing-and-revocation)
 - **Run a single executable.** Mijhar stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
-- **Control access.** Each person has one role with folder and database permissions. Grant **Build** on a folder and **Builder** on a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
+- **Control access.** Each person has one role with folder and database permissions. Select **Builds** for a folder and **Builder** for a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
 
 <details>
 <summary>See the dashboard on a phone</summary>
@@ -104,13 +102,9 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
-## What’s new in 2.10.0
+## Upgrading to v2.12.0
 
-Share selected metrics through a temporary assistant link and review each proposal in Mijhar. Replace older password-based connectors when upgrading. The interface now includes ten languages.
-
-Import dashboard drafts with named tabs and questions from multiple databases. The Metabase import report now explains question reuse. In [40 paired desktop runs](docs/reports/board-speed.md), a dashboard with 32 numeric cards finished in a median 150.3 ms, down from 182.95 ms. [2.10.0 release notes](docs/releases/v2.10.0.md) · [2.8.1](docs/releases/v2.8.1.md) · [2.8.0](docs/releases/v2.8.0.md)
-
-For older upgrades, see the release notes for [2.7.1](docs/releases/v2.7.1.md), [2.7.0](docs/releases/v2.7.0.md), [2.6.0](docs/releases/v2.6.0.md) and [2.5.0](docs/releases/v2.5.0.md), including migration from 2.3.2, 2.3.3 or 2.4.0. [Back up Mijhar before upgrading](docs/deploy/backup.md).
+[Back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
 
 ## Draft questions and dashboards with your assistant
 
