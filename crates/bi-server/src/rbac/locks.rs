@@ -162,6 +162,7 @@ fn same_filter(
         default_values,
         values_query,
         range_to,
+        depends_on,
     } = sent;
     // A query for a database the user does not use is never saved: it is
     // refused as SQL, which is judged after the lock.
@@ -174,6 +175,7 @@ fn same_filter(
     };
     query_stays
         && default_values == &saved.default_values
+        && depends_on == &saved.depends_on
         && (name, label, kind, multiple, allowed_values, range_to)
             == (
                 &saved.name,
@@ -342,6 +344,7 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 
@@ -355,6 +358,7 @@ mod tests {
     fn queried(name: &str, project_id: i64, sql: &str) -> DashboardFilter {
         DashboardFilter {
             values_query: Some(query(project_id, sql)),
+            depends_on: None,
             ..filter(name)
         }
     }
@@ -453,6 +457,41 @@ mod tests {
         // One of their own in place of one that is not theirs is a change.
         let replaced = [filter("city"), queried("branch", 2, "SELECT 2")];
         assert!(change(&[2], &free, &replaced));
+    }
+
+    #[test]
+    fn a_filter_with_a_hidden_query_must_keep_its_parent() {
+        let perms = using(&[]);
+        let set = DashboardLocks::default();
+        let mut saved = [
+            queried("city", 1, "SELECT DISTINCT city FROM places"),
+            queried("region", 1, "SELECT DISTINCT region FROM places"),
+            queried("country", 1, "SELECT DISTINCT country FROM places"),
+        ];
+        for filter in &mut saved {
+            filter.multiple = false;
+        }
+        let mut sent = saved.clone();
+        for filter in &mut sent {
+            filter.values_query = None;
+        }
+
+        let region = Some("region");
+        for (before, after, locked) in [
+            (None, None, false),
+            (region, region, false),
+            (None, region, true),
+            (region, None, true),
+            (region, Some("country"), true),
+        ] {
+            saved[0].depends_on = before.map(str::to_owned);
+            sent[0].depends_on = after.map(str::to_owned);
+            assert_eq!(
+                filter_change_locked(Role::Viewer, &perms, &set, &saved, &sent, &[]),
+                locked,
+                "{before:?} -> {after:?}"
+            );
+        }
     }
 
     #[test]
