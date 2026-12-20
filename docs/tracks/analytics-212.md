@@ -585,3 +585,5 @@ catalog-home يملك F editor/QuestionEditor.tsx لتمرير سياق المج
 توسعة channels-lock إلى D repos/dashboards.rs وD repos/dashboards/analytics.rs وS reports/load.rs واختباراتها لتثبيت سلامة تعريف الفلاتر داخل المعاملة وحجب كامل التقارير عند فشل شرط المشاركة. لا تُنقل صلاحيات إلى محتوى أحدث.
 توسعة filter-wire في tools/metabase-import/src/dashboard_filters.rs لفصل مسؤولية في دالة filters عند تجاوز ٦٠ سطرًا.
 توسعة save-bridge في D repos/questions/{write,place}.rs لمطابقة السؤال ومواضعه داخل المعاملة في الوضع المتعدد والفترة عند الإدراج والتحويل، وتنسيق D repos/widgets/link_checks.rs مع link-save، مع احتفاظ الأخير بملكية ذلك الملف.
+## إعادة تصميم موضعية بناء على الفحص
+filter-view يُسمح له أيضًا F dashboards/{ValueListContent.tsx,ValueListPanel.tsx,ValuePanelShell.tsx,ValueRows.tsx} لضبط مقاسات أهداف اللمس والبحث عند ارتباط الفلاتر. احتفظ بالتجربة المستقلة وإظهار الأسماء كاملة.
