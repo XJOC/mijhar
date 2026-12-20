@@ -5,7 +5,7 @@ use std::borrow::Borrow;
 
 use bi_store::json_fields::{DashboardFilter, pairing_is_valid};
 
-use crate::classify::{NativeCard, RangeEnd};
+use crate::classify::{CardVariable, NativeCard, RangeEnd};
 use crate::export::{DashCard, Dashboard};
 use crate::filter_defaults::{self, Binding};
 use crate::filter_values::{self, Source, ValueNotes};
@@ -73,25 +73,14 @@ pub(crate) fn filters<'a>(
             let label = match parameter {
                 Some(p) => {
                     used_parameters.push(p.id.as_str());
-                    let name = p.name.as_deref().unwrap_or(&variable.label);
-                    format!("{name}{}", variable.label_suffix)
+                    p.name.as_deref().unwrap_or(&variable.label)
                 }
                 None => {
                     out.unmapped.push(variable.name.clone());
-                    format!("{}{}", variable.label, variable.label_suffix)
+                    variable.label.as_str()
                 }
             };
-            out.filters.push(DashboardFilter {
-                name: variable.name.clone(),
-                label,
-                kind: variable.kind,
-                multiple: variable.multiple,
-                allowed_values: Vec::new(),
-                default_values: Vec::new(),
-                values_query: None,
-                range_to: None,
-                depends_on: None,
-            });
+            out.filters.push(new_filter(variable, label));
             linked.push(Binding::new(parameter, variable.range_end));
             let mut source = Source::default();
             source.see(project_id, variable.column.as_ref());
@@ -101,6 +90,20 @@ pub(crate) fn filters<'a>(
     finish(dashboard, &mut out, &linked, &sources, &used_parameters);
     pair_first_range(&mut out.filters, cards);
     out
+}
+
+fn new_filter(variable: &CardVariable, label: &str) -> DashboardFilter {
+    DashboardFilter {
+        name: variable.name.clone(),
+        label: format!("{label}{}", variable.label_suffix),
+        kind: variable.kind,
+        multiple: variable.multiple,
+        allowed_values: Vec::new(),
+        default_values: Vec::new(),
+        values_query: None,
+        range_to: None,
+        depends_on: None,
+    }
 }
 
 /// Writes `range_to` on the start of the first range whose two ends both
@@ -174,7 +177,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::classify::{CardVariable, Target};
+    use crate::classify::Target;
     use crate::export::Card;
 
     static SHOP: Target = Target::mysql(1, String::new(), String::new());
@@ -294,6 +297,18 @@ mod tests {
         assert_eq!(out.filters[0].label, "status label");
         assert!(out.unmapped.is_empty());
         assert_eq!(out.dropped, ["p2"]);
+    }
+
+    #[test]
+    fn an_unnamed_mapped_range_keeps_both_variable_label_suffixes() {
+        let board = dashboard(json!({"id": 1, "name": "d", "parameters": [{"id": "p1"}]}));
+        let mapped = dashcard(json!({"card_id": 1, "parameter_mappings": [
+            {"parameter_id": "p1", "target": ["dimension", ["template-tag", "created"]]}
+        ]}));
+        let out = filters(&board, &[(&mapped, with(range("created")))]);
+        assert_eq!(out.filters[0].label, "When (من)");
+        assert_eq!(out.filters[1].label, "When (إلى)");
+        assert!(out.unmapped.is_empty() && out.dropped.is_empty());
     }
 
     #[test]
