@@ -154,7 +154,11 @@ impl Draft {
             let kind = SourceKind::from_name(&project.kind).map_err(|_| AppError::InvalidInput)?;
             let (folder, filters, content) = named.body.split();
             require(folder == dashboard.folder_id)?;
-            require(content.rows_sql.is_none() && content.builder.is_none())?;
+            require(
+                content.rows_sql.is_none()
+                    && content.builder.is_none()
+                    && content.visual_config.pivot_levels.is_none(),
+            )?;
             check_filters(&filters)?;
             require(filters.iter().all(|filter| board.filters.contains(filter)))?;
             let question = questions::validated_fields(folder, filters, content)?;
@@ -201,6 +205,7 @@ fn check_filters(filters: &[DashboardFilter]) -> Result<(), AppError> {
         filters.len() <= 24
             && filters.iter().all(|filter| {
                 filter.values_query.is_none()
+                    && filter.depends_on.is_none()
                     && filter.allowed_values.len() <= 100
                     && not_blank(&filter.label)
             }),
@@ -237,4 +242,57 @@ pub(in crate::routes::admin) fn check_sql(
         check(&rendered.sql)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::test_support::{self, fixtures};
+
+    #[tokio::test]
+    async fn portable_sql_cannot_claim_a_generated_pivot_or_a_board_mapping() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let project = fixtures::project(&state.pool, "sales", true).await;
+        let mut body = json!({
+            "version":1, "grid":24, "engine":"mysql",
+            "dashboard":{"ref":"b", "folder_id":1, "title":"Sales", "description":"", "filters":[]},
+            "questions":[{
+                "ref":"q","folder_id":1,"project_id":project.id,
+                "title":"Count","chart_type":"pivot",
+                "sql_query":"SELECT 1 AS region, 2 AS channel, 3 AS orders",
+                "visual_config":{"x":"region","col_col":"channel","y":["orders"],"click":"off"},
+                "filters":[]
+            }],
+            "placements":[{
+                "dashboard_ref":"b","question_ref":"q","position":0,"width":6,"height":2
+            }]
+        });
+        let projects = HashMap::from([(project.id, project)]);
+        let validate = |value| {
+            serde_json::from_value::<Draft>(value)
+                .unwrap()
+                .validate(&projects)
+        };
+        assert!(validate(body.clone()).is_ok());
+        for (field, value) in [
+            (
+                "pivot_levels",
+                json!({"children":["city"],"measures":[{"as":"orders","fn":"count"}]}),
+            ),
+            (
+                "board_link",
+                json!({"dashboard_id":2,"column":"region","target":"area","filters":[]}),
+            ),
+        ] {
+            let mut changed = body.clone();
+            changed["questions"][0]["visual_config"][field] = value;
+            assert!(matches!(validate(changed), Err(AppError::InvalidInput)));
+        }
+        let mut child = fixtures::text_filter("city");
+        child.depends_on = Some("region".into());
+        body["dashboard"]["filters"] = json!([child]);
+        assert!(matches!(validate(body), Err(AppError::InvalidInput)));
+    }
 }

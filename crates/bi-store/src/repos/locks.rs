@@ -70,7 +70,9 @@ pub(super) async fn has_private_placement(
             // A board filter can mask a dependency on the saved question.
             let own: Vec<DashboardFilter> = json_fields::decode(&filters)?;
             if !filters_are_independent(&own)
-                || json_fields::decode::<VisualConfig>(&config)?.period.is_some()
+                || json_fields::decode::<VisualConfig>(&config)?
+                    .period
+                    .is_some()
             {
                 return Ok(true);
             }

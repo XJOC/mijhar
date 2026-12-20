@@ -7,8 +7,8 @@ use super::content::{self, Content};
 use crate::builder::BuilderDef;
 use crate::error::{self, StoreError};
 use crate::json_fields::{self, DashboardFilter, VisualConfig};
-use crate::models::{ChartType, Question, QuestionRow};
-use crate::repos::{permissions, widgets};
+use crate::models::{ChartType, Dashboard, Question, Widget, WidgetRow};
+use crate::repos::{catalog, dashboards, locks, permissions, widgets};
 
 /// Saved questions one installation holds.
 pub const MAX_SAVED: i64 = 5000;
@@ -28,6 +28,29 @@ pub struct QuestionInput {
 }
 
 impl QuestionInput {
+    /// The caller compared every placement under this same writer lock.
+    /// A different definition cannot inherit that review, even within a second.
+    pub async fn update_reviewed(
+        &self,
+        mut tx: Transaction<'_, Sqlite>,
+        saved: &Question,
+        revision: i64,
+    ) -> Result<(Question, Vec<i64>), StoreError> {
+        permissions::require_revision(&mut tx, revision).await?;
+        if self.visual_config.period.is_some()
+            || self.visual_config.board_link.is_some()
+            || !locks::filters_are_independent(&self.filters)
+        {
+            return Err(StoreError::Conflict);
+        }
+        match super::get(&mut *tx, saved.id).await {
+            Ok(current) if current == *saved => {}
+            Ok(_) | Err(StoreError::NotFound) => return Err(StoreError::Conflict),
+            Err(error) => return Err(error),
+        }
+        update_in(tx, saved.id, self).await
+    }
+
     fn content(&self) -> Content<'_> {
         Content {
             project_id: self.project_id,
@@ -60,7 +83,7 @@ async fn create_in(
     input: &QuestionInput,
 ) -> Result<Question, StoreError> {
     let id = insert(&mut tx, input).await?;
-    let question = read(&mut tx, id).await?;
+    let question = super::get(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(question)
 }
@@ -86,7 +109,9 @@ pub async fn update(
     id: i64,
     input: &QuestionInput,
 ) -> Result<(Question, Vec<i64>), StoreError> {
-    update_in(widgets::begin_save(pool).await?, id, input).await
+    let mut tx = widgets::begin_save(pool).await?;
+    super::get(&mut *tx, id).await?;
+    update_in(tx, id, input).await
 }
 
 pub async fn update_at(
@@ -95,7 +120,18 @@ pub async fn update_at(
     input: &QuestionInput,
     revision: i64,
 ) -> Result<(Question, Vec<i64>), StoreError> {
-    update_in(begin_at(pool, revision).await?, id, input).await
+    let mut tx = begin_at(pool, revision).await?;
+    let current = super::get(&mut *tx, id).await?;
+    // An ordinary request did not review placements. Do not let it overwrite
+    // a generated question that appeared during the authorization checks.
+    if generated(&current.visual_config) || generated(&input.visual_config) {
+        return Err(StoreError::Conflict);
+    }
+    update_in(tx, id, input).await
+}
+
+fn generated(visual: &VisualConfig) -> bool {
+    visual.pivot_levels.is_some() || visual.period.is_some()
 }
 
 async fn update_in(
@@ -103,14 +139,13 @@ async fn update_in(
     id: i64,
     input: &QuestionInput,
 ) -> Result<(Question, Vec<i64>), StoreError> {
-    read(&mut tx, id).await?;
     let folder = Some(input.folder_id);
     content::update(&mut tx, id, folder, &input.filters, &input.content()).await?;
     let cards = sqlx::query_scalar("SELECT id FROM widgets WHERE question_id = ?")
         .bind(id)
         .fetch_all(&mut *tx)
         .await?;
-    let question = read(&mut tx, id).await?;
+    let question = super::get(&mut *tx, id).await?;
     tx.commit().await?;
     Ok((question, cards))
 }
@@ -140,13 +175,68 @@ pub async fn save_card_at(
     filters: &[DashboardFilter],
     revision: i64,
 ) -> Result<(), StoreError> {
-    save_card_in(
-        begin_at(pool, revision).await?,
-        widget_id,
-        folder_id,
-        filters,
-    )
-    .await
+    let mut tx = begin_at(pool, revision).await?;
+    require_promotable(&mut tx, widget_id, filters, None).await?;
+    save_card_in(tx, widget_id, folder_id, filters).await
+}
+
+impl Widget {
+    /// A private pivot was validated with its builder and the board's filters.
+    /// Keep those inputs pinned until its question becomes shared.
+    pub async fn save_as_question_at(
+        &self,
+        pool: &SqlitePool,
+        board: &Dashboard,
+        folder_id: i64,
+        filters: &[DashboardFilter],
+        revision: i64,
+    ) -> Result<(), StoreError> {
+        let mut tx = begin_at(pool, revision).await?;
+        require_promotable(&mut tx, self.id, filters, Some((self, board))).await?;
+        save_card_in(tx, self.id, folder_id, filters).await
+    }
+}
+
+async fn require_promotable(
+    conn: &mut SqliteConnection,
+    widget_id: i64,
+    filters: &[DashboardFilter],
+    review: Option<(&Widget, &Dashboard)>,
+) -> Result<(), StoreError> {
+    let row: WidgetRow = sqlx::query_as("SELECT * FROM cards WHERE id = ?")
+        .bind(widget_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(StoreError::NotFound)?;
+    let current = Widget::try_from(row)?;
+    if current.visual_config.period.is_some()
+        || current.visual_config.board_link.is_some()
+        || !locks::filters_are_independent(filters)
+        || catalog::metric_use_in(conn, widget_id).await?.is_some()
+        || (!current.chart_type.is_text() && current.sql_query.trim().is_empty())
+    {
+        return Err(StoreError::Conflict);
+    }
+    if current.visual_config.pivot_levels.is_some()
+        || review.is_some_and(|(saved, _)| generated(&saved.visual_config))
+    {
+        let (saved, board) = review.ok_or(StoreError::Conflict)?;
+        if current != *saved || current.dashboard_id != board.id {
+            return Err(StoreError::Conflict);
+        }
+        super::place::require_dashboard(conn, board).await?;
+        super::place::require_pivot_channel(conn, board.id, Some(widget_id)).await?;
+    } else if !filters.is_empty() {
+        // A copied name may have become a child since the query was reviewed.
+        // An unrelated pair on the same board does not prevent promotion.
+        let board = dashboards::get(conn, current.dashboard_id).await?;
+        if board.filters.iter().any(|f| {
+            f.depends_on.is_some() && filters.iter().any(|copied| copied.name == f.name)
+        }) {
+            return Err(StoreError::Conflict);
+        }
+    }
+    Ok(())
 }
 
 async fn save_card_in(
@@ -202,13 +292,4 @@ async fn room_for_one(conn: &mut SqliteConnection) -> Result<(), StoreError> {
     } else {
         Err(StoreError::Conflict)
     }
-}
-
-async fn read(conn: &mut SqliteConnection, id: i64) -> Result<Question, StoreError> {
-    let row: Option<QuestionRow> =
-        sqlx::query_as("SELECT * FROM questions WHERE id = ? AND folder_id IS NOT NULL")
-            .bind(id)
-            .fetch_optional(conn)
-            .await?;
-    row.ok_or(StoreError::NotFound)?.try_into()
 }

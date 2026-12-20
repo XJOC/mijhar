@@ -1,9 +1,8 @@
-//! `/admin/widgets`. The list is `GET /dashboards/:id`. A widget stays on the
-//! dashboard it was created on. Its SQL is stored as written; `server-query`
-//! checks it when it runs. What someone who is not an admin may write of one
-//! is in `build`; a card that places a saved question is `place`'s, and saving
-//! a card as one `save`'s.
+//! `/admin/widgets`. A widget stays on the dashboard it was created on.
+//! `build` checks authoring grants, `place` handles saved questions on a board,
+//! and `save` promotes a card to a question.
 
+pub(super) mod analytics;
 mod body;
 pub(super) mod build;
 mod place;
@@ -30,6 +29,7 @@ use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::rbac::content::ContentAccess;
 use crate::routes::admin::tabs as tabs_route;
+use crate::routes::board_links;
 use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
@@ -123,8 +123,7 @@ impl NewWidget {
 }
 
 impl WidgetUpdate {
-    /// The checks every card and question passes before it is saved.
-    pub(super) fn validate(self) -> Result<WidgetInput, AppError> {
+    pub(super) fn validate_card(self) -> Result<WidgetInput, AppError> {
         self.validate_layout()?;
         self.validate_content()
     }
@@ -199,7 +198,7 @@ async fn saved(
     let found = widgets::get_with_builder(pool, id).await?;
     user.require_folder(found.folder_id)?;
     writer.require_folder(found.folder_id)?;
-    let widget = found.widget;
+    let mut widget = found.widget;
     let content = ContentAccess::load(pool, user.user.role, user.perms()).await?;
     if !content.dashboard(widget.dashboard_id)
         || widget
@@ -212,8 +211,11 @@ async fn saved(
     // A concurrent grant must not expand the answer to the original request.
     let reads_sql = user.reads_sql(widget.project_id) && writer.reads_sql(widget.project_id);
     let sees = |folder| user.access().sees(folder) && writer.access().sees(folder);
-    let body = Json(WidgetBody::new(widget, user.reader(), reads_sql, sees));
-    access.deliver(pool, (status, body).into_response()).await
+    let mut links = board_links::Links::new(pool, user.access(), &content);
+    let link = links.saved_link(writer, &user, &mut widget).await;
+    let body = Json(WidgetBody::new(widget, user.reader(), reads_sql, sees).with_board_link(link));
+    let response = links.protect((status, body).into_response());
+    access.deliver(pool, response).await
 }
 
 pub async fn create(
@@ -222,8 +224,8 @@ pub async fn create(
     JsonBody(body): JsonBody<NewCard>,
 ) -> Result<Response, AppError> {
     let id = match body {
-        NewCard::Question(placement) => place::add(&state, &user, placement).await?,
-        NewCard::Own(card) => create_own(&state, &user, *card).await?,
+        NewCard::Question(placement) => place::add(&state, &access, &user, placement).await?,
+        NewCard::Own(card) => create_own(&state, &access, &user, *card).await?,
     };
     saved(&state, access, &user, id, StatusCode::CREATED).await
 }
@@ -237,25 +239,32 @@ pub(super) fn require_admin_source(user: &BuildUser, project: Option<i64>) -> Re
     Ok(())
 }
 
-async fn create_own(state: &AppState, user: &BuildUser, body: NewWidget) -> Result<i64, AppError> {
+async fn create_own(
+    state: &AppState,
+    access: &BrowserAccess,
+    user: &BuildUser,
+    body: NewWidget,
+) -> Result<i64, AppError> {
     let (dashboard_id, fields) = body.split();
-    let input = if user.is_admin() {
-        let input = fields.validate()?;
+    let (dashboard, input) = if user.is_admin() && !analytics::regenerate(&fields, None) {
+        let input = fields.validate_card()?;
         require_admin_source(user, input.project_id)?;
-        user.dashboard(&state.pool, dashboard_id).await?;
-        input
+        (user.dashboard(&state.pool, dashboard_id).await?, input)
     } else {
         // Builder SQL is generated only after dashboard access and lock checks.
         fields.validate_layout()?;
-        user.dashboard(&state.pool, dashboard_id).await?;
-        build::new_card(state, user, dashboard_id, fields)
+        if user.is_admin() {
+            require_admin_source(user, fields.project_id)?;
+        }
+        let dashboard = user.dashboard(&state.pool, dashboard_id).await?;
+        let input = build::new_card(state, user, dashboard_id, fields)
             .await?
-            .validate_content()?
+            .validate_content()?;
+        (dashboard, input)
     };
-    if let Some(project_id) = input.project_id {
-        project_must_exist(state, project_id).await?;
-    }
-    let widget = widgets::create_at(&state.pool, dashboard_id, &input, user.revision())
+    let target = analytics::check_save(state, access, user, &dashboard, None, &input).await?;
+    let widget = input
+        .create_on(&state.pool, &dashboard, target.as_ref(), user.revision())
         .await
         .map_err(tabs_route::refused)?;
     Ok(widget.id)
@@ -269,27 +278,23 @@ pub async fn update(
 ) -> Result<Response, AppError> {
     match body {
         CardUpdate::Question(placing) => place::move_card(&state, &user, id, placing).await?,
-        CardUpdate::Own(fields) => update_own(&state, &user, id, *fields).await?,
+        CardUpdate::Own(fields) => update_own(&state, &access, &user, id, *fields).await?,
     }
     saved(&state, access, &user, id, StatusCode::OK).await
 }
 
 async fn update_own(
     state: &AppState,
+    access: &BrowserAccess,
     user: &BuildUser,
     id: i64,
     mut fields: WidgetUpdate,
 ) -> Result<(), AppError> {
-    // A missing widget is `not_found` before anything about the body. Only a
-    // builder's change is compared with the saved definition, so an admin can
-    // still write over one that no longer reads.
-    let card = if user.is_admin() {
-        widgets::get(&state.pool, id).await?
-    } else {
-        widgets::get_with_builder(&state.pool, id).await?
-    };
-    user.dashboard(&state.pool, card.widget.dashboard_id)
+    let card = build::for_edit(state, user, id).await?;
+    let dashboard = user
+        .dashboard(&state.pool, card.widget.dashboard_id)
         .await?;
+    analytics::require_non_metric(&state.pool, &card.widget).await?;
     // A saved question's content is written from its own page.
     if card.widget.question.is_some() {
         if !user.is_admin() {
@@ -300,14 +305,21 @@ async fn update_own(
     if user.is_admin() {
         require_admin_source(user, card.widget.project_id)?;
         require_admin_source(user, fields.project_id)?;
-    } else {
+    }
+    if !user.is_admin() || analytics::regenerate(&fields, Some(&card.widget.visual_config)) {
         fields = build::edited_card(state, user, &card, fields).await?;
     }
-    let input = fields.validate()?;
-    if let Some(project_id) = input.project_id {
-        project_must_exist(state, project_id).await?;
-    }
-    widgets::update_at(&state.pool, id, &input, user.revision())
+    let input = fields.validate_card()?;
+    let target =
+        analytics::check_save(state, access, user, &dashboard, Some(&card.widget), &input).await?;
+    input
+        .update_on(
+            &state.pool,
+            &card.widget,
+            &dashboard,
+            target.as_ref(),
+            user.revision(),
+        )
         .await
         .map_err(tabs_route::refused)?;
     state.cache.forget_widget(id);

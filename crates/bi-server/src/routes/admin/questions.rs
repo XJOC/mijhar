@@ -197,12 +197,15 @@ pub async fn update(
         require_admin_sources(&user, saved.project_id, &saved.filters)?;
         require_admin_sources(&user, project_id, &filters)?;
     }
+    let reviewed =
+        analytics::review_placements(&state.pool, &saved, &content.visual_config).await?;
     if !user.is_admin() || analytics::regenerate(&content, Some(&saved.visual_config)) {
         (filters, content) = edited(&state, &user, &saved, folder_id, filters, content).await?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
     delivery::check_writer(&state, &browser, &user).await?;
-    let (question, cards) = questions::update_at(&state.pool, id, &input, user.revision()).await?;
+    let (question, cards) =
+        analytics::save_question(&state.pool, &saved, &input, reviewed, user.revision()).await?;
     state.cache.forget_widgets(cards);
     delivery::answer(state, browser, question.id).await
 }
@@ -237,7 +240,6 @@ async fn edited(
     ))?;
     keep_values_queries(user, &mut filters, &saved.filters)?;
     analytics::require_question(&content.visual_config, &filters)?;
-    analytics::check_placements(&state.pool, saved.id, &content.visual_config).await?;
     let content = if writes {
         written_card(state, user, content, database.as_ref(), Some(held)).await?
     } else {
