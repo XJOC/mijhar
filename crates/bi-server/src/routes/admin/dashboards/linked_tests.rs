@@ -100,9 +100,15 @@ async fn questions_refuse_a_whole_pair_and_a_copied_child() {
         "folder_id": folder, "title": "Sales", "chart_type": "table", "project_id": project,
         "sql_query": "SELECT 1", "visual_config": {"x": null, "y": []}, "filters": []
     });
-    let saved = call(&state, Method::POST, QUESTIONS, &cookie, Some(input.clone()))
-        .await
-        .unwrap();
+    let saved = call(
+        &state,
+        Method::POST,
+        QUESTIONS,
+        &cookie,
+        Some(input.clone()),
+    )
+    .await
+    .unwrap();
     assert_eq!(saved.status, StatusCode::CREATED);
     let id = saved.body["id"].as_i64().unwrap();
     let uri = format!("{QUESTIONS}/{id}");
@@ -173,7 +179,9 @@ async fn reading_a_pair_does_not_grant_sql_or_the_right_to_unlink_or_delete_it()
     let role = roles::role(pool, "Designers", &[(folder, true)], &[]).await;
     let (_, cookie) = roles::holder(pool, "editor@example.test", role).await;
     let uri = format!("/api/v1/dashboards/{}?peek=1", board.id);
-    let sent = call(&state, Method::GET, &uri, &cookie, None).await.unwrap();
+    let sent = call(&state, Method::GET, &uri, &cookie, None)
+        .await
+        .unwrap();
     assert_eq!(sent.status, StatusCode::OK);
     let filters = &sent.body["filters"];
     assert!(filters[0].get("depends_on").is_none());

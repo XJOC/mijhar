@@ -14,12 +14,12 @@ use bi_engine::template;
 use bi_store::filter_defaults::MAX_DEFAULT_VALUES;
 use bi_store::json_fields::{BoardLink, DashboardFilter, FilterKind};
 
-use access::destination;
-pub(super) use access::{Links, check_save};
-pub(super) use open::open;
 use crate::error::AppError;
 use crate::query::filters;
 use crate::routes::input::{not_blank, require};
+use access::destination;
+pub(super) use access::{Links, check_save};
+pub(super) use open::open;
 
 fn mapping(
     link: &BoardLink,

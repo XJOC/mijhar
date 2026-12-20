@@ -105,7 +105,11 @@ fn the_child_requires_the_same_live_parent_and_exact_value() {
         Some(("district", "east", parent.expires_at)),
         Some(("region", "east", before)),
     ] {
-        assert!(cache.get_linked_at(LinkedValues { parent, ..key }).is_none());
+        assert!(
+            cache
+                .get_linked_at(LinkedValues { parent, ..key })
+                .is_none()
+        );
     }
 
     // A late child must not attach itself to a refreshed list of regions.

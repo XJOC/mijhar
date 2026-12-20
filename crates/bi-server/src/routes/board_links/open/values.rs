@@ -22,9 +22,7 @@ pub(super) fn prepare(
     offset: UtcOffset,
 ) -> Result<Values, AppError> {
     require(
-        body.column == link.column
-            && not_blank(&body.value)
-            && body.value.chars().count() <= 1000,
+        body.column == link.column && not_blank(&body.value) && body.value.chars().count() <= 1000,
     )?;
     // The same midnight must apply to both checks, even across a long list lookup.
     let now = dates::now();
@@ -95,7 +93,9 @@ pub(super) fn dynamic_names(defined: &[DashboardFilter], values: &FilterValues) 
         .iter()
         .filter(|filter| {
             filter.values_query.is_some()
-                && values.get(&filter.name).is_some_and(|list| !list.is_empty())
+                && values
+                    .get(&filter.name)
+                    .is_some_and(|list| !list.is_empty())
         })
         .map(|filter| filter.name.clone())
         .collect()

@@ -88,7 +88,9 @@ impl ResultCache {
         if !key.parent_is_current(self) {
             return None;
         }
-        let entry = self.try_insert(key.key()?, key.owner.scope(), output).ok()?;
+        let entry = self
+            .try_insert(key.key()?, key.owner.scope(), output)
+            .ok()?;
         key.hit(self, entry)
     }
 }

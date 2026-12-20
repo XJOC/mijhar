@@ -154,13 +154,21 @@ async fn revocation_after_headers_stops_the_destination_id_and_values() {
     let (_dir, state) = test_support::state().await.unwrap();
     let boards = Boards::new(&state).await;
     boards.warm(&state).await;
-    let request = api_request(Method::POST, &boards.uri(), Some(&boards.cookie), Some(body()));
+    let request = api_request(
+        Method::POST,
+        &boards.uri(),
+        Some(&boards.cookie),
+        Some(body()),
+    );
     let response = crate::routes::router(state.clone())
         .oneshot(request)
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()[header::CACHE_CONTROL], "private, no-store");
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
     fixtures::revoke_folder(&state.pool, boards.user.id, boards.destination.folder_id).await;
     assert!(to_bytes(response.into_body(), 1024).await.is_err());
 }
@@ -171,7 +179,12 @@ async fn deleting_an_unprotected_destination_stops_a_pending_response() {
     let boards = Boards::new(&state).await;
     boards.warm(&state).await;
     let revision = cache::generation(&state.pool).await.unwrap();
-    let request = api_request(Method::POST, &boards.uri(), Some(&boards.cookie), Some(body()));
+    let request = api_request(
+        Method::POST,
+        &boards.uri(),
+        Some(&boards.cookie),
+        Some(body()),
+    );
     let response = crate::routes::router(state.clone())
         .oneshot(request)
         .await
@@ -267,9 +280,8 @@ async fn a_mark_for_a_child_must_belong_to_the_default_parent() {
     let pool = &state.pool;
     let database = fixtures::project(pool, "locations", true).await;
     let list = |name, key| {
-        let sql = format!(
-            "SELECT DISTINCT {key} FROM branches WHERE {key} IS NOT NULL ORDER BY {key}"
-        );
+        let sql =
+            format!("SELECT DISTINCT {key} FROM branches WHERE {key} IS NOT NULL ORDER BY {key}");
         let mut filter = fixtures::values_filter(name, database.id, &sql);
         filter.multiple = false;
         filter
@@ -289,7 +301,11 @@ async fn a_mark_for_a_child_must_belong_to_the_default_parent() {
         revision: cache::generation(pool).await.unwrap(),
         definition: cache::definition(
             &database,
-            (&board.filters, board.updated_at.to_string(), boards.user.role_id),
+            (
+                &board.filters,
+                board.updated_at.to_string(),
+                boards.user.role_id,
+            ),
         )
         .unwrap(),
         filter: "region",

@@ -81,7 +81,12 @@ async fn warm(state: &AppState, user: &User, target: &Target, values: &Value) {
     state
         .cache
         .keep_at(revision, target.owner(), key.clone(), output("n", "cached"));
-    assert!(state.cache.get_at(revision, target.widget.id, &key).is_some());
+    assert!(
+        state
+            .cache
+            .get_at(revision, target.widget.id, &key)
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -183,7 +188,10 @@ async fn unlinking_while_queued_cannot_turn_a_checked_pair_into_independent_filt
     let values: FilterValues =
         serde_json::from_value(json!({"region":["west"],"city":["jeddah"]})).unwrap();
     let revision = cache::generation(pool).await.unwrap();
-    target.check_filters(&state, &access, &values).await.unwrap();
+    target
+        .check_filters(&state, &access, &values)
+        .await
+        .unwrap();
     let held = state.slots.take().await.unwrap();
     let pending = target.checked_slot(&state, &access, &values);
     tokio::pin!(pending);

@@ -134,7 +134,12 @@ async fn an_author_cannot_link_to_a_board_they_cannot_read() {
 
 fn assert_redacted(page: &Value) {
     let encoded = page.to_string();
-    for hidden in ["board_link", "delivery_city", "purchased", "Shipping details"] {
+    for hidden in [
+        "board_link",
+        "delivery_city",
+        "purchased",
+        "Shipping details",
+    ] {
         assert!(!encoded.contains(hidden), "{hidden}");
     }
     assert_eq!(page["widgets"][0]["visual_config"]["x"], "city");
@@ -159,7 +164,9 @@ async fn losing_the_target_keeps_the_source_but_no_mapping_even_in_peek() {
     for suffix in ["", "?peek=1"] {
         assert_redacted(&boards.read(&state, &cookie, suffix).await);
     }
-    trash::trash_dashboard(pool, boards.target.id).await.unwrap();
+    trash::trash_dashboard(pool, boards.target.id)
+        .await
+        .unwrap();
     assert_redacted(&boards.read(&state, &boards.admin, "").await);
 }
 
@@ -174,13 +181,23 @@ async fn a_moved_or_protected_destination_disappears_without_hiding_the_source()
         .change_target(&state, other.id, boards.target.filters.clone())
         .await;
     assert_redacted(&boards.read(&state, &boards.admin, "").await);
-    let sent = call(&state, Method::POST, CARDS, &boards.admin, Some(boards.card()))
-        .await
-        .unwrap();
+    let sent = call(
+        &state,
+        Method::POST,
+        CARDS,
+        &boards.admin,
+        Some(boards.card()),
+    )
+    .await
+    .unwrap();
     assert_eq!(sent.status, StatusCode::NOT_FOUND);
 
     boards
-        .change_target(&state, boards.target.folder_id, boards.target.filters.clone())
+        .change_target(
+            &state,
+            boards.target.folder_id,
+            boards.target.filters.clone(),
+        )
         .await;
     let private = fixtures::project(pool, "private", true).await;
     fixtures::widget(pool, boards.target.id, private.id, "Delivery", 0).await;
@@ -256,7 +273,10 @@ async fn a_stale_pair_fails_as_a_whole_until_the_author_removes_it() {
     card["visual_config"]["board_link"]["filters"] = json!([]);
     let sent = update(&state, &boards.admin, id, card).await;
     assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body["visual_config"]["board_link"]["filters"], json!([]));
+    assert_eq!(
+        sent.body["visual_config"]["board_link"]["filters"],
+        json!([])
+    );
 }
 
 #[tokio::test]

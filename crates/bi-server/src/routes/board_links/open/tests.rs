@@ -118,7 +118,12 @@ fn no_fallback_for_a_missing_or_invalid_mapping() {
     month.allowed_values = vec!["2026-10".into(), "2026-11".into()];
     let target = [city, month];
     let mut body = click();
-    for bad in [vec![], vec![" "], vec!["2026-09"], vec!["2026-11", "2026-10"]] {
+    for bad in [
+        vec![],
+        vec![" "],
+        vec!["2026-09"],
+        vec!["2026-11", "2026-10"],
+    ] {
         body.filters.insert(
             "order_month".into(),
             bad.into_iter().map(String::from).collect(),
@@ -187,10 +192,11 @@ fn check_even_unused_filter_types_and_keep_relative_tokens_in_the_link() {
 #[test]
 fn a_multiple_mapping_obeys_the_bind_limit_without_slicing() {
     let source = [fixtures::text_filter("order_month"), single("channel")];
-    let target = [single("delivery_city"), fixtures::text_filter("purchase_month")];
-    let check = |body: &OpenBody| {
-        values::prepare(&link(), body, &source, &target, UtcOffset::UTC)
-    };
+    let target = [
+        single("delivery_city"),
+        fixtures::text_filter("purchase_month"),
+    ];
+    let check = |body: &OpenBody| values::prepare(&link(), body, &source, &target, UtcOffset::UTC);
     let mut body = click();
     for count in [100, 101] {
         let selected = (0..count).map(|i| i.to_string()).collect();

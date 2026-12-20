@@ -24,7 +24,12 @@ async fn a_live_mark_opens_shipping_only_while_the_reader_can_see_it() {
     let orders = shop.run(shop.orders, &filters).await;
     assert_eq!(
         orders["rows"],
-        json!([["الرياض", 1200], ["جدة", 900], ["الدمام", 700], ["أبها", 500]])
+        json!([
+            ["الرياض", 1200],
+            ["جدة", 900],
+            ["الدمام", 700],
+            ["أبها", 500]
+        ])
     );
     let click = mark(&orders, 1, &filters);
     let expected = json!({"delivery_city": ["جدة"], "purchase_month": ["2026-11"]});
@@ -65,7 +70,12 @@ async fn a_click_needs_the_current_source_selection_and_the_live_delivery_list()
     let orders = shop.run(shop.orders, &filters).await;
     assert_eq!(
         orders["rows"],
-        json!([["الرياض", 1080], ["جدة", 800], ["الدمام", 600], ["أبها", 400]])
+        json!([
+            ["الرياض", 1080],
+            ["جدة", 800],
+            ["الدمام", 600],
+            ["أبها", 400]
+        ])
     );
     let click = mark(&orders, 1, &filters);
     let expected = json!({"delivery_city": ["جدة"], "purchase_month": ["2026-10"]});

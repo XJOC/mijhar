@@ -61,7 +61,10 @@ impl<'a> Links<'a> {
         // required by the data routes, even for an administrator.
         if [source, &target].into_iter().any(|board| {
             self.content.protected_dashboard(board.id)
-                && board.filters.iter().any(|filter| filter.depends_on.is_some())
+                && board
+                    .filters
+                    .iter()
+                    .any(|filter| filter.depends_on.is_some())
         }) {
             return Err(StoreError::NotFound.into());
         }
@@ -184,25 +187,77 @@ pub(in crate::routes) async fn check_save(
     user: &BuildUser,
     source: &Dashboard,
     input: &WidgetInput,
-) -> Result<(), AppError> {
-    if let Some(link) = &input.visual_config.board_link {
-        let content = ContentAccess::load(pool, user.user.role, user.perms()).await?;
-        Links::new(pool, user.access(), &content)
-            .checked(source, link)
-            .await?;
-    }
-    Ok(())
+) -> Result<Option<Dashboard>, AppError> {
+    let Some(link) = &input.visual_config.board_link else {
+        return Ok(None);
+    };
+    let content = ContentAccess::load(pool, user.user.role, user.perms()).await?;
+    let target = Links::new(pool, user.access(), &content)
+        .checked(source, link)
+        .await?;
+    Ok(Some(target))
 }
 
 #[cfg(test)]
 mod tests {
-    use bi_store::models::Role;
+    use axum::http::{Method, StatusCode};
+    use bi_store::json_fields::VisualConfig;
+    use bi_store::models::{ChartType, Role};
+    use bi_store::repos::questions::{self, QuestionInput};
 
     use super::*;
     use crate::rbac::Reader;
     use crate::routes::access::grants_and_folders;
     use crate::routes::admin::widgets::WidgetBody;
     use crate::test_support::{self, fixtures};
+
+    #[tokio::test]
+    async fn a_saved_question_never_exposes_a_stored_board_link() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let pool = &state.pool;
+        let (_, admin) = test_support::signed_in(pool, "author@example.test", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let folder = fixtures::folder(pool, "Library", 0).await;
+        let fields = vec![fixtures::text_filter("private_destination")];
+        let target = fixtures::dashboard_with_filters(pool, folder.id, fields).await;
+        let input = QuestionInput {
+            folder_id: folder.id,
+            project_id: fixtures::project(pool, "orders", true).await.id,
+            title: "Orders".into(),
+            chart_type: ChartType::Bar,
+            sql_query: "SELECT 'A' AS city, 1 AS total".into(),
+            builder: None,
+            rows_sql: None,
+            visual_config: VisualConfig {
+                x: Some("city".into()),
+                y: vec!["total".into()],
+                click: Some(Click::Auto),
+                board_link: Some(BoardLink {
+                    dashboard_id: target.id,
+                    column: "city".into(),
+                    target: "private_destination".into(),
+                    filters: vec![],
+                }),
+                ..VisualConfig::default()
+            },
+            filters: vec![],
+        };
+        let question = questions::create(pool, &input).await.unwrap();
+        assert!(question.visual_config.board_link.is_some());
+        let uri = format!("/api/v1/questions/{}", question.id);
+        let sent = test_support::call(&state, Method::GET, &uri, &admin, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+        let mut expected = input.visual_config;
+        expected.board_link = None;
+        assert_eq!(
+            sent.body["visual_config"],
+            serde_json::to_value(expected).unwrap()
+        );
+        assert!(!sent.body.to_string().contains("private_destination"));
+    }
 
     #[tokio::test]
     async fn generic_bodies_hide_links_and_disabled_clicks_cannot_open() {
@@ -234,7 +289,10 @@ mod tests {
         assert!(matches!(mismatch, Err(AppError::InvalidInput)));
         card.visual_config.click = Some(Click::Off);
         let disabled = destination(pool, &access, &content, &source, &card).await;
-        assert!(matches!(disabled, Err(AppError::Store(StoreError::NotFound))));
+        assert!(matches!(
+            disabled,
+            Err(AppError::Store(StoreError::NotFound))
+        ));
         let body = WidgetBody::new(card, Reader::Admin, true, |_| true);
         let json = serde_json::to_value(body).unwrap();
         assert!(json["visual_config"].get("board_link").is_none());

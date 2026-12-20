@@ -110,7 +110,10 @@ pub(super) fn mark<B: AsRef<[u8]>>(
         chunks,
         Handlers {
             on_columns: |columns: Vec<String>| {
-                let mut indices = columns.iter().enumerate().filter(|(_, name)| *name == column);
+                let mut indices = columns
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, name)| *name == column);
                 let (index, _) = indices.next().ok_or(())?;
                 if indices.next().is_some() || layout.get().is_some() {
                     return Err(());
