@@ -225,7 +225,10 @@ fn rejects_unsupported_shapes_on_either_side() {
         CITIES.replacen("city_id", "city_id AS id", 1),
         CITIES.replacen("city_id", "city_id, UPPER(city_name)", 1),
         CITIES.replacen("city_id", "city_id, city_name, orders", 1),
-        CITIES.replace("branches", "branches JOIN offices ON offices.id = office_id"),
+        CITIES.replace(
+            "branches",
+            "branches JOIN offices ON offices.id = office_id",
+        ),
         CITIES.replace("branches", "branches AS b"),
         CITIES.replace("branches", "(SELECT * FROM branches) AS b"),
         CITIES.replace("WHERE city_id IS NOT NULL ", ""),

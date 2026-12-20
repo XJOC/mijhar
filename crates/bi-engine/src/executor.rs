@@ -1,18 +1,22 @@
 //! Runs one query in a fixed order: the filter template, the SQL guard, a
-//! concurrency slot, then the rows read straight into the output. Every run
-//! ends in an `Execution` the server writes to `query_logs`.
+//! concurrency slot, an optional access check, then the rows read straight
+//! into the output. Every run ends in an `Execution` for `query_logs`.
+
+mod checked;
 
 use std::time::{Duration, Instant};
 
 use crate::EngineError;
 use crate::csv::CsvWriter;
-use crate::drill::{self, RowsBy};
-use crate::guard;
+use crate::drill::RowsBy;
 use crate::json::JsonWriter;
 use crate::limits::{Cell, Limits, Output, QueryLimiter};
 use crate::source::{ProjectSource, Sources};
-use crate::template::{self, Variable};
+use crate::template::Variable;
 use crate::xlsx::Sheet;
+
+pub use self::checked::execute_checked;
+use self::checked::run;
 
 /// The server stops a query at the project's timeout. Rust stops waiting this
 /// much later, for a server that did not.
@@ -70,10 +74,8 @@ pub async fn execute(
     project: &ProjectSource,
     query: &Query<'_>,
 ) -> Execution {
-    let started = Instant::now();
     let sink = Sink::Buffer(query.format);
-    let result = run(sources, limiter, project, query, None, sink).await;
-    finish(project, started, result)
+    run(sources, limiter, project, query, None, sink).await
 }
 
 /// `execute` with the rows written into `sheet`, which keeps them; the
@@ -86,9 +88,7 @@ pub async fn execute_sheet(
     query: &Query<'_>,
     sheet: &mut Sheet,
 ) -> Execution {
-    let started = Instant::now();
-    let result = run(sources, limiter, project, query, None, Sink::Sheet(sheet)).await;
-    finish(project, started, result)
+    run(sources, limiter, project, query, None, Sink::Sheet(sheet)).await
 }
 
 /// `execute` for the rows behind a clicked mark: the query is the card's
@@ -101,10 +101,8 @@ pub async fn execute_by(
     query: &Query<'_>,
     by: &RowsBy<'_>,
 ) -> Execution {
-    let started = Instant::now();
     let sink = Sink::Buffer(query.format);
-    let result = run(sources, limiter, project, query, Some(by), sink).await;
-    finish(project, started, result)
+    run(sources, limiter, project, query, Some(by), sink).await
 }
 
 /// Builds the run's `Execution` and logs it; every query path ends here.
@@ -144,27 +142,6 @@ pub(crate) fn finish(
         "query finished"
     );
     execution
-}
-
-async fn run(
-    sources: &Sources,
-    limiter: &QueryLimiter,
-    project: &ProjectSource,
-    query: &Query<'_>,
-    by: Option<&RowsBy<'_>>,
-    sink: Sink<'_>,
-) -> Result<Output, EngineError> {
-    let mut rendered = template::render_for(query.sql, query.vars, project.kind)?;
-    if let Some(by) = by {
-        rendered = drill::wrap(rendered, by, project.kind)?;
-    }
-    guard::check_for(&rendered.sql, &project.db_name, project.kind)?;
-    let _slot = limiter.acquire().await?;
-    let pool = sources.pool(project)?;
-    let fetched = pool
-        .read(&rendered, project.limits, sink, None, deadline(project))
-        .await?;
-    Ok(fetched.output)
 }
 
 /// When Rust stops waiting for a query that starts now.

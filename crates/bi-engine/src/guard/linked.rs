@@ -108,9 +108,8 @@ fn source(sql: &str, project_db: &str, kind: SourceKind) -> Result<Source, Engin
     // Compare whole trees so no extra clause, including one added to the
     // parser later, can disappear when the child template is built.
     let label = label.map_or_else(String::new, |id| format!(", {id}"));
-    let mut expected = format!(
-        "SELECT DISTINCT {key}{label} FROM {table} WHERE {key} IS NOT NULL ORDER BY {key}"
-    );
+    let mut expected =
+        format!("SELECT DISTINCT {key}{label} FROM {table} WHERE {key} IS NOT NULL ORDER BY {key}");
     if statement != guarded_statement(&expected, project_db, kind)? {
         expected.push_str(" ASC");
         if statement != guarded_statement(&expected, project_db, kind)? {
