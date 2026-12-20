@@ -330,16 +330,16 @@ async fn a_model_requires_a_saved_structured_source_and_both_build_grants() {
 async fn a_model_cannot_use_a_selected_grant_even_if_the_column_is_listed() {
     let w = world().await;
     let id = model_id(&w).await;
+    set_level(&w, true).await;
     field_access::protect(&w, w.sales).await;
-    sqlx::query(
-        r#"INSERT INTO role_field_scopes VALUES
-        (?, ?, 'selected', '[{"name":"orders","columns":["id"]}]')"#,
-    )
-    .bind(w.builder_role)
-    .bind(w.sales)
-    .execute(&w.state.pool)
-    .await
-    .unwrap();
+    let tables = json!([{"name":"orders","columns":[{"name":"id","column_type":"int"}]}]);
+    sqlx::query("INSERT INTO role_field_scopes VALUES (?, ?, 'selected', ?)")
+        .bind(w.builder_role)
+        .bind(w.sales)
+        .bind(tables.to_string())
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
     let reader = model_reader(&w).await;
     let denied = model_source_for(&w.state, &reader, id, w.sales, w.shops).await;
     assert_unavailable(denied.unwrap_err()).await;

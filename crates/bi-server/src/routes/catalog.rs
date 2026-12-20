@@ -64,13 +64,15 @@ mod tests {
             .unwrap();
         let path = "/api/v1/catalog/discard";
         let body = json!({"review_id": "a".repeat(64)});
-        let json = body.to_string();
         for (size, expected) in [
             (65_536, StatusCode::NO_CONTENT),
             (65_537, StatusCode::UNPROCESSABLE_ENTITY),
         ] {
             let mut request = api_request(Method::POST, path, Some(&cookie), Some(body.clone()));
-            *request.body_mut() = Body::from(format!("{json:<size$}"));
+            let mut padded = body.to_string();
+            padded.push_str(&" ".repeat(size - padded.len()));
+            assert_eq!(padded.len(), size);
+            *request.body_mut() = Body::from(padded);
             let sent = send(&state, request).await.unwrap();
             assert_eq!(sent.status, expected, "{size}");
         }
