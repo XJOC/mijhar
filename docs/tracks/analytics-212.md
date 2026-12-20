@@ -605,3 +605,5 @@ import-pins يملك tools/metabase-import/src/{mailings/alerts.rs,mailings/repo
 import-note يملك docs/deploy/{install,local-trial}.md وtools/metabase-import/src/plan/{folder,questions}.rs لتقييد نفي الكتابة المطلق مع إبقاء الخيارات كما هي.
 ## استكمال أهلية الإجراءات
 يوسّع editor-lock إلى F admin/alerts/{useEditorData.ts,AlertEditorPage.tsx,useEditorData.test.ts,AlertEditorPage.test.tsx} لتمييز الرابط المباشر إلى بطاقة موجودة غير متاحة للتنبيه عن الحذف دون كشف بيانات محجوبة، ويمتد إلى F admin/reports/{reportDraft.ts,reportDraft.test.ts} لمنع المعاينة والجدولة حيث يرفضهما الخادم وإظهار السبب. لا توسيع لطريقة الإرسال. يكمل card-safety تطابق شرط جرس اللوحة عند ربط الفلاتر ضمن ملفاته. يحتفظ التنزيل الجماعي بالمنع الآمن على مستوى اللوحة كما هو.
+## اختبار المنع قبل التسليم
+يوسّع channels-lock إلى S reports/run.rs لإعادة التحقق من أهلية الحمولة المحمّلة لحظة تسليم كل رسالة دون حجب فتح سجل الفشل. ويقوم run-bridge داخل اختباره المصرّح به بتأكيد رفض التحميل نفسه للمؤشرات الخاصة مع استمرار منع استعلام المصدر أو كشف أي نتيجة مخزّنة.
