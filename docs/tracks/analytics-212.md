@@ -256,3 +256,42 @@ filter-wire يملك S rbac/locks.rs للتحقق من تطابق depends_on و�
 الملفات المعتمدة فقط S routes/{pivot.rs,pivot/*.rs,preview.rs} وS query/pivot.rs
 
 نفذ فحص توافق الأنواع ومخطط المنشئ على الخادم ثم استدع دالة توليد عقد المحوري ومراجعة نتائجها وحدودها. نفذ معاينة preview عند وجود pivot_visual مع builder. اكتب فورا تواقيع خدمة الحفظ وفحص الاستجابة لمن سيربطها. التسجيل الآلي في routes/mod.rs لـpub(crate) mod pivot; وquery/mod.rs لـpub(crate) mod pivot; بدور لاحق.
+## عقد الفترة
+قرار النطاق لبطاقة kpi مع kpi_mode=series في لوحة خاصة. يدعم حقلاً مدنيًا DATE معلنًا من منشئ مباشر MySQL/MariaDB بتقسيم يوم ومقياس واحد sum وبدون متوسط أو عد أو ترتيب أو حد أو تراكمي أو حقل SQL حر. تظل شروط النطاق غير الزمني بحالها، بلا قيود زمنية إضافية على الاستعلام، مع منع العرض البديل والقنوات الأخرى عند عجزها عن التحقق. X اسم عمود اليوم وy[0] اسم مجموع اليوم. تتبع هذه العقود بدلا من إنشاء جداول منفصلة للفترة. الأنواع Rust مصدرة من D json_fields وTypeScript في frontend/src/api/types.ts.
+VisualConfig.period?: PeriodConfig { from:String, to:String, time_zone:String, coverage_start:String, coverage_end:String, comparison:PeriodComparison, custom_start?:String }. from وto اسما فلترَيْ فترة في اللوحة range_to، القيم بدايتان ونهايتان شاملتان مدنيتان بصيغة YYYY-MM-DD، يحسم الخادم النسبية ثم يحول نهاية الفترة والتغطية إلى حصرية. coverage_start وcoverage_end حدود اكتمال المصدر المعلنة يثبتها مؤلف المصدر المخوّل عند الحفظ. time_zone إما UTC أو Asia/Riyadh لأيام DATE المدنية دون افتراض توقيت جلسة SQL. enum PeriodComparison {Previous,Year,Custom} lowercase. الأفضل من visual.better. لا عرض عند الشك. ٨٠٠ يوم لكل طرف.
+POST /widgets/{id}/run بنفس الجسم للمعتمد يرد QueryResult {columns,rows,truncated,period?} حقل period هو KpiPeriodOptions بصيغة camelCase كما في target/pm/time-math.txt اعتمادًا على لحظة التنفيذ الثابتة في الخادم، بيانات الأيام المجمعة المصرح بها وحدها باتحاد المقطعين وتسليم واحد، لا صفوف أصلية، يطابقها العميل ويحسب ملخص الأرقام. لا كاش لبطاقة الفترة. يجب أن تُرفض آلياً مسارات التشغيل غير المدعومة بدل الرجوع إلى تنفيذ الاستعلام الكامل. S routes/periods.rs يسجل pub(crate) mod calendar; ودور تسجيل لاحق يسجل pub(crate) mod periods; داخل routes/mod.rs. تواقيع التنفيذ في target/pm/<id>.txt فوراً.
+
+## visual-wire — أنواع الحفظ وواجهات الرسم
+الملفات المعتمدة فقط D json_fields.rs وD json_fields/analytics.rs وfrontend/src/api/types.ts وعند الاحتياج ملفات البنى الحرفية لـVisualConfig حصراً لاستكمالها
+
+نفذ أنواع عقد روابط اللوحات وعقد المستويات وعقد الفترة والحقل DashboardFilter.depends_on المضاف Rust سابقا. أدخل PreviewSource.pivot_visual وQueryResult.period في TS. اعتمد serde deny_unknown_fields واختبارات ثبات البيانات وأعد تصدير الأنواع من json_fields. دون تغيير مفاتيح القائمة.
+
+
+## visual-rules — قواعد قبول البطاقات والأنواع
+الملفات المعتمدة فقط D widget_rules.rs وD widget_rules/analytics.rs وcrates/bi-store/tests/analytics_rules.rs
+
+نفذ تحقق المدخلات الخالص للعقود الثلاثة في VisualConfig. احفظ القديم وافرض انتساب النوع الصحيح والمحاور والأسماء وعدم التكرار والتعارض وحدود النص. ارفض الروابط غير المطابقة أو المقياس غير المسموح. نسق مع pivot-sql وlink-save وtime-server في target/pm/visual-rules.txt.
+
+
+## time-calendar — حدود الفترتين على الخادم
+الملفات المعتمدة فقط S routes/periods/{calendar.rs,calendar/*.rs}
+
+نفذ حساب فترة الاستعلام والخط الزمني المصرّح به فقط وفق عقد الفترة وtime-math.txt واختبارات عينات docs/design/time-compare.md. اكتب التوقيع للدور time-server فورًا، أعد خيارات KpiPeriodOptions بالصيغة المتفق عليها واتحاد المقاطع وفترة انتظار اليوم الأول.
+
+
+## time-server — التجميع اليومي للفترتين من المصدر
+الملفات المعتمدة فقط S routes/{periods.rs,periods/source.rs,periods/run.rs,periods/tests.rs,periods/sql.rs,periods/source/*.rs}
+
+نفذ التحقق من المصدر والحفظ، والتوليد الموثوق للاستعلام على DATE بمعاملات الارتباط وفحص شروط التجميع، وتشغيل وإرجاع إجابة عقد الفترة عبر آليات query وguards وحدود الذاكرة. أبلغ فورا عن التوقيع في target/pm/time-server.txt. الربط لملفات widgets يتولاه زميل لاحق. استخدم calendar من زميلك.
+
+
+## time-editor — اختيار الأساس والتغطية وتوقيت اللوحة
+الملفات المعتمدة فقط F editor/{KpiColumns.tsx,Period*.tsx,period*.ts} وtarget/pm/time-editor.{ar,en}.json
+
+نفذ واجهة التهيئة المبسطة في محرر بطاقة الرقم وفق عقد الفترة، بتفسير أثر التغطية والفترة والحالات. وثّق فوراً في target/pm/time-editor.txt حاجتك لتمرير filter أو builder أو حق من المكون الحاوي لدور الربط.
+
+
+## time-view — توصيل المقارنة بالبطاقة المحفوظة
+الملفات المعتمدة فقط C {KpiSeriesCard.tsx,KpiSeriesCard.test.tsx,KpiCard.tsx,ResultChart.tsx,PeriodResult*.tsx} وtarget/pm/time-view.{ar,en}.json
+
+اربط النتيجة الفعلية لبطاقة السلسلة عند وجود period فقط بـcomputeKpiSeries في time-math ثم PeriodComparison في time-card وامنع عرض رقم آخر عند فقد الإثبات، تحقق من تعارض الإعدادات. لا تكسر غير المهيأ واختبر.
