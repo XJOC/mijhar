@@ -93,8 +93,8 @@ fn one(
         .dashboard_id
         .ok_or_else(|| (SkipReason::NotDashboard, none()))?;
     let of_id = sources.boards.iter().find(|board| board.metabase_id == id);
-    if of_id.is_some_and(|export| sources.state.trashed.contains(&export.key)) {
-        return Err((SkipReason::Trashed, none()));
+    if let Some(reason) = of_id.and_then(|export| sources.state.pin_refusal(&export.key)) {
+        return Err((reason, none()));
     }
     let (export, dashboard, board) = of_id
         .and_then(|export| {

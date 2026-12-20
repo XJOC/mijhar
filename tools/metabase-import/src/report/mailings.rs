@@ -196,5 +196,8 @@ fn skip_reason(reason: &SkipReason) -> String {
         SkipReason::NoAdmin => "لا مدير في مِجهَر يُسجَّل منشئاً".to_owned(),
         SkipReason::Full => "بلغ مِجهَر حده من هذا النوع".to_owned(),
         SkipReason::Trashed => "لوحته في المهملات".to_owned(),
+        SkipReason::Unshareable(title) => format!(
+            "لا يمكن تثبيت البريد على اللوحة المحلية «{title}» لوجود فلاتر مترابطة أو مقارنة فترات أو مقياس مشترك"
+        ),
     }
 }

@@ -29,8 +29,7 @@ pub struct ImportArgs {
     /// already has, as `<metabase_db_id>=<database_slug>`. Repeat for each.
     #[arg(long = "map", value_name = "ID=SLUG", value_parser = parse_map)]
     maps: Vec<(i64, String)>,
-    /// Write. Without it nothing is written and the report shows what would
-    /// happen.
+    /// Save the imported content in Mijhar. The default is a preview report.
     #[arg(long)]
     apply: bool,
 }

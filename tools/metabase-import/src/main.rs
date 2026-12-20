@@ -8,8 +8,9 @@ use std::process::ExitCode;
 use clap::Parser;
 use metabase_import::{ImportError, Options, import_folder, parse_map};
 
-/// Moves Metabase SQL dashboards into mijhar. Without --apply nothing is
-/// written: the report shows what would happen.
+/// Import questions and dashboards from a Metabase export folder.
+/// Only --apply saves imported content. Even a preview applies pending migrations
+/// to the Mijhar database. Back it up before the first preview.
 #[derive(Debug, Parser)]
 #[command(name = "metabase-import")]
 struct Cli {
@@ -23,13 +24,14 @@ struct Cli {
     /// onto the mijhar database. Repeat for each database.
     #[arg(long = "map", value_name = "ID=SLUG", value_parser = parse_map)]
     maps: Vec<(i64, String)>,
-    /// Write to the database.
+    /// Save the imported content in Mijhar.
     #[arg(long)]
     apply: bool,
-    /// Write nothing, which is also what happens without `--apply`.
+    /// Preview the import without saving its content (default).
     #[arg(long, conflicts_with = "apply")]
     dry_run: bool,
-    /// Also save the report to this file.
+    /// Save the report even in preview, overwriting any existing file.
+    /// Choose a separate private path.
     #[arg(long, value_name = "PATH")]
     report: Option<PathBuf>,
 }

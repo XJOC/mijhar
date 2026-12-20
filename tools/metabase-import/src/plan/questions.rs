@@ -94,11 +94,11 @@ pub(crate) struct Questions {
     pub(crate) loose: Vec<Loose>,
 }
 
-/// More saved questions than mijhar holds. Found before anything is written.
+/// Mijhar checks the saved question limit before saving any imported content.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error(
     "{total} saved questions would be more than the {max} mijhar takes \
-     ({new} new, {held} there already). Nothing was written",
+     ({new} new, {held} there already). No imported content was saved",
     max = MAX_SAVED
 )]
 pub struct QuestionLimit {

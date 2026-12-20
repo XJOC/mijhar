@@ -131,13 +131,13 @@ fn one(
 }
 
 /// The first dashboard, in Metabase's order, whose widget for the card is
-/// there to watch. When that one is in the trash the alert is its own, and
-/// goes to no other dashboard.
+/// there to watch. A refusal must stop the search even when a later
+/// dashboard shows the same card.
 fn held<'a>(sources: &Sources<'a>, card_id: i64) -> Result<Held<'a>, SkipReason> {
     let found = sources.boards.iter().find_map(|export| {
         let (_, card) = export.cards.iter().find(|(id, _)| *id == card_id)?;
-        if sources.state.trashed.contains(&export.key) {
-            return Some(Err(SkipReason::Trashed));
+        if let Some(reason) = sources.state.pin_refusal(&export.key) {
+            return Some(Err(reason));
         }
         let board = sources.board(&export.key)?;
         let widget = board.find(card)?.clone();

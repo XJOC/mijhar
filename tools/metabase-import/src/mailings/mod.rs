@@ -40,6 +40,8 @@ pub(crate) struct State {
     pub(crate) boards: HashMap<Key, Board>,
     /// Those it has in the trash only. No alert or report goes to them.
     pub(crate) trashed: HashSet<Key>,
+    /// At most one id per matched board. Keep the match to avoid rerouting.
+    unshareable: HashSet<i64>,
     pub(crate) users: Vec<User>,
     pub(crate) alerts: Vec<StoredAlert>,
     pub(crate) reports: Vec<StoredReport>,
@@ -50,6 +52,16 @@ pub(crate) struct State {
 }
 
 impl State {
+    fn pin_refusal(&self, key: &Key) -> Option<SkipReason> {
+        if self.trashed.contains(key) {
+            return Some(SkipReason::Trashed);
+        }
+        let id = self.boards.get(key)?.id?;
+        self.unshareable
+            .contains(&id)
+            .then(|| SkipReason::Unshareable(key.1.clone()))
+    }
+
     /// Who the imported alerts and reports are recorded as made by: the
     /// first admin who can sign in.
     pub(crate) fn creator(&self) -> Option<&User> {
@@ -113,6 +125,8 @@ pub(crate) enum SkipReason {
     Full,
     /// Its dashboard is in mijhar's trash.
     Trashed,
+    /// The local dashboard needs an interactive session, by title.
+    Unshareable(String),
 }
 
 #[derive(Debug)]

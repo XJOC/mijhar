@@ -17,6 +17,10 @@ Check the mapped connections for reused questions, detail queries and filter val
 
 ## 1. Preview a content import
 
+> **[Back up the Mijhar application database](install.md#9-what-to-back-up) before the first preview.** Keep the encryption key and configuration separate from the backup. When upgrading from 2.11 to 2.12, make the backup with 2.11 and stop the old server before opening the file with 2.12.
+>
+> Opening the file applies pending migrations, including `030`, even without `--apply` and before the importer checks `--map` destinations. To roll back, restore the pre-upgrade backup with its matching version, key and configuration.
+
 Start with a test instance of each app. For a rehearsal, imagine a Metabase collection named **Sample shop** with a **Monthly sales** dashboard, a **Total sales** question and a **Region** filter. Use a test data source with sales of 120 for North and 80 for South. In the question, use a text variable named `region` and bind it to the dashboard’s **Region** filter. For this example, assume the Metabase **database ID** is `2` and you have added a Mijhar database connection with slug `shop` that reads the same data.
 
 1. Complete Mijhar’s first administrator setup and test its connection to the data source. The commands below assume a running Docker container named `mijhar`. With a binary installation, run `mijhar import-metabase` as the service user with the same `DATABASE_PATH` as the server. [Installation and first admin setup](install.md#6-first-admin)
@@ -28,8 +32,9 @@ docker exec -it mijhar mijhar import-metabase \
   --url https://metabase.example.com --map 2=shop
 ```
 
-Without `--apply`, the importer writes no changes to Mijhar. It checks definitions and prints a report in Arabic without executing the source SQL or copying data rows. Review the destination databases and folder paths, skipped questions and dashboards, chart fallbacks and filter conversion notes.
+Only `--apply` saves imported content in Mijhar. The preview checks definitions and prints a report in Arabic without executing the source SQL or copying data rows. Review the destination databases and folder paths, skipped questions and dashboards, chart fallbacks and filter conversion notes.
 
+- If you use the standalone `metabase-import` tool for exported files, `--dry-run` also applies pending migrations. Its `--report` option overwrites the named file even in preview. Choose a private path separate from the database and its backup.
 - Repeat `--map ID=SLUG` for each database to map explicitly. For Metabase sources labeled `mysql` with sufficient connection details, Mijhar can reuse a matching host, port and database or create a connection without a password. Set explicit mappings for PostgreSQL, SQLite and sources the importer cannot set up automatically. A mapping selects a destination and SQL dialect checks still apply.
 - Treat the report and any export files as private. Reports can contain internal names and recipient email addresses. Exports can also include SQL, literal filter values and card text. Paste the key at the prompt to keep it out of the command line and shell history. The importer uses a temporary directory for filtered metadata and removes it when the run finishes. It excludes database passwords, SSH keys and SSL certificates.
 - Read the skip reasons. Personal and archived collections are excluded. Supported visual questions and SQL field filters can be converted for MySQL or MariaDB sources labeled `mysql`. Visual questions and SQL questions that need field-filter conversion are skipped when mapped to PostgreSQL or SQLite. Unsupported expressions can also cause skips, and some visualizations fall back to tables. Existing Metabase public links are excluded. [Detailed conversion rules in Arabic](metabase.md)
@@ -54,7 +59,7 @@ In **v2.8.1**, a repeat import skips an existing dashboard with the same title i
 
 ## 2. Apply the import
 
-Once the preview matches your intent, [back up Mijhar’s application database and keep its encryption key separately](install.md#9-what-to-back-up). Run the same command against the same destination with the same mappings and add `--apply`.
+Once the preview matches your intent, run the same command against the same destination with the same mappings and add `--apply`. If the import fails partway through, earlier changes can remain. Fix the cause and retry with the same names and folder paths to avoid duplicates.
 
 ```sh
 docker exec -it mijhar mijhar import-metabase \
