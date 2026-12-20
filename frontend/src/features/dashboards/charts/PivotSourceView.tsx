@@ -27,13 +27,13 @@ function Measure({ source, select }: { source: Source; select: (name: string) =>
         <p id={description} className="text-body text-ink-2">{t(`pivotScreen.${measure.fn}`)}</p>
       </div>
       {measures.length > 1 && (
-        <label className="flex w-full min-w-0 items-center gap-2 text-control font-medium @lg:w-60">
+        <label className="flex w-full min-w-0 flex-col gap-1 text-control font-medium @sm:flex-row @sm:items-center @sm:gap-2 @xl:w-auto @xl:min-w-80">
           {t('pivotScreen.metric')}
           <select
             value={measure.as}
             aria-describedby={description}
             onChange={event => select(event.currentTarget.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-md border border-seam-strong bg-panel px-3 text-ink"
+            className="min-h-11 min-w-0 flex-auto rounded-md border border-seam-strong bg-panel px-3 text-ink"
           >
             {measures.map(m => <option key={m.as} value={m.as} dir="auto">{m.as}</option>)}
           </select>

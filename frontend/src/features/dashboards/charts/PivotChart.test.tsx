@@ -135,6 +135,20 @@ test('levels select the saved metric, keep its source totals and start folded', 
   expect(html).not.toContain(t('money.riyal'));
 });
 
+test('the native picker stacks its label on narrow cards and sizes to its options on wide cards', () => {
+  const buyers = 'المشترون المميّزون';
+  const measures = levels.pivot_levels?.measures.map(m => m.fn === 'distinct' ? { ...m, as: buyers } : m) ?? [];
+  const data = { ...grouped, columns: [...grouped.columns.slice(0, -1), buyers] };
+  const html = render(data, { ...levels, y: [buyers], pivot_levels: { children: ['City', 'Branch'], measures } });
+  const [picker = '', layout = ''] = html.match(/<label\b[^>]*class="([^"]*)".*?<\/label>/s) ?? [];
+  expect(picker).toContain(t('pivotScreen.metric'));
+  expect(layout.split(' ')).toEqual(expect.arrayContaining(['flex-col', '@sm:flex-row', '@xl:w-auto', '@xl:min-w-80']));
+  const field = picker.match(/<select\b[^>]*class="([^"]*)"/)?.[1] ?? '';
+  expect(field.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'flex-auto']));
+  expect(picker).not.toMatch(/\b(disabled|tabindex|multiple)=/);
+  expect(Array.from(picker.matchAll(/<option value="([^"]+)"/g), m => m[1])).toEqual(['Sales', 'Orders', 'Average', buyers]);
+});
+
 test('each preset changes the metric, explanation, units and footer together', () => {
   const cases = [
     ['Sales', 'pivotScreen.sum', ['150', '150', '300']],
