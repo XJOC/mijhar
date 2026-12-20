@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { QueryResult } from '../../api/types';
-import { readValueList, VALUE_LIST_LIMIT } from './valueList';
+import { checkLinkedList, readValueList, VALUE_LIST_LIMIT } from './valueList';
 
 function result(columns: string[], rows: QueryResult['rows'], truncated = false): QueryResult {
   return { columns, rows, truncated };
@@ -13,6 +13,16 @@ function listOf(read: ReturnType<typeof readValueList>) {
   }
   return read.list;
 }
+
+describe('linked value lists', () => {
+  it('accepts text or null cells and refuses malformed rows before inferring absence', () => {
+    checkLinkedList(result(['key', 'name'], [[null, 'x'], ['east', null]]));
+    checkLinkedList(result(['key'], []));
+    for (const row of [[], ['east'], [1, 'name'], ['east', false], ['east', 'label', 'extra']]) {
+      expect(() => checkLinkedList(result(['key', 'name'], [row]))).toThrow();
+    }
+  });
+});
 
 describe('readValueList', () => {
   it('reads one column as value and label together', () => {
@@ -37,6 +47,14 @@ describe('readValueList', () => {
     const list = listOf(readValueList(result(['id', 'name'], [[null, 'x'], [2, 'First'], [2, 'Second'], [3, 'Third']])));
     expect(list.options.map((option) => option.value)).toEqual(['2', '3']);
     expect(list.options[0]?.label).toBe('First');
+  });
+
+  it('drops empty keys and deduplicates by the exact key, never by the label', () => {
+    const rows = [[null, 'x'], [' ', 'x'], ['shared', 'الميناء'], ['shared', 'قديم']];
+    const first = { value: 'shared', label: 'الميناء' };
+    expect(listOf(readValueList(result(['id', 'label'], rows))).options).toEqual([first]);
+    rows.push(['wharf', 'الميناء']);
+    expect(listOf(readValueList(result(['id', 'label'], rows))).options).toEqual([first, { value: 'wharf', label: 'الميناء' }]);
   });
 
   it('shows the value when a row has no label', () => {
@@ -66,12 +84,21 @@ describe('readValueList', () => {
     expect(list.options).toEqual([]);
     expect(list.truncated).toBe(false);
   });
+});
 
+describe('independent list limits', () => {
   it('carries the server cut, and cuts a longer list itself', () => {
     expect(listOf(readValueList(result(['v'], [['a']], true))).truncated).toBe(true);
     const rows = Array.from({ length: VALUE_LIST_LIMIT + 5 }, (_, index) => [String(index)]);
     const list = listOf(readValueList(result(['v'], rows)));
     expect(list.options).toHaveLength(VALUE_LIST_LIMIT);
     expect(list.truncated).toBe(true);
+  });
+
+  it('does not count blanks and repeats past the independent preview limit as extra options', () => {
+    const rows = Array.from({ length: VALUE_LIST_LIMIT }, (_, index) => [String(index)]);
+    const list = listOf(readValueList(result(['v'], [...rows, ['0'], [null], [' ']])));
+    expect(list.options).toHaveLength(VALUE_LIST_LIMIT);
+    expect(list.truncated).toBe(false);
   });
 });
