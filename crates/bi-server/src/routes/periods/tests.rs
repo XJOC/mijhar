@@ -1,14 +1,16 @@
+use axum::http::{Method, StatusCode};
 use bi_engine::explorer::{Catalog, Column, Table};
 use bi_engine::template::{self, BindValue};
 use bi_store::builder::{BuilderDef, Condition, MeasureFn, generate_sql};
-use bi_store::json_fields::{DashboardFilter, VisualConfig};
-use bi_store::models::ChartType;
-use bi_store::repos::widgets::WidgetInput;
+use bi_store::json_fields::{DashboardFilter, PeriodComparison, VisualConfig};
+use bi_store::models::{ChartType, Role};
+use bi_store::repos::widgets::{self, WidgetInput};
 use serde_json::json;
 
 use super::source::Daily;
 use super::{calendar, sql};
 use crate::query::filters::{self, FilterValues};
+use crate::test_support::{self, call, fixtures, locks, roles, signed_in};
 
 #[test]
 fn neither_attached_sql_nor_an_extra_date_constraint_can_define_the_window() {
@@ -26,7 +28,7 @@ fn neither_attached_sql_nor_an_extra_date_constraint_can_define_the_window() {
     assert!(Daily::check(&card(&def, &visual), &filters).is_err());
 }
 
-fn example() -> (BuilderDef, VisualConfig, Vec<DashboardFilter>) {
+pub(super) fn example() -> (BuilderDef, VisualConfig, Vec<DashboardFilter>) {
     let def = serde_json::from_value(json!({
         "version":1, "table":"orders", "joins":[], "computed":[], "columns":[],
         "sort":[], "limit":null,
@@ -42,17 +44,17 @@ fn example() -> (BuilderDef, VisualConfig, Vec<DashboardFilter>) {
                   "coverage_start":"2023-01-01","coverage_end":"2024-12-31"}
     }))
     .unwrap();
-    let filters = serde_json::from_value(json!([
-        {"name":"first","label":"From","kind":"date","multiple":false,
-         "allowed_values":[],"range_to":"last"},
-        {"name":"last","label":"To","kind":"date","multiple":false,"allowed_values":[]},
-        {"name":"city","label":"City","kind":"text","multiple":true,"allowed_values":[]}
-    ]))
-    .unwrap();
+    let mut first = fixtures::date_filter("first");
+    first.range_to = Some("last".into());
+    let filters = vec![
+        first,
+        fixtures::date_filter("last"),
+        fixtures::text_filter("city"),
+    ];
     (def, visual, filters)
 }
 
-fn card(def: &BuilderDef, visual: &VisualConfig) -> WidgetInput {
+pub(super) fn card(def: &BuilderDef, visual: &VisualConfig) -> WidgetInput {
     WidgetInput {
         question_id: None,
         tab_id: None,
@@ -174,85 +176,6 @@ fn required_disjoint_bounds_survive_optional_filters_and_a_name_collision() {
     assert!(sql::compile(&daily, &[], &[]).is_err());
 }
 
-fn february(visual: &VisualConfig) -> calendar::Plan {
-    let values = FilterValues::from([
-        ("first".into(), vec!["2024-02-01".into()]),
-        ("last".into(), vec!["2024-02-29".into()]),
-    ]);
-    let at = sqlx::types::chrono::NaiveDateTime::parse_from_str(
-        "2024-02-29 21:30:00",
-        "%Y-%m-%d %H:%M:%S",
-    )
-    .unwrap();
-    calendar::plan(visual.period.as_ref().unwrap(), &values, at).unwrap()
-}
-
-#[test]
-fn a_partial_duplicate_or_out_of_window_result_is_never_delivered() {
-    use bi_engine::limits::Output;
-
-    let (_, visual, _) = example();
-    let plan = february(&visual);
-    for (day, truncated, valid) in [
-        ("2024-02-28", false, true),
-        ("2024-02-28", true, false),
-        ("2024-01-04", false, false),
-        ("2024-02-29", false, false),
-        ("2024-02-00", false, false),
-    ] {
-        let output = Output {
-            chunks: vec![
-                br#"{"columns":["day","total"],"rows":[["2024-01-04",null],"#.to_vec(),
-                format!(r#"["{day}","0.00"]],"truncated":{truncated}}}"#).into_bytes(),
-            ],
-            rows: 2,
-            truncated,
-        };
-        assert_eq!(
-            super::run::check_output(&output, ["day", "total"], &plan.segments).is_ok(),
-            valid
-        );
-    }
-}
-
-#[tokio::test]
-async fn empty_output_includes_the_period_even_at_the_exact_byte_limit() {
-    use bi_engine::json::JsonWriter;
-    use bi_engine::limits::Limits;
-
-    let (_, visual, _) = example();
-    let plan = february(&visual);
-    let limits = Limits {
-        max_rows: 1,
-        max_bytes: 1024,
-    };
-    let output = JsonWriter::new(limits, ["day", "total"]).unwrap().finish();
-    let extra = super::run::metadata(&plan).unwrap();
-    let size = output.chunks.iter().map(Vec::len).sum::<usize>() + extra.len() - 1;
-    let limited = super::run::limits(
-        Limits {
-            max_bytes: size,
-            ..limits
-        },
-        &extra,
-    )
-    .unwrap();
-    assert!(JsonWriter::new(limited, ["day", "total"]).is_ok());
-    let response = super::run::answer(output, extra).unwrap();
-    let bytes = axum::body::to_bytes(response.into_body(), size)
-        .await
-        .unwrap();
-    let result: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(result["columns"], json!(["day", "total"]));
-    assert_eq!(result["rows"], json!([]));
-    assert_eq!(result["truncated"], false);
-    assert_eq!(
-        result["period"],
-        serde_json::to_value(&plan.options).unwrap()
-    );
-    assert_eq!(bytes.len(), size);
-}
-
 #[test]
 fn non_time_predicates_must_still_match_the_dashboard_and_the_catalog() {
     let (mut def, visual, filters) = example();
@@ -277,13 +200,8 @@ fn non_time_predicates_must_still_match_the_dashboard_and_the_catalog() {
 
 #[tokio::test]
 async fn a_folder_author_can_read_a_period_but_cannot_add_or_remove_it_without_the_source() {
-    use axum::http::{Method, StatusCode};
-    use bi_store::json_fields::PeriodComparison;
-    use bi_store::repos::widgets;
-
     use crate::error::AppError;
     use crate::routes::build::BuildUser;
-    use crate::test_support::{self, fixtures, roles};
 
     let (_dir, state) = test_support::state().await.unwrap();
     let pool = &state.pool;
@@ -315,7 +233,7 @@ async fn a_folder_author_can_read_a_period_but_cannot_add_or_remove_it_without_t
     // must return the period contract without reaching the query engine.
     let uri = format!("/api/v1/widgets/{}/run", saved.id);
     let leap = json!({"filters":{"first":["2024-02-29"],"last":["2024-02-29"]}});
-    let sent = test_support::call(&state, Method::POST, &uri, &cookie, Some(leap))
+    let sent = call(&state, Method::POST, &uri, &cookie, Some(leap))
         .await
         .unwrap();
     assert_eq!(sent.status, StatusCode::OK);
@@ -323,4 +241,76 @@ async fn a_folder_author_can_read_a_period_but_cannot_add_or_remove_it_without_t
     assert_eq!(sent.body["period"]["start"], "2024-02-29");
     assert_eq!(sent.body["rows"], json!([]));
     assert!(fixtures::query_logs(pool).await.is_empty());
+}
+
+fn unused_mail() -> crate::mail::config::MailConfig {
+    use crate::mail::config::{MailConfig, Security};
+
+    MailConfig {
+        host: "unused.invalid".into(),
+        port: 0,
+        security: Security::Plain,
+        login: None,
+        from: "reports@example.test".parse().unwrap(),
+    }
+}
+
+#[tokio::test]
+async fn a_sibling_alert_remains_editable_after_period_creation_and_conversion_are_denied() {
+    use bi_store::repos::alerts;
+
+    let (_dir, state) = test_support::cards::state_with_mail(unused_mail())
+        .await
+        .unwrap();
+    let pool = &state.pool;
+    let (admin, cookie) = signed_in(pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let project = fixtures::project(pool, "period", true).await;
+    let folder = fixtures::folder(pool, "Costs", 0).await;
+    let (def, visual, filters) = example();
+    let board = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
+    let watched = fixtures::widget(pool, board.id, project.id, "Watched", 0).await;
+    let other = fixtures::widget(pool, board.id, project.id, "Other", 1).await;
+    locks::alert_on(pool, watched.id, admin.id).await;
+    let cards = || widgets::list_with_builder(pool, board.id);
+    let before = cards().await.unwrap();
+    let mut watched_alerts = alerts::list(pool, Some(watched.id)).await.unwrap();
+    let mut saved = watched_alerts.pop().unwrap();
+    let uri = format!("/api/v1/admin/alerts/{}", saved.id);
+    let root = "/api/v1/admin/widgets";
+    let edit = format!("{root}/{}", other.id);
+    let edit = edit.as_str();
+    let body = json!({
+        "project_id":project.id, "title":"Costs", "chart_type":"kpi",
+        "position":1, "width":6, "height":2, "sql_query":"",
+        "builder":def, "visual_config":visual
+    });
+    let mut new = body.clone();
+    new["dashboard_id"] = json!(board.id);
+    for paused in [true, false] {
+        assert_eq!(saved.paused_at.is_some(), paused);
+        for (method, path, input) in [(Method::POST, root, &new), (Method::PUT, edit, &body)] {
+            let denied = call(&state, method, path, &cookie, Some(input.clone()))
+                .await
+                .unwrap();
+            assert_eq!(denied.status, StatusCode::FORBIDDEN, "{denied:?}");
+            assert_eq!(denied.body, json!({"code":"edit_locked"}));
+        }
+        assert_eq!(cards().await.unwrap(), before);
+        assert_eq!(alerts::get(pool, saved.id).await.unwrap(), saved);
+
+        // Changing the existing alert rechecks the whole dashboard under the writer lock.
+        let update = json!({
+            "widget_id":watched.id, "name":"Watched", "value":{}, "op":"rows",
+            "filters":{}, "frequency":"hourly", "repeat":"once",
+            "recipients":[admin.id], "paused":!paused
+        });
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(update))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+        saved = alerts::get(pool, saved.id).await.unwrap();
+        assert_eq!(saved.paused_at.is_some(), !paused);
+    }
 }

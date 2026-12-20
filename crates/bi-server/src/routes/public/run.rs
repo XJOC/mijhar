@@ -34,8 +34,8 @@ pub async fn run(
     // Public targets include the same definition as signed-in runs in resolve.
     let key = target.resolve(&state, &saved_filters(link, &target.filters))?;
     access.recheck(&state.pool).await?;
-    if let Some(chunks) = state.cache.get_at(revision, widget_id, &key) {
-        return access.deliver(&state.pool, json_response(chunks)).await;
+    if let Some(response) = target.cached(&state, revision, &key)? {
+        return access.deliver(&state.pool, response).await;
     }
 
     let turn = take_turn(&state, TURN_WAIT).await;
@@ -43,8 +43,8 @@ pub async fn run(
     let _turn = turn?;
     // The preceding visitor may have warmed the cache while we waited.
     let target = refresh(&state, &access, &target, &key).await?;
-    if let Some(chunks) = state.cache.get_at(revision, widget_id, &key) {
-        return access.deliver(&state.pool, json_response(chunks)).await;
+    if let Some(response) = target.cached(&state, revision, &key)? {
+        return access.deliver(&state.pool, response).await;
     }
     let slot = state.slots.take().await?;
     let target = refresh(&state, &access, &target, &key).await?;

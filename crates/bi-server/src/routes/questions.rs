@@ -335,7 +335,11 @@ pub(crate) async fn view(
         sql_query: sql.then_some(question.sql_query),
         rows_sql: sql.then_some(question.rows_sql),
         builder: show_builder.then_some(question.builder),
-        visual_config: question.visual_config,
+        // A standalone question has no source dashboard to authorize a link.
+        visual_config: VisualConfig {
+            board_link: None,
+            ..question.visual_config
+        },
         filters: question
             .filters
             .into_iter()

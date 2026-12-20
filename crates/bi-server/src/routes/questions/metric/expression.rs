@@ -1,6 +1,6 @@
 use bi_store::builder::{
-    self, BuilderDef, ColumnRef, Computed, ComputedRef, ComputedType, Condition, Measure, MeasureFn,
-    Op, TableColumn,
+    self, BuilderDef, ColumnRef, Computed, ComputedRef, ComputedType, Condition, Measure,
+    MeasureFn, Op, TableColumn,
 };
 
 use super::{MetricError, Validated, identifier};

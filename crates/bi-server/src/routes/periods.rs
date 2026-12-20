@@ -50,7 +50,7 @@ pub(crate) async fn validate(
     }
     let id = input.project_id.ok_or(AppError::InvalidInput)?;
     let database = user.used_database(&state.pool, id).await?;
-    private(state, dashboard_id, saved.map(|card| card.id)).await?;
+    private(state, dashboard_id).await?;
     let daily = Daily::check(input, &board.filters)?;
     check_defaults(daily.period, &board.filters)?;
     let source = query::runnable_source(state, &database)?;
@@ -63,20 +63,10 @@ pub(crate) async fn validate(
     Ok(())
 }
 
-async fn private(
-    state: &AppState,
-    dashboard_id: i64,
-    widget_id: Option<i64>,
-) -> Result<(), AppError> {
+// Even resuming a paused alert on another card requires a shareable dashboard.
+async fn private(state: &AppState, dashboard_id: i64) -> Result<(), AppError> {
     let held = locks::of_dashboard(&state.pool, dashboard_id).await?;
-    require_unlocked(
-        held.public_link
-            || held.schedule
-            || held
-                .alert_cards
-                .iter()
-                .any(|a| Some(a.widget_id) == widget_id),
-    )
+    require_unlocked(held.has_pins())
 }
 
 fn check_defaults(period: &PeriodConfig, defined: &[DashboardFilter]) -> Result<(), AppError> {

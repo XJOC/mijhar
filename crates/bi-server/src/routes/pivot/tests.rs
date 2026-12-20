@@ -160,18 +160,27 @@ fn conditions_use_the_physical_type_even_for_fields_that_are_not_displayed() {
     let fits = |name: &str, mut condition: Value| {
         let mut def = orders();
         condition["column"] = json!(column(name));
-        def.conditions.push(serde_json::from_value(condition).unwrap());
+        def.conditions
+            .push(serde_json::from_value(condition).unwrap());
         generate(&def, &visual(), &catalog()).is_ok()
     };
     for (name, wrong, condition) in [
         ("region", "amount", json!({"op":"is","values":["a"]})),
         ("amount", "region", json!({"op":"gt","values":["2"]})),
         ("day", "city", json!({"op":"on","values":["2024-02-29"]})),
-        ("day", "amount", json!({"op":"filter_month","filter":"month"})),
+        (
+            "day",
+            "amount",
+            json!({"op":"filter_month","filter":"month"}),
+        ),
         ("day", "region", json!({"op":"filter_range","from":"start"})),
         ("city", "day", json!({"op":"filter","filter":"name"})),
         ("amount", "day", json!({"op":"between","values":["-1","5"]})),
-        ("day", "amount", json!({"op":"between","values":["2025-01-01","2025-01-31"]})),
+        (
+            "day",
+            "amount",
+            json!({"op":"between","values":["2025-01-01","2025-01-31"]}),
+        ),
     ] {
         assert!(fits(name, condition.clone()), "{condition}");
         assert!(!fits(wrong, condition), "{wrong}");
