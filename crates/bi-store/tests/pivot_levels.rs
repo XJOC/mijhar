@@ -88,11 +88,35 @@ async fn distinct_and_average_are_computed_over_orders_in_each_scope() -> TestRe
     );
     for (scope, sum, count, amounts, buyers) in [
         ("__level = 2 AND city = 'riyadh' AND __all = 1", 70, 4, 4, 2),
-        ("__level = 1 AND area = 'central' AND __all = 1", 70, 7, 6, 3),
+        (
+            "__level = 1 AND area = 'central' AND __all = 1",
+            70,
+            7,
+            6,
+            3,
+        ),
         ("__level = 1 AND area = 'west' AND __all = 1", 230, 3, 3, 2),
-        ("__level = 0 AND channel = 'shop' AND __all = 0", 150, 5, 5, 3),
-        ("__level = 0 AND channel = 'web' AND __all = 0", 150, 5, 4, 3),
-        ("__level = 0 AND channel IS NULL AND __all = 1", 300, 10, 9, 4),
+        (
+            "__level = 0 AND channel = 'shop' AND __all = 0",
+            150,
+            5,
+            5,
+            3,
+        ),
+        (
+            "__level = 0 AND channel = 'web' AND __all = 0",
+            150,
+            5,
+            4,
+            3,
+        ),
+        (
+            "__level = 0 AND channel IS NULL AND __all = 1",
+            300,
+            10,
+            9,
+            4,
+        ),
     ] {
         let average = sum as f64 / f64::from(amounts);
         let expected = (Some(sum), count, Some(average), buyers);

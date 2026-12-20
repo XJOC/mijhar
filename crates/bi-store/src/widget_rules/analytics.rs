@@ -90,7 +90,11 @@ fn pivot_fits(visual: &VisualConfig, levels: &PivotLevels) -> bool {
 
     // The SQL result has a single namespace, including the two scope markers.
     let mut names = HashSet::from(["__level".to_owned(), "__all".to_owned()]);
-    let mut axes = visual.x.iter().chain(&levels.children).chain(&visual.col_col);
+    let mut axes = visual
+        .x
+        .iter()
+        .chain(&levels.children)
+        .chain(&visual.col_col);
     axes.all(|axis| name_fits(axis) && names.insert(axis.to_lowercase()))
         && levels.measures.iter().all(|m| {
             matches!(m.func, Count | Distinct | Sum | Avg)

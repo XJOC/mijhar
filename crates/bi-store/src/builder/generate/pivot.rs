@@ -81,12 +81,19 @@ fn check_source(def: &BuilderDef, visual: &VisualConfig) -> Result<usize, Builde
             return Err(issue(field.into(), Rule::NotAllowed));
         }
     }
-    let axes = visual.x.iter().chain(&levels.children).chain(&visual.col_col);
+    let axes = visual
+        .x
+        .iter()
+        .chain(&levels.children)
+        .chain(&visual.col_col);
     if def.breakdowns.iter().map(|axis| &axis.alias).ne(axes) {
         return Err(issue("breakdowns".into(), Rule::BadValue));
     }
     if let Some(index) = def.breakdowns.iter().position(|axis| axis.bucket.is_some()) {
-        return Err(issue(format!("breakdowns[{index}].bucket"), Rule::NotAllowed));
+        return Err(issue(
+            format!("breakdowns[{index}].bucket"),
+            Rule::NotAllowed,
+        ));
     }
     let measures = levels.measures.iter().map(|m| (&m.alias, m.func));
     if def.measures.iter().map(|m| (&m.alias, m.func)).ne(measures) {
@@ -105,9 +112,7 @@ fn protect_distinct_ids(def: &BuilderDef) -> Result<(), BuilderIssue> {
         // A direct source has one table. Compare the physical column, since
         // changing a result alias must not turn an identifier into a label.
         let name = id.name.to_lowercase();
-        let same = |column: &ColumnRef| {
-            matches!(column, ColumnRef::Table(c) if c.name.to_lowercase() == name)
-        };
+        let same = |column: &ColumnRef| matches!(column, ColumnRef::Table(c) if c.name.to_lowercase() == name);
         if def.breakdowns.iter().any(|axis| same(&axis.column))
             || def.measures.iter().any(|m| {
                 matches!(m.func, MeasureFn::Sum | MeasureFn::Avg)
