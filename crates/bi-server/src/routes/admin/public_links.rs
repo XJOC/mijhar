@@ -9,6 +9,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
+use bi_store::models::Dashboard;
 use bi_store::repos::permissions::content::dependencies;
 use bi_store::repos::public_links::{self, PublicLinkListing};
 use bi_store::repos::{dashboards, widgets};
@@ -18,6 +19,7 @@ use crate::auth::{AdminAccess, new_session_id, stored_id};
 use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
+use crate::query::unattended::require_independent;
 use crate::rbac::content::unprotected_dashboard;
 use crate::routes::input::{JsonBody, PathParams, QueryParams, require};
 use crate::state::AppState;
@@ -79,6 +81,13 @@ async fn require_unprotected(state: &AppState, dashboard_id: i64) -> Result<(), 
     Ok(())
 }
 
+async fn linkable_dashboard(state: &AppState, id: i64) -> Result<Dashboard, AppError> {
+    require_unprotected(state, id).await?;
+    let dashboard = dashboards::get(&state.pool, id).await?;
+    require_independent(&dashboard.filters)?;
+    Ok(dashboard)
+}
+
 pub async fn list(
     AdminAccess(access): AdminAccess,
     State(state): State<AppState>,
@@ -107,8 +116,7 @@ pub async fn create(
     PathParams(dashboard_id): PathParams<i64>,
     JsonBody(body): JsonBody<NewLink>,
 ) -> Result<Response, AppError> {
-    require_unprotected(&state, dashboard_id).await?;
-    let dashboard = dashboards::get(&state.pool, dashboard_id).await?;
+    let dashboard = linkable_dashboard(&state, dashboard_id).await?;
     // A link to a board that cannot show a number is a mistake, not a link.
     let runs_a_query = widgets::list(&state.pool, dashboard_id)
         .await?
@@ -133,8 +141,8 @@ pub async fn create(
         &stamp,
     )
     .await;
-    if let Err(error) = require_unprotected(&state, dashboard_id).await {
-        // Protection can change between validation and the insert.
+    if let Err(error) = linkable_dashboard(&state, dashboard_id).await {
+        // A filter edit need not change the access revision while the insert waits.
         if let Ok(Some(created)) = link {
             let _ = public_links::delete_authorized(&state.pool, created.id, &stamp).await;
         }

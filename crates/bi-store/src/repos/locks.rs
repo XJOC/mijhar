@@ -27,6 +27,13 @@ pub struct DashboardLocks {
     pub alert_cards: Vec<AlertCard>,
 }
 
+impl DashboardLocks {
+    /// Paused subscriptions still retain the dashboard's filter values.
+    pub fn has_pins(&self) -> bool {
+        self.public_link || self.schedule || !self.alert_cards.is_empty()
+    }
+}
+
 /// What stands on the cards of one saved question, on every dashboard that
 /// shows it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, FromRow)]

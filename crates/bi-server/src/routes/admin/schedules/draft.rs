@@ -9,7 +9,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use bi_store::repos::reports as stored;
+use bi_store::repos::{dashboards, reports as stored};
 use serde::Serialize;
 
 use super::body::ScheduleDraft;
@@ -18,6 +18,7 @@ use crate::auth::AdminAccess;
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::frame::Rendered;
+use crate::query::unattended::require_independent;
 use crate::reports::{how_it_arrived, preview_draft, send_test};
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
@@ -89,6 +90,9 @@ pub async fn run_html(
     let report = stored::get(&state.pool, id).await?;
     require_unprotected(&state, report.dashboard_id).await?;
     let run = stored::run(&state.pool, id, run_id).await?;
+    // A replay uses the dates saved on the run, bypassing resolve_saved.
+    let dashboard = dashboards::get(&state.pool, report.dashboard_id).await?;
+    require_independent(&dashboard.filters)?;
     access.recheck(&state.pool).await?;
     let rendered = how_it_arrived(&state, &report, &run).await?;
     access

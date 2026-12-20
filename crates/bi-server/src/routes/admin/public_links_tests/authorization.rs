@@ -9,7 +9,39 @@ use tower::ServiceExt;
 
 use super::*;
 use crate::auth::AdminAccess;
+use crate::query::unattended::branch_filters;
 use crate::test_support::api_request;
+
+#[tokio::test]
+async fn linking_filters_while_the_writer_is_busy_withholds_the_token_and_pin() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let dashboard = board(&state).await;
+    let cookie = admin(&state).await;
+    let project = fixtures::project(pool, "branches", true).await;
+    let filters = branch_filters(project.id, true);
+    let mut writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
+        .bind(serde_json::to_string(&filters).unwrap())
+        .bind(dashboard)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+
+    // With no protected sources this edit leaves the access revision alone.
+    let mut pending = std::pin::pin!(create(&state, &cookie, dashboard, json!({})));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), &mut pending)
+            .await
+            .is_err()
+    );
+    writer.commit().await.unwrap();
+    let sent = pending.await;
+    assert!(sent.status.is_client_error());
+    assert!(sent.body.get("token").is_none());
+    let saved = public_links::list(pool, Some(dashboard)).await.unwrap();
+    assert!(saved.is_empty());
+}
 
 #[tokio::test]
 async fn losing_admin_while_waiting_for_the_writer_preserves_existing_links() {
