@@ -587,3 +587,16 @@ catalog-home يملك F editor/QuestionEditor.tsx لتمرير سياق المج
 توسعة save-bridge في D repos/questions/{write,place}.rs لمطابقة السؤال ومواضعه داخل المعاملة في الوضع المتعدد والفترة عند الإدراج والتحويل، وتنسيق D repos/widgets/link_checks.rs مع link-save، مع احتفاظ الأخير بملكية ذلك الملف.
 ## إعادة تصميم موضعية بناء على الفحص
 filter-view يُسمح له أيضًا F dashboards/{ValueListContent.tsx,ValueListPanel.tsx,ValuePanelShell.tsx,ValueRows.tsx} لضبط مقاسات أهداف اللمس والبحث عند ارتباط الفلاتر. احتفظ بالتجربة المستقلة وإظهار الأسماء كاملة.
+## استجابة ملاحظات المراجع للأفعال الأساسية
+link-return يتولى مشكلة تغيّر موضع البطاقة بعد الرجوع ويُسمح له بتوسعة F dashboards/{DrillNote.tsx,useFilterNote.ts,DrillProvider.tsx} لمراجعة تفاعل الإشعار المؤقت، دون اختلاق إجراء تراجع غير متاح.
+
+## tap-area — توحيد مساحة ضغط إجراءات اللوحة
+الملفات المعتمدة فقط F dashboards/{CardStates.tsx,TabStrip.tsx,MarkButton.tsx,DashboardTabs.test.tsx} وF editor/EditorHeader.tsx
+
+راجع أول target/pm/design-links.md. أصلح كل حالات النص واللمس لهذه الملفات: حد أدنى ٤٤×٤٤ دون تداخل أو قص حتى عند ٣٢٠، و٧٦٨ باللمس، وللعلامة غير المرتبطة عند غياب الرابط. لا تعتمد على max-phone وحده. لا تصغر النص أو تخف التبويب أو تحجب إجراءً. يختبر المراجع بعدك.
+
+
+## editor-fit — وضوح اسم الوجهة والمحرر على الجوال
+الملفات المعتمدة فقط F editor/{BoardLinkEditor.tsx,ClickGroup.tsx,ClickGroup.test.tsx,WidgetEditor.tsx,CardEditor.tsx,SettingsColumn.tsx} وtarget/pm/editor-fit.{ar,en}.json
+
+راجع target/pm/design-links.md وصور narrow-ar ولقطات الحقول. أظهر اسم الوجهة المختارة كاملاً في موضع مفيد حتى عندما تضيق قائمة الاختيار، وتتبّع تجاوز العرض بمقدار ١ في المحرر العربي. لا تضع overflow: hidden على الصفحة ولا تصغير. احتفظ بعمل المحرر للآخرين واختبر.
