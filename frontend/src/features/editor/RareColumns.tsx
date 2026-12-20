@@ -1,6 +1,8 @@
+import type { BuilderDef } from '../../api/builder';
 import { t, type MessageKey } from '../../i18n';
 import { Amounts, AxisSelect, ColumnChecks, HINT } from './columnControls';
 import { BetterField } from './fieldControls';
+import { PivotEditor } from './PivotEditor';
 import { valueColumns, xColumns } from './previewInput';
 import type { RareType } from './rareAxes';
 import type { TypeColumnsProps } from './typeColumns';
@@ -18,7 +20,19 @@ function Check({ name, checked, onChange }: { name: MessageKey; checked: boolean
   );
 }
 
-export function RareColumns({ type, visual, result, label, onVisual }: TypeColumnsProps & { type: RareType }) {
+type RareColumnsProps = TypeColumnsProps & { type: RareType; builder?: BuilderDef | null };
+
+export function RareColumns({ builder, ...props }: RareColumnsProps) {
+  const flat = <FlatColumns {...props} />;
+  if (props.type !== 'pivot') return flat;
+  return (
+    <PivotEditor builder={builder} visual={props.visual} onVisual={props.onVisual}>
+      {flat}
+    </PivotEditor>
+  );
+}
+
+function FlatColumns({ type, visual, result, label, onVisual }: TypeColumnsProps & { type: RareType }) {
   const other = type === 'pivot' ? visual.col_col : visual.target;
   const totals = visual.totals ?? { rows: true, cols: true };
   const numeric = valueColumns(result, visual.y);
