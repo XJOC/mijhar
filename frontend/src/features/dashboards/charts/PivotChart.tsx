@@ -4,6 +4,7 @@ import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { computePivot } from './pivot';
 import { PivotGrid } from './PivotGrid';
+import { PivotSource } from './PivotSourceView';
 
 interface Props {
   result: QueryResult;
@@ -26,7 +27,11 @@ function problem(reason: string): MessageKey {
   }
 }
 
-export function PivotChart({ result, visual, title }: Props) {
+export function PivotChart(props: Props) {
+  return props.visual.pivot_levels === undefined ? <FlatPivot {...props} /> : <PivotSource {...props} />;
+}
+
+function FlatPivot({ result, visual, title }: Props) {
   const row = visual.x;
   const column = visual.col_col;
   const value = visual.y[0];
