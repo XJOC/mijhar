@@ -112,3 +112,134 @@ test('better decides the tone of the change: a rise is good going up, a fall is 
   expect(changeTone(0, 'up')).toBe('flat');
   expect(changeTone(0, 'down')).toBe('flat');
 });
+
+const twoDays = {
+  start: '2024-02-01',
+  endExclusive: '2024-02-03',
+  executedAt: '2024-02-03T00:00Z',
+  timeZone: 'UTC',
+  coverage: { start: '2024-01-30', endExclusive: '2024-02-03' },
+  comparison: 'previous',
+} as const;
+
+test('without explicit periods the last two points still compare across a gap', () => {
+  const sparse = result(['month', 'revenue'], [['2024-02-02', 9], ['2024-01-31', 6]]);
+  expect(computeKpiSeries(sparse, visual)).toMatchObject({
+    ok: true, series: { last: { value: 9 }, previous: { value: 6 }, change: 0.5 },
+  });
+  expect(computeKpiSeries(sparse, visual, twoDays)).toMatchObject({
+    ok: true, periods: { status: 'missing_current', current: null, change: null },
+  });
+});
+
+const daily = result(
+  ['day', 'cost'],
+  [
+    ['2024-02-03', '100.00'],
+    ['2024-02-02', '3.50'],
+    ['2024-01-31', '5.25'],
+    ['2024-02-01', '2.50'],
+    ['2024-01-30', '2.75'],
+  ],
+);
+const dailyVisual: VisualConfig = { ...visual, x: 'day', y: ['cost'], money: ['cost'], better: 'down' };
+
+test('explicit periods compare sums of unordered daily decimals and respect better, money and scale', () => {
+  const computed = computeKpiSeries(daily, dailyVisual, twoDays);
+  expect(computed).toMatchObject({
+    ok: true, money: true, decimals: 2,
+    periods: { status: 'ok', days: 2, current: 6, base: 8, difference: -2, change: -0.25, tone: 'good' },
+  });
+  expect(computed).not.toHaveProperty('series');
+  expect(computeKpiSeries(daily, { ...dailyVisual, better: 'up' }, twoDays)).toMatchObject({
+    ok: true, periods: { difference: -2, change: -0.25, tone: 'bad' },
+  });
+});
+
+test('a null day value or no rows gives no partial sum, while explicit zero is retained', () => {
+  const current = [['2024-02-01', 3], ['2024-02-02', 1]];
+  for (const value of [null, 0]) {
+    const rows = [...current, ['2024-01-30', 0], ['2024-01-31', value]];
+    const computed = computeKpiSeries(result(daily.columns, rows), dailyVisual, twoDays);
+    const expected = value === null
+      ? { status: 'missing_base', current: 4, base: null, difference: null, change: null, tone: null }
+      : { status: 'zero_base', current: 4, base: 0, difference: 4, change: null, tone: 'bad' };
+    expect(computed).toMatchObject({ ok: true, periods: expected });
+  }
+  expect(computeKpiSeries(result(daily.columns, []), dailyVisual, twoDays)).toMatchObject({
+    ok: true, periods: { status: 'missing_current', current: null },
+  });
+});
+
+test('truncated, ambiguous or non-daily series cannot fall back to comparing the latest points', () => {
+  const truncated = computeKpiSeries({ ...daily, truncated: true }, dailyVisual, twoDays);
+  expect(truncated.ok && truncated.periods).toEqual({ status: 'truncated' });
+  for (const label of [null, '2024-01-31', '2024-02', '2024-02-01T09:30:00', '2024-02-30']) {
+    const input = result(daily.columns, [...daily.rows, [label, 3]]);
+    const computed = computeKpiSeries(input, dailyVisual, twoDays);
+    expect(computed.ok && computed.periods).toEqual({ status: 'invalid_series' });
+  }
+});
+
+test('a configured comparison requires explicit, unambiguous date and value columns', () => {
+  const problem = { ok: false, problem: { kind: 'kpi_series_columns' } };
+  for (const config of [{ x: null }, { y: [] }, { y: ['day'] }, { y: ['day', 'cost'] }]) {
+    expect(computeKpiSeries(daily, { ...dailyVisual, ...config }, twoDays)).toEqual(problem);
+  }
+  expect(computeKpiSeries({ ...daily, columns: ['day', 'cost', 'cost'] }, dailyVisual, twoDays)).toEqual(problem);
+  expect(computeKpiSeries(daily, { ...dailyVisual, x: 'gone' }, twoDays)).toEqual({
+    ok: false, problem: { kind: 'missing_column', column: 'gone' },
+  });
+});
+
+test('the period card receives the numeric scale even for ordinary numbers', () => {
+  for (const [value, decimals] of [[30, 0], [30.25, 2], ['30.200', 3]] as const) {
+    const input = result(daily.columns, [['2024-02-01', value], ['2024-02-02', 4]]);
+    expect(computeKpiSeries(input, dailyVisual, twoDays)).toMatchObject({ ok: true, decimals, periods: { status: 'missing_base' } });
+  }
+});
+
+test('malformed measures are not an authorized daily series', () => {
+  for (const value of ['unknown', '', true]) {
+    const input = result(daily.columns, [['2024-02-01', value], ['2024-02-02', 4]]);
+    const computed = computeKpiSeries(input, dailyVisual, twoDays);
+    expect(computed.ok && computed.periods).toEqual({ status: 'invalid_series' });
+  }
+});
+
+test('the daily series preserves exact DECIMAL cells until the sums can be represented safely', () => {
+  const comparison = (value: string) => {
+    const rows = [['2024-02-01', '9007199254740993.25'], ['2024-02-02', value]];
+    const computed = computeKpiSeries(result(daily.columns, rows), dailyVisual, twoDays);
+    return computed.ok && computed.periods;
+  };
+  expect(comparison('-9007199254740993.00')).toMatchObject({ status: 'missing_base', current: 0.25 });
+  expect(comparison('0')).toEqual({ status: 'overflow' });
+});
+
+test('the board contract restricts a DATE series to UTC and Riyadh', () => {
+  const unsupported = computeKpiSeries(daily, dailyVisual, { ...twoDays, timeZone: 'America/New_York' });
+  expect(unsupported.ok && unsupported.periods).toEqual({ status: 'invalid_time' });
+  const supported = computeKpiSeries(daily, dailyVisual, { ...twoDays, timeZone: 'Asia/Riyadh' });
+  expect(supported.ok && supported.periods.status).toBe('ok');
+});
+
+test('a period-marked response or card cannot use the two-argument fallback without proof', () => {
+  const period = {
+    from: 'start', to: 'end', time_zone: 'UTC', comparison: 'previous',
+    coverage_start: '2024-01-30', coverage_end: '2024-02-02',
+  } as const;
+  const configured = { ...dailyVisual, period };
+  const response = { ...daily, period: twoDays };
+  expect(computeKpiSeries(response, dailyVisual).ok).toBe(false);
+  expect(computeKpiSeries(daily, configured).ok).toBe(false);
+  expect(computeKpiSeries(response, configured).ok).toBe(false);
+  expect(computeKpiSeries(response, configured, response.period)).toMatchObject({ ok: true, periods: { status: 'ok' } });
+});
+
+test('a period comparison requires series mode and a scale the card can display', () => {
+  expect(computeKpiSeries(daily, { ...dailyVisual, kpi_mode: 'single' }, twoDays).ok).toBe(false);
+  const input = result(daily.columns, [['2024-02-01', '0.' + '0'.repeat(101)], ['2024-02-02', 4]]);
+  const computed = computeKpiSeries(input, dailyVisual, twoDays);
+  expect(computed.ok && computed.periods).toEqual({ status: 'overflow' });
+});
