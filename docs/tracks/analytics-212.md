@@ -295,3 +295,28 @@ POST /widgets/{id}/run بنفس الجسم للمعتمد يرد QueryResult {co
 الملفات المعتمدة فقط C {KpiSeriesCard.tsx,KpiSeriesCard.test.tsx,KpiCard.tsx,ResultChart.tsx,PeriodResult*.tsx} وtarget/pm/time-view.{ar,en}.json
 
 اربط النتيجة الفعلية لبطاقة السلسلة عند وجود period فقط بـcomputeKpiSeries في time-math ثم PeriodComparison في time-card وامنع عرض رقم آخر عند فقد الإثبات، تحقق من تعارض الإعدادات. لا تكسر غير المهيأ واختبر.
+## عقد الفهرس الموحد للنماذج والمقاييس
+المراجع target/pm/plan-{models,metrics}.md وdocs/design/{data-models,shared-metrics}.md. قرار المدير لنسخة ٢٫١٢ فهرس مخصص للمؤلف، بمصدر سؤال منشئ محفوظ مستقل MySQL/MariaDB من القاعدة نفسها. الحسابات المشتقة أسئلة محفوظة داخل الفهرس فقط، تبقى خارج ذاكرة SQL واللوحات والقنوات العامة. يسمح للمدير المدمج وحده باعتماد النموذج أو تغيير ربط الحقول أو إيقافه ونشر المقاييس بعد مراجعة أثر كل الاستخدامات. للمؤلف المأذون إنشاء سؤال مشتق وقراءة النموذج وإضافة موضع مقياس بإذن بناء المصدر والوجهة. لا إذن SQL مكتسب. لا تختلط مشاركة المساعد بالنشر.
+تقع عقود التخزين في D repos/catalog.rs يعاد تصدير كل الأنواع منه، وعقود HTTP في S routes/catalog.rs. حقول Rust عامة بالإنجليزية بأسمائها المبينة دون تغييرات، تمثيل JSON مطابق، snake_case للتعدادات، الحقول ? هي Option مع default، يمنع أي حقل مجهول وكل الإدخالات محدودة.
+Model {id:i64, question_id:i64, project_id:i64, revision:i64, active:bool, definition:ModelDefinition}. ModelDefinition {name:String, description:String, grain:String, row_stamp:String, fields:Vec<ModelField>}. ModelField {key:String, column:String, label:String, description:String, data_type:String, meaning:Meaning, unit?:String, stamp:String}. Meaning enum Identifier|Dimension|Date|Quantity|Money. الوحدة لمال riyal أو halala وللكمية اسم الوحدة. مفتاح الحقل يولد من الخادم ويثبت عند المراجعة. row_stamp يمثل هوية المصدر وبنية الصف وstamp منشأ المخرج. لا تعرض الأختام في واجهة المستخدم. ModelDraft {question_id:i64, project_id:i64, folder_id:i64, revision:i64 (0 للجديد), name:String, description:String, grain:String, fields:Vec<FieldDraft>}. FieldDraft {key?:String (غائب للجديد),column:String,label:String,description:String,meaning:Meaning,unit?:String}.
+ModelQuestion {id:i64, model_id:i64, folder_id:i64, name:String, step:ModelStep}. ModelStep {operation:Operation (Count|Sum), field?:String, filter_field?:String, filter_value?:String}. تمثل الخطوات مراجع مفاتيح ثابتة فقط، تُبنى مرحلة منشئ فوق الأصل الموثوق. منع استخدام الحقول غير المعتمدة وسحب الموافقة عند تغير المعنى أو الوحدة أو الصف إلا بعد مراجعة صريحة.
+Metric {id:i64, model_id:i64, revision:i64, name:String, formula:MetricFormula}. MetricFormula {unit:String, gross:String, returns:String, discounts?:String} جميع الحقول مفاتيح ثابتة. MetricUse {widget_id:i64,metric_id:i64,bindings:MetricBindings}. MetricBindings {branch_field?:String, branch_value?:String, date_field?:String, from?:String, to?:String}. شرط الفرع ثابت للمقارنة أو غائب، from وto اسما فلترَي فترة اللوحة أو لا قيد تاريخي.
+تخزين عبر ترحيل 030_question_catalog.sql. كل ما يحتاج JSON يخضع للأنواع أعلاه. المفاتيح الخارجية تحمي دورة الحياة مع questions_all وwidgets. عند حذف الأصل لا تنفيذ ولا رجوع إلى استعلام قديم. وقف اعتماد أو سحب صلاحية يفشل مغلقًا. تجنب فقدان المراجع أو تعطيل الحذف. كل تغيّر مؤثر في الجداول الجديدة أو مصدر معتمد يبطل ذاكرة القراءة والمراجعات المناسبة. استخدم واجهات المتجر من target/pm/catalog-store.txt وcatalog-metrics.txt عند ورودها. لا تتخطّ آلية الحراسة للمصادر المحمية. احصر النتائج بالمأذون والمسودات بالجلسة.
+تسجيل وحدات S routes/catalog.rs يملكه منسق مسارات لاحق يعلن pub(crate) mod لكل من source وmodels وderived وmetrics وplacement وreview ويستخدم router(state) أو دمج الراوتر قبل with_state. توضع أنواع HTTP في S routes/catalog/types.rs. انشروا تواقيع العقود في target/pm/<id>.txt فور البدء.
+
+## catalog-store — حفظ النماذج والأسئلة المشتقة
+الملفات المعتمدة فقط crates/bi-store/migrations/030_question_catalog.sql وD repos/{mod.rs,catalog.rs,catalog/types.rs,catalog/models.rs,catalog/derived.rs} وcrates/bi-store/tests/catalog.rs
+
+نفذ الترحيل المشترك والعقود كلها عدا ModelDraft وFieldDraft (HTTP) وواجهات قراءة وحفظ النماذج والمشتقات بالمعاملات. سجل mod metrics; pub use metrics::*; للزميل. لا تحذف ربط المقياس عند فقد المصدر بما يعيد تفعيل البطاقة. أعلن فوراً في target/pm/catalog-store.txt مخطط الجداول وتواقيع الدوال بما فيها تحكم الإصدارات والإبطال عند التغيير، وأثر الترحيل على أدوات الإصدار.
+
+
+## catalog-metrics — الإصدارات وربط المقياس بالبطاقات
+الملفات المعتمدة فقط D repos/catalog/{metrics.rs,metrics/*.rs} وcrates/bi-store/tests/catalog_metrics.rs
+
+نفذ قراءة وكتابة المقاييس بإصدار ذري وإبطال الاعتماد وتحميل مواضع المتأثرين بما فيها المحذوفة مؤقتاً، وإنشاء موضع جديد من WidgetInput عبر widgets::create_in وكتابة مرجعه في نفس المعاملة. اتبع ترحيل زميل catalog-store، وقدم تواقيعك فورا في target/pm/catalog-metrics.txt.
+
+
+## model-resolve — مطابقة الحقول وبصمة صف المصدر
+الملفات المعتمدة فقط S routes/catalog/{source.rs,source/*.rs}
+
+نفذ حل المصدر الحالي والتحقق من الاستقلال وبصمات الصف والمخرجات وإرجاع الحقول المتاحة فعلاً كما في عقد الفهرس. استخدم model_source_for وcolumns مع فحص مخطط حي للمنشئ ونسخة أخرى موثوقة للمقياس المنشور دون اشتراط حق مستقل على القاعدة للقارئ. افصل إعادة التحقق الآمن عن النشر وربط الأعمدة. غطّ حذف parcels وبقاء عدّ جدة وتوقف الجميع إن تغيّر الصف. اكتب فورًا عقد الاستعمال قبل التعديل في target/pm/model-resolve.txt.
