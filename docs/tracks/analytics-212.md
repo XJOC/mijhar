@@ -566,3 +566,18 @@ time-server يتولى التحقق من قفل جميع تنبيهات اللو
 الملفات المعتمدة فقط tools/metabase-import/src/{main,lib,report}.rs وS {cli,import_metabase}.rs وdocs/deploy/{metabase,metabase-en}.md وtools/metabase-import/tests/{upgrade_preview,cli}.rs
 
 اتبع target/pm/import-review.md لتوضيح أن القراءة الأولية قد ترقّي الملف حتى دون --apply وأنه لا تُحفظ محتويات النقل حتى التطبيق. حدّث المساعدة والتقرير والوثائق المتأثرة باختصار وتناسق واختبر بعينة مولدة لا بيانات حقيقية. لا تغير خيارات الأمر.
+## توسعات الدمج والتسليم
+visual-wire يسمح إنشاء frontend/src/api/visualTypes.ts لاستخراج الأنواع المرئية من frontend/src/api/types.ts مع إعادة تصديرها ومراعاة shared_metric.
+run-bridge يملك E xlsx/sheet.rs وE xlsx/sheet/validated.rs لتوحيد إخراج ملف Excel من التقاطعات المفحوصة مرة واحدة بالحدود الحالية واختباره، مع الحفاظ على مسار السؤال العادي.
+catalog-home يملك F editor/QuestionEditor.tsx لتمرير سياق المجلد الموجود إلى TablePanel عند الحاجة فقط.
+
+## metric-status — تمييز المقياس المتوقف وإعادة اعتماده
+الملفات المعتمدة فقط D repos/catalog/metrics.rs وS routes/catalog/metrics.rs وS routes/catalog/metrics/status_tests.rs وfrontend/src/api/catalogTypes.ts وF catalog/{Metrics.tsx,MetricEditor.tsx,metricDraft.ts,Metrics.test.tsx} وtarget/pm/metric-status.{ar,en}.json
+
+أكمل حالة المقياس الموقوف. أضف في GET /catalog/metrics حمولة كائن Metric يضيف علم active:false لمن يملك النشر عن المقياس الموقوف فقط. لا تجعل الحقل جزءا من مدخل المستخدم ولا حق الوصول. افحص أنه يستطيع إعادة اعتماد مقياس انقطع عبر معاينة حتى لو لم تتغير الصيغة. عند فقد حقل يلزم إصلاحه دون إخفاء خيار التعديل عن المدير، امنع الإضافة للوحة عند التوقف، وميز حالة مبلغ سابق غير متاح. لا تكشف للمؤلف غير المأذون. اختبر. دّون العقد سريعًا للمراجع.
+
+
+## dashboard-tests — حفظ موضع البطاقة عند تبديل التخطيط
+الملفات المعتمدة فقط F dashboards/{TabBoard.tsx,arrange/mounted.test.tsx,arrange/ArrangedCards.tsx,ChannelBoard.tsx} لإصلاح الاختبارين المرتبطين بوضع الترتيب فقط
+
+راجع إخفاقي mounted.test.tsx في target/pm/tests7.log وحدّد مصدر استخدام hooks في الاستدعاء العادي. عالج الجذر في نطاقك، طبّق قواعد React والتزم اتساق مواضع البطاقة والتقاء الصلاحيات واحتفظ بكل التأكيدات. لا تمس تعديلات card-safety. تجنب تغيير المظهر.
