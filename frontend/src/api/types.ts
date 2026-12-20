@@ -1,12 +1,12 @@
 // Every shape here is copied from "Shared shapes" in PROJECT_PLAN.md section 8,
 // which the server follows too. Change the plan first, then this file.
 
-import type { KpiPeriodOptions } from '../features/dashboards/charts/kpiPeriods';
 import type { BuilderDef, TableColumn } from './builder';
 import type { OutlineCard } from './navigation';
 import type { CardQuestion } from './questionTypes';
+import type { BoardLink, KpiPeriodOptions, PeriodConfig, PivotLevels } from './visualTypes';
 
-export type { KpiPeriodOptions, TableColumn };
+export type { TableColumn };
 
 /** GET /auth/me */
 export interface Me {
@@ -117,26 +117,6 @@ export interface GaugeRange {
   max: string;
   cuts: [string, string];
 }
-
-export type BoardLinkFilter = { source: string; target: string };
-export type BoardLink = { dashboard_id: number; column: string; target: string; filters: BoardLinkFilter[] };
-
-export type PivotMeasure = { as: string; fn: 'count' | 'distinct' | 'sum' | 'avg' };
-export type PivotLevels = { children: string[]; measures: PivotMeasure[] };
-
-export type PeriodComparison = KpiPeriodOptions['comparison'];
-
-/** The two filter names select a period within the source's inclusive coverage dates. */
-export type PeriodConfig = {
-  from: string;
-  to: string;
-  /** The server accepts UTC and Asia/Riyadh for civil DATE sources. */
-  time_zone: string;
-  coverage_start: string;
-  coverage_end: string;
-  comparison: PeriodComparison;
-  custom_start?: string;
-};
 
 /**
  * Matches `VisualConfig` in bi-store: the column on the x axis, the value
@@ -321,6 +301,8 @@ export interface Widget {
   tab_id: number | null;
   title: string;
   chart_type: ChartType | TextCardType;
+  /** Present only for a shared metric on a signed-in dashboard. */
+  shared_metric?: true;
   sql_query?: string;
   /** The text of a `text` or `heading` card, and null for every other card. Viewers get it too. */
   body: string | null;
@@ -344,7 +326,7 @@ export interface Widget {
    */
   col: number | null;
   row: number | null;
-  /** The database the widget reads from. Null only on a text or heading card, which reads none. */
+  /** Null for text, headings and shared metrics, whose source stays private. */
   project_id: number | null;
   /** Admins only, on cards that run a query: how many alerts the card has. */
   alerts?: CardAlerts;
@@ -593,3 +575,4 @@ export interface SchemaRelation {
 export type * from './mailTypes';
 export type * from './questionTypes';
 export type * from './roleTypes';
+export type * from './visualTypes';
