@@ -10,6 +10,12 @@ use serde::{Deserialize, Serialize};
 use crate::error::StoreError;
 pub use crate::table_columns::TableColumn;
 
+mod analytics;
+
+pub use analytics::{
+    BoardLink, BoardLinkFilter, PeriodComparison, PeriodConfig, PivotLevels, PivotMeasure,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FilterKind {
@@ -104,6 +110,12 @@ pub struct VisualConfig {
     /// Display only. SQL, sorting, exported values and drill keys keep the original names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_columns: Vec<TableColumn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_link: Option<BoardLink>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivot_levels: Option<PivotLevels>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<PeriodConfig>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

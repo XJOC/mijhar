@@ -1,10 +1,12 @@
 // Every shape here is copied from "Shared shapes" in PROJECT_PLAN.md section 8,
 // which the server follows too. Change the plan first, then this file.
 
+import type { KpiPeriodOptions } from '../features/dashboards/charts/kpiPeriods';
 import type { BuilderDef, TableColumn } from './builder';
-export type { TableColumn } from './builder';
 import type { OutlineCard } from './navigation';
 import type { CardQuestion } from './questionTypes';
+
+export type { KpiPeriodOptions, TableColumn };
 
 /** GET /auth/me */
 export interface Me {
@@ -96,6 +98,8 @@ export interface QueryResult {
   columns: string[];
   rows: Cell[][];
   truncated: boolean;
+  /** The server resolves relative dates and returns exclusive ends at a fixed execution time. */
+  period?: KpiPeriodOptions;
 }
 
 /** How a KPI reads its result: one row, or a date column and a value column (PROJECT_PLAN 2.17). */
@@ -114,6 +118,26 @@ export interface GaugeRange {
   cuts: [string, string];
 }
 
+export type BoardLinkFilter = { source: string; target: string };
+export type BoardLink = { dashboard_id: number; column: string; target: string; filters: BoardLinkFilter[] };
+
+export type PivotMeasure = { as: string; fn: 'count' | 'distinct' | 'sum' | 'avg' };
+export type PivotLevels = { children: string[]; measures: PivotMeasure[] };
+
+export type PeriodComparison = KpiPeriodOptions['comparison'];
+
+/** The two filter names select a period within the source's inclusive coverage dates. */
+export type PeriodConfig = {
+  from: string;
+  to: string;
+  /** The server accepts UTC and Asia/Riyadh for civil DATE sources. */
+  time_zone: string;
+  coverage_start: string;
+  coverage_end: string;
+  comparison: PeriodComparison;
+  custom_start?: string;
+};
+
 /**
  * Matches `VisualConfig` in bi-store: the column on the x axis, the value
  * columns, and the amount columns. The fields after `money` are the type
@@ -126,6 +150,7 @@ export interface VisualConfig {
   col_col?: string;
   target?: string;
   totals?: { rows: boolean; cols: boolean };
+  pivot_levels?: PivotLevels;
   first_is_total?: boolean;
   end_total?: boolean;
   x: string | null;
@@ -134,6 +159,7 @@ export interface VisualConfig {
   money: string[];
   /** kpi only. Default "single". */
   kpi_mode?: KpiMode;
+  period?: PeriodConfig;
   /** kpi, progress and gauge. Default "up". */
   better?: Better;
   /** progress only, and required there. */
@@ -146,6 +172,7 @@ export interface VisualConfig {
   second_axis?: boolean;
   /** Every chart type. Absent means "auto"; "off" turns off both the board filter and the rows page for the card. */
   click?: ClickMode;
+  board_link?: BoardLink;
 }
 
 /** Matches `Click` in bi-store. */
@@ -279,6 +306,8 @@ export interface DashboardFilter {
    * Absent for a filter with none.
    */
   range_to?: string;
+  /** Name of the dashboard filter that supplies this list's parent value. */
+  depends_on?: string;
 }
 
 /**
@@ -373,20 +402,10 @@ export interface DashboardView extends Dashboard {
 }
 
 /** POST /admin/dashboards */
-export interface NewDashboard {
-  folder_id: number;
-  title: string;
-  description: string;
-  filters: DashboardFilter[];
-}
+export type NewDashboard = Pick<Dashboard, 'folder_id' | 'title' | 'description' | 'filters'>;
 
 /** PUT /admin/dashboards/:id. A `folder_id` other than the saved one moves the dashboard, to any project. */
-export interface DashboardUpdate {
-  folder_id: number;
-  title: string;
-  description: string;
-  filters: DashboardFilter[];
-}
+export type DashboardUpdate = NewDashboard;
 
 /** One card's cells in an arrangement. */
 export interface ArrangedWidget {
@@ -433,13 +452,12 @@ export interface NewWidget extends WidgetUpdate {
 }
 
 /** What a preview runs: SQL on a database the person uses, or a question the server writes the SQL of. */
-export type PreviewSource = { sql: string } | { builder: BuilderDef };
+export type PreviewSource =
+  | { sql: string; pivot_visual?: never }
+  | { builder: BuilderDef; pivot_visual?: VisualConfig };
 
 /** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
-export type PreviewSqlBody = PreviewSource & {
-  filters: DashboardFilter[];
-  values: FilterValues;
-};
+export type PreviewSqlBody = PreviewSource & { filters: DashboardFilter[]; values: FilterValues };
 
 /** The mark a rows request is about: the card's category column and the clicked value, sent as text and bound by the server. */
 export interface RowsBy {
