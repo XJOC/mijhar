@@ -1,7 +1,7 @@
 //! A card as the routes answer it.
 
 use bi_store::builder::BuilderDef;
-use bi_store::json_fields::VisualConfig;
+use bi_store::json_fields::{BoardLink, VisualConfig};
 use bi_store::models::{ChartType, Widget};
 use serde::Serialize;
 
@@ -16,6 +16,9 @@ pub struct WidgetBody {
     tab_id: Option<i64>,
     title: String,
     chart_type: ChartType,
+    /// Only signed dashboard reads resolve a placement.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    shared_metric: bool,
     /// For admins, and builders who use the card's database. The field is left
     /// out, not `null`, for everyone else.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -39,8 +42,7 @@ pub struct WidgetBody {
     /// arranged.
     col: Option<i64>,
     row: Option<i64>,
-    /// The database the widget reads from; `null` for a text or heading
-    /// card, which reads none.
+    /// Text and heading cards have no source. A shared metric keeps it private.
     project_id: Option<i64>,
     /// For admins and those who build here: the definition, or `null` for a
     /// SQL card. The field is left out, not `null`, for everyone else.
@@ -87,11 +89,13 @@ impl WidgetBody {
     /// only for those `reads_sql` says read it (`rbac::reads_sql`). `sees`
     /// says whether the reader sees a folder.
     pub fn new(
-        widget: Widget,
+        mut widget: Widget,
         reader: Reader,
         reads_sql: bool,
         sees: impl Fn(i64) -> bool,
     ) -> Self {
+        // Only a board-specific access check can release a destination.
+        widget.visual_config.board_link = None;
         let show_builder = reader != Reader::Viewer
             && (reads_sql
                 || crate::rbac::structured_card(
@@ -105,6 +109,7 @@ impl WidgetBody {
             tab_id: widget.tab_id,
             title: widget.title,
             chart_type: widget.chart_type,
+            shared_metric: false,
             sql_query: reads_sql.then_some(widget.sql_query),
             body: widget.body,
             rows,
@@ -124,6 +129,22 @@ impl WidgetBody {
             locked: None,
             alerts: None,
         }
+    }
+
+    /// Even authors manage the source through the catalog, never through a placement.
+    pub(in crate::routes) fn shared_metric(widget: Widget) -> Self {
+        Self {
+            shared_metric: true,
+            project_id: None,
+            question: None,
+            rows: false,
+            ..Self::new(widget, Reader::Viewer, false, |_| false)
+        }
+    }
+
+    pub(in crate::routes) fn with_board_link(mut self, link: Option<BoardLink>) -> Self {
+        self.visual_config.board_link = link;
+        self
     }
 
     /// Says whether something locks the card for the builder who reads it.
