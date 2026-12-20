@@ -231,3 +231,28 @@ filter-wire يملك S rbac/locks.rs للتحقق من تطابق depends_on و�
 الملفات المعتمدة فقط F dashboards/LinkedDashboard.test.tsx وlinkedFixtures.ts فقط
 
 صمم اختبارات واجهة عبر DashboardContent أو الصفحة الفعلية مع اعتراض استجابات http محلياً للمدخلات L وT وE الأكثر أهمية من docs/design/linked-filters-acceptance.md، ضمن ملفاتك فقط. افترض depends_on وعقد filter-fetch.txt وبيّن الفشل الحالي لنعاود التشغيل بعد اكتمال الشريحة.
+## عقد مستويات المحوري
+المرجع target/pm/plan-pivot.md الفقرات ١ و٢. وضع اختياري داخل pivot لمنشئ MySQL/MariaDB مباشر واحد مع شروطه. VisualConfig.pivot_levels?: PivotLevels { children: String[], measures: PivotMeasure[] }. PivotMeasure { alias:String بصيغة JSON as، func:MeasureFn بصيغة JSON fn } يقبل count,distinct,sum,avg فقط. يصدّر D json_fields تفاصيل الأنواع. صِل ترتيب breakdowns بترتيب x ثم children واحد أو اثنان ثم col_col. يحتفظ y[0] بالمقياس الافتراضي الوحيد، ويضم measures كل مقاييس السؤال بترتيبها (١ إلى ٤). افرض click=off دون rows_sql. نتيجة أعمدة __level, __all, x, …children, col_col, …measures بالترتيب، __all=1 للإجمالي، 0 لسائر القنوات، اسم المقياس alias، مستوى صف التذييل 0. لا عمليات فردية لاسترداد الصفوف ولا تجميعات متداخلة في العميل. تصدير التقاطعات مجمعة. لا اعتماد لملخص تنبيه من صف عشوائي. العقد العام D builder::generate_pivot_sql(def:&BuilderDef,visual:&VisualConfig) -> Result<String, BuilderIssue>. يتولى دور لاحق ربط حفظه بملفات widgets بعد الشرائح الجارية. اكتبوا تواقيع الربط في target/pm/<id>.txt سريعاً.
+
+## pivot-sql — توليد المجاميع في لقطة واحدة
+الملفات المعتمدة فقط D builder/{mod.rs,generate.rs,generate/pivot.rs,generate/pivot/*.rs} وcrates/bi-store/tests/pivot_levels.rs
+
+نفذ مولد SQL الحقيقي بعقد المستويات وplan-pivot ضمن الحارس دون تعديل الحارس. لا تجميع لاحق للمميز والمتوسط، اكتب اختبارات التوافق والحماية واكشف العقبات.
+
+
+## pivot-screen — ربط النتائج بالشجرة وتبديل المقياس
+الملفات المعتمدة فقط C {pivotSource*.ts,PivotSource*.tsx,PivotChart.tsx,PivotChart.test.tsx} وtarget/pm/pivot-screen.{ar,en}.json
+
+نفذ العرض المتصل للمحوري وفق عقد المستويات عبر pivotLevels.ts وPivotLevelsGrid.tsx لزميل pivot-grid. الأحوال والمقياس والحدود والإجماليات والطي وإعادة الضبط. حافظ على المسطح والمستورد واختبر.
+
+
+## pivot-editor — إعداد المستويات والقياسات في المحرر
+الملفات المعتمدة فقط F editor/{RareColumns.tsx,Pivot*.tsx,pivot*.ts} وtarget/pm/pivot-editor.{ar,en}.json
+
+نفذ تحكمًا بسيطاً لإعداد المستويات من تعريف المنشئ المطابق في محرر المحوري. اتبع عقد المستويات. اكتب عقد تمرير builder إلى RareColumns فوراً في target/pm/pivot-editor.txt. زميل لاحق يربط props وpreview إن لزم.
+
+
+## pivot-check — صحة تجميع المصدر وتحقق المعاينة
+الملفات المعتمدة فقط S routes/{pivot.rs,pivot/*.rs,preview.rs} وS query/pivot.rs
+
+نفذ فحص توافق الأنواع ومخطط المنشئ على الخادم ثم استدع دالة توليد عقد المحوري ومراجعة نتائجها وحدودها. نفذ معاينة preview عند وجود pivot_visual مع builder. اكتب فورا تواقيع خدمة الحفظ وفحص الاستجابة لمن سيربطها. التسجيل الآلي في routes/mod.rs لـpub(crate) mod pivot; وquery/mod.rs لـpub(crate) mod pivot; بدور لاحق.
