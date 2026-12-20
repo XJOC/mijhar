@@ -144,6 +144,9 @@ WHEN EXISTS (SELECT 1 FROM catalog_models WHERE question_id = OLD.id)
       OR NEW.visual_config_json <> OLD.visual_config_json OR NEW.trashed_at IS NOT OLD.trashed_at)
 BEGIN
     UPDATE catalog_models SET revision = revision + 1,
+        -- Release the unique question id for a new publication in the other
+        -- project. Existing consumers remain attached to the withdrawn model.
+        question_id = CASE WHEN NEW.project_id <> OLD.project_id THEN NULL ELSE question_id END,
         active = CASE WHEN NEW.trashed_at IS NOT NULL OR NEW.folder_id IS NULL
                        OR NEW.project_id IS NOT project_id OR NEW.builder_json IS NULL
                        OR NEW.rows_sql IS NOT NULL OR NEW.sql_query = '' THEN 0 ELSE active END
