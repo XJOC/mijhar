@@ -547,3 +547,22 @@ link-save يملك حجب board_link في S routes/questions.rs على السؤ�
 الملفات المعتمدة فقط F editor/{WidgetEditorPage.tsx,CardList.tsx,WidgetEditorPage.test.tsx,CardList.test.tsx} وF admin/alerts/{cardIndex.ts,cardIndex.test.ts,CardGroup.tsx,CardGroup.test.tsx} وtarget/pm/editor-lock.{ar,en}.json
 
 نفذ توصيات target/pm/card-safety.txt لحماية الدخول المباشر وحفظ التخطيط ومنع اختيار تنبيه غير مدعوم. تجنب أي تعديل بصري غير لازم عدا منع الإجراءات المحجوبة وإبقاء تحذير واضح. اختبر ونسق مع card-safety.
+## قفل التنبيه
+time-server يتولى التحقق من قفل جميع تنبيهات اللوحة، عند وجود تنبيه على بطاقة أخرى في اللوحة يجب منع تفعيل المقارنة قبل أن يتعطل ذلك التنبيه إن لم تكن قنواته تدعمها. التطابق مع require_shareable وhas_pins.
+
+## preflight — مراجعة الإذن بعد انتظار التنفيذ
+الملفات المعتمدة فقط E executor.rs وE executor/checked.rs وS routes/catalog/{calculation.rs,calculation/preflight.rs,models/sample.rs,derived.rs} وS routes/periods/run.rs عند الحاجة للتحقق قبل التنفيذ فقط
+
+اقرأ آخر تنبيه في target/pm/metric-place.txt. استخدم نمط تحقق عند الاستئناف على غرار schema_unless_down_checked لتمرير فحص قبل بدء قراءة خاصة إن انتظرت مقعد المحرك، مع إبقاء حدود التنفيذ وفحص الرد والنتائج والسجل. ركز على مواضع المقياس المستخدم ومعاينة النماذج ومشتقاتها، لا trait ولا مكتبات ولا تغيير سلوك واجهات المحرك القديمة. اختبر سحب الإذن أثناء انتظار المقعد.
+
+
+## import-pins — تطابق معاينة نقل البريد مع حفظها
+الملفات المعتمدة فقط tools/metabase-import/src/mailings/{mod.rs,store.rs,plan.rs} وtools/metabase-import/src/plan/boards.rs وtools/metabase-import/tests/mailings*.rs وtools/metabase-import/tests/mailings/*.rs وD repos/public_links.rs عند ضرورة كشف واجهة قراءة فقط
+
+اتبع target/pm/import-review.md في تضارب البريد على لوحة محلية غير قابلة للتثبيت. اجعل المعاينة تبين التخطي المعلل بما يخالف القيود الجديدة دون منع المستقل أو نسخ تثبيت. استفد من مساعد الفحص داخل المعاملة واختبر.
+
+
+## import-note — تنبيه ترقية المخزن عند معاينة النقل
+الملفات المعتمدة فقط tools/metabase-import/src/{main,lib,report}.rs وS {cli,import_metabase}.rs وdocs/deploy/{metabase,metabase-en}.md وtools/metabase-import/tests/{upgrade_preview,cli}.rs
+
+اتبع target/pm/import-review.md لتوضيح أن القراءة الأولية قد ترقّي الملف حتى دون --apply وأنه لا تُحفظ محتويات النقل حتى التطبيق. حدّث المساعدة والتقرير والوثائق المتأثرة باختصار وتناسق واختبر بعينة مولدة لا بيانات حقيقية. لا تغير خيارات الأمر.
