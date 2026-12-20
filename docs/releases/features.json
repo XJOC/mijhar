@@ -86,5 +86,13 @@
     ["Local access suspension and revocation without a source catalog", "تعليق الوصول وسحبه محليًا عند تعذّر قراءة فهرس المصدر"],
     ["MCP client configuration generator", "توليد إعداد عميل MCP"],
     ["Assistant permission status and catalog use", "متابعة صلاحية إذن المساعد واستخدام الفهرس"]
+  ],
+  "v2.12.0": [
+    ["Linked dashboard filters", "فلاتر اللوحة المترابطة"],
+    ["Dashboard navigation with mapped filters", "التنقل بين اللوحات مع تمرير الفلاتر"],
+    ["Approved data models for derived questions", "نماذج بيانات معتمدة للأسئلة المشتقة"],
+    ["Shared net sales metrics", "مقاييس مشتركة لصافي المبيعات"],
+    ["Period comparisons on KPI cards", "مقارنة الفترات في بطاقات الأرقام"],
+    ["Multi-level pivot tables", "الجداول المحورية متعددة المستويات"]
   ]
 }
