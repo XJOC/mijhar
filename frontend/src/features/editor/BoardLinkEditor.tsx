@@ -179,7 +179,12 @@ function Destination(props: EditorProps & { choices: NonNullable<ReturnType<type
       {link && <p className="text-control text-ink-2">{t('linkDraft.access')}</p>}
       {loading && <Skeleton lines={2} />}
       {unavailable && <Retry message={t('linkDraft.unavailable')} retry={selected && peek.isError ? () => void peek.refetch() : retry} />}
-      {board && link && <Fields {...props} link={link} targets={board.filters.filter(({ name }) => linkFilterName(name))} />}
+      {board && link && (
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="mb-1 max-w-full text-body font-medium wrap-anywhere"><bdi>{board.title}</bdi></legend>
+          <Fields {...props} link={link} targets={board.filters.filter(({ name }) => linkFilterName(name))} />
+        </fieldset>
+      )}
     </>
   );
 }

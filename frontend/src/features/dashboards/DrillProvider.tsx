@@ -9,7 +9,7 @@ import { DrillContext, NoteContext, type DrillApi, type PickRequest } from './dr
 import { MarkMenu } from './MarkMenu';
 import { useBoardLink } from './useBoardLink';
 import { useDashboard } from './useDashboard';
-import { useFilterNote } from './useFilterNote';
+import { FilterStripContext, useFilterNote } from './useFilterNote';
 import { useShowRows } from './useShowRows';
 
 interface DrillProviderProps {
@@ -53,7 +53,7 @@ export function DrillProvider({ dashboardId, filters, applied, onChange, childre
   // Observe the signed-in board already on screen. No prefetch of linked boards.
   const widgets = useDashboard(dashboardId, false).data?.widgets;
   const links = useMemo(() => linksFor(dashboardId, widgets ?? []), [dashboardId, widgets]);
-  const { filterBy, noteApi } = useFilterNote(applied, onChange);
+  const { filterBy, noteApi, strip } = useFilterNote({ dashboardId, widgets, links, filters, applied, onChange });
   const showRows = useShowRows(dashboardId, filters, applied);
   const run = useCallback(
     (request: PickRequest, action: LocalAction) => (action === 'filter' ? filterBy(request) : showRows(request)),
@@ -79,7 +79,9 @@ export function DrillProvider({ dashboardId, filters, applied, onChange, childre
 
   return (
     <DrillContext value={drill}>
-      <NoteContext value={noteApi}>{children}</NoteContext>
+      <NoteContext value={noteApi}>
+        <FilterStripContext value={strip}>{children}</FilterStripContext>
+      </NoteContext>
       {menu !== null && (
         <ActionMenu
           key={menu.visit} request={menu.request} dashboardId={dashboardId} filters={filters}

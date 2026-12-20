@@ -10,6 +10,7 @@ import { peekQueryKey } from '../dashboards/useDashboard';
 import { SubjectContext, type Subject } from '../questions/words';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { chooseDestination, filterChoices, linkMark, mapApplied, markColumn } from './boardLinkDraft';
+import { CardEditor } from './CardEditor';
 import { ClickGroup } from './ClickGroup';
 import { withClick } from './rowsSource';
 import type { CardAccess } from './useBuilderCard';
@@ -160,6 +161,41 @@ describe('internal dashboard destinations', () => {
     expect(html).toContain('لا يمنح الربط');
     expect(html).not.toContain('سمِّ الفلتر');
   });
+
+  it.each(['متابعة الشحن للطلبات الواردة من المتجر الإلكتروني', 'ShipmentTrackingForOrdersPlacedInTheOnlineStore'])(
+    'labels the mapping fields with the full verified title outside the select: %s', (title) => {
+      const destination = { ...shipping, title };
+      for (const config of [chooseDestination(visual, shipping.id), { ...visual, board_link: link }]) {
+        const html = editor(editPath, 'uses', { config, destination });
+        const fields = html.split('</select>')[1];
+        expect(fields).toMatch(/<legend[^>]*wrap-anywhere/);
+        expect(fields).toContain(`<bdi>${title}</bdi></legend>`);
+        expect(fields).toContain('فلتر الوجهة');
+        expect(html).not.toContain(shipping.title);
+      }
+      expect(editor(editPath, 'uses', { destination })).not.toContain(title);
+    },
+  );
+});
+
+it('lets preview filters wrap by content on phones even before choosing a destination', () => {
+  const dashboard = {
+    id: 41, folder_id: 2, title: 'Orders', description: '', tabs: [], widgets: [],
+    filters: [month, channel, { ...city, allowed_values: ['جدة', 'الرياض'] }],
+    can_build: true, lock: null, delete_lock: null, filters_locked: false,
+  };
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/dashboards/41/cards/new']}>
+        <CardEditor dashboard={dashboard} widget={null} access="admin"
+          databaseId={1} databases={[{ id: 1, name: 'Orders', kind: 'sqlite', is_active: true }]}
+          entry={{ builder: false, table: null, needsDashboard: false }} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const preview = html.split(t('editor.filter_values'))[1]?.split('</section>')[0];
+  expect(preview?.match(/<select /g)).toHaveLength(3);
+  expect(preview).toContain('max-phone:[&amp;&gt;label]:basis-auto');
 });
 
 describe('destination checks', () => {
