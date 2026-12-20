@@ -6,7 +6,7 @@
 use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
-use crate::json_fields;
+use crate::json_fields::{self, DashboardFilter, VisualConfig};
 
 /// A card that has at least one alert, paused or not.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
@@ -32,6 +32,51 @@ impl DashboardLocks {
     pub fn has_pins(&self) -> bool {
         self.public_link || self.schedule || !self.alert_cards.is_empty()
     }
+}
+
+/// Date ranges and independent value queries need no signed-in parent lookup.
+pub fn filters_are_independent(filters: &[DashboardFilter]) -> bool {
+    filters.iter().all(|filter| filter.depends_on.is_none())
+}
+
+/// Hidden cards count. A withdrawn metric still has a placement, and its
+/// empty query cannot stand in for a missing reference.
+pub(super) async fn has_private_placement(
+    conn: &mut SqliteConnection,
+    dashboard_id: i64,
+) -> Result<bool, StoreError> {
+    const PAGE: usize = 32;
+    let mut next = Some(i64::MIN);
+    while let Some(start) = next {
+        let rows = sqlx::query_as::<_, (i64, Option<String>, String)>(
+            "SELECT w.id, CASE WHEN u.widget_id IS NULL AND trim(q.sql_query) <> ''
+                               THEN q.visual_config_json END, q.filters_json
+             FROM widgets w LEFT JOIN questions_all q ON q.id = w.question_id
+             LEFT JOIN metric_uses u ON u.widget_id = w.id
+             WHERE w.dashboard_id = ? AND w.id >= ?
+               AND (w.question_id IS NOT NULL OR u.widget_id IS NOT NULL)
+             ORDER BY w.id LIMIT ?",
+        )
+        .bind(dashboard_id)
+        .bind(start)
+        .bind(PAGE as i64)
+        .fetch_all(&mut *conn)
+        .await?;
+        next = rows.get(PAGE - 1).and_then(|row| row.0.checked_add(1));
+        for (_, config, filters) in rows {
+            let Some(config) = config else {
+                return Ok(true);
+            };
+            // A board filter can mask a dependency on the saved question.
+            let own: Vec<DashboardFilter> = json_fields::decode(&filters)?;
+            if !filters_are_independent(&own)
+                || json_fields::decode::<VisualConfig>(&config)?.period.is_some()
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// What stands on the cards of one saved question, on every dashboard that

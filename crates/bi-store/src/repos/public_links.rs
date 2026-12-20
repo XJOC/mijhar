@@ -8,7 +8,7 @@ use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 use crate::error::StoreError;
 use crate::folder_tree::FolderTree;
 use crate::json_fields::{self, PublicFilters};
-use crate::repos::{folders, permissions::content, sessions::AdminStamp, widgets};
+use crate::repos::{dashboards, folders, locks, permissions::content, sessions::AdminStamp, widgets};
 
 /// Links one dashboard may have.
 pub const MAX_PER_DASHBOARD: i64 = 20;
@@ -139,9 +139,34 @@ pub(super) async fn require_unprotected(
     destination: i64,
     previous: Option<i64>,
 ) -> Result<(), StoreError> {
+    require_access(tx, destination, previous).await?;
+    require_shareable(tx, destination).await
+}
+
+// Revocation and moving away from an unsupported board must remain possible.
+async fn require_access(
+    tx: &mut Transaction<'_, Sqlite>,
+    destination: i64,
+    previous: Option<i64>,
+) -> Result<(), StoreError> {
     let blocked = content::dependencies_in(tx).await?.dashboards;
     if blocked.contains_key(&destination) || previous.is_some_and(|id| blocked.contains_key(&id)) {
         return Err(StoreError::NotFound);
+    }
+    Ok(())
+}
+
+/// Use the snapshot of the channel write or the response frame. With no
+/// protected sources a filter or period edit need not change the revision.
+pub async fn require_shareable(
+    tx: &mut Transaction<'_, Sqlite>,
+    dashboard_id: i64,
+) -> Result<(), StoreError> {
+    let board = dashboards::get(&mut **tx, dashboard_id).await?;
+    if !locks::filters_are_independent(&board.filters)
+        || locks::has_private_placement(tx, dashboard_id).await?
+    {
+        return Err(StoreError::InvalidInput);
     }
     Ok(())
 }
@@ -258,7 +283,7 @@ pub async fn delete_authorized(
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(StoreError::NotFound)?;
-    require_unprotected(&mut tx, dashboard_id, None).await?;
+    require_access(&mut tx, dashboard_id, None).await?;
     remove(&mut tx, id).await?;
     tx.commit().await?;
     Ok(())

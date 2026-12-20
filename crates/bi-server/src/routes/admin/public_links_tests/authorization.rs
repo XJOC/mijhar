@@ -4,6 +4,7 @@ use axum::extract::FromRequestParts;
 use axum::http::header;
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
+use bi_store::repos::{dashboards, locks, trash};
 use futures_util::StreamExt;
 use tower::ServiceExt;
 
@@ -41,6 +42,38 @@ async fn linking_filters_while_the_writer_is_busy_withholds_the_token_and_pin() 
     assert!(sent.body.get("token").is_none());
     let saved = public_links::list(pool, Some(dashboard)).await.unwrap();
     assert!(saved.is_empty());
+}
+
+#[tokio::test]
+async fn a_pin_committed_after_the_edit_check_prevents_linking_the_board() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (maker, _) = signed_in(pool, "maker@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let project = fixtures::project(pool, "branches", true).await.id;
+    let folder = fixtures::folder(pool, "Branches", 0).await.id;
+    for channel in ["public", "alert", "report"] {
+        let filters = branch_filters(project, false);
+        let board = fixtures::dashboard_with_filters(pool, folder, filters).await;
+        let widget = fixtures::sql_widget(pool, board.id, project, "SELECT 1").await;
+        let revision = trash::access_revision(pool).await.unwrap();
+        let edit = dashboards::DashboardInput {
+            title: "Linked".into(),
+            description: String::new(),
+            filters: branch_filters(project, true),
+        };
+        assert!(!locks::of_dashboard(pool, board.id).await.unwrap().has_pins());
+        match channel {
+            "public" => test_support::locks::public_link(pool, board.id, maker.id).await,
+            "alert" => test_support::locks::alert_on(pool, widget.id, maker.id).await,
+            _ => test_support::locks::schedule_on(pool, board.id, maker.id).await,
+        }
+        let saved = dashboards::update_at(pool, board.id, folder, &edit, revision).await;
+        assert!(matches!(saved, Err(StoreError::Conflict)), "{channel}");
+        assert_eq!(dashboards::get(pool, board.id).await.unwrap(), board);
+        assert!(locks::of_dashboard(pool, board.id).await.unwrap().has_pins());
+    }
 }
 
 #[tokio::test]
