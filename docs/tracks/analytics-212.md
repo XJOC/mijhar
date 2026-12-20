@@ -168,3 +168,36 @@
 الملفات المعتمدة فقط S routes/public/**/*.rs وS routes/public.rs إن وجد، وS routes/board_links/channels.rs وS assistant/**/*.rs لحجب board_link فقط
 
 تتبّع كل مواضع تسليم visual_config عدا GET اللوحة للمستخدم المسجل الذي يملكه link-save. امنع تسرب board_link إلى الروابط العامة أو المساعد، مع اختبارات عدم التسريب، واذكر أي توسيع ضروري.
+## عقد الفلاتر
+اقرأ docs/design/linked-filters-acceptance.md وtarget/pm/plan-filters.md عند وروده. زوج واحد نصي مفرد في لوحة خاصة مع تحقق قبل التنفيذ ورفض عند غياب الدليل، لا توسيع صامت بعد خطأ قائمة. يتولى filter-server ملف S routes/filter_values.rs ويعلن pub(crate) mod linked; وmod pair; ويكشف pub(crate) use linked::{check_board, check_values}; يجعل دور تسجيل المسارات الوحدة filter_values مرئية pub(crate).
+دور filter-save يوفّر في S routes/filter_values/pair.rs دالة pub(crate) async fn validate(state: &AppState, filters: &[DashboardFilter]) -> Result<(),AppError> تتحقق من التعريف وأنواع المفاتيح المصنفة وتوافق المصدر عند الحفظ. دور filter-server ينفذ في linked.rs دالتين pub(crate) async fn check_board(state:&AppState,user:&User,id:i64,values:&FilterValues) -> Result<(),AppError> (قراءة التعريف من المخزن ثم التحقق للمرتبطين فقط) وcheck_values بنفس التوقيع مع وسيط أخير names:&[String] للتحقق من العضوية الديناميكية لحقول الربط المحددة للوجهة وحدها بعد قيمها الافتراضية إضافة إلى check_board، يستخدمها link-open. تُفحص الصلاحيات قبل الكاش وعند الرد. إذا احتجت تعديل توقيع أخبر بسرعة في target/pm/<id>.txt.
+في واجهة اللوحة يتولى filter-view كل التحقق وتغيير URL وتنسيق عرض الفلاتر، ومنفذ filter-fetch مسؤول عن الاستعلام ومفتاحه وفق target/pm/filter-fetch.txt.
+
+## filter-save — سلامة تعريف العلاقة ومنع نقله للسؤال
+الملفات المعتمدة فقط S routes/{filter_values/pair.rs,filter_values/pair/*.rs,admin/dashboards.rs,admin/dashboards/*.rs,admin/questions.rs,admin/questions/*.rs} وS query/filters.rs
+
+نفذ التحقق عند حفظ اللوحة ومنع العلاقات في الأسئلة أو حذف طرف بما يكسرها وفحص صلاحيات الحفظ. وفر دالة validate المحددة. استفد من target/pm/filter-guard.txt.
+
+
+## filter-server — تنفيذ قوائم مترابطة ودليل العضوية
+الملفات المعتمدة فقط S routes/{filter_values.rs,filter_values/linked.rs,filter_values/linked/*.rs,filter_values/linked_tests.rs}
+
+نفذ عقد الفلاتر والتحقق من العضوية قبل التسليم عند الطلب المباشر وطلب البيانات بحدود صارمة. اقرأ target/pm/filter-{cache,guard}.txt والتزم الحارس مع الربط. امنع التجاوز أو إعادة جلب غير محدودة. نسق مع link-open فورًا في target/pm/filter-server.txt.
+
+
+## filter-data — التحقق قبل البطاقة والصفوف والتنزيل
+الملفات المعتمدة فقط S routes/{widgets.rs,drill.rs,export/mod.rs,export/cards.rs,filter_values/data_tests.rs,drill_tests.rs} وإضافة mod data_tests; في S routes/filter_values.rs حصرا
+
+استدع check_board للعلاقات على كل تشغيل أو تصدير موقّع بما فيه اللوحة والصفوف قبل أي كاش أو تنفيذ، احمِ من التبديل بين الفحص والتنفيذ واختبر. لا تعدل شيئا آخر في هذه المواضع.
+
+
+## filter-pins — حماية التثبيت والجدولة من توسيع النتائج
+الملفات المعتمدة فقط S query/{unattended.rs,saved_filter_tests.rs} وS routes/admin/{alerts/**/*.rs,schedules/**/*.rs,public_links.rs,public_links_tests/*.rs} وD repos/locks.rs فقط
+
+نفذ منع تثبيت علاقة على العام أو التنبيه أو الجدولة ومنع تغيير لوحة مثبتة بما يكسر تثبيتها، وافحص سبل إعادة الاستخدام والآثار. لا تضعف التثبيت المستقل. عيّن في target/pm/filter-pins.txt أي مواضع يلزم دعم filter-save لها.
+
+
+## filter-view — تأكيد المنطقة والمدينة قبل عرض اللوحة
+الملفات المعتمدة فقط F dashboards/{DashboardContent.tsx,FilterBar.tsx,FilterField.tsx,ValueListFilter.tsx,filters.ts,filters.test.ts,linked*.ts,Linked*.tsx,useLinked*.ts} وtarget/pm/filter-view.{ar,en}.json
+
+نفذ تدفق إدخال الفلاتر والتحقق وفق وثيقة القبول والحالات المتزامنة والسجل وتغيّر الصلاحية وحماية البيانات والإجراءات حتى الحسم. لا تكسر المستقل ولا تعرض بيانات سابقة. استخدم عقد filter-fetch.txt. اكتب في target/pm/filter-view.txt عقد الاختبار.
