@@ -1,12 +1,14 @@
 mod builder_common;
+mod common;
 
 use bi_store::builder::{Bucket, BuilderDef, MeasureFn, Rule, generate_pivot_sql, generate_sql};
 use bi_store::json_fields::{Click, PivotTotals, VisualConfig};
 use builder_common::{col, plain};
+use common::TestResult;
 use serde_json::json;
 use sqlx::{AssertSqlSafe, Connection, SqliteConnection};
 
-fn sales() -> (BuilderDef, VisualConfig) {
+fn sales() -> serde_json::Result<(BuilderDef, VisualConfig)> {
     let mut def = plain();
     def["breakdowns"] = json!([
         {"column": col("orders", "region"), "as": "area"},
@@ -30,10 +32,9 @@ fn sales() -> (BuilderDef, VisualConfig) {
             ]
         }
     });
-    (
-        serde_json::from_value(def).unwrap(),
-        serde_json::from_value(visual).unwrap(),
-    )
+    let def = serde_json::from_value(def)?;
+    let visual = serde_json::from_value(visual)?;
+    Ok((def, visual))
 }
 
 const ORDERS: &str = "
@@ -50,41 +51,37 @@ const ORDERS: &str = "
 
 // The common SQL subset runs unchanged on an in-memory fixture. Only the
 // test supplies the source rows and materializes the result for assertions.
-async fn snapshot(sql: &str, orders: &str) -> SqliteConnection {
-    let mut db = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+async fn snapshot(sql: &str, orders: &str) -> Result<SqliteConnection, sqlx::Error> {
+    let mut db = SqliteConnection::connect("sqlite::memory:").await?;
     let query = format!(
         "CREATE TABLE result AS
          WITH orders(region, city, branch, channel, amount, buyer) AS (VALUES {orders})
          {sql}"
     );
-    sqlx::query(AssertSqlSafe(query))
-        .execute(&mut db)
-        .await
-        .unwrap();
-    db
+    sqlx::query(AssertSqlSafe(query)).execute(&mut db).await?;
+    Ok(db)
 }
 
 type Measures = (Option<i64>, i64, Option<f64>, i64);
 
-async fn measures(db: &mut SqliteConnection, predicate: &str) -> Option<Measures> {
+async fn measures(
+    db: &mut SqliteConnection,
+    predicate: &str,
+) -> Result<Option<Measures>, sqlx::Error> {
     let sql = format!("SELECT sales, orders, mean, buyers FROM result WHERE {predicate}");
-    sqlx::query_as(AssertSqlSafe(sql))
-        .fetch_optional(db)
-        .await
-        .unwrap()
+    sqlx::query_as(AssertSqlSafe(sql)).fetch_optional(db).await
 }
 
 #[tokio::test]
-async fn distinct_and_average_are_computed_over_orders_in_each_scope() {
-    let (def, visual) = sales();
-    let sql = generate_pivot_sql(&def, &visual).unwrap();
-    let mut db = snapshot(&sql, ORDERS).await;
+async fn distinct_and_average_are_computed_over_orders_in_each_scope() -> TestResult<()> {
+    let (def, visual) = sales()?;
+    let sql = generate_pivot_sql(&def, &visual)?;
+    let mut db = snapshot(&sql, ORDERS).await?;
     let header: String = sqlx::query_scalar(
         "SELECT group_concat(name, ',' ORDER BY cid) FROM pragma_table_info('result')",
     )
     .fetch_one(&mut db)
-    .await
-    .unwrap();
+    .await?;
     assert_eq!(
         header,
         "__level,__all,area,city,branch,channel,sales,orders,mean,buyers"
@@ -99,25 +96,26 @@ async fn distinct_and_average_are_computed_over_orders_in_each_scope() {
     ] {
         let average = sum as f64 / f64::from(amounts);
         let expected = (Some(sum), count, Some(average), buyers);
-        assert_eq!(measures(&mut db, scope).await, Some(expected), "{scope}");
+        assert_eq!(measures(&mut db, scope).await?, Some(expected), "{scope}");
     }
     let store = "__level = 2 AND city = 'kharj' AND channel = 'shop'";
     assert_eq!(
-        measures(&mut db, store).await,
+        measures(&mut db, store).await?,
         Some((Some(0), 2, Some(0.0), 1))
     );
     let web = "__level = 2 AND city = 'kharj' AND channel = 'web'";
-    assert_eq!(measures(&mut db, web).await, Some((None, 1, None, 0)));
+    assert_eq!(measures(&mut db, web).await?, Some((None, 1, None, 0)));
     let absent = "__level = 3 AND branch = 'malaz' AND channel = 'shop'";
-    assert_eq!(measures(&mut db, absent).await, None);
+    assert_eq!(measures(&mut db, absent).await?, None);
+    Ok(())
 }
 
 #[tokio::test]
-async fn real_nulls_are_members_and_only_the_flags_mean_totals() {
-    let (mut def, mut visual) = sales();
+async fn real_nulls_are_members_and_only_the_flags_mean_totals() -> TestResult<()> {
+    let (mut def, mut visual) = sales()?;
     def.breakdowns.remove(2);
     visual.pivot_levels.as_mut().unwrap().children.truncate(1);
-    let sql = generate_pivot_sql(&def, &visual).unwrap();
+    let sql = generate_pivot_sql(&def, &visual)?;
     assert_eq!(sql.matches("UNION ALL").count(), 5);
     let mut db = snapshot(
         &sql,
@@ -125,91 +123,91 @@ async fn real_nulls_are_members_and_only_the_flags_mean_totals() {
          ('west', 'same', 'b', 'all', 2, 'B'),
          ('West', 'same', 'c', 'all', 3, 'C')",
     )
-    .await;
+    .await?;
     let missing =
         "__level = 2 AND area IS NULL AND city = 'same' AND __all = 0 AND channel IS NULL";
     assert_eq!(
-        measures(&mut db, missing).await,
+        measures(&mut db, missing).await?,
         Some((Some(1), 1, Some(1.0), 1))
     );
     let literal = "__level = 0 AND __all = 0 AND channel = 'all'";
     assert_eq!(
-        measures(&mut db, literal).await,
+        measures(&mut db, literal).await?,
         Some((Some(5), 2, Some(2.5), 2))
     );
     let total = "__level = 0 AND __all = 1 AND area IS NULL AND city IS NULL AND channel IS NULL";
     assert_eq!(
-        measures(&mut db, total).await,
+        measures(&mut db, total).await?,
         Some((Some(6), 3, Some(2.0), 3))
     );
     // Three root cells and two cells for each of three parents and children.
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM result")
         .fetch_one(&mut db)
-        .await
-        .unwrap();
+        .await?;
     assert_eq!(count, 15);
+    Ok(())
 }
 
 #[tokio::test]
-async fn the_scope_alias_cannot_hide_a_source_table_or_its_control_named_fields() {
-    let (mut def, mut visual) = sales();
+async fn the_scope_alias_cannot_hide_a_source_table_or_its_control_named_fields() -> TestResult<()>
+{
+    let (mut def, mut visual) = sales()?;
     def.table = "__PIVOT".into();
     for (axis, name) in def
         .breakdowns
         .iter_mut()
         .zip(["__level", "city", "branch", "__all"])
     {
-        axis.column = serde_json::from_value(col(&def.table, name)).unwrap();
+        axis.column = serde_json::from_value(col(&def.table, name))?;
     }
     def.measures.retain(|m| m.func == MeasureFn::Count);
     let levels = visual.pivot_levels.as_mut().unwrap();
     levels.measures.retain(|m| m.func == MeasureFn::Count);
     visual.y = vec!["orders".into()];
-    let sql = generate_pivot_sql(&def, &visual).unwrap();
+    let sql = generate_pivot_sql(&def, &visual)?;
     let query = format!(
         "WITH __PIVOT(__level, city, branch, __all) AS (VALUES ('east', 'a', 'b', 'web'))
          SELECT orders FROM ({sql}) AS result
          WHERE __level = 1 AND __all = 0 AND area = 'east' AND channel = 'web'"
     );
-    let mut db = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+    let mut db = SqliteConnection::connect("sqlite::memory:").await?;
     let count: i64 = sqlx::query_scalar(AssertSqlSafe(query))
         .fetch_one(&mut db)
-        .await
-        .unwrap();
+        .await?;
     assert_eq!(count, 1);
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_fixed_scope_applies_to_every_level_independently_of_any_of() {
-    let (mut def, visual) = sales();
+async fn a_fixed_scope_applies_to_every_level_independently_of_any_of() -> TestResult<()> {
+    let (mut def, visual) = sales()?;
     def.any_of = Some(2);
     def.conditions = serde_json::from_value(json!([
         {"column": col("orders", "channel"), "op": "is", "values": ["shop"]},
         {"column": col("orders", "channel"), "op": "is", "values": ["web"]},
         {"column": col("orders", "region"), "op": "is", "values": ["central"]}
-    ]))
-    .unwrap();
-    let sql = generate_pivot_sql(&def, &visual).unwrap();
-    let mut db = snapshot(&sql, ORDERS).await;
-    let root = measures(&mut db, "__level = 0 AND __all = 1").await;
+    ]))?;
+    let sql = generate_pivot_sql(&def, &visual)?;
+    let mut db = snapshot(&sql, ORDERS).await?;
+    let root = measures(&mut db, "__level = 0 AND __all = 1").await?;
     assert_eq!(root, Some((Some(70), 7, Some(70.0 / 6.0), 3)));
-    assert_eq!(measures(&mut db, "area = 'west'").await, None);
+    assert_eq!(measures(&mut db, "area = 'west'").await?, None);
 
     def.conditions[2].values = Some(vec!["absent".into()]);
-    let mut empty = snapshot(&generate_pivot_sql(&def, &visual).unwrap(), ORDERS).await;
-    assert_eq!(measures(&mut empty, "1 = 1").await, None);
+    let mut empty = snapshot(&generate_pivot_sql(&def, &visual)?, ORDERS).await?;
+    assert_eq!(measures(&mut empty, "1 = 1").await?, None);
+    Ok(())
 }
 
 #[test]
-fn one_statement_preserves_the_template_and_never_exports_buyer_ids() {
-    let (mut def, mut visual) = sales();
+fn one_statement_preserves_the_template_and_never_exports_buyer_ids() -> TestResult<()> {
+    let (mut def, mut visual) = sales()?;
     def.conditions = serde_json::from_value(json!([
         {"column": col("orders", "city"), "op": "filter", "filter": "place"},
         {"column": col("orders", "region"), "op": "is", "values": ["O'Brien"]},
         {"column": col("orders", "at"), "op": "filter_range", "from": "start", "to": "end"}
-    ]))
-    .unwrap();
-    let sql = generate_pivot_sql(&def, &visual).unwrap();
+    ]))?;
+    let sql = generate_pivot_sql(&def, &visual)?;
     assert_eq!(sql.matches("FROM `orders`").count(), 1);
     assert_eq!(sql.matches("CROSS JOIN").count(), 1);
     assert_eq!(sql.matches("UNION ALL").count(), 7);
@@ -223,7 +221,7 @@ fn one_statement_preserves_the_template_and_never_exports_buyer_ids() {
         let start = text.split_once("WHERE ").unwrap().1;
         start.split_once("GROUP BY").unwrap().0
     }
-    let flat = generate_sql(&def).unwrap();
+    let flat = generate_sql(&def)?;
     assert_eq!(conditions(&sql), conditions(&flat));
     assert!(conditions(&sql).starts_with("`orders`.`region` = 'O''Brien'"));
     assert!(sql.contains("[[AND `orders`.`city` IN ({{place}})]]"));
@@ -235,12 +233,13 @@ fn one_statement_preserves_the_template_and_never_exports_buyer_ids() {
         rows: false,
         cols: false,
     });
-    assert_eq!(generate_pivot_sql(&def, &visual).unwrap(), sql);
+    assert_eq!(generate_pivot_sql(&def, &visual)?, sql);
+    Ok(())
 }
 
 #[test]
-fn refuses_missing_mismatched_or_ambiguous_output_contracts() {
-    let (mut def, mut visual) = sales();
+fn refuses_missing_mismatched_or_ambiguous_output_contracts() -> TestResult<()> {
+    let (mut def, mut visual) = sales()?;
     let mut invalid = visual.clone();
     invalid.pivot_levels = None;
     assert!(generate_pivot_sql(&def, &invalid).is_err());
@@ -274,11 +273,12 @@ fn refuses_missing_mismatched_or_ambiguous_output_contracts() {
         visual.x = Some(alias.into());
         assert!(generate_pivot_sql(&def, &visual).is_err(), "{alias}");
     }
+    Ok(())
 }
 
 #[test]
-fn only_a_direct_summary_of_the_validated_table_can_be_expanded() {
-    let (def, visual) = sales();
+fn only_a_direct_summary_of_the_validated_table_can_be_expanded() -> TestResult<()> {
+    let (def, visual) = sales()?;
     for (key, value) in [
         ("source", plain()),
         ("limit", json!(10)),
@@ -296,38 +296,39 @@ fn only_a_direct_summary_of_the_validated_table_can_be_expanded() {
                     "column": "id", "ref_column": "id"}]),
         ),
     ] {
-        let mut raw = serde_json::to_value(&def).unwrap();
+        let mut raw = serde_json::to_value(&def)?;
         raw[key] = value;
-        let changed = serde_json::from_value(raw).unwrap();
+        let changed = serde_json::from_value(raw)?;
         assert!(generate_pivot_sql(&changed, &visual).is_err(), "{key}");
     }
     let mut grouped = def;
     grouped.breakdowns[0].bucket = Some(Bucket::Month);
     assert!(generate_pivot_sql(&grouped, &visual).is_err());
+    Ok(())
 }
 
 #[test]
-fn a_distinct_id_cannot_double_as_an_axis_or_an_amount() {
+fn a_distinct_id_cannot_double_as_an_axis_or_an_amount() -> TestResult<()> {
     for index in [0, 2] {
-        let (mut def, visual) = sales();
-        let buyer = serde_json::from_value(col("orders", "BUYER")).unwrap();
+        let (mut def, visual) = sales()?;
+        let buyer = serde_json::from_value(col("orders", "BUYER"))?;
         def.measures[index].column = Some(buyer);
         assert!(generate_pivot_sql(&def, &visual).is_err());
     }
     for index in [0, 1, 2, 3] {
-        let (mut def, visual) = sales();
+        let (mut def, visual) = sales()?;
         def.breakdowns[index].column = def.measures[3].column.clone().unwrap();
         assert!(generate_pivot_sql(&def, &visual).is_err());
     }
+    Ok(())
 }
 
 #[test]
-fn unsafe_identifiers_and_numeric_conditions_never_reach_sql() {
-    let (mut def, visual) = sales();
+fn unsafe_identifiers_and_numeric_conditions_never_reach_sql() -> TestResult<()> {
+    let (mut def, visual) = sales()?;
     def.conditions = serde_json::from_value(json!([
         {"column": col("orders", "amount"), "op": "eq", "values": ["2 OR 1=1"]}
-    ]))
-    .unwrap();
+    ]))?;
     let error = generate_pivot_sql(&def, &visual).unwrap_err();
     assert_eq!(error.rule, Rule::BadValue);
     def.conditions.clear();
@@ -336,4 +337,5 @@ fn unsafe_identifiers_and_numeric_conditions_never_reach_sql() {
         let error = generate_pivot_sql(&def, &visual).unwrap_err();
         assert_eq!(error.rule, Rule::ForbiddenText);
     }
+    Ok(())
 }
