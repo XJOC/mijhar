@@ -418,3 +418,36 @@ Metric {id:i64, model_id:i64, revision:i64, name:String, formula:MetricFormula}.
 الملفات المعتمدة فقط F dashboards/{DashboardScreen.tsx,DashboardPage.tsx,DashboardPage.test.tsx,MarkTable.tsx,boardReturn*.ts,BoardReturn*.tsx,useDashboard.ts} وtarget/pm/link-return.{ar,en}.json
 
 نسق مع target/pm/link-menu.txt والنص في DrillProvider. نفذ العودة الآمنة للشاشة والتمرير وتبويب المصدر والأثر المفيد مع حجب الوجهة أو بيانات سابقة عند المنع أو التراجع، ودعم الجدول إن أجازه محرر العلامات. اتبع plan-links.md في نطاقك واختبر.
+## قواعد ربط الطبقات
+هذه توسعات موضعية في ملفات مشتركة، غيّر فقط نقاط الربط المطلوبة ولا تعد تنسيق أي ملف مشترك ولا تتراجع عن عمل زميل. اعتمد أحدث target/pm/{filter-*,link-*,metric-place,pivot-check,time-server}.txt. لا تشغيل بديل أو عودة إلى النص المحفوظ عند الفشل، ولا تمرير إعدادات عرض إلى قناة لا تفهمها. الأولوية لحماية المستخدم والمصدر.
+قرار حسم الدليل المقطوع في الربط لهذا الإصدار هو رفض الاعتماد على المقطوع حتى للقيم الظاهرة مع تفسير للمؤلف دون إسقاط أو توسيع. 409 conflict عند فقد الدليل يفرض محاولة تحقق واحدة مجمّعة قبل إعادة المحجوب وحده، لا حلقة. الجدول المحوري المصدر فيه تقاطعات مجمعة دون صفوف فردية. يقتصر استخدام الفترة والمقياس على العرض الخاص فلا يظهر تنزيل غير صالح أو إعداد تثبيت عام أو تنبيهات أو تقارير لقناة لم تدعم المرجع.
+التحقق عند التثبيت يدعمه دور channels-lock بمساعد pub(crate) async fn require_shareable(pool:&SqlitePool,dashboard_id:i64)-> Result<(),AppError> في S query/unattended.rs، ويتأكد من pin الأقفال في عمليات الإضافة. ربط التنفيذ دور run-bridge. ربط الحفظ دور save-bridge. وثّق بسرعة في target/pm/<id>.txt أي توافقات لازمة مع الزملاء. ابدأ بالاختبارات والمساعد المفصول قبل تعديل المواضع المشتركة.
+
+## run-bridge — مسار التشغيل الموقّع ومنع التنفيذ البديل
+الملفات المعتمدة فقط S routes/{widgets.rs,widgets/analytics*.rs,public/run.rs,drill.rs,export/mod.rs,export/cards.rs,questions/run.rs} في أجزاء تنفيذ الفترة والمحوري والمقياس فقط
+
+اربط مداخل تشغيل وقراءة وتسليم البطاقة بعقود target/pm/{metric-place,pivot-check,time-server}.txt. راجع target.check_filters المضاف. منع القنوات غير المدعومة قبل التنفيذ والكاش بما فيه التصدير والتقرير والتنبيه، فحص تقاطعات المحوري قبل تسليم JSON أو تخزينه بما في ذلك المحفوظ. حافظ على تغييرات filter-data. اختبر منع كل مسار بديل.
+
+
+## save-bridge — ربط حفظ المحوري والفترة ومراجع المقياس
+الملفات المعتمدة فقط S routes/admin/{widgets.rs,widgets/{build,place,save,analytics}.rs,widgets/analytics/*.rs,questions.rs,draft_import/validation.rs} لأجزاء الحفظ الجديدة فقط
+
+نفذ تحقق وتوليد وحفظ المحوري وperiod ومنع تحويل أو تعديل المقياس كـSQL واستثناءات الحفظ، وفق target/pm/{pivot-check,time-server,metric-place}.txt وplan-pivot.md. ارفض board_link وperiod في الأسئلة والنسخ إليها مع depends_on. امنع تغيير إعداد مؤثر بلا حق. احتفظ بربط link-save وfilter-save، دوّن في target/pm/save-bridge.txt ما تحتاجه لمحرر SQL الافتراضي عند تأليف المنشئ.
+
+
+## channels-lock — إغلاق التثبيتات غير المدعومة
+الملفات المعتمدة فقط S query/unattended.rs وS routes/admin/{alerts/body.rs,schedules/body.rs,schedules/draft.rs,public_links.rs,dashboards.rs} وS routes/public/{page.rs,delivery.rs} وS query/unattended/analytics*.rs في أجزاء الفترة والمقياس والمحوري فقط
+
+نفذ فحص عدم إمكان تثبيت لوحة بالمقياس أو الفترة على القنوات البديلة وإغلاق تعديل الفلاتر إن كسر موضعاً، ومراجعة إيقاف المحوري عند عدم دعم التجميع الصريح في التنبيهات والتقارير. نفذ require_shareable مع الاحتفاظ بتغييرات filter-pins وfilter-save وlink-channels. لا تضف حدًا على لوحة مستقلة بالخطأ. اختبر.
+
+
+## rows-gate — مراجعة صلاحية فلاتر الصفوف المباشرة
+الملفات المعتمدة فقط F dashboards/rows/{RowsScreen.tsx,RowsScreen.test.tsx,LinkedRows*.tsx,useLinkedRows*.ts} وtarget/pm/rows-gate.{ar,en}.json
+
+عند فتح رابط صفوف مرتبط مباشرة راجع معاينة العضوية قبل أي بيانات، شارك آلية filter-view.ts إن أمكن، خلاف ذلك احجب صفوف الزوج غير الموثق مع عودة واضحة لا تتجاوز الفلتر. تحقق من السحب ومنع بيانات قديمة.
+
+
+## session-proof — اختبار تكامل السحب والنطاقات
+الملفات المعتمدة فقط target/pm/channels-audit.md فقط
+
+مراجع مستقل للقراءة في شيفرة المنتج ومراجعة خطة الربط. تتبع أخطار انكشاف أو استدعاء SQL أو اعتماد كاش عند السحب في كل مسار لهذه الميزات، مع التركيز على التدفقات غير المغطاة في عقود الفريق. لا بيانات أو شبكة أو تشغيل. اكتب تقريرًا موجزًا عن الثغرات المنطقية المؤكدة على مستوى الأذونات التطبيقية في حدود الوظيفة فقط واختبارات منع التراجع، تجنب تكرار العمل الجاري.
