@@ -2,6 +2,9 @@
 //! content in `questions`, in one transaction. A saved question's content is
 //! written through `repos::questions` alone.
 
+#[path = "link_checks.rs"]
+mod link_checks;
+
 use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use super::{WidgetInput, read};
@@ -11,6 +14,7 @@ use crate::repos::arrangement::{self, Spot};
 use crate::repos::permissions::require_revision;
 use crate::repos::questions::content::{self, Content};
 use crate::repos::tabs::{self, TabError};
+use link_checks::Review;
 
 /// A missing dashboard is `NotFound`, and so are a missing project and a missing
 /// tab. A `width` outside 1 to 24, a `height` outside 1 to 3 or a `body` that
@@ -32,16 +36,17 @@ pub async fn create(
     dashboard_id: i64,
     input: &WidgetInput,
 ) -> Result<Widget, TabError> {
-    create_with_revision(pool, dashboard_id, input, None).await
+    create_with_revision(pool, dashboard_id, input, None, None).await
 }
 
+/// Links and generated views also need the boards checked by `WidgetInput::create_on`.
 pub async fn create_at(
     pool: &SqlitePool,
     dashboard_id: i64,
     input: &WidgetInput,
     revision: i64,
 ) -> Result<Widget, TabError> {
-    create_with_revision(pool, dashboard_id, input, Some(revision)).await
+    create_with_revision(pool, dashboard_id, input, Some(revision), None).await
 }
 
 async fn create_with_revision(
@@ -49,8 +54,12 @@ async fn create_with_revision(
     dashboard_id: i64,
     input: &WidgetInput,
     revision: Option<i64>,
+    review: Option<Review<'_>>,
 ) -> Result<Widget, TabError> {
     let mut tx = begin_widget_write(pool, revision).await?;
+    if revision.is_some() {
+        link_checks::require_current(&mut tx, dashboard_id, input, review, None).await?;
+    }
     let widget = create_in(&mut tx, dashboard_id, input).await?;
     tx.commit().await?;
     Ok(widget)
@@ -134,16 +143,17 @@ pub(crate) async fn insert(
 /// arrives there as a new card does; kept on an arranged tab its place and
 /// position stay, and a size that no longer fits there is `Refused`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, TabError> {
-    update_with_revision(pool, id, input, None).await
+    update_with_revision(pool, id, input, None, None).await
 }
 
+/// Use `WidgetInput::update_on` to edit or remove a link or generated view.
 pub async fn update_at(
     pool: &SqlitePool,
     id: i64,
     input: &WidgetInput,
     revision: i64,
 ) -> Result<Widget, TabError> {
-    update_with_revision(pool, id, input, Some(revision)).await
+    update_with_revision(pool, id, input, Some(revision), None).await
 }
 
 async fn update_with_revision(
@@ -151,6 +161,7 @@ async fn update_with_revision(
     id: i64,
     input: &WidgetInput,
     revision: Option<i64>,
+    review: Option<Review<'_>>,
 ) -> Result<Widget, TabError> {
     let mut tx = begin_widget_write(pool, revision).await?;
     let saved = arrangement::saved_card(&mut tx, id).await?;
@@ -167,6 +178,9 @@ async fn update_with_revision(
         }
         _ => return Err(TabError::Refused("a card keeps its question and its kind")),
     };
+    if revision.is_some() {
+        link_checks::require_current(&mut tx, saved.dashboard_id, input, review, own).await?;
+    }
     tabs::check_card_tab(&mut tx, saved.dashboard_id, input.tab_id).await?;
     let spot = arrangement::edited(&mut tx, id, &saved, input).await?;
     if let Some(question) = own {
