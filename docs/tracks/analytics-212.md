@@ -106,3 +106,33 @@
 الملفات المعتمدة فقط target/pm/design-pivot.md وtarget/qa-pivot/visual.py وأخيرًا docs/reports/analytics-pivot-design.md
 
 أنت مراجع تصميم مستقل عن المنفذ. ابدأ بكتابة شروط قبول مختصرة على مسارات المنتج لكل نقطة مرئية في docs/design/pivot-levels.md كما ينص القسم ٤ وdocs/design/review.md في target/pm/design-pivot.md. أهداف واضحة من النظرة الأولى، أزرار وحقول كبيرة، تفاصيل متدرجة، اكتب متطلبات UI محددة وبيانات تجريبية للتحقق. السياق السابق يتضمن فقط نماذج، لا تمنح قبولاً عليها. لا تكتب visual.py أو التقرير الآن حتى أرسل لك عقد التنفيذ في الجولة التالية. لا تشغّل المتصفح.
+كل شرائح الواجهة الجديدة تكتب ترجمات عربية وإنجليزية بمفتاح علوي فريد بصيغة camelCase مطابق لاسم الشريحة ضمن ملف JSON لكل لغة في target/pm/<id>.{ar,en}.json ككائن مغلّف بالمفتاح، دون تغيير ملفات i18n المباشرة. سيجمعها دور مختص. اتّبع DESIGN.md وملاحظات target/pm/design-*.md، مع أزرار كبيرة ونص واضح وإخفاء التفاصيل حتى طلبها. عقد DashboardFilter الجديد هو depends_on?: string للأب على تعريف الابن. استعلام الابن على عنوان القيم الحالي بوسيط parent. يظل الخادم مرجع قبول العلاقة والنطاق.
+
+## qa-kit — أدوات مراجعة الشاشات المعزولة
+الملفات المعتمدة فقط target/qa/{shared.py,build.mjs,usage.md} فقط
+
+صمم أدوات مؤقتة للفاحصين تحت target/qa. shared.py عبر Python playwright.sync_api قبل عزل HOME وTMPDIR، chromium.launch(channel="chrome",headless=True) بعزل كامل وشبكة محجوبة وcontext.route لكل طلب، موارد محلية من target/qa/dist فقط وواجهات تجريبية تعترضها دالة يمررها المراجع + افتراضات الجلسة واللغة والثيم. غط مصفوفة الجوال والحاسوب و200% إعادة تدفق، حفظ صور وقياسات. build.mjs يستخدم Vite node المحلي وReact وtailwind من node_modules القائمة root=frontend configFile:false envFile:false وcacheDir وoutDir داخل target/qa. وثق أمثلة للاستخدام في usage.md. لا تشغيل متصفح أو بناء.
+
+
+## filter-wire — تخزين علاقة فلترين وتوافق الاستيراد
+الملفات المعتمدة فقط D json_fields.rs (DashboardFilter فقط) وكل بنية DashboardFilter حرفية في crates وtools لإضافة depends_on: None فقط، وD filter_defaults.rs لاختبارات التوافق
+
+أضف الحقل الاختياري depends_on: Option<String> بتوافق serde، وحدث كل البنى الحرفية فقط دون تغيير أي سلوك آخر. لا تغيّر VisualConfig أو ملفات TypeScript.
+
+
+## filter-editor — تأليف خيارات مرتبطة على اللوحة
+الملفات المعتمدة فقط F editor/{FilterWorkbench.tsx,FilterRow.tsx,FilterList.tsx,FiltersSection.tsx,useFilterDrafts.ts,linkedFilters.ts,linkedFilters.test.ts,LinkedFilter*.tsx,filters.ts,filters.test.ts} وtarget/pm/filter-editor.{ar,en}.json
+
+نفذ واجهة إضافة وإزالة علاقة فلترين في لوحة فقط وفق docs/design/linked-filters*.md وtarget/pm/design-filters.md، والتحقق من الأشكال وقت التحرير والتسمية، دون إتاحة في الأسئلة، وتأكد من عدم فقد الخاصية في التحويل. إن لزم ملف توسيع حدده فورًا.
+
+
+## filter-cache — عزل قوائم القيم والأب
+الملفات المعتمدة فقط S query/cache.rs وquery/cache/linked*.rs
+
+جهز كاشًا معزولاً لقوائم القيم المرتبطة في ResultCache يشمل المشروع ونطاق الهوية والمراجعة واللوحة والفلتر والأب ومراجعة العلاقة ويتبع حد الذاكرة والإبطال المشترك و٦٠ ثانية كحد أقصى. لا تخزين للمقطوع. اعتمد فصل المفاتيح عن المستقلة ولا تكسِر API القديمة. حدد عقد Rust فوراً في target/pm/filter-cache.txt لمنفذ الخادم.
+
+
+## filter-fetch — جلب القيم التابعة عند الطلب
+الملفات المعتمدة فقط F dashboards/{useFilterValues.ts,useFilterValues.test.ts,valueList.ts,valueList.test.ts} وfrontend/src/api/client.ts حصراً دالة طلب قائمة قيم الفلتر
+
+أضف وسيط الأب الاختياري والتمييز في مفتاح الاستعلام مع النطاق وإيقاف التابع حتى وجود الأب ورفض النتائج المقتطعة وتحديث البيانات قبل ٦٠ ثانية للمرتبطين. طابق docs/design/linked-filters-acceptance.md واحتفظ بسلوك المستقل. أعلن توقيع الدوال للعميل في target/pm/filter-fetch.txt بسرعة.
