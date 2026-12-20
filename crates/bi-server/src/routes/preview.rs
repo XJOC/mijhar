@@ -8,16 +8,16 @@ use axum::response::Response;
 use bi_engine::executor::{Format, Query};
 use bi_engine::source::ProjectSource;
 use bi_store::builder::BuilderDef;
-use bi_store::json_fields::DashboardFilter;
+use bi_store::json_fields::{DashboardFilter, VisualConfig};
 use bi_store::models::QuerySource;
 use serde::Deserialize;
 
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
+use crate::query;
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
-use crate::query::{self, json_response};
 use crate::routes::build::{BuildUser, require_no_sql, written};
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
@@ -30,6 +30,8 @@ pub struct PreviewBody {
     sql: Option<String>,
     #[serde(default)]
     builder: Option<BuilderDef>,
+    #[serde(default)]
+    pivot_visual: Option<VisualConfig>,
     filters: Vec<DashboardFilter>,
     values: FilterValues,
 }
@@ -55,20 +57,29 @@ pub async fn preview(
                     .is_some_and(|def| !crate::rbac::structured(def)),
         )?;
     }
-    let sql = match (body.sql, body.builder) {
-        (Some(sql), None) => sql,
-        (None, Some(def)) => written(&def, &project)?,
-        _ => return Err(AppError::InvalidInput),
-    };
-    let source = query::runnable_source(&state, &project)?;
     let values = filters::resolve_today(&state, &body.filters, &body.values)?;
     let vars = filters::variables(&body.filters, &values)?;
+    let mut source = query::runnable_source(&state, &project)?;
+    let pivot = body.pivot_visual.as_ref();
+    let sql = match (body.sql, body.builder, pivot) {
+        (Some(sql), None, None) => sql,
+        (None, Some(def), None) => written(&def, &project)?,
+        (None, Some(def), Some(visual)) => {
+            super::pivot::preview_sql(&state, &access, &source, &def, visual, &body.filters).await?
+        }
+        _ => return Err(AppError::InvalidInput),
+    };
     let query = Query {
         sql: &sql,
         vars: &vars,
         format: Format::Json,
     };
-    run(&state, access, &source, &query).await
+    if let Some(visual) = pivot {
+        query::pivot::cap(visual, &mut source);
+        run_checked(&state, access, &source, &query, pivot).await
+    } else {
+        run(&state, access, &source, &query).await
+    }
 }
 
 pub(super) async fn run(
@@ -77,6 +88,16 @@ pub(super) async fn run(
     source: &ProjectSource,
     query: &Query<'_>,
 ) -> Result<Response, AppError> {
+    run_checked(state, access, source, query, None).await
+}
+
+async fn run_checked(
+    state: &AppState,
+    access: BrowserAccess,
+    source: &ProjectSource,
+    query: &Query<'_>,
+    pivot: Option<&VisualConfig>,
+) -> Result<Response, AppError> {
     let run = RunContext {
         user_id: Some(access.user.id),
         project_id: source.id,
@@ -84,10 +105,18 @@ pub(super) async fn run(
         source: QuerySource::Editor,
     };
     let slot = super::widgets::checked_slot(state, &access).await?;
-    let output = query::run_logged(state, source, query, run).await?;
-    let chunks = output.chunks.into_iter().map(Into::into).collect();
+    let result = query::run_logged(state, source, query, run).await;
+    let output = if let Some(visual) = pivot {
+        // The project grant can expire during the query, including a failed run.
+        access.recheck(&state.pool).await?;
+        let output = result?;
+        query::pivot::check(visual, &output.chunks)?;
+        output
+    } else {
+        result?
+    };
     access
-        .deliver(&state.pool, hold(json_response(chunks), slot))
+        .deliver(&state.pool, hold(query::json_output(output), slot))
         .await
 }
 
