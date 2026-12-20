@@ -136,3 +136,35 @@
 الملفات المعتمدة فقط F dashboards/{useFilterValues.ts,useFilterValues.test.ts,valueList.ts,valueList.test.ts} وfrontend/src/api/client.ts حصراً دالة طلب قائمة قيم الفلتر
 
 أضف وسيط الأب الاختياري والتمييز في مفتاح الاستعلام مع النطاق وإيقاف التابع حتى وجود الأب ورفض النتائج المقتطعة وتحديث البيانات قبل ٦٠ ثانية للمرتبطين. طابق docs/design/linked-filters-acceptance.md واحتفظ بسلوك المستقل. أعلن توقيع الدوال للعميل في target/pm/filter-fetch.txt بسرعة.
+## عقد روابط اللوحات
+
+المرجع docs/design/board-links.md وtarget/pm/link-transform.txt. يضاف إلى VisualConfig اختياري board_link: BoardLink { dashboard_id:i64, column:String, target:String, filters:Vec<BoardLinkFilter> } وكل BoardLinkFilter {source:String,target:String}. لا اسم ولا URL. يرد للمستخدم المخوّل فقط. في شاشة القراءة يُستمد العنوان والحقول المصرح بها من جلب لوحة الوجهة القائمة مع peek=1 عند فتح قائمة العلامة فقط. يُفحص عند الضغط POST /widgets/{id}/board-link والجسم {column:string,value:string,filters:FilterValues} لفلاتر المصدر المطبّقة، يرد {dashboard_id:number,filters:FilterValues} للقيم المحوّلة فقط. خادم الروابط S routes/board_links.rs يسجله دور لاحق في routes/mod.rs ويسمي المعالج open. لا تمرير شهر إن لم يحدده المؤلف. يرفض أي ربط غير موثوق. افحص كل مسارات التسليم لا تسرّب المعرف أو حقول الوجهة. عقود الدوال في target/pm/<id>.txt فور البدء.
+
+## link-save — صلاحية الوجهة عند الحفظ والقراءة
+الملفات المعتمدة فقط S routes/{board_links.rs,board_links/access.rs,board_links/tests.rs,dashboards.rs,admin/widgets.rs,admin/widgets/{body,build,save,place}.rs}
+
+نفذ التحقق من الربط عند الحفظ وقراءة اللوحة حسب عقد روابط اللوحات. سجل mod open; pub(super) use open::open; داخل board_links.rs للزميل، ولا تعدل ملفه. أنشئ مساعداً موحداً لاستيفاء حق الوجهة والاتساق مع المصدر أبلغ عنه فورًا في target/pm/link-save.txt. نسّق جسم البطاقة الآمن مع تحرير المقياس اللاحق.
+
+
+## link-open — التحقق من انتقال المستخدم وقيمه
+الملفات المعتمدة فقط S routes/board_links/{open.rs,open/*.rs}
+
+نفذ معالج open وإعادة التحقق من القيم والمستخدم والعضوية بما فيها الديناميكية والافتراضيات، وقيم العلامة عبر المساعد المشترك من زميل link-save. راجع target/pm/link-save.txt عند وروده. لا تغلق عينيك عن الحالات المحجوبة أو المبتورة. وثّق إن احتجت كشف مساعد من filter_values.
+
+
+## link-draft — اختيار لوحة الوجهة والحقول
+الملفات المعتمدة فقط F editor/{ClickGroup.tsx,ClickGroup.test.tsx,BoardLink*.tsx,boardLink*.ts,rowsSource.ts,rowsSource.test.ts} وtarget/pm/link-draft.{ar,en}.json
+
+نفذ محرر إعداد وجهة داخلية وقيم علامة وربط اختياري عبر ClickGroup. استخدم الوسائل الموجودة لتحديد اللوحة دون إتاحته للأسئلة أو العامة. راجع target/pm/design-links.md. أبلغ فوراً إن احتجت توسعة للموضع.
+
+
+## link-menu — فتح الوجهة من قائمة الرسم
+الملفات المعتمدة فقط F dashboards/{DrillProvider.tsx,MarkMenu.tsx,MarkMenu.test.tsx,MarkButton.tsx,drillContext.ts,drill.ts,BoardLink*.tsx,useBoardLink*.ts,boardJump*.ts} وfrontend/src/api/boardLink.ts وtarget/pm/link-menu.{ar,en}.json
+
+نفذ رحلة الانتقال من علامة خام مع إجراء واضح وقائمة أفعال عبر تنقل التطبيق، والتراجع يحتفظ بتبويب المصدر وفلاتره. استعمل التحويل من زميل link-transform وPOST وpeek بالعقد. راجع target/pm/design-links.md. أبلغ إن احتجت توسيعًا.
+
+
+## link-channels — حجب وجهات النقر عن القنوات العامة
+الملفات المعتمدة فقط S routes/public/**/*.rs وS routes/public.rs إن وجد، وS routes/board_links/channels.rs وS assistant/**/*.rs لحجب board_link فقط
+
+تتبّع كل مواضع تسليم visual_config عدا GET اللوحة للمستخدم المسجل الذي يملكه link-save. امنع تسرب board_link إلى الروابط العامة أو المساعد، مع اختبارات عدم التسريب، واذكر أي توسيع ضروري.
