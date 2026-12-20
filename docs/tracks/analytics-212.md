@@ -203,3 +203,31 @@
 نفذ تدفق إدخال الفلاتر والتحقق وفق وثيقة القبول والحالات المتزامنة والسجل وتغيّر الصلاحية وحماية البيانات والإجراءات حتى الحسم. لا تكسر المستقل ولا تعرض بيانات سابقة. استخدم عقد filter-fetch.txt. اكتب في target/pm/filter-view.txt عقد الاختبار.
 ## توسعة الفلاتر
 filter-wire يملك S rbac/locks.rs للتحقق من تطابق depends_on واختباره. filter-editor يملك F editor/filterInput.ts وF editor/ValuesSource.tsx لحفظ التبعية والتقييد. المعاينة غير المحفوظة تشرح أثر التقييد فقط، لا تنفذ استعلاما غير متحقق.
+## i18n-join — دمج النصوص الثنائية ومراجعة وضوحها
+الملفات المعتمدة فقط target/pm/messages.py وfrontend/src/i18n/{ar,en}.json فقط
+
+صمم مشغلا محلياً مؤقتا target/pm/messages.py للمدير ينفذ من جذر المسار عبر python3 -B target/pm/messages.py ويجمع ملفات target/pm/*.{ar,en}.json المطابقة للشريحة فقط، تطابق اللغتين وتفرّد المفتاح وتسطح البنية لكائنات ar/en.json الحالية مع الحفاظ على التنسيق وكل سطر موجود. اسمح بتحديث المفاتيح التي أضافتها الشرائح فقط عند إعادة التشغيل. ارفض التعارض مع مفاتيح المنتج السابقة، وتأكد أن لا ملفات خارج المجلد. اختبر في target/pm دون قراءة أو كتابة خارج المسار. المدير سيشغله كلما توفرت نصوص.
+
+
+## time-card — بطاقة المقارنة وشرح الفرق
+الملفات المعتمدة فقط C PeriodComparison*.tsx وperiodComparison*.ts وtarget/pm/time-card.{ar,en}.json
+
+اعمل مكوّناً فعلياً export function PeriodComparison({periods, money, decimals}: {periods: KpiPeriods; money:boolean; decimals:number}) في PeriodComparison.tsx لعرض جميع نواتج زمن المقارنة من kpiPeriods.ts وفق docs/design/time-compare.md وtarget/pm/design-time.md، مع اختبارات. دمجه في البطاقة سيتولاه زميل. ركز على بساطة الرقم الرئيسي والتفسير والاتجاه والحالات.
+
+
+## pivot-grid — عرض الشجرة القابلة للطي
+الملفات المعتمدة فقط C PivotLevelsGrid*.tsx وpivotLevelGrid*.ts وtarget/pm/pivot-grid.{ar,en}.json
+
+نفذ مكون PivotLevelsGrid في PivotLevelsGrid.tsx قابل للتفاعل واختبارات على ناتج الدالة النقية المقبول من pivotLevels.ts وفق docs/design/pivot-levels.md وtarget/pm/design-pivot.md. اعرض المستويات والإجماليات والمفقود دون أي تجميع محلي. وثّق توقيع المكون في target/pm/pivot-grid.txt لمن سيربطه.
+
+
+## time-review — تدقيق الحساب عند تغيّر التوقيت
+الملفات المعتمدة فقط C kpiCalendar.test.ts فقط
+
+بصفتك مختبرًا مستقلا اختبر تنفيذ kpiPeriods.ts الفعلي عند تغيّر التوقيت في مناطق زمنية متعددة ومقارنة السنة ونقص التغطية ومتجهات docs/design/time-compare.md. اعمل اختبارات وظيفية معزولة جديدة دون تكرار اختبارات الروتين وبلّغ عن أي خلل بالتفصيل.
+
+
+## filter-edge — اختبارات عبور متجهات التبعية
+الملفات المعتمدة فقط F dashboards/LinkedDashboard.test.tsx وlinkedFixtures.ts فقط
+
+صمم اختبارات واجهة عبر DashboardContent أو الصفحة الفعلية مع اعتراض استجابات http محلياً للمدخلات L وT وE الأكثر أهمية من docs/design/linked-filters-acceptance.md، ضمن ملفاتك فقط. افترض depends_on وعقد filter-fetch.txt وبيّن الفشل الحالي لنعاود التشغيل بعد اكتمال الشريحة.
