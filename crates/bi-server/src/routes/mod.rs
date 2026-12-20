@@ -1,17 +1,21 @@
 pub(crate) mod access;
 pub(crate) mod admin;
+pub(crate) mod board_links;
 pub(crate) mod build;
 pub(crate) mod card;
+pub(crate) mod catalog;
 mod dashboards;
 mod drill;
 mod explorer;
 mod export;
-mod filter_values;
+pub(crate) mod filter_values;
 mod health;
 pub(crate) mod identity;
 pub(crate) mod input;
 mod leave;
 mod me;
+pub(crate) mod periods;
+pub(crate) mod pivot;
 mod preview;
 pub(crate) mod public;
 pub(crate) mod questions;
@@ -74,6 +78,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/health", get(health::health))
         .nest("/auth", auth::router())
         .nest("/admin", admin::router())
+        .nest("/catalog", catalog::router())
         .nest("/public", public::router())
         .route("/workspace/tree", get(workspace::tree))
         .route("/search/index", get(search::index))
@@ -103,6 +108,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
             get(filter_values::values),
         )
         .route("/widgets/{id}/run", post(widgets::run))
+        .route("/widgets/{id}/board-link", post(board_links::open))
         .route("/widgets/{id}/export.csv", post(widgets::export))
         .route("/widgets/{id}/export.xlsx", post(export::widget))
         .route("/dashboards/{id}/export.xlsx", post(export::dashboard))
@@ -125,7 +131,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
 #[cfg(test)]
 mod tests {
     use axum::body::Body;
-    use axum::http::{Request, StatusCode, header};
+    use axum::http::{Method, Request, StatusCode, header};
     use tower::ServiceExt;
 
     use super::router;
@@ -147,6 +153,41 @@ mod tests {
         let (status, content_type) = get("/api/v1/health").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(content_type.as_deref(), Some("application/json"));
+    }
+
+    #[tokio::test]
+    async fn catalog_and_board_links_require_a_session_and_same_origin_posts() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        for path in [
+            "/api/v1/catalog/models?project_id=1&folder_id=2",
+            "/api/v1/catalog/questions?model_id=1&folder_id=2",
+            "/api/v1/catalog/metrics?model_id=1&folder_id=2",
+        ] {
+            let request = test_support::api_request(Method::GET, path, None, None);
+            let sent = test_support::send(&state, request).await.unwrap();
+            assert_eq!(sent.status, StatusCode::UNAUTHORIZED, "{path}");
+        }
+        for path in [
+            "/api/v1/catalog/models/preview",
+            "/api/v1/catalog/models/apply",
+            "/api/v1/catalog/models/stop",
+            "/api/v1/catalog/questions",
+            "/api/v1/catalog/questions/1/run",
+            "/api/v1/catalog/metrics/preview",
+            "/api/v1/catalog/metrics/apply",
+            "/api/v1/catalog/discard",
+            "/api/v1/catalog/place",
+            "/api/v1/widgets/1/board-link",
+        ] {
+            let request = test_support::api_request(Method::POST, path, None, None);
+            let sent = test_support::send(&state, request).await.unwrap();
+            assert_eq!(sent.status, StatusCode::UNAUTHORIZED, "{path}");
+
+            let mut request = test_support::api_request(Method::POST, path, None, None);
+            request.headers_mut().remove(header::ORIGIN);
+            let sent = test_support::send(&state, request).await.unwrap();
+            assert_eq!(sent.status, StatusCode::FORBIDDEN, "{path}");
+        }
     }
 
     /// Outside `/api` every GET path is a page of the UI, so the health check
