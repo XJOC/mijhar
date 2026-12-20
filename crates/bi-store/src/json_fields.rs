@@ -39,6 +39,9 @@ pub struct DashboardFilter {
     /// saved before plan 2.26 has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub range_to: Option<String>,
+    /// Unique name of the parent filter on the same dashboard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depends_on: Option<String>,
 }
 
 /// The SQL behind a filter's list of values, and the project it runs on.
@@ -289,12 +292,14 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 
     fn text(name: &str) -> DashboardFilter {
         DashboardFilter {
             kind: FilterKind::Text,
+            depends_on: None,
             ..date(name)
         }
     }
@@ -302,6 +307,7 @@ mod tests {
     fn paired(name: &str, to: &str) -> DashboardFilter {
         DashboardFilter {
             range_to: Some(to.to_owned()),
+            depends_on: None,
             ..date(name)
         }
     }
@@ -339,15 +345,18 @@ mod tests {
 
         let many = DashboardFilter {
             multiple: true,
+            depends_on: None,
             ..date("to")
         };
         let listed = DashboardFilter {
             allowed_values: vec!["2026-01-01".to_owned()],
             default_values: Vec::new(),
+            depends_on: None,
             ..date("to")
         };
         let queried = DashboardFilter {
             values_query: Some(query(1, "SELECT 1")),
+            depends_on: None,
             ..date("to")
         };
         for bad in [
@@ -362,6 +371,7 @@ mod tests {
             vec![
                 DashboardFilter {
                     multiple: true,
+                    depends_on: None,
                     ..paired("from", "to")
                 },
                 to.clone(),
@@ -370,6 +380,7 @@ mod tests {
                 DashboardFilter {
                     allowed_values: vec!["2026-01-01".to_owned()],
                     default_values: Vec::new(),
+                    depends_on: None,
                     ..paired("from", "to")
                 },
                 to.clone(),

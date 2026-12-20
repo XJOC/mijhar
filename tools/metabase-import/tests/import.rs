@@ -170,6 +170,7 @@ fn filter(name: &str, label: &str, kind: FilterKind) -> DashboardFilter {
         default_values: Vec::new(),
         values_query: None,
         range_to: None,
+        depends_on: None,
     }
 }
 
@@ -242,6 +243,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
         [
             DashboardFilter {
                 default_values: vec!["paid".into()],
+                depends_on: None,
                 ..filter("status", "Status", FilterKind::Text)
             },
             filter("since", "Since", FilterKind::Date),
@@ -439,6 +441,7 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
     let status = DashboardFilter {
         default_values: vec!["paid".into()],
         multiple: true,
+        depends_on: None,
         ..filter("status", "Status", FilterKind::Text)
     };
     assert_eq!(
@@ -447,10 +450,12 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
             DashboardFilter {
                 range_to: Some("created_to".to_owned()),
                 default_values: vec!["@day:30".into()],
+                depends_on: None,
                 ..filter("created_from", "Created (من)", FilterKind::Date)
             },
             DashboardFilter {
                 default_values: vec!["@day:1".into()],
+                depends_on: None,
                 ..filter("created_to", "Created (إلى)", FilterKind::Date)
             },
             status,

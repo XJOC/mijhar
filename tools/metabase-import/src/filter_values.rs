@@ -148,6 +148,7 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 

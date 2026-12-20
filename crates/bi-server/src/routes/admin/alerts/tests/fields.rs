@@ -10,10 +10,12 @@ use super::*;
 async fn filtered_card(state: &AppState) -> (i64, i64) {
     let day = DashboardFilter {
         label: "اليوم".to_owned(),
+        depends_on: None,
         ..fixtures::date_filter("day")
     };
     let city = DashboardFilter {
         label: "المدينة".to_owned(),
+        depends_on: None,
         ..fixtures::text_filter("city")
     };
     let dashboard = fixtures::dashboard_with_filters(&state.pool, 1, vec![day, city]).await;

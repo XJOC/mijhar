@@ -188,6 +188,7 @@ mod tests {
             default_values: vec![],
             range_to: None,
             values_query: None,
+            depends_on: None,
         }
     }
 

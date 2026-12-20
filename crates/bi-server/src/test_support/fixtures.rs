@@ -216,6 +216,7 @@ pub fn text_filter(name: &str) -> DashboardFilter {
         default_values: Vec::new(),
         values_query: None,
         range_to: None,
+        depends_on: None,
     }
 }
 
@@ -224,6 +225,7 @@ pub fn date_filter(name: &str) -> DashboardFilter {
     DashboardFilter {
         kind: FilterKind::Date,
         multiple: false,
+        depends_on: None,
         ..text_filter(name)
     }
 }
@@ -235,6 +237,7 @@ pub fn values_filter(name: &str, project_id: i64, sql: &str) -> DashboardFilter 
             project_id,
             sql: sql.to_owned(),
         }),
+        depends_on: None,
         ..text_filter(name)
     }
 }

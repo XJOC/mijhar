@@ -212,6 +212,7 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 
@@ -255,6 +256,7 @@ mod tests {
                 project_id: 1,
                 sql: sql.to_owned(),
             }),
+            depends_on: None,
             ..filter("a", allowed)
         };
         assert!(values_queries_are_valid(&[
@@ -279,6 +281,7 @@ mod tests {
         DashboardFilter {
             kind: FilterKind::Date,
             multiple: false,
+            depends_on: None,
             ..filter(name, &[])
         }
     }

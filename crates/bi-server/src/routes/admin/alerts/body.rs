@@ -300,6 +300,7 @@ mod tests {
         let filter = |name: &str| DashboardFilter {
             name: name.to_owned(),
             label: name.to_uppercase(),
+            depends_on: None,
             ..crate::test_support::fixtures::text_filter(name)
         };
         let set = ["end", "start"].map(|name| (name.to_owned(), vec!["x".to_owned()]));

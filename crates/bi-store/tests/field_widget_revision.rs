@@ -101,6 +101,7 @@ async fn placement_checks_before_copying_filters_or_moving_the_card() -> TestRes
             default_values: vec![],
             values_query: None,
             range_to: None,
+            depends_on: None,
         }],
     };
     let question = questions::create(&pool, &input).await?;

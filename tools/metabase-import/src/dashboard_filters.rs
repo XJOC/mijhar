@@ -90,6 +90,7 @@ pub(crate) fn filters<'a>(
                 default_values: Vec::new(),
                 values_query: None,
                 range_to: None,
+                depends_on: None,
             });
             linked.push(Binding::new(parameter, variable.range_end));
             let mut source = Source::default();
@@ -246,6 +247,7 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 
@@ -271,6 +273,7 @@ mod tests {
                 default_values: Vec::new(),
                 values_query: None,
                 range_to: None,
+                depends_on: None,
             }]
         );
         assert_eq!(out.dropped, ["Unused"]);
@@ -344,6 +347,7 @@ mod tests {
             [
                 DashboardFilter {
                     range_to: Some("created_to".to_owned()),
+                    depends_on: None,
                     ..filter("created_from", "Created (من)", FilterKind::Date, false)
                 },
                 filter("created_to", "Created (إلى)", FilterKind::Date, false),

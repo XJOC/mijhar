@@ -101,7 +101,36 @@ mod tests {
             default_values: vec![],
             range_to: None,
             values_query: None,
+            depends_on: None,
         }
+    }
+
+    #[test]
+    fn a_dashboard_filter_round_trips_with_or_without_a_parent() {
+        use serde::Deserialize;
+
+        let mut city = serde_json::json!({
+            "name": "city",
+            "label": "City",
+            "kind": "text",
+            "multiple": false,
+            "allowed_values": [],
+            "values_query": {"project_id": 1, "sql": "SELECT DISTINCT city FROM places"}
+        });
+        let independent = DashboardFilter::deserialize(&city).unwrap();
+        assert_eq!(independent.depends_on, None);
+        assert_eq!(serde_json::to_value(&independent).unwrap(), city);
+
+        city["depends_on"] = "region".into();
+        let linked = DashboardFilter::deserialize(&city).unwrap();
+        assert_eq!(linked.depends_on.as_deref(), Some("region"));
+        assert_eq!(serde_json::to_value(linked).unwrap(), city);
+
+        city["depends_on"] = serde_json::Value::Null;
+        assert_eq!(DashboardFilter::deserialize(&city).unwrap(), independent);
+
+        city["depends_on"] = 1.into();
+        assert!(DashboardFilter::deserialize(&city).is_err());
     }
 
     #[test]
