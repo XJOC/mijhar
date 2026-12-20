@@ -355,12 +355,12 @@ What to know about it:
 
 ## 12. Moving from Metabase
 
-One command inside the running container brings your Metabase questions, dashboards, collections, alerts and database list into Mijhar. It needs no developer tools:
+One command inside the running container previews the import of your Metabase questions, dashboards, collections, alerts and database list. It needs no developer tools. [Back up the Mijhar application database](#9-what-to-back-up) before the first preview. Opening it applies any pending migrations even without `--apply`.
 
 ```sh
 docker exec -it mijhar mijhar import-metabase --url https://metabase.example.com
 ```
 
-It asks for a Metabase API key from the Administrators group and writes nothing until you add `--apply`. Database passwords are not moved: type them in the admin screen afterwards. The full steps are in [metabase.md](metabase.md) (Arabic).
+The command asks for a Metabase API key from the Administrators group. Only `--apply` saves imported content in Mijhar. Database passwords are not moved: type them in the admin screen afterwards. The full steps are in [metabase.md](metabase.md) (Arabic).
 
 Before importing again, run the command without `--apply` and review the saved questions section (مطابقة الأسئلة الموجودة). It distinguishes matching query text from a unique title match in the same folder and database that preserves different local query text. It gives the source and local question IDs and the number of new dashboards that will use each question, with details for up to 30 matches. The preview compares text without executing queries. Check the separate card entries for filter bindings that prevent sharing a question, and the skipped dashboard entries for titles already in the destination folder or repeated in the same import.
