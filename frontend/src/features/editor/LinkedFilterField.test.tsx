@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -9,7 +10,9 @@ import { EMPTY_FILTER, toFilters, type FilterDraft } from './filterInput';
 import { FiltersSection } from './FiltersSection';
 import { FilterWorkbench } from './FilterWorkbench';
 import { linkEditor, type LinkEditor } from './linkedFilters';
+import { LinkedFilterField } from './LinkedFilterField';
 import { LinkedFilterQuery } from './LinkedFilterQuery';
+import { useFilterDrafts } from './useFilterDrafts';
 import type { Preview } from './usePreview';
 
 function query(name: string, label: string): FilterDraft {
@@ -23,6 +26,10 @@ const parent = query('region', 'Region');
 const city = query('city', 'City');
 const child = { ...city, dependsOn: 'region' };
 const access = { databases: [{ id: 3, kind: 'mysql' as const, name: 'Demo', is_active: true }], blocked: false };
+const dashboard: DashboardView = {
+  id: 42, title: 'Demo', description: '', folder_id: 3, filters: toFilters([parent, child]), widgets: [], tabs: [],
+  can_build: true, lock: null, delete_lock: null, filters_locked: false,
+};
 const idle = () => undefined;
 const preview: Preview = {
   run: idle, runAsync: async () => true, runSaved: idle, reset: idle, pending: false, error: null,
@@ -42,16 +49,12 @@ function render(drafts: FilterDraft[], link?: LinkEditor) {
 
 describe('dashboard-only choice restriction', () => {
   it('opens the saved child with its parent selected and respects dashboard locks', () => {
-    const dashboard: DashboardView = {
-      id: 42, title: 'Demo', description: '', folder_id: 3, filters: toFilters([child, parent]), widgets: [], tabs: [],
-      can_build: true, lock: null, delete_lock: null, filters_locked: false,
-    };
     function section(locked: boolean) {
       const client = new QueryClient();
       client.setQueryData(WORKSPACE_TREE_KEY, { projects: [], databases: access.databases });
       return renderToStaticMarkup(
         <QueryClientProvider client={client}>
-          <FiltersSection dashboard={{ ...dashboard, filters_locked: locked }} admin={false} />
+          <FiltersSection dashboard={{ ...dashboard, filters: toFilters([child, parent]), filters_locked: locked }} admin={false} />
         </QueryClientProvider>,
       );
     }
@@ -69,6 +72,57 @@ describe('dashboard-only choice restriction', () => {
     const list = render(items, linkEditor(items, 0, access)).split('</nav>')[0];
     expect(list).toContain('Region (district)');
     expect(list).not.toContain('>hidden</code>');
+  });
+});
+
+function removalScenario(unlink: boolean) {
+  const client = new QueryClient();
+  client.setQueryData(WORKSPACE_TREE_KEY, { projects: [], databases: access.databases });
+  function Scenario() {
+    const work = useFilterDrafts(dashboard, false);
+    const [step, setStep] = useState(0);
+    const draft = work.drafts[work.selected];
+    if (!draft) throw new Error('Missing selected filter');
+    const edit = (change: Partial<FilterDraft>) =>
+      work.change(work.drafts.map((item) => item === draft ? { ...item, ...change } : item));
+    // Reproduce the editor echoing the selected child's SQL after focus has moved.
+    const steps = [
+      () => work.select(1),
+      () => work.select(0),
+      () => work.remove(work.selected),
+      () => edit({ querySql: draft.querySql }),
+    ];
+    if (unlink) steps.push(() => edit({ dependsOn: undefined }));
+    const next = steps[step];
+    if (next) {
+      next();
+      setStep(step + 1);
+      return null;
+    }
+    expect(work.selected).toBe(1);
+    expect(toFilters(work.drafts)).toEqual(unlink ? toFilters([parent, city]) : dashboard.filters);
+    expect(work.dirty).toBe(unlink);
+    expect(work.update.isIdle).toBe(true);
+    return <LinkedFilterField link={work.link} draft={draft} onChange={idle} />;
+  }
+  return renderToStaticMarkup(<QueryClientProvider client={client}><Scenario /></QueryClientProvider>);
+}
+
+describe('blocked parent removal', () => {
+  it('keeps the warning attached to the selected child after SQL synchronization', () => {
+    const html = removalScenario(false);
+    const hint = html.match(/<select[^>]+aria-describedby="([^"]+)"/)?.[1];
+    expect(hint).toBeDefined();
+    expect(html).toContain(`<p id="${hint}" role="alert"`);
+    const message = t('filterEditor.unlinkFirst').replace('{child}', child.label).replace('{parent}', parent.label);
+    expect(html.replace(/<[^>]*>/g, '')).toContain(message);
+    expect(html).toContain('<option value="region" selected="">Region</option>');
+  });
+
+  it('dismisses the warning when the user unlinks the child', () => {
+    const html = removalScenario(true);
+    expect(html).not.toContain('role="alert"');
+    expect(html).toContain('<option value="" selected="">');
   });
 });
 

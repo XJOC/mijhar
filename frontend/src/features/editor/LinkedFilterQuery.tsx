@@ -36,7 +36,9 @@ export function LinkedFilterQuery({ draft, databases, onChange }: LinkedFilterQu
       {project && (
         <div className="flex min-w-0 flex-col gap-2">
           <h4 id={label} className="text-label font-medium text-ink-2">SQL {t('filters.values_sql')}</h4>
+          {/* Switching sides must not replay the other filter's SQL as an edit. */}
           <SqlEditor
+            key={draft.dependsOn === undefined ? 'parent' : 'child'}
             compact labelId={label} value={draft.querySql} filterNames={[]} schema={schema.data}
             onChange={(querySql) => onChange({ ...draft, querySql })}
             onRun={() => undefined}

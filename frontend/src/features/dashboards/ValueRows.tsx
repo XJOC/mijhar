@@ -68,6 +68,7 @@ export function OptionRow({ id, row, multiple, selected, active, onPick }: Optio
 
 interface SearchBoxProps {
   value: string;
+  linked?: boolean;
   onChange: (value: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   placeholder: string;
@@ -77,9 +78,11 @@ interface SearchBoxProps {
   inputRef: Ref<HTMLInputElement>;
 }
 
-export function SearchBox({ value, onChange, onKeyDown, placeholder, listId, activeId, disabled = false, inputRef }: SearchBoxProps) {
+export function SearchBox({ value, linked, onChange, onKeyDown, placeholder, listId, activeId, disabled = false, inputRef }: SearchBoxProps) {
+  // Let the linked input set the touch target so the label's border sits outside it.
+  const frame = linked ? '' : 'h-9.5 max-phone:h-11';
   return (
-    <label className="mx-2 mt-2 mb-1.5 flex h-9.5 shrink-0 items-center gap-2 rounded-md border border-seam bg-bg ps-2.5 pe-2 text-muted transition-colors duration-150 ease-standard focus-within:border-accent max-phone:mx-3 max-phone:h-11">
+    <label className={`mx-2 mt-2 mb-1.5 flex shrink-0 items-center gap-2 rounded-md border border-seam bg-bg ps-2.5 pe-2 text-muted transition-colors duration-150 ease-standard focus-within:border-accent max-phone:mx-3 ${frame}`}>
       <Icon name="search" />
       <input
         ref={inputRef}
@@ -96,7 +99,7 @@ export function SearchBox({ value, onChange, onKeyDown, placeholder, listId, act
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        className="h-full min-w-0 flex-1 bg-transparent text-control text-ink outline-none placeholder:text-muted disabled:cursor-default"
+        className={`${linked ? 'min-h-11' : 'h-full'} min-w-0 flex-1 bg-transparent text-control text-ink outline-none placeholder:text-muted disabled:cursor-default`}
       />
     </label>
   );

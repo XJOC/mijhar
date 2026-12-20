@@ -49,18 +49,19 @@ function useDraftErrors() {
  * A list of filter drafts as the workbench edits it: which one is open, what the last check found, and the preview
  * of its values. Saving is the owner's: the dashboard has its own request, a question's goes with the question.
  */
-export function useFilterList(initial: () => FilterDraft[], onChanged?: () => void, access?: LinkAccess) {
+export function useFilterList(initial: () => FilterDraft[], onChanged?: (linkChanged: boolean) => void, access?: LinkAccess) {
   const [drafts, setDrafts] = useState<FilterDraft[]>(initial);
   const found = useDraftErrors();
   const [selected, setSelected] = useState(0);
   const preview = usePreview();
 
   function change(next: FilterDraft[]) {
-    if (drafts[selected]?.dependsOn !== next[selected]?.dependsOn) preview.reset();
+    const linkChanged = drafts[selected]?.dependsOn !== next[selected]?.dependsOn;
+    if (linkChanged) preview.reset();
     setDrafts(next);
     // Errors are by position, which a removal shifts; the next save checks again.
     found.clear();
-    onChanged?.();
+    onChanged?.(linkChanged || drafts.length !== next.length);
   }
 
   const select = (index: number) => {
@@ -102,9 +103,10 @@ export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
   const [saved, setSaved] = useState(false);
   const [focus, setFocus] = useState<LinkEditor['focus']>();
   const update = useSaveDashboard(dashboard.id);
-  const list = useFilterList(() => held(toDrafts(dashboard.filters), dashboard.filters), () => {
+  const list = useFilterList(() => held(toDrafts(dashboard.filters), dashboard.filters), (linkChanged) => {
     setSaved(false);
-    setFocus(undefined);
+    // Synchronizing the child's SQL does not resolve a blocked parent removal.
+    if (focus !== 'unlink' || linkChanged) setFocus(undefined);
     if (update.isError) update.reset();
   }, access);
   const defaultProjectId = defaultDatabase(dashboard, admin, databases);

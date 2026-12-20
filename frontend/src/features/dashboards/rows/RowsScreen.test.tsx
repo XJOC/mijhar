@@ -7,6 +7,7 @@ import { ApiError } from '../../../api/client';
 import { accessKey } from '../../../api/session';
 import type { DashboardView, Me, QueryResult, Widget } from '../../../api/types';
 import { ME_QUERY_KEY } from '../../auth/useMe';
+import { readFilterValues } from '../filters';
 import { rowsPath } from '../rowsLink';
 import { RowsScreen } from './RowsScreen';
 
@@ -36,12 +37,12 @@ const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin', acce
 
 type Seed = { data: QueryResult } | { error: ApiError } | null;
 
-function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, filters, applied), state: unknown = null): string {
+function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, filters, applied), state: unknown = null, view = dashboard): string {
   const { pathname, search, searchParams } = new URL(path, 'https://example.test');
   // A seeded failure is shown as it is; by default a mounted failed query would start again.
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   client.setQueryData(ME_QUERY_KEY, admin);
-  const key = ['widgets', card, 'rows', { city: searchParams.getAll('city') }, by];
+  const key = ['widgets', card, 'rows', readFilterValues(view.filters, searchParams), by];
   if (seed !== null && 'data' in seed) {
     client.setQueryData(key, seed.data);
   } else if (seed !== null) {
@@ -50,7 +51,7 @@ function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, fi
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[{ pathname, search, state }]}>
-        <RowsScreen dashboard={dashboard} />
+        <RowsScreen dashboard={view} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -76,6 +77,18 @@ function expectHidden(html: string) {
 }
 
 describe('rows access and history', () => {
+  it.each(['region', 'card', 'col', 'value', 'missing'])('withholds warm rows on a linked address with parent %s', name => {
+    const field = { name, kind: 'text' as const, multiple: false, allowed_values: [], values_query: { project_id: 3 } };
+    const parent = { ...field, label: 'Region' };
+    const city = { ...field, name: 'city', label: 'City', depends_on: name };
+    const view = { ...dashboard, filters: name === 'missing' ? [city] : [parent, city] };
+    for (const state of [null, jump]) {
+      const html = render(5, { data: result(1, false) }, filtered + '&region=east', state, view);
+      expectHidden(html);
+      expect(html).toContain(name === 'region' ? 'aria-busy="true"' : 'href="/dashboards/3"');
+    }
+  });
+
   it.each([
     { ...admin, id: 2 },
     { ...admin, access_revision: 'r0' },
