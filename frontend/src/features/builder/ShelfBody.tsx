@@ -19,7 +19,7 @@ import { JoinHead } from './ShelfJoin';
 import { Hint, Id, NameView, TableName, TypeIcon, typeWord } from './ui';
 
 const ACTION =
-  'inline-flex min-h-option items-center gap-1.5 rounded-sm px-2 text-label text-accent-text hover:bg-accent-wash max-phone:min-h-11';
+  'inline-flex min-h-field items-center gap-1.5 rounded-sm px-2 text-label text-accent-text hover:bg-accent-wash max-phone:min-h-11';
 
 interface ColumnsProps {
   items: ShelfItem[];
