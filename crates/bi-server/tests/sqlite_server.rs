@@ -448,6 +448,64 @@ async fn a_sqlite_project_runs_cards_filters_and_exports() -> R<()> {
     Ok(())
 }
 
+/// The result of a saved question and of the editor's query, as each file.
+#[tokio::test]
+async fn a_questions_result_and_the_editors_are_taken_as_files() -> R<()> {
+    let lab = Lab::start(&[]).await?;
+    let admin = lab.admin().await?;
+    let World { project, .. } = seed(&admin)?;
+    let folder = admin.make(
+        "/admin/folders",
+        &json!({ "parent_id": null, "name": "questions", "sort_order": 1 }),
+    )?;
+    let sql = "SELECT id, status, '=1+1' AS note FROM orders WHERE 1 = 1 \
+               [[AND total >= {{min}}]] ORDER BY id";
+    let filters = json!([{ "name": "min", "label": "Minimum", "kind": "number",
+                           "multiple": false, "allowed_values": [] }]);
+    let question = admin.make(
+        "/admin/questions",
+        &json!({
+            "folder_id": folder, "title": "طلبات/2024", "chart_type": "table",
+            "project_id": project, "sql_query": sql,
+            "visual_config": { "x": null, "y": [] }, "filters": filters
+        }),
+    )?;
+    let saved = json!({ "filters": { "min": ["200"] } });
+    let edited = json!({ "sql": sql, "filters": filters, "values": { "min": ["200"] } });
+    let sources = [
+        (format!("/questions/{question}/export"), saved),
+        (format!("/projects/{project}/preview-sql/export"), edited),
+    ];
+    for (path, body) in &sources {
+        let csv = admin.post(&format!("{path}.csv"), body)?;
+        assert_eq!(
+            (csv.status, csv.text().as_str()),
+            (
+                200,
+                "\u{feff}id,status,note\r\n3,paid,'=1+1\r\n6,paid,'=1+1\r\n"
+            ),
+            "{path}"
+        );
+        let file = admin.post(&format!("{path}.json"), body)?;
+        assert_eq!(file.status, 200, "{path}");
+        assert_eq!(
+            file.json()?,
+            json!({ "columns": ["id", "status", "note"],
+                    "rows": [[3, "paid", "=1+1"], [6, "paid", "=1+1"]],
+                    "truncated": false })
+        );
+        let xlsx = admin.post(&format!("{path}.xlsx"), body)?;
+        assert_eq!(xlsx.status, 200, "{path}");
+        assert!(xlsx.body.starts_with(b"PK"), "{path}");
+    }
+    let refused = admin.post(
+        &format!("/projects/{project}/preview-sql/export.csv"),
+        &json!({ "sql": "DELETE FROM orders", "filters": [], "values": {} }),
+    )?;
+    assert_eq!(code_of(&refused), "sql_not_select");
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_sqlite_project_is_browsed_in_the_table_explorer() -> R<()> {
     let lab = Lab::start(&[]).await?;

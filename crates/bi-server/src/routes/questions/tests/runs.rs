@@ -64,6 +64,52 @@ async fn a_run_takes_the_questions_filters_and_is_logged_as_question() {
 }
 
 #[tokio::test]
+async fn a_file_follows_the_rules_of_a_run_and_is_logged_as_export() {
+    let world = world().await;
+    let mut body = world.body("Orders", "SELECT 1 [[WHERE c = {{city}}]]");
+    body["filters"] = json!([filter("city")]);
+    let id = world.make(body).await;
+    let export = async |who: &str, format: &str, filters: Value| {
+        let uri = format!("/api/v1/questions/{id}/export.{format}");
+        let body = json!({ "filters": filters });
+        world.send(who, Method::POST, &uri, Some(body)).await
+    };
+
+    // "viewer" does not see the question's folder; a format or a filter that
+    // does not exist is refused. None of them reaches the database.
+    let sent = export(&world.viewer, "csv", json!({})).await;
+    let run = world
+        .send(
+            &world.viewer,
+            Method::POST,
+            &format!("/api/v1/questions/{id}/run"),
+            Some(json!({ "filters": {} })),
+        )
+        .await;
+    assert_eq!((sent.status, &sent.body), (run.status, &run.body));
+    assert!(sent.status.is_client_error(), "{sent:?}");
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    let sent = export(&world.admin, "pdf", json!({})).await;
+    assert_code(&sent, invalid, "invalid_input", "pdf");
+    let sent = export(&world.admin, "csv", json!({ "other": ["x"] })).await;
+    assert_code(&sent, invalid, "invalid_input", "other");
+    assert!(fixtures::query_logs(&world.state.pool).await.is_empty());
+
+    for format in ["csv", "xlsx", "json"] {
+        let sent = export(&world.admin, format, json!({ "city": ["x"] })).await;
+        assert_code(&sent, NOT_CONFIGURED, "source_not_configured", format);
+    }
+    let logs = fixtures::query_logs(&world.state.pool).await;
+    assert_eq!(logs.len(), 3);
+    for log in logs {
+        assert_eq!(
+            (log.source.as_str(), log.widget_id, log.user_id),
+            ("export", None, Some(world.admin_id))
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_filters_values_are_read_from_the_question() {
     let world = world().await;
     let mut queried = filter("city");

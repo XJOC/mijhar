@@ -58,16 +58,18 @@ async fn second_source_guards_question_list_run_and_even_unknown_filter_names() 
             StatusCode::FORBIDDEN
         );
     }
-    let run = call(
-        &state,
-        Method::POST,
-        &format!("{uri}/run"),
-        &cookie,
-        Some(json!({"filters":{}})),
-    )
-    .await
-    .unwrap();
-    assert_eq!(run.status, StatusCode::FORBIDDEN);
+    for route in ["run", "export.csv", "export.xlsx", "export.json"] {
+        let sent = call(
+            &state,
+            Method::POST,
+            &format!("{uri}/{route}"),
+            &cookie,
+            Some(json!({"filters":{}})),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{route}");
+    }
     assert!(fixtures::query_logs(pool).await.is_empty());
 
     sqlx::query("INSERT INTO role_field_scopes VALUES (?, ?, 'all', NULL)")

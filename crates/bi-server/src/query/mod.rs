@@ -208,13 +208,24 @@ pub fn count_headers(headers: &mut HeaderMap, output: &Output) {
 /// export says so in `X-Truncated`, which the page reads because it
 /// downloads through `fetch`.
 pub fn csv_response(disposition: &str, output: Output) -> Result<Response, AppError> {
+    file_response("text/csv; charset=utf-8", disposition, output)
+}
+
+/// `csv_response` for a run's JSON result, which the page rewrites as one
+/// object per row before it saves the file.
+pub fn json_file(disposition: &str, output: Output) -> Result<Response, AppError> {
+    file_response("application/json", disposition, output)
+}
+
+fn file_response(
+    content_type: &'static str,
+    disposition: &str,
+    output: Output,
+) -> Result<Response, AppError> {
     let disposition = HeaderValue::try_from(disposition)
         .map_err(|_| AppError::Internal("export file name is not a header value"))?;
     let mut headers = HeaderMap::new();
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/csv; charset=utf-8"),
-    );
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(header::CONTENT_DISPOSITION, disposition);
     count_headers(&mut headers, &output);
     let chunks = output.chunks.into_iter().map(Bytes::from).collect();

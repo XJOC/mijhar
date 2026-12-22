@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use std::collections::BTreeMap;
 
-pub use self::run::{run, values};
+pub use self::run::{export, run, values};
 use crate::auth::BrowserAccess;
 use crate::dates::timestamp;
 use crate::error::AppError;

@@ -81,6 +81,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/questions", get(questions::list))
         .route("/questions/{id}", get(questions::get))
         .route("/questions/{id}/run", post(questions::run))
+        .route("/questions/{id}/export.{format}", post(questions::export))
         .route(
             "/questions/{id}/filters/{name}/values",
             get(questions::values),
@@ -109,6 +110,10 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/widgets/{id}/rows", post(drill::rows))
         .route("/widgets/{id}/rows.csv", post(drill::rows_csv))
         .route("/projects/{id}/preview-sql", post(preview::preview))
+        .route(
+            "/projects/{id}/preview-sql/export.{format}",
+            post(preview::export),
+        )
         .route("/projects/{id}/schema", get(explorer::schema))
         .route("/projects/{id}/labels", get(explorer::labels))
         .route("/projects/{id}/tables/{table}/rows", get(explorer::rows))

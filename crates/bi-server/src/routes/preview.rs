@@ -1,7 +1,8 @@
 //! `POST /projects/:id/preview-sql`: the editor runs a query that is not
 //! saved yet, with filters and values from the body, under the project's own
 //! limits; never cached. Whoever builds somewhere and uses the database sends
-//! SQL or a builder question.
+//! SQL or a builder question. `export.<format>` under it takes the same body
+//! and answers with the result as a file.
 
 use axum::extract::State;
 use axum::response::Response;
@@ -19,6 +20,7 @@ use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::routes::build::{BuildUser, require_no_sql, written};
+use crate::routes::export::result::{self, FileFormat, FileName};
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
@@ -41,34 +43,78 @@ pub async fn preview(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<PreviewBody>,
 ) -> Result<Response, AppError> {
-    let project = user.used_database(&state.pool, id).await?;
-    // A filter's values query beside the preview is SQL too, of its database.
-    let mut queries = body.filters.iter().filter_map(|f| f.values_query.as_ref());
-    require_no_sql(queries.any(|query| !user.writes_sql(query.project_id)))?;
-    require(filters::names_are_valid(&body.filters))?;
-    if !user.writes_sql(id) {
-        require_no_sql(
-            body.sql.is_some()
-                || body
-                    .builder
-                    .as_ref()
-                    .is_some_and(|def| !crate::rbac::structured(def)),
-        )?;
-    }
-    let sql = match (body.sql, body.builder) {
-        (Some(sql), None) => sql,
-        (None, Some(def)) => written(&def, &project)?,
-        _ => return Err(AppError::InvalidInput),
-    };
-    let source = query::runnable_source(&state, &project)?;
-    let values = filters::resolve_today(&state, &body.filters, &body.values)?;
-    let vars = filters::variables(&body.filters, &values)?;
+    let ready = Ready::check(&state, &user, id, body).await?;
+    let vars = filters::variables(&ready.filters, &ready.values)?;
     let query = Query {
-        sql: &sql,
+        sql: &ready.sql,
         vars: &vars,
         format: Format::Json,
     };
-    run(&state, access, &source, &query).await
+    run(&state, access, &ready.source, &query).await
+}
+
+/// Whoever may preview the query may take its result as a file.
+pub async fn export(
+    access: BrowserAccess,
+    user: BuildUser,
+    State(state): State<AppState>,
+    PathParams((id, format)): PathParams<(i64, FileFormat)>,
+    JsonBody(body): JsonBody<PreviewBody>,
+) -> Result<Response, AppError> {
+    let ready = Ready::check(&state, &user, id, body).await?;
+    let vars = filters::variables(&ready.filters, &ready.values)?;
+    // Not saved, so it has no title of its own here.
+    let name = FileName {
+        stem: "results",
+        sheet: "",
+    };
+    let asked = (ready.sql.as_str(), vars.as_slice());
+    result::send(&state, access, &ready.source, asked, (name, format)).await
+}
+
+/// A query this user may run on the database, with its filters and values.
+struct Ready {
+    sql: String,
+    filters: Vec<DashboardFilter>,
+    values: FilterValues,
+    source: ProjectSource,
+}
+
+impl Ready {
+    async fn check(
+        state: &AppState,
+        user: &BuildUser,
+        id: i64,
+        body: PreviewBody,
+    ) -> Result<Self, AppError> {
+        let project = user.used_database(&state.pool, id).await?;
+        // A filter's values query beside the preview is SQL too, of its database.
+        let mut queries = body.filters.iter().filter_map(|f| f.values_query.as_ref());
+        require_no_sql(queries.any(|query| !user.writes_sql(query.project_id)))?;
+        require(filters::names_are_valid(&body.filters))?;
+        if !user.writes_sql(id) {
+            require_no_sql(
+                body.sql.is_some()
+                    || body
+                        .builder
+                        .as_ref()
+                        .is_some_and(|def| !crate::rbac::structured(def)),
+            )?;
+        }
+        let sql = match (body.sql, body.builder) {
+            (Some(sql), None) => sql,
+            (None, Some(def)) => written(&def, &project)?,
+            _ => return Err(AppError::InvalidInput),
+        };
+        let source = query::runnable_source(state, &project)?;
+        let values = filters::resolve_today(state, &body.filters, &body.values)?;
+        Ok(Self {
+            sql,
+            filters: body.filters,
+            values,
+            source,
+        })
+    }
 }
 
 pub(super) async fn run(
@@ -109,24 +155,52 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_viewer_cannot_preview() {
+    async fn a_viewer_cannot_preview_or_take_a_file() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "alpha", true).await;
-        let uri = format!("/api/v1/projects/{}/preview-sql", project.id);
+        for file in ["", "/export.csv", "/export.xlsx", "/export.json"] {
+            let uri = format!("/api/v1/projects/{}/preview-sql{file}", project.id);
+            let sent = call(
+                &state,
+                Method::POST,
+                &uri,
+                &cookie,
+                Some(body("SELECT 1", json!({}))),
+            )
+            .await
+            .unwrap();
+            assert_eq!(sent.status, StatusCode::FORBIDDEN, "{uri}");
+        }
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_file_of_the_editors_query_passes_the_guard_and_is_logged_as_export() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let uri = format!("/api/v1/projects/{}/preview-sql/export.csv", project.id);
+        let sql = "SELECT * FROM other_db.orders";
         let sent = call(
             &state,
             Method::POST,
             &uri,
             &cookie,
-            Some(body("SELECT 1", json!({}))),
+            Some(body(sql, json!({}))),
         )
         .await
         .unwrap();
-        assert_eq!(sent.status, StatusCode::FORBIDDEN);
-        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+        assert_eq!(sent.body, json!({ "code": "sql_foreign_database" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            (logs[0].source.as_str(), logs[0].status.as_str()),
+            ("export", "blocked")
+        );
     }
 
     #[tokio::test]
