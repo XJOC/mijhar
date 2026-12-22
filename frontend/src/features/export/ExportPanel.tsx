@@ -27,6 +27,8 @@ interface ExportPanelProps {
   /** The applied filters: a value typed and not yet applied is not in the file. */
   applied: FilterValues;
   busy: boolean;
+  /** How the button that opens the panel looks among the head's actions. */
+  triggerClassName?: string;
   onStart: (format: FormatId, openTabId: number | null) => void;
 }
 
@@ -73,7 +75,7 @@ function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLDivEle
 const PANEL =
   'absolute end-0 top-full z-30 mt-1.5 flex w-95 flex-col gap-3.5 rounded-md border border-seam-strong bg-panel-2 p-4 pt-3 max-phone:fixed max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:z-50 max-phone:mt-0 max-phone:max-h-[86vh] max-phone:w-auto max-phone:overflow-auto max-phone:rounded-t-[10px] max-phone:rounded-b-none';
 
-interface SheetProps extends Omit<ExportPanelProps, 'busy'> {
+interface SheetProps extends Omit<ExportPanelProps, 'busy' | 'triggerClassName'> {
   id: string;
   disabled: boolean;
   onClose: () => void;
@@ -155,7 +157,7 @@ function Sheet({ id, dashboard, openTab, applied, disabled, onStart, onClose }: 
  * "تصدير": the button on the dashboard header and the panel it opens, where the
  * format, the scope and what the file will hold are chosen before anything runs.
  */
-export function ExportPanel({ busy, ...rest }: ExportPanelProps) {
+export function ExportPanel({ busy, triggerClassName = buttonClass(), ...rest }: ExportPanelProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -165,10 +167,9 @@ export function ExportPanel({ busy, ...rest }: ExportPanelProps) {
 
   return (
     <div ref={root} className="relative">
-      <button ref={button} type="button" title={t('export.open')} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} className={buttonClass()}>
+      <button ref={button} type="button" title={t('export.open')} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} className={triggerClassName}>
         <Icon name="download" />
-        <span className="max-phone:sr-only">{t('export.open')}</span>
-        <Icon name="chevronDown" size={16} className="max-phone:hidden" />
+        {t('result.download')}
       </button>
       {open && <Sheet id={panelId} disabled={busy} onClose={close} {...rest} />}
     </div>

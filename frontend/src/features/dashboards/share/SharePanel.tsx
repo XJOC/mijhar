@@ -14,6 +14,8 @@ interface SharePanelProps {
   /** Held by the header, so the tag beside the title can open the same panel. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** How the button that opens the panel looks among the head's actions. */
+  triggerClassName?: string;
 }
 
 /**
@@ -22,7 +24,7 @@ interface SharePanelProps {
  * this component's mutation and nowhere else, and a click outside does not close
  * the panel while that link is on screen, because it cannot be shown again.
  */
-export function SharePanel({ dashboard, applied, open, onOpenChange }: SharePanelProps) {
+export function SharePanel({ dashboard, applied, open, onOpenChange, triggerClassName = buttonClass() }: SharePanelProps) {
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -37,9 +39,9 @@ export function SharePanel({ dashboard, applied, open, onOpenChange }: SharePane
 
   return (
     <div ref={root} className="relative">
-      <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => (open ? close() : onOpenChange(true))} className={buttonClass()}>
+      <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => (open ? close() : onOpenChange(true))} className={triggerClassName}>
         <ShareIcon name="globe" />
-        {t('share.open')}
+        {t('board.share')}
       </button>
       {open && <ShareBody id={panelId} dashboard={dashboard} applied={applied} create={create} onClose={close} />}
     </div>

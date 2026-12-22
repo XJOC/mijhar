@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useMemo, useState, type ReactNode } from 'react';
 
+import { isForbidden } from '../../api/errors';
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
 import { LazySaveAsQuestion } from '../questions/lazyDialogs';
@@ -9,8 +10,9 @@ import { CardBody, type CardFace } from './CardBody';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { CardReceipt } from './CardReceipt';
 import type { CardActions } from './CardStates';
-import type { CardToolState } from './cardTools';
+import { cardTools, type CardToolState } from './cardTools';
 import { CardContext, type CardInfo } from './drillContext';
+import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import type { Cell } from './arrange/placement';
 import { growsOnPhone, placedProps, rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
@@ -18,6 +20,9 @@ import { useCardExport } from './useCardExport';
 import { FOUND_RING } from './useCardFocus';
 import { useWidgetRun } from './useWidgetRun';
 import { Freshness, WidgetHeader } from './WidgetHeader';
+
+// The large view loads the first time someone opens a card.
+const EnlargedCard = lazy(() => import('./EnlargedCard'));
 
 interface WidgetCardProps {
   widget: QueryWidget;
@@ -61,7 +66,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       aria-labelledby={headingId}
       data-card={widget.id}
       style={placed.style}
-      className={`${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-4 pt-3 pb-3.5 max-phone:px-3 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-4 pt-3 pb-3.5 max-phone:px-3 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
@@ -96,6 +101,25 @@ function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['
   };
 }
 
+/** The card's actions, from its run and its download; the header and the large view name the same ones. */
+function toolsOf(widget: QueryWidget, filters: FilterValues, actions: CardActions, run: UseQueryResult<QueryResult>, download: ReturnType<typeof useCardExport>, onSave: () => void) {
+  return cardTools({
+    editTo: actions.editTo,
+    locked: actions.locked,
+    questionTo: actions.questionTo,
+    onSave: actions.savable === true ? onSave : undefined,
+    onRefresh: () => void run.refetch(),
+    refreshing: run.isRefetching,
+    fetching: run.isFetching,
+    onExport: download.startCsv,
+    onExportXlsx: download.startXlsx,
+    onExportPdf: download.startPdf,
+    exporting: download.receipt?.kind === 'running',
+    forbidden: run.isError && isForbidden(run.error),
+    alert: alertEntry(widget, filters),
+  });
+}
+
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
 export function WidgetCard({ widget, layout, filters, actions, databaseName, place }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
@@ -103,6 +127,9 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
   const off = widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
   const [saving, setSaving] = useState(false);
+  const [large, setLarge] = useState(false);
+  const tools = toolsOf(widget, filters, actions, run, download, () => setSaving(true));
+  const receipt = download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />;
 
   return (
     <CardCell
@@ -117,25 +144,25 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           title={widget.title}
           headingId={headingId}
           run={run}
-          onExport={download.startCsv}
-          onExportXlsx={download.startXlsx}
-          onExportPdf={download.startPdf}
-          exporting={download.receipt?.kind === 'running'}
-          editTo={actions.editTo}
-          locked={actions.locked}
+          tools={tools}
+          onEnlarge={() => setLarge(true)}
           saved={widget.question !== undefined && widget.question !== null}
-          questionTo={actions.questionTo}
-          onSave={actions.savable === true ? () => setSaving(true) : undefined}
           compact={compact}
           databaseName={databaseName}
           period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
-          alert={alertEntry(widget, filters)}
         />
       )}
       receipt={
         <>
-          {download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
+          {receipt}
           {saving && <LazySaveAsQuestion widget={widget} onClose={() => setSaving(false)} />}
+          {large && (
+            <ErrorBoundary fallback={() => <FailureNotice message={t('dashboard.load_failed')} onRetry={() => window.location.reload()} />}>
+              <Suspense fallback={null}>
+                <EnlargedCard widget={widget} layout={layout} run={run} actions={actions} info={info} tools={tools} receipt={receipt} onClose={() => setLarge(false)} />
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </>
       }
     />
