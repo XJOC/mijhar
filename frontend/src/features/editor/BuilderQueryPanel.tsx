@@ -8,7 +8,6 @@ import { useLink } from '../builder/BuilderContext';
 import { sourceKey } from '../builder/missing';
 import { useSubjectText } from '../questions/words';
 import type { BuilderCard } from './useBuilderCard';
-import type { Preview } from './usePreview';
 
 // The linked SQL block is part of the builder, so it loads with it.
 const LinkedSql = lazy(() => import('../builder/LinkedSql').then((module) => ({ default: module.LinkedSql })));
@@ -43,7 +42,9 @@ function WaitingReason({ builder }: { builder: BuilderCard }) {
 function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => void }) {
   return (
     <p role="alert" className="text-label text-down text-pretty">
-      {errorMessage(error)} {t('builder.error_next')}{' '}
+      {/* The messages carry no full stop, so the next step takes a line of its own. */}
+      <span className="block">{errorMessage(error)}</span>
+      {t('builder.error_next')}{' '}
       <button type="button" onClick={onRerun} className="underline underline-offset-3">
         {t('builder.retry')}
       </button>
@@ -87,7 +88,7 @@ export function SqlToggle({ builder, open, id, onToggle }: SqlProps & { onToggle
 }
 
 /** Under the answer's line: why the preview waits or failed, and the generated SQL when it is asked for. */
-export function SqlNotes({ builder, preview, onRun, open, id }: SqlProps & { preview: Preview; onRun: () => void }) {
+export function SqlNotes({ builder, error, onRun, open, id }: SqlProps & { error: unknown; onRun: () => void }) {
   const labelId = useId();
   const link = useLink();
   const goneKeys = new Set(builder.missing.map((item) => sourceKey(item.source)));
@@ -95,7 +96,7 @@ export function SqlNotes({ builder, preview, onRun, open, id }: SqlProps & { pre
   return (
     <div className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-auto px-4 py-1.5 empty:hidden max-phone:max-h-none max-phone:px-3.5">
       <WaitingReason builder={builder} />
-      {preview.error !== null && <BuilderFoot builder={builder} error={preview.error} onRerun={onRun} />}
+      {error !== null && <BuilderFoot builder={builder} error={error} onRerun={onRun} />}
       {!builder.limited && <div id={id} hidden={!expanded} className="flex flex-col gap-2 pb-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={labelId} className="text-label font-medium text-ink-2">
@@ -108,7 +109,7 @@ export function SqlNotes({ builder, preview, onRun, open, id }: SqlProps & { pre
           <LinkedSql lines={builder.lines} labelId={labelId} lit={link.lit} onLit={link.setLit}
             fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
         </Suspense>}
-        {preview.error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
+        {error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
       </div>}
     </div>
   );

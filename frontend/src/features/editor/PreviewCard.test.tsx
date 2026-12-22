@@ -64,3 +64,26 @@ test('the preview draws no card tools', () => {
   );
   expect(html).not.toContain('data-card-tools');
 });
+
+// The desk once said it in three places with three buttons, one of them pointing at a query that is not there.
+test('a failed question says why on its stage, with one way to run again', () => {
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <PreviewCard form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} builder="ready" stage />
+    </MemoryRouter>,
+  );
+  expect(html).toContain(t('errors.query_timeout'));
+  expect(html).toContain(t('builder.error_next'));
+  expect(html).not.toContain(t('editor.card_failed'));
+  expect(html.match(/<button/g)).toHaveLength(1);
+});
+
+test('a failed builder card does not send the reader to a query it does not show', () => {
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <PreviewCard form={form} preview={timedOut} layout="spaced" filtered={false} stale={false} onRun={() => undefined} builder="ready" />
+    </MemoryRouter>,
+  );
+  expect(html).toContain(t('build.card_failed'));
+  expect(html).not.toContain(t('editor.card_failed'));
+});

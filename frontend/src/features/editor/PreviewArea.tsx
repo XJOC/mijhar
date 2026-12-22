@@ -11,6 +11,7 @@ import { PreviewDrill } from './PreviewDrill';
 import { TableDisplay } from './TableDisplay';
 import { PreviewTabs } from './PreviewTabs';
 import { RunButton } from './RunButton';
+import { RunFailure } from './RunFailure';
 import type { CardDraft } from './useCardDraft';
 
 /** Where the previewed card stands: in its board row, or alone for a question. */
@@ -109,7 +110,9 @@ export function PreviewArea({ draft, runPrimary, frame, desk }: PreviewAreaProps
         </div>}
       notice={tools.notice}
       rows={
-        preview.result === null ? (
+        fill && preview.error !== null ? (
+          <RunFailure error={preview.error} onRerun={draft.run} />
+        ) : preview.result === null ? (
           <p className="text-control text-muted">{t('editor.rows_not_run')}</p>
         ) : (
           <DataTable result={preview.result} columns={form.visual_config.table_columns} money={form.visual_config.money} />

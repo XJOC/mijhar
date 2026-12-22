@@ -13,6 +13,7 @@ import { formatRunTime } from '../dashboards/runTime';
 import { WidgetBody } from '../dashboards/WidgetBody';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { CardHeader } from '../dashboards/WidgetHeader';
+import { RunFailure } from './RunFailure';
 import type { Preview } from './usePreview';
 import type { WidgetForm } from './widgetInput';
 
@@ -65,9 +66,10 @@ function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true
     return NEW_TYPES.includes(kind) ? <ChartSkeleton kind={kind} /> : <CardSkeleton kind={kind} bars={drawsBarList(kind, form.visual_config, undefined)} />;
   }
   if (preview.error !== null) {
+    if (stage) return <RunFailure error={preview.error} onRerun={onRun} />;
     return (
       <Message action={<Button onClick={onRun}>{t('editor.rerun')}</Button>}>
-        {words(writesSql ? 'editor.card_failed' : 'build.card_failed')}
+        {words(builder === undefined && writesSql ? 'editor.card_failed' : 'build.card_failed')}
       </Message>
     );
   }

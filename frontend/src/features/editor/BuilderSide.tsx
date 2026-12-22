@@ -105,22 +105,24 @@ function useEntries({ draft, extra, onTab, runPrimary }: Pick<BuilderDeskProps, 
 }
 
 /** The one line over the answer, and what opens under it. "تشغيل" is there only when a run is needed. */
-function useAnswerHead({ draft, runPrimary }: Pick<BuilderDeskProps, 'draft' | 'runPrimary'>, slot: HTMLElement | null) {
+function useAnswerHead({ draft, runPrimary, frame }: Pick<BuilderDeskProps, 'draft' | 'runPrimary' | 'frame'>, slot: HTMLElement | null) {
   const { builder, preview } = draft;
   const [sql, setSql] = useState(false);
   const sqlId = useId();
   const phone = useIsPhone();
   // A phone has two lines: undo and redo join the tabs and the shape, and the actions take the second.
   const history = <HistoryButtons builder={builder} />;
+  // The stage says why a run failed and offers to run again, so the line repeats neither.
+  const saidOnStage = frame.bare === true && preview.error !== null;
   return ({ showShapes, more }: DeskControls): DeskHead => ({
     lead: <><Shapes draft={draft} onAll={showShapes} running={runPrimary} />{phone && <div className="ms-auto flex">{history}</div>}</>,
     end: <>
-      {runPrimary && <RunButton onRun={draft.run} pending={preview.pending} primary disabled={!builder.runnable} className="max-phone:h-11" />}
+      {runPrimary && !saidOnStage && <RunButton onRun={draft.run} pending={preview.pending} primary disabled={!builder.runnable} className="max-phone:h-11" />}
       {!phone && history}
       <SqlToggle builder={builder} open={sql} id={sqlId} onToggle={() => setSql(!sql)} />
     </>,
     more,
-    below: <SqlNotes builder={builder} preview={preview} onRun={draft.run} open={sql} id={sqlId} />,
+    below: <SqlNotes builder={builder} error={saidOnStage ? null : preview.error} onRun={draft.run} open={sql} id={sqlId} />,
     controlsSlot: slot,
   });
 }

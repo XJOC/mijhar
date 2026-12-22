@@ -50,7 +50,7 @@ function render(builder: BuilderCard, preview: Preview = idle): string {
     <>
       <HistoryButtons builder={builder} />
       <SqlToggle builder={builder} open={false} id="sql" onToggle={() => undefined} />
-      <SqlNotes builder={builder} preview={preview} onRun={() => undefined} open={false} id="sql" />
+      <SqlNotes builder={builder} error={preview.error} onRun={() => undefined} open={false} id="sql" />
     </>,
   );
 }
