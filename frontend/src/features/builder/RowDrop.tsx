@@ -122,8 +122,8 @@ export function RowDrop({ zone, moving, onOpen, children }: RowDropProps) {
   };
   return (
     <section aria-label={t(ROW_TITLE[zone])} data-zone={zone} onDragOver={over} onDrop={drop}
-      className="relative flex min-w-0 items-start gap-2 bg-panel px-3 py-2 max-phone:min-h-13 max-phone:items-center max-phone:gap-1.5 max-phone:px-2.5 max-phone:py-1">
-      <h2 className="flex min-h-9 w-26 shrink-0 max-phone:w-24 items-center whitespace-nowrap gap-2 text-control font-semibold text-ink max-phone:min-h-0">
+      className="relative flex min-w-0 items-start gap-2 bg-panel px-3 py-2 max-phone:min-h-13 max-phone:gap-1.5 max-phone:px-2.5 max-phone:py-1">
+      <h2 className="flex min-h-9 w-26 shrink-0 items-center gap-2 whitespace-nowrap text-control font-semibold text-ink max-phone:min-h-11 max-phone:gap-1.5">
         {zone === 'breakdown' ? <Icon name={BREAKDOWN_ICON} size={16} className="text-muted" /> : <BuilderIcon name={ROW_ICON[zone]} size={16} className="text-muted" />}
         {t(ROW_TITLE[zone])}
       </h2>

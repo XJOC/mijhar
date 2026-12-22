@@ -1210,7 +1210,7 @@
   "builder.search_table": "Search by table name",
   "shelf.change_table": "Change table",
   "shelf.all_columns": "All columns",
-  "shelf.split": "Break down by",
+  "shelf.split": "Group by",
   "shelf.filter": "Filter by",
   "shelf.sort": "Sort by",
   "shelf.used": "Used in the question",
