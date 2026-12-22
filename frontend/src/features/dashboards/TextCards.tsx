@@ -21,9 +21,9 @@ interface TextCardProps {
   place?: Cell | undefined;
 }
 
-// Hover and focus show the one action, as the query cards' tools do; touch screens show it always.
+// Always in sight, as the query cards' tools are, and quiet.
 const EDIT_ACTION =
-  'absolute end-2.5 top-2.5 grid size-tool place-items-center rounded-sm bg-inherit text-muted no-underline opacity-0 transition-opacity duration-150 ease-standard hover:bg-panel-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-phone:hidden';
+  'absolute end-2.5 top-2.5 grid size-tool place-items-center rounded-sm bg-inherit text-muted no-underline transition-colors duration-150 ease-standard after:absolute after:-inset-1.5 hover:bg-panel-2 hover:text-ink max-phone:hidden';
 
 /** A note on the board: a cell with no title, tools, or query, whose text came with the dashboard. */
 export function TextCard({ widget, layout, editTo, ref, place }: TextCardProps) {
@@ -33,7 +33,7 @@ export function TextCard({ widget, layout, editTo, ref, place }: TextCardProps) 
       ref={ref}
       aria-label={t('text_card.label')}
       style={placed.style}
-      className={`${placed.className} group relative min-h-0 min-w-0 overflow-auto max-phone:overflow-visible bg-panel px-4 pt-3.5 pb-4 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`${placed.className} relative min-h-0 min-w-0 overflow-auto max-phone:overflow-visible bg-panel px-4 pt-3.5 pb-4 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {editTo !== undefined && (
         <Link data-card-tools="" to={editTo} aria-label={t('text_card.edit')} title={t('text_card.edit')} className={EDIT_ACTION}>

@@ -50,15 +50,6 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
 const ENLARGE =
   'relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.5 hover:bg-panel-2 hover:text-ink';
 
-/** Four corners pointing out. */
-function EnlargeGlyph() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
-    </svg>
-  );
-}
-
 interface ToolsProps {
   tools: CardTool[];
   /** The editor's preview draws the tools as the board would, but they do nothing there. */
@@ -83,7 +74,7 @@ function Tools({ tools, inert, onEnlarge, headingId }: ToolsProps) {
     <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:-me-1.5 max-phone:gap-3 ${inert ? 'opacity-60' : ''}`}>
       {pinned && <AlertBell tool={bell} />}
       <button type="button" aria-label={t('board.enlarge')} title={t('board.enlarge')} aria-describedby={headingId} data-card-enlarge="" onClick={onEnlarge} className={ENLARGE}>
-        <EnlargeGlyph />
+        <Icon name="enlarge" size={16} />
       </button>
       <CardMenu tools={pinned ? tools.filter((tool) => tool.id !== 'alert') : tools} />
     </div>
