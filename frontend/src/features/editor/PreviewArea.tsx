@@ -69,7 +69,7 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
       card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card)}</PreviewDrill>}
-      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{controls}{tools.buttons}{runButton}</div>}
+      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{tools.buttons}</div>}
       notice={tools.notice}
       rows={
         preview.result === null ? (

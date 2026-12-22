@@ -1038,7 +1038,9 @@ Whoever writes a question or SQL, or opens a saved question, takes its result wi
 
 - **"نسخ"** puts the shown rows and their column names on the clipboard and runs no query. When the screen holds the first rows only, the button says so ("نسخ أول 100 صف"). A toast confirms the count ("نُسخ 100 صف"). When the browser refuses, a coral line says to download the file.
 - **"تنزيل"** opens the card's menu under a word and a chevron: Excel, CSV and JSON, 40px rows (44px on phones). It is headed by what the file holds, "كل الصفوف، حتى الحد المسموح", since the screen may hold fewer.
-- **Receipt:** the card's own line, under the question's header or under the preview's tab row.
+- **Receipt:** the card's own line, under the question's header or under the preview's tab row. Here the sentence wraps instead of being cut, any format can be cancelled, and its button has a 44px target on phones. "إعادة المحاولة" takes what is on the screen now.
+- **Focus** stays on "تنزيل" while a file is prepared (`aria-disabled`, not `disabled`), and returns to it from the receipt's "إلغاء", "إغلاق" and "إعادة المحاولة".
+- **Phones:** the two buttons wrap as a pair, except at 360px and below. In the SQL editor "تشغيل" comes first in the row.
 
 ### Panels and sheets
 Export and the public link share one container; the share panel is 440px wide where the export panel is 380px.

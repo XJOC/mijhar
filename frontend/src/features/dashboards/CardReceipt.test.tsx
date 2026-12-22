@@ -7,8 +7,8 @@ import type { Receipt } from '../export/receipt';
 
 const noop = () => undefined;
 
-function line(receipt: Receipt): string {
-  return renderToStaticMarkup(<CardReceipt receipt={receipt} onCancel={noop} onRetry={noop} onClose={noop} />);
+function line(receipt: Receipt, page = false): string {
+  return renderToStaticMarkup(<CardReceipt receipt={receipt} page={page} onCancel={noop} onRetry={noop} onClose={noop} />);
 }
 
 test('a PDF that is being prepared can be cancelled', () => {
@@ -38,4 +38,11 @@ test('a failure is an alert with its cause and a retry', () => {
   const html = line({ kind: 'failed', text: 'انتهت مهلة الاستعلام' });
   expect(html).toContain('role="alert"');
   expect(html).toContain(t('receipt.retry'));
+});
+
+test('on a page the whole sentence shows, and any file can be cancelled', () => {
+  const cut: Receipt = { kind: 'cut', text: 'تم تصدير أول 5,000 صف فقط.' };
+  expect(line(cut)).toContain('truncate');
+  expect(line(cut, true)).not.toContain('truncate');
+  expect(line({ kind: 'running', format: 'csv' }, true)).toContain(t('receipt.cancel'));
 });

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { QueryResult } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -34,16 +34,17 @@ function isPartial(result: QueryResult, files: ResultFiles | null): boolean {
 }
 
 function useCopy(result: QueryResult | null, partial: boolean) {
-  const [failed, setFailed] = useState(false);
+  // The result the browser would not copy; the line about it leaves with that result.
+  const [refused, setRefused] = useState<QueryResult | null>(null);
   const count = result?.rows.length ?? 0;
   async function copy(shown: QueryResult) {
     try {
       await navigator.clipboard.writeText(resultToText(shown));
-      setFailed(false);
+      setRefused(null);
       showToast({ text: plural('result.copied', count, formatNumber(count)) });
     } catch {
       // No clipboard without https, or the browser refused.
-      setFailed(true);
+      setRefused(shown);
     }
   }
   return {
@@ -53,7 +54,7 @@ function useCopy(result: QueryResult | null, partial: boolean) {
         {partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy')}
       </Button>
     ),
-    failure: failed && (
+    failure: refused !== null && refused === result && (
       <p role="alert" className="text-label text-down">
         {t('result.copy_failed')}
       </p>
@@ -71,6 +72,7 @@ export function useResultTools({ result, files, title }: ResultToolsInput): { bu
   const [format, setFormat] = useState<ResultFormat>('xlsx');
   const receipt = useReceipt(job, format);
   const running = job.state.phase === 'running';
+  const download = useRef<HTMLButtonElement>(null);
 
   function start(source: ResultFiles, next: ResultFormat) {
     const name = resultFileName(title, next);
@@ -79,20 +81,30 @@ export function useResultTools({ result, files, title }: ResultToolsInput): { bu
   }
 
   const formats = (files?.formats ?? []).map((id): FormatChoice => ({ id, ...FORMATS[id], onSelect: () => files !== null && start(files, id) }));
+  // The receipt's button leaves when it is pressed, so the focus goes back to where the download began.
+  const then = (act: () => void) => () => {
+    act();
+    download.current?.focus();
+  };
+  // What is on the screen now, which a run since the failure may have changed.
+  const retry = () => (files === null ? job.retry() : start(files, format));
   return {
     buttons: (
-      <>
+      // One group, so a row that wraps keeps them together; the narrowest phones need every gap filled instead.
+      <div className="flex flex-wrap items-center gap-2 max-phone:gap-1.5 max-[360px]:contents">
         {copy.button}
         <DownloadMenu
           page
-          tool={{ id: 'download', icon: 'download', label: t(running ? 'widget.exporting' : 'result.download_menu'), disabled: running || result === null || files === null, formats }}
+          busy={running}
+          buttonRef={download}
+          tool={{ id: 'download', icon: 'download', label: t(running ? 'widget.exporting' : 'result.download_menu'), disabled: !running && (result === null || files === null), formats }}
         />
-      </>
+      </div>
     ),
     notice: (receipt !== null || copy.failure) && (
       <>
         {copy.failure}
-        {receipt !== null && <CardReceipt receipt={receipt} onCancel={job.cancel} onRetry={job.retry} onClose={job.dismiss} />}
+        {receipt !== null && <CardReceipt page receipt={receipt} onCancel={then(job.cancel)} onRetry={then(retry)} onClose={then(job.dismiss)} />}
       </>
     ),
   };
