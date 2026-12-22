@@ -82,7 +82,7 @@ export function BarList({ result, data, marks, stamp }: BarListProps) {
           return (
             <li
               key={`${String(index)}-${label}`}
-              className={`${marks.active && marks.target(index) !== null ? 'col-span-2 grid grid-cols-subgrid items-center' : 'contents'} ${markRowClass(marks, index)} @max-[292px]:col-span-1 @max-[292px]:grid @max-[292px]:grid-cols-[minmax(0,1fr)_auto] @max-[292px]:items-center @max-[292px]:gap-x-2.5 @max-[292px]:gap-y-1`}
+              className={`${marks.active && marks.target(index) !== null ? 'col-span-2 grid grid-cols-subgrid items-center' : 'contents'} ${markRowClass(marks, index)} max-phone:[&>button]:-inset-y-[5.5px] @max-[292px]:col-span-1 @max-[292px]:grid @max-[292px]:grid-cols-[minmax(0,1fr)_auto] @max-[292px]:items-center @max-[292px]:gap-x-2.5 @max-[292px]:gap-y-1`}
             >
               <MarkButton marks={marks} index={index} name={label} figure={text} />
               <span className={`max-w-40 truncate @max-[292px]:max-w-none in-[.answer-stage]:max-w-[30cqi] ${STAGE_NAME}`} title={label}>

@@ -48,21 +48,21 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
 // 28px drawn and 40px to touch, the extra being an invisible layer. Quiet, so a board of twenty cards
 // is not forty loud buttons.
 const ENLARGE =
-  'relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.5 hover:bg-panel-2 hover:text-ink';
+  'relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.5 hover:bg-panel-2 hover:text-ink max-phone:size-11 max-phone:after:hidden';
 
 interface ToolsProps {
   tools: CardTool[];
   /** The editor's preview draws the tools as the board would, but they do nothing there. */
   inert: boolean;
   onEnlarge: (() => void) | undefined;
-  headingId: string;
+  title: string;
 }
 
 /**
  * The two buttons every card shows, after the bell of a card that has alerts. In a two-up phone cell they borrow
  * the card's end padding, so a one-word title is not cut.
  */
-function Tools({ tools, inert, onEnlarge, headingId }: ToolsProps) {
+function Tools({ tools, inert, onEnlarge, title }: ToolsProps) {
   // A public card has nothing to act on.
   if (tools.length === 0 && onEnlarge === undefined) {
     return null;
@@ -71,9 +71,10 @@ function Tools({ tools, inert, onEnlarge, headingId }: ToolsProps) {
   const bell = tools.find((tool) => tool.id === 'alert');
   const pinned = bell !== undefined && bell.summary.count > 0;
   return (
-    <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:-me-1.5 max-phone:gap-3 ${inert ? 'opacity-60' : ''}`}>
+    <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:-my-2 max-phone:-me-3 max-phone:gap-0 max-phone:@max-[200px]:mt-0 ${inert ? 'opacity-60' : ''}`}>
       {pinned && <AlertBell tool={bell} />}
-      <button type="button" aria-label={t('board.enlarge')} title={t('board.enlarge')} aria-describedby={headingId} data-card-enlarge="" onClick={onEnlarge} className={ENLARGE}>
+      {/* Every card has one, so its name says which card; the tooltip stays the one word. */}
+      <button type="button" aria-label={t('board.enlarge_named').replace('{name}', title)} title={t('board.enlarge')} data-card-enlarge="" onClick={onEnlarge} className={ENLARGE}>
         <Icon name="enlarge" size={16} />
       </button>
       <CardMenu tools={pinned ? tools.filter((tool) => tool.id !== 'alert') : tools} />
@@ -127,12 +128,13 @@ function DatabaseTag({ name }: { name: string }) {
 /** The title, how fresh and complete the result is, and the card's actions. */
 export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, onEnlarge, databaseName = null, period = null, saved = false }: CardHeaderProps) {
   return (
-    <header className="flex min-h-tool items-center gap-2 @max-[200px]:flex-wrap">
+    <header className="flex min-h-tool items-center gap-2 @max-[200px]:flex-wrap max-phone:@max-[200px]:gap-y-0">
       <h2
         id={headingId}
         title={title}
-        // A figure card's row has no room for a second line, except on phones, where it grows.
-        className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 ${compact ? 'truncate font-medium text-ink-2 @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
+        // A figure card's row has no room for a second line, except on phones, where it grows. There two 44px
+        // targets would leave a two-up title a word to a line, so they take a row of their own.
+        className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 max-phone:@max-[200px]:basis-full ${compact ? 'truncate font-medium text-ink-2 @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
       >
         {title}
       </h2>
@@ -148,7 +150,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
       )}
       {!compact && stamp}
       {databaseName !== null && <DatabaseTag name={databaseName} />}
-      <Tools tools={tools} inert={inert} onEnlarge={onEnlarge} headingId={headingId} />
+      <Tools tools={tools} inert={inert} onEnlarge={onEnlarge} title={title} />
     </header>
   );
 }

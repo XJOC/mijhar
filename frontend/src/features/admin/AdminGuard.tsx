@@ -1,19 +1,24 @@
-import { Navigate, Outlet } from 'react-router';
+import { Link, Navigate, Outlet } from 'react-router';
 
-import { ErrorState } from '../../components/ErrorState';
+import { buttonClass } from '../../components/Button';
+import { ErrorState, RECOVERY_ACTION } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { buildsSomewhere } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
-import { AdminPage } from './AdminPage';
 
 /** Why an editor page is closed: they do not build where it would change something. */
 export function NotBuilder() {
   return (
-    <AdminPage title={t('admin.forbidden_title')}>
-      <p className="text-muted">{t('build.forbidden')}</p>
-    </AdminPage>
+    // The editors have no page padding of their own, so this brings it, and the way out.
+    <section className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-16 text-center max-phone:px-3.5 max-phone:py-10">
+      <h1 className="text-headline font-semibold">{t('admin.forbidden_title')}</h1>
+      <p className="text-control text-pretty text-muted">{t('build.forbidden')}</p>
+      <Link to="/" className={`${buttonClass()} ${RECOVERY_ACTION} no-underline`}>
+        {t('build.back_home')}
+      </Link>
+    </section>
   );
 }
 

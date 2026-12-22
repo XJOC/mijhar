@@ -57,7 +57,7 @@ function toolsHeader(tools: CardTool[], onEnlarge?: () => void): string {
 test('a card shows enlarge and its menu at all times, the other actions inside the menu', () => {
   const html = toolsHeader([REFRESH], () => undefined);
   expect(html.match(/data-card-tools=/g)).toHaveLength(1);
-  expect(html).toContain(`aria-label="${t('board.enlarge')}"`);
+  expect(html).toMatch(new RegExp(`aria-label="${t('board.enlarge').split(' ')[0] ?? ''} «[^»]+»"`));
   expect(html).toContain(`aria-label="${t('widget.menu')}"`);
   expect(html).toContain('data-card-tool="refresh"');
   expect(html).not.toContain('opacity-0');

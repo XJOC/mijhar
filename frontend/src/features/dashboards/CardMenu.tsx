@@ -147,7 +147,7 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         aria-label={t('widget.menu')}
         title={t('widget.menu')}
         popoverTarget={menuId}
-        className="relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.75 hover:bg-panel-2 hover:text-ink"
+        className="relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.75 hover:bg-panel-2 hover:text-ink max-phone:size-11 max-phone:after:hidden"
       >
         <Icon name="more" size={16} />
         {bell !== undefined && bellState(bell.summary) !== null && <StateMark state={bellState(bell.summary) ?? 'ok'} outlined className="absolute end-0 top-0" />}
