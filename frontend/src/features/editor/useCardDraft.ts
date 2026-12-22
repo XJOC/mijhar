@@ -106,7 +106,10 @@ export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEnt
     // Without the saved SQL, the question's own text is what the card opens with, and nothing has changed yet.
     return access === 'admin' ? starting : openedForm(starting);
   });
-  const [form, setForm] = useState<WidgetForm>(() => openedForm(saved));
+  // What the editor holds before anyone touches it: unsaved changes are measured from here, not from the stored
+  // text, or a question written by an older generator or an import would open as changed.
+  const [opened] = useState<WidgetForm>(() => openedForm(saved));
+  const [form, setForm] = useState<WidgetForm>(opened);
   const [values, setValues] = useState<FilterValues>({});
   const preview = usePreview();
   const isNew = host.saved === null;
@@ -116,7 +119,7 @@ export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEnt
   // With looks alone there is no SQL here to move on from the run.
   const sqlNewerThanRun = access !== 'looks' && preview.ranSql !== null && preview.ranSql !== shownSql;
   // Both come from the same constructors, so their keys are in the same order.
-  const dirty = host.alsoChanged === true || JSON.stringify(form) !== JSON.stringify(saved);
+  const dirty = host.alsoChanged === true || JSON.stringify(form) !== JSON.stringify(opened);
   const status = draftStatus({ form, preview, builder, entry, sqlNewerThanRun, access, dirty });
   const { run, runOn } = useCardRuns({ runPath: host.runPath, saved, form, access, builder, preview, filters, values });
   return {
