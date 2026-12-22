@@ -43,7 +43,7 @@ function Columns({ items, openKey, onPress }: ColumnsProps) {
         aria-haspopup="dialog"
         aria-expanded={openKey === item.key}
         onClick={(event) => onPress(item, event.currentTarget)}
-        className="group flex min-h-control w-full shrink-0 cursor-grab items-center gap-2 px-3 py-1 text-start text-control hover:bg-panel-2 focus-visible:outline-offset-[-2px] active:cursor-grabbing aria-expanded:bg-accent-wash max-phone:min-h-11"
+        className="relative flex min-h-control w-full shrink-0 cursor-grab items-center gap-2 px-3 py-1 text-start text-control hover:bg-panel-2 focus-visible:outline-offset-[-2px] active:cursor-grabbing aria-expanded:bg-accent-wash max-phone:min-h-11"
       >
         <TypeIcon info={item.info} />
         <span className="min-w-0 flex-1">
@@ -70,6 +70,8 @@ function RowCount({ onOpen }: { onOpen: OpenPanel }) {
   return (
     <button
       type="button"
+      // The sheet on phones focuses this first; the search field would raise the keyboard over the columns.
+      data-first
       onClick={(event) => {
         if (counted) onOpen({ kind: 'measure', index, draft: counted, join: null }, event.currentTarget);
         else onDef?.(saveMeasure(def, null, { fn: 'count', as: defaultMeasureName({ fn: 'count' }, takenResultNames(def)) }));

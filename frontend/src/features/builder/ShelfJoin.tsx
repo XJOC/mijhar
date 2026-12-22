@@ -9,7 +9,7 @@ import { JoinStats } from './JoinStats';
 import type { Missing } from './missing';
 import { MissingNotes } from './MissingNotes';
 import type { OpenPanel } from './panelState';
-import { Id, TableColumnName, TableName } from './ui';
+import { Id, TableName } from './ui';
 
 /** Says that a join may count a row more than once, and offers the count that does not. */
 export function RepeatWarning({ index }: { index: number }) {
@@ -69,10 +69,8 @@ export function JoinHead({ index, onOpen, missing }: { index: number; onOpen: Op
           {t('builder.joined')} · {t(word)}
         </span>
         {[join, ...(join.and ?? [])].map((key, i) => (
-          <bdi key={i} dir="ltr" className="text-label text-muted">
-            <TableColumnName table={join.from} name={key.column} qualified /> {COMPARISONS[key.comparison ?? 'eq']}{' '}
-            <TableColumnName table={join.table} name={key.ref_column} qualified />
-          </bdi>
+          // Original names only: the admin's names are on the columns below, and both would not fit this width.
+          <Id key={i} className="text-muted">{`${join.from}.${key.column} ${COMPARISONS[key.comparison ?? 'eq']} ${join.table}.${key.ref_column}`}</Id>
         ))}
       </button>
       <RepeatWarning index={index} />

@@ -51,37 +51,43 @@ export function startRows(tables: readonly SchemaTable[], labels: LabelIndex, te
   return rows.sort((a, b) => Number(b.named) - Number(a.named) || (b.table.approx_rows ?? -1) - (a.table.approx_rows ?? -1));
 }
 
-function TableRows({ rows, shape, onPick }: { rows: StartRow[]; shape: Layout; onPick: (table: string) => void }) {
+/** A named table gets two lines; a table known only by its own name stays one calm line where it fits. */
+function TableRow({ row: { table, named, columns, more }, shape, onPick }: { row: StartRow; shape: Layout; onPick: (table: string) => void }) {
   const { labels } = useBuilderEnv();
   return (
+    <button
+      type="button"
+      onClick={() => onPick(table.name)}
+      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] content-center items-center gap-x-3 px-4 py-2 text-start hover:bg-panel-2 focus-visible:outline-offset-[-2px] ${named ? 'min-h-18' : 'min-h-12'} ${SHAPES[shape].row}`}
+    >
+      <Icon name="table" size={18} className="text-muted" />
+      <span className={`flex min-w-0 gap-x-3 ${named ? 'flex-col items-start' : 'flex-wrap items-baseline max-phone:flex-col max-phone:items-start'}`}>
+        <span className={named ? 'text-body font-semibold' : 'text-control'}>
+          <NameView name={displayName(tableLabel(labels, table.name), table.name)} />
+        </span>
+        <span className="text-label text-muted wrap-anywhere">
+          {columns.map((name, index) => (
+            <span key={name + String(index)}>
+              {index > 0 && ' · '}
+              <bdi>{name}</bdi>
+            </span>
+          ))}
+          {more > 0 && <span> · {t('shelf.more_columns').replace('{count}', String(more))}</span>}
+          {table.columns.length === 0 && t('shelf.no_columns')}
+        </span>
+      </span>
+      <span className="text-label whitespace-nowrap text-muted max-phone:col-start-2">
+        {table.approx_rows === null ? t('builder.view') : `≈ ${formatNumber(table.approx_rows)} ${t('builder.limit_rows')}`}
+      </span>
+    </button>
+  );
+}
+
+function TableRows({ rows, shape, onPick }: { rows: StartRow[]; shape: Layout; onPick: (table: string) => void }) {
+  return (
     <div className={SHAPES[shape].list}>
-      {rows.map(({ table, columns, more }) => (
-        <button
-          key={table.name}
-          type="button"
-          onClick={() => onPick(table.name)}
-          className={`flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-panel-2 focus-visible:outline-offset-[-2px] ${SHAPES[shape].row}`}
-        >
-          <Icon name="table" size={18} className="text-muted" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-body font-semibold">
-              <NameView name={displayName(tableLabel(labels, table.name), table.name)} />
-            </span>
-            <span className="block text-label text-muted wrap-anywhere">
-              {columns.map((name, index) => (
-                <span key={name + String(index)}>
-                  {index > 0 && ' · '}
-                  <bdi>{name}</bdi>
-                </span>
-              ))}
-              {more > 0 && <span> · {t('shelf.more_columns').replace('{count}', String(more))}</span>}
-              {table.columns.length === 0 && t('shelf.no_columns')}
-            </span>
-          </span>
-          <span className="shrink-0 text-label text-muted">
-            {table.approx_rows === null ? t('builder.view') : `≈ ${formatNumber(table.approx_rows)} ${t('builder.limit_rows')}`}
-          </span>
-        </button>
+      {rows.map((row) => (
+        <TableRow key={row.table.name} row={row} shape={shape} onPick={onPick} />
       ))}
     </div>
   );
