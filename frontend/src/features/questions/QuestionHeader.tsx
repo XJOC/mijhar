@@ -46,7 +46,7 @@ function EditAction({ question }: { question: Question }) {
     );
   }
   return (
-    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass('primary')} no-underline ${TARGET} ${STACKED}`}>
+    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass('primary')} no-underline ${STACKED}`}>
       <Icon name="build" />
       {t('question.edit')}
     </Link>
@@ -63,7 +63,6 @@ async function copyLink() {
   }
 }
 
-const TARGET = 'h-10 max-phone:h-auto max-phone:min-h-11';
 // On phones the actions share one row of equal columns, the icon over its word.
 const STACKED = 'max-phone:flex-col max-phone:gap-1 max-phone:px-0.5 max-phone:py-1.5 max-phone:text-label-small max-phone:leading-tight max-phone:whitespace-normal';
 
@@ -73,6 +72,8 @@ const ROW =
   'flex flex-wrap items-center gap-1 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(min-content,1fr)] max-phone:grid-flow-col max-phone:items-stretch max-phone:gap-0.5 ' +
   // The narrowest phones have no room for seven words side by side.
   'max-[360px]:grid-flow-row max-[360px]:grid-cols-4 ' +
+  // A link keeps `h-control` from its button class unless the row outranks it.
+  '[&>a]:h-10 max-phone:[&>a]:h-auto max-phone:[&>a]:min-h-11 ' +
   '[&_button:not([role=menuitem])]:h-10 [&_button:not([role=menuitem])]:border-transparent ' +
   'max-phone:[&_button:not([role=menuitem])]:h-full max-phone:[&_button:not([role=menuitem])]:min-h-11 max-phone:[&_button:not([role=menuitem])]:w-full ' +
   'max-phone:[&_button:not([role=menuitem])]:flex-col max-phone:[&_button:not([role=menuitem])]:gap-1 max-phone:[&_button:not([role=menuitem])]:px-0.5 ' +
