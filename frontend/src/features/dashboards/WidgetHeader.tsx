@@ -67,7 +67,10 @@ interface ToolsProps {
   headingId: string;
 }
 
-/** The two buttons every card shows, after the bell of a card that has alerts. */
+/**
+ * The two buttons every card shows, after the bell of a card that has alerts. In a two-up phone cell they borrow
+ * the card's end padding, so a one-word title is not cut.
+ */
 function Tools({ tools, inert, onEnlarge, headingId }: ToolsProps) {
   // A public card has nothing to act on.
   if (tools.length === 0 && onEnlarge === undefined) {
@@ -77,7 +80,7 @@ function Tools({ tools, inert, onEnlarge, headingId }: ToolsProps) {
   const bell = tools.find((tool) => tool.id === 'alert');
   const pinned = bell !== undefined && bell.summary.count > 0;
   return (
-    <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:gap-3 ${inert ? 'opacity-60' : ''}`}>
+    <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:-me-1.5 max-phone:gap-3 ${inert ? 'opacity-60' : ''}`}>
       {pinned && <AlertBell tool={bell} />}
       <button type="button" aria-label={t('board.enlarge')} title={t('board.enlarge')} aria-describedby={headingId} data-card-enlarge="" onClick={onEnlarge} className={ENLARGE}>
         <EnlargeGlyph />
@@ -133,12 +136,12 @@ function DatabaseTag({ name }: { name: string }) {
 /** The title, how fresh and complete the result is, and the card's actions. */
 export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, onEnlarge, databaseName = null, period = null, saved = false }: CardHeaderProps) {
   return (
-    <header className="flex min-h-tool items-center gap-2">
+    <header className="flex min-h-tool items-center gap-2 @max-[200px]:flex-wrap">
       <h2
         id={headingId}
         title={title}
         // A figure card's row has no room for a second line, except on phones, where it grows.
-        className={`min-w-0 shrink text-title-card ${compact ? 'truncate font-medium text-ink-2 @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
+        className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 ${compact ? 'truncate font-medium text-ink-2 @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
       >
         {title}
       </h2>

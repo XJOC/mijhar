@@ -58,12 +58,22 @@ function useFit(bar: RefObject<HTMLDivElement | null>, phone: boolean) {
       const stuck = split ? NAME_ROW + (tabs?.offsetHeight ?? 0) : whole;
       scroller.style.setProperty('--bar-h', `${String(stuck + (phone ? TOP_BAR : 0))}px`);
     };
+    const uncover = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || element.contains(target) || target.closest('[data-board]') === null) return;
+      const under = Number.parseFloat(scroller.style.getPropertyValue('--bar-h'));
+      const top = phone ? 0 : scroller.getBoundingClientRect().top;
+      const hidden = top + under - target.getBoundingClientRect().top;
+      if (hidden > 0) (phone ? window : scroller).scrollBy(0, -hidden);
+    };
     fit();
+    scroller.addEventListener('focusin', uncover);
     const observer = new ResizeObserver(fit);
     for (const part of element.querySelectorAll('form, [role="tablist"]')) observer.observe(part);
     window.addEventListener('resize', fit);
     return () => {
       observer.disconnect();
+      scroller.removeEventListener('focusin', uncover);
       window.removeEventListener('resize', fit);
     };
   });
@@ -80,17 +90,18 @@ export function BoardBar({ title, children }: { title: string; children: ReactNo
   const stuck = useTitleGone(bar, phone);
   useFit(bar, phone);
   return (
-    // An open filter panel has to rise above the phone's top bar.
+    // It sticks over the scroller's top padding, which would show a strip of board above it. An open filter
+    // panel has to rise above the phone's top bar.
     <div
       ref={bar}
       data-board-bar=""
       data-stuck={stuck ? '' : undefined}
-      className="group/bar sticky top-0 z-10 -mx-6 has-[[aria-expanded=true]]:z-40 data-split:contents max-phone:top-13 max-phone:-mx-3.5"
+      className="group/bar sticky -top-4.5 z-10 -mx-6 has-[[aria-expanded=true]]:z-40 data-split:contents max-phone:top-13 max-phone:-mx-3.5"
     >
       {/* The page's heading already says the name; this is for the eye. */}
       <div
         aria-hidden="true"
-        className="invisible -mt-8 flex h-8 items-end bg-bg px-6 group-data-split/bar:sticky group-data-split/bar:top-0 group-data-split/bar:z-10 group-data-split/bar:-mx-6 group-data-stuck/bar:visible max-phone:px-3.5 max-phone:group-data-split/bar:top-13 max-phone:group-data-split/bar:-mx-3.5"
+        className="invisible -mt-8 flex h-8 items-end bg-bg px-6 group-data-split/bar:sticky group-data-split/bar:-top-4.5 group-data-split/bar:z-10 group-data-split/bar:-mx-6 group-data-stuck/bar:visible max-phone:px-3.5 max-phone:group-data-split/bar:top-13 max-phone:group-data-split/bar:-mx-3.5"
       >
         <span title={title} className="truncate text-title-card font-semibold">
           {title}

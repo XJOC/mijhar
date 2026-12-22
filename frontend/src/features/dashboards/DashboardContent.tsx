@@ -32,7 +32,7 @@ const ArrangeMode = lazy(() => import('./arrange/ArrangeMode'));
 
 // On a short window the filters scroll away, and the tabs stay under the name by themselves.
 const SPLIT_TABS =
-  'group-data-split/bar:sticky group-data-split/bar:top-8 group-data-split/bar:-mx-6 group-data-split/bar:px-6 max-phone:group-data-split/bar:top-21 max-phone:group-data-split/bar:-mx-3.5 max-phone:group-data-split/bar:px-3.5';
+  'group-data-split/bar:sticky group-data-split/bar:top-3.5 group-data-split/bar:-mx-6 group-data-split/bar:px-6 group-data-split/bar:max-w-none max-phone:group-data-split/bar:top-21 max-phone:group-data-split/bar:-mx-3.5 max-phone:group-data-split/bar:px-3.5';
 
 function hasValues(values: FilterValues): boolean {
   return Object.values(values).some((list) => list.length > 0);

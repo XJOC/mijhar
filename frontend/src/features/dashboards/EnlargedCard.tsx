@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import type { Layout, QueryResult } from '../../api/types';
@@ -114,6 +114,32 @@ function Stage({ widget, layout, run, actions, info, view }: Pick<EnlargedCardPr
   );
 }
 
+/** A layout effect, so the dialog is closed while it is still on the page. */
+function useModal(dialog: RefObject<HTMLDialogElement | null>) {
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, [dialog]);
+}
+
+/**
+ * Closing, with the focus given back to what opened the card. Kept here and not left to the browser: the app covers
+ * the page while the window is away, which closes the dialog and opens it again with nothing to go back to.
+ */
+function useLeave(dialog: RefObject<HTMLDialogElement | null>, onClose: () => void) {
+  const opener = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    // Declared before the dialog opens, so this still sees the button that was pressed.
+    opener.current ??= document.activeElement;
+  }, []);
+  return () => {
+    dialog.current?.close();
+    if (opener.current instanceof HTMLElement) opener.current.focus();
+    onClose();
+  };
+}
+
 /**
  * One card over the whole window (DESIGN.md, Enlarged card): its title, the applied filters in words and its
  * actions, around the result the board already holds. It sends no query of its own.
@@ -124,12 +150,8 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
   const [view, setView] = useState<View>('chart');
   const { filters, applied } = useContext(DrillContext);
 
-  // A layout effect, so the dialog is closed while it is still on the page and the browser restores focus.
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
+  const leave = useLeave(dialog, onClose);
+  useModal(dialog);
 
   return (
     <dialog
@@ -138,7 +160,7 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
       data-enlarged=""
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        leave();
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none flex-col overflow-hidden bg-bg p-0 text-ink open:flex"
     >
@@ -166,7 +188,7 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
               />
             </div>
           )}
-          <Actions tools={tools} onClose={onClose} />
+          <Actions tools={tools} onClose={leave} />
         </div>
       </header>
       <div className="px-6 empty:hidden max-phone:px-3.5">{receipt}</div>

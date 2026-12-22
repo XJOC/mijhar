@@ -66,7 +66,7 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
       {(close) => (
         <>
           <fieldset className="flex flex-col gap-1 px-2 py-1.5 max-phone:max-h-[60vh] max-phone:overflow-auto">
-            <legend className="sr-only">{filter.label}</legend>
+            <legend className="sr-only max-phone:not-sr-only max-phone:pb-1 max-phone:text-label max-phone:text-muted">{filter.label}</legend>
             {filter.allowed_values.map((choice) => (
               <Checkbox key={choice} label={choice} checked={value.includes(choice)} onChange={(checked) => toggle(choice, checked)} />
             ))}
