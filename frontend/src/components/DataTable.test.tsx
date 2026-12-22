@@ -95,7 +95,7 @@ test('a TINYINT(1) value reads as yes or no in Arabic, and NULL stays NULL', () 
   expect(cells).toEqual(['نعم', 'لا', t('value.null')]);
 });
 
-test('a date-time column is set wider than the rest, so its value shows whole', () => {
+test('date and date-time columns are as wide as their values, so each shows whole', () => {
   const result = {
     columns: ['id', 'ordered_at', 'day'],
     rows: [[1, '2024-01-03T10:07:00', '2024-01-03'], [2, null, '2024-01-04']],
@@ -103,8 +103,12 @@ test('a date-time column is set wider than the rest, so its value shows whole', 
   };
   const html = renderToStaticMarkup(<DataTable result={result} />);
   const widths = [...html.matchAll(/<th [^>]*class="h-field (w-\d+) /g)].map(([, width]) => width);
-  expect(widths).toEqual(['w-20', 'w-48', 'w-40']);
-  expect(html).toContain('calc(var(--spacing) * 88 + 80px)');
+  expect(widths).toEqual(['w-20', 'w-48', 'w-48']);
+  // Each is as wide as its own longest value: nineteen characters of date-time, ten of date.
+  expect(html).toContain('var(--text-control) * 9.5 +');
+  expect(html).toContain('var(--text-control) * 5 +');
+  // The table still fills its card, and grows past it rather than cut a date.
+  expect(html).toContain('max(100%, calc(var(--spacing) * 0 + 80px + calc(');
   expect(html).toContain('select-all');
 });
 

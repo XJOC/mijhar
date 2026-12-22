@@ -131,16 +131,25 @@ export function CellText({ cell, raw = false, money = false }: { cell: Cell; raw
   );
 }
 
-/** Columns of date-times, which need more room than the rest to show whole. */
-function dateTimeColumns({ columns, rows }: QueryResult): boolean[] {
-  return columns.map(
-    (_, index) =>
-      rows.some((row) => (row[index] ?? null) !== null) &&
-      rows.every((row) => {
-        const cell = row[index] ?? null;
-        return cell === null || isDateTimeCell(cell);
-      }),
-  );
+// A DATE, or a DATETIME or TIMESTAMP, as the server sends it.
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Per column of dates and date-times alone: the characters of its longest value. */
+function dateLengths({ columns, rows }: QueryResult): (number | undefined)[] {
+  return columns.map((_, index) => {
+    let longest: number | undefined;
+    for (const row of rows) {
+      const cell = row[index] ?? null;
+      if (cell === null) {
+        continue;
+      }
+      if (typeof cell !== 'string' || !(isDateTimeCell(cell) || DATE.test(cell))) {
+        return undefined;
+      }
+      longest = Math.max(longest ?? 0, cell.length);
+    }
+    return longest;
+  });
 }
 
 /** Per column: whether its numbers read as stored, and whether they are amounts. */
@@ -181,18 +190,16 @@ interface TableHeadProps {
   resize?: ResizeColumn | undefined;
   /** Number columns put their header at the end, over their values. */
   numeric?: boolean[];
-  /** Date-time columns, set wider. */
-  wide?: boolean[];
   rowRef: Ref<HTMLTableRowElement>;
   sorting: SortProps | null;
   columnHeader?: DataTableProps['columnHeader'];
 }
 
-function TableHead({ layout, resize, numeric = [], wide = [], rowRef, sorting, columnHeader }: TableHeadProps) {
+function TableHead({ layout, resize, numeric = [], rowRef, sorting, columnHeader }: TableHeadProps) {
   return (
     <thead className="sticky top-0 z-1 bg-panel">
       <tr ref={rowRef}>
-        {layout.columns.map(({ name, index, width, pref, units }) => {
+        {layout.columns.map(({ name, index, width, content, pref, units }) => {
           const header = columnHeader === undefined ? (pref?.label ?? name) : columnHeader(name);
           const fluid = `calc(var(--spacing) * ${String(units)} + (100% - ${layout.minimum}) / ${String(layout.count)})`;
           return (
@@ -201,8 +208,8 @@ function TableHead({ layout, resize, numeric = [], wide = [], rowRef, sorting, c
               scope="col"
               title={name}
               aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-              style={{ width: width ?? fluid }}
-              className={`h-field ${width === 80 ? 'w-20' : wide[index] === true ? 'w-48' : 'w-40'} relative truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
+              style={{ width: width ?? content ?? fluid }}
+              className={`h-field ${width === 80 ? 'w-20' : content !== undefined ? 'w-48' : 'w-40'} relative truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
             >
               {sorting === null ? header : <SortButton name={name} header={header} numeric={numeric[index] === true} {...sorting} />}
               {resize && <ColumnResize name={name} width={width ?? units * 4} change={resize} />}
@@ -323,10 +330,10 @@ export function DataTable({
   const rowRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
   const numeric = useMemo(() => numericColumns(result), [result]);
-  const wide = useMemo(() => dateTimeColumns(result), [result]);
+  const dates = useMemo(() => dateLengths(result), [result]);
   const kinds = useMemo(() => columnKinds(result.columns, keyColumns, money), [result.columns, keyColumns, money]);
   const sorting = onSort === undefined ? null : { sort, onSort };
-  const layout = useMemo(() => layoutColumns(result.columns, wide, kinds.raw, columns), [result.columns, wide, kinds, columns]);
+  const layout = useMemo(() => layoutColumns(result.columns, dates, kinds.raw, columns), [result.columns, dates, kinds, columns]);
 
   // The first guess is a 24rem view; a taller one, on a page or in a tall card, is
   // measured before the first paint so its lower rows are not blank until a scroll.
@@ -352,7 +359,7 @@ export function DataTable({
         className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
       >
         <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
-          <TableHead layout={layout} resize={resize} numeric={numeric} wide={wide} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
+          <TableHead layout={layout} resize={resize} numeric={numeric} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
             <TableRows layout={layout} result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />

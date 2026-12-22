@@ -14,21 +14,36 @@ export function displayedCell(column: TableColumn | undefined, raw: Cell): strin
   return Object.hasOwn(column.values, key) ? column.values[key] : undefined;
 }
 
-export function layoutColumns(names: string[], wide: boolean[], keys: boolean[], settings?: readonly TableColumn[]) {
+// A digit of the table's face in ems of its text, and the cell's padding in spacing units.
+const DIGIT_EM = 0.5;
+const PADDING_UNITS = 7;
+
+/** A date or date-time column's width: its longest value is short and known, so it is never cut to share alike. */
+function contentWidth(characters: number): string {
+  return `calc(var(--text-control) * ${String(characters * DIGIT_EM)} + var(--spacing) * ${String(PADDING_UNITS)})`;
+}
+
+/** `dates` holds, per column of dates, the characters of its longest value. A width the person set wins over both. */
+export function layoutColumns(names: string[], dates: (number | undefined)[], keys: boolean[], settings?: readonly TableColumn[]) {
   let fixed = 0;
   let spacing = 0;
   let count = 0;
+  const contents: string[] = [];
   const columns = tableColumns(names, settings).map(({ name, index, pref }) => {
     const width = pref?.width ?? (keys[index] === true ? (name.length > 3 ? Math.min(200, 64 + name.length * 8) : 80) : undefined);
-    const units = wide[index] === true ? 48 : 40;
-    if (width === undefined) {
+    const characters = dates[index];
+    const units = characters === undefined ? 40 : 48;
+    const content = width === undefined && characters !== undefined ? contentWidth(characters) : undefined;
+    if (content !== undefined) {
+      contents.push(content);
+    } else if (width === undefined) {
       spacing += units;
       count++;
     } else fixed += width;
-    return { name, index, pref, width, units };
+    return { name, index, pref, width, content, units };
   });
-  const minimum = `calc(var(--spacing) * ${String(spacing)} + ${String(fixed)}px)`;
-  return { columns, minimum, count, width: count > 0 ? `max(100%, ${minimum})` : minimum };
+  const minimum = `calc(${[`var(--spacing) * ${String(spacing)}`, `${String(fixed)}px`, ...contents].join(' + ')})`;
+  return { columns, minimum, count, width: count > 0 || contents.length > 0 ? `max(100%, ${minimum})` : minimum };
 }
 
 export function columnSize(value: number) {
