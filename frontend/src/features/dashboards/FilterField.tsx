@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import type { DashboardFilter } from '../../api/types';
+import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Popover } from '../../components/Popover';
@@ -52,6 +53,7 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
   }
   return (
     <Popover
+      sheet
       triggerClassName={`${CHIP} hover:bg-panel-2`}
       trigger={
         <>
@@ -61,13 +63,28 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
         </>
       }
     >
-      {() => (
-        <fieldset className="flex flex-col gap-1 px-2 py-1.5">
-          <legend className="sr-only">{filter.label}</legend>
-          {filter.allowed_values.map((choice) => (
-            <Checkbox key={choice} label={choice} checked={value.includes(choice)} onChange={(checked) => toggle(choice, checked)} />
-          ))}
-        </fieldset>
+      {(close) => (
+        <>
+          <fieldset className="flex flex-col gap-1 px-2 py-1.5 max-phone:max-h-[60vh] max-phone:overflow-auto">
+            <legend className="sr-only max-phone:not-sr-only max-phone:pb-1 max-phone:text-label max-phone:text-muted">{filter.label}</legend>
+            {filter.allowed_values.map((choice) => (
+              <Checkbox key={choice} label={choice} checked={value.includes(choice)} onChange={(checked) => toggle(choice, checked)} />
+            ))}
+          </fieldset>
+          {/* The sheet rises over the page, so it carries the bar's "apply" with it. */}
+          <Button
+            variant="primary"
+            className="mt-1 h-11 w-full phone:hidden"
+            onClick={(event) => {
+              const form = event.currentTarget.form;
+              // Submit before closing: a button that has left the page submits nothing.
+              form?.requestSubmit();
+              close();
+            }}
+          >
+            {t('filters.apply')}
+          </Button>
+        </>
       )}
     </Popover>
   );

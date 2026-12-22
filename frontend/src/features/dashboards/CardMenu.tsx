@@ -29,7 +29,7 @@ function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled
 }
 
 /**
- * The bell inside the phone menu, under the card's other tools: a link to a new alert when the card has none,
+ * The bell inside the card's menu, under the card's other tools: a link to a new alert when the card has none,
  * else a row that opens the card's alerts in place.
  */
 function AlertSection({ tool }: { tool: AlertTool }) {
@@ -110,8 +110,7 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
 }
 
 /**
- * The card's actions behind one "⋯" button, for phones and screens without
- * hover (DESIGN.md, Header). The menu is a native popover: it sits in the top
+ * The card's actions by name behind its "⋯" button (DESIGN.md, Header). The menu is a native popover: it sits in the top
  * layer, so the cell's clipping cannot cut it, and the browser closes it on
  * Escape and on a click outside. Focus goes back to the button when it closes.
  */

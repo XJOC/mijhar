@@ -10,6 +10,7 @@ import type { ArrangeModeProps } from './arrange/ArrangeMode';
 import { BoardHost } from './arrange/BoardHost';
 import { createLookStore } from './arrange/store';
 import { useArrangeEntry, type ArrangeTarget } from './arrange/useArrangeEntry';
+import { BoardBar } from './BoardBar';
 import { DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
@@ -28,6 +29,10 @@ import { useBoardFacts } from './useBoardFacts';
 
 // Arrange mode loads when someone enters it.
 const ArrangeMode = lazy(() => import('./arrange/ArrangeMode'));
+
+// On a short window the filters scroll away, and the tabs stay under the name by themselves.
+const SPLIT_TABS =
+  'group-data-split/bar:sticky group-data-split/bar:top-3.5 group-data-split/bar:-mx-6 group-data-split/bar:px-6 group-data-split/bar:max-w-none max-phone:group-data-split/bar:top-21 max-phone:group-data-split/bar:-mx-3.5 max-phone:group-data-split/bar:px-3.5';
 
 function hasValues(values: FilterValues): boolean {
   return Object.values(values).some((list) => list.length > 0);
@@ -88,7 +93,7 @@ function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArr
   return (
     <>
       <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
-      <div className="flex flex-wrap items-center justify-between gap-x-5 max-phone:contents">
+      <BoardBar title={dashboard.title}>
         {dashboard.filters.length > 0 && (
           <FilterBar
             key={dashboard.id}
@@ -98,8 +103,8 @@ function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArr
             onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))}
           />
         )}
-        {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
-      </div>
+        {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} className={SPLIT_TABS} />}
+      </BoardBar>
       {dashboard.filters.length === 0 && tab === null && <div className="h-4.5" />}
       <DrillNote />
       {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
@@ -176,7 +181,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   return (
     <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
       <div className={arrange.arranging && !arrange.inline ? COLUMNS : 'contents'}>
-        <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
+        <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 [&_[data-board]_*]:scroll-mt-(--bar-h) max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
           {arrange.arranging ? (
             <ArrangeChunk
               // Another tab, other cards, or a reload after a conflict starts the visit over.

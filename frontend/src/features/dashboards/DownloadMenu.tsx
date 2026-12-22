@@ -41,6 +41,8 @@ interface DownloadMenuProps {
   tool: DownloadTool;
   /** On a page of its own, a question's or the editor's, the button is a full one with its word. */
   page?: boolean;
+  /** Replaces the full button's look, where it stands among other named actions. */
+  className?: string;
   /** A file is being prepared: the button does nothing but keeps the focus, which `disabled` would drop. */
   busy?: boolean;
   /** For the page to give the focus back when the receipt's own button leaves. */
@@ -53,7 +55,7 @@ interface DownloadMenuProps {
  * clipping cannot cut it and the browser closes it on Escape and on a click
  * outside.
  */
-export function DownloadMenu({ tool, page = false, busy = false, buttonRef }: DownloadMenuProps) {
+export function DownloadMenu({ tool, page = false, className, busy = false, buttonRef }: DownloadMenuProps) {
   const menuId = useId();
   const ownRef = useRef<HTMLButtonElement>(null);
   const button = buttonRef ?? ownRef;
@@ -80,7 +82,7 @@ export function DownloadMenu({ tool, page = false, busy = false, buttonRef }: Do
         aria-disabled={busy || undefined}
         className={
           page
-            ? `${buttonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-60 max-phone:h-11`
+            ? (className ?? `${buttonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-60 max-phone:h-11`)
             : 'grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60'
         }
       >
@@ -88,7 +90,7 @@ export function DownloadMenu({ tool, page = false, busy = false, buttonRef }: Do
         {page && (
           <>
             {t('result.download')}
-            <Icon name="chevronDown" size={16} />
+            <Icon name="chevronDown" size={16} className="max-phone:hidden" />
           </>
         )}
       </button>
