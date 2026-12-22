@@ -127,7 +127,7 @@ function SavedList({ choose }: { choose: (id: number) => void }) {
   </QueryView>;
 }
 
-function FromQuestion() {
+export function FromQuestion() {
   const [anchor, open] = useState<HTMLElement | null>(null);
   const [id, choose] = useState<number | null>(null);
   const close = () => { open(null); choose(null); };

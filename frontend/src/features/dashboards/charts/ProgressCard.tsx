@@ -4,7 +4,7 @@ import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
 import { formatCell, formatShare } from './format';
-import { Figure, KpiFigure, Triangle, Value } from './kpiParts';
+import { COMPARE_TEXT, Figure, KpiFigure, Triangle, Value } from './kpiParts';
 import { computeProgress, type Progress } from './progress';
 import { progressText } from './readerText';
 
@@ -38,15 +38,15 @@ function Track({ progress }: { progress: Progress }) {
 
 function Goal({ progress }: { progress: Progress }) {
   return (
-    <span dir="ltr" className="font-mono text-figure">
+    <span dir="ltr" className="font-mono">
       <Figure cell={progress.goalCell} money={progress.money} />
     </span>
   );
 }
 
-// What "من <goal>" takes beside the figure, in pixels: the word and the gap, then each mono character.
-const GOAL_WORD_PX = 40;
-const GOAL_CHAR_PX = 8.4;
+// What "من <goal>" takes beside the figure, in ems of its own text: the word and the gap, then each mono character.
+const GOAL_WORD_EM = 2.9;
+const GOAL_CHAR_EM = 0.6;
 
 /**
  * "من <goal>": beside the figure, or in the foot of a cell under 250px, where
@@ -72,7 +72,7 @@ function Foot({ progress }: { progress: Progress }) {
   if (progress.over && progress.overshoot !== null) {
     const tone = progress.tone === 'bad' ? 'text-down' : 'text-up';
     return (
-      <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-label text-muted">
+      <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-muted">
         <span className={`inline-flex items-center gap-0.75 font-medium ${tone}`}>
           <Triangle up />
           <span className="@max-[250px]:hidden">{t('progress.over_by')}</span>
@@ -93,7 +93,7 @@ function Foot({ progress }: { progress: Progress }) {
     );
   }
   return (
-    <p className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-label text-muted">
+    <p className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-muted">
       <span>
         <b dir="ltr" className="font-mono font-medium text-ink">
           {formatShare(progress.ratio)}
@@ -103,7 +103,7 @@ function Foot({ progress }: { progress: Progress }) {
       {progress.remaining !== null && (
         <span className="@max-[250px]:hidden">
           {t('progress.remaining')}{' '}
-          <span dir="ltr" className="font-mono text-figure">
+          <span dir="ltr" className="font-mono">
             <Value value={progress.remaining} money={progress.money} decimals={progress.decimals} />
           </span>
         </span>
@@ -121,15 +121,15 @@ export function ProgressCard({ result, visual, title }: ProgressCardProps) {
   const { progress } = computed;
   // Without a ratio there is no foot, so the goal stays beside the figure in every cell.
   const moves = progress.ratio !== null;
-  const goalRoom = GOAL_WORD_PX + (formatCell(progress.goalCell).length + (progress.money ? 1.5 : 0)) * GOAL_CHAR_PX;
+  const goalEm = GOAL_WORD_EM + (formatCell(progress.goalCell).length + (progress.money ? 1.5 : 0)) * GOAL_CHAR_EM;
   return (
-    <div role="group" aria-label={progressText(title, progress)} className="mt-0.5 flex flex-col gap-1.5">
+    <div role="group" aria-label={progressText(title, progress)} className={`mt-0.5 flex flex-col gap-1.5 ${COMPARE_TEXT}`}>
       <div
-        style={{ '--goal-room': `${goalRoom.toFixed(0)}px` } as CSSProperties}
-        className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 *:self-baseline [--figure-room:var(--goal-room)] ${moves ? '@max-[250px]:[--figure-room:0px]' : ''}`}
+        style={{ '--goal-room': `calc(var(--compare) * ${goalEm.toFixed(2)})` } as CSSProperties}
+        className={`flex flex-wrap items-baseline [justify-content:var(--figure-align,flex-start)] gap-x-2 gap-y-0.5 *:self-baseline [--figure-room:var(--goal-room)] ${moves ? '@max-[250px]:[--figure-room:0px]' : ''}`}
       >
         <KpiFigure cell={progress.value} money={progress.money} />
-        <span className={`text-label whitespace-nowrap text-muted ${moves ? '@max-[250px]:hidden' : ''}`}>
+        <span className={`whitespace-nowrap text-muted ${moves ? '@max-[250px]:hidden' : ''}`}>
           {t('progress.of')} <Goal progress={progress} />
         </span>
       </div>

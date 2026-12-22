@@ -1,7 +1,7 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
-import { Figure, KpiChange, KpiFigure } from './kpiParts';
+import { COMPARE_TEXT, Figure, KpiChange, KpiFigure } from './kpiParts';
 import { computeKpiSeries, type KpiSeries } from './kpiSeries';
 import { kpiSeriesText } from './readerText';
 import { kpiLineMode } from './trend';
@@ -24,11 +24,11 @@ function FigureBlock({ series, better }: { series: KpiSeries; better: 'up' | 'do
     <div className="flex min-w-0 flex-col">
       <KpiFigure cell={last.cell} money={series.money} />
       {previous !== null && change !== null && (
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-label text-muted">
+        <p className={`mt-1.5 flex flex-wrap items-center [justify-content:var(--figure-align,flex-start)] gap-x-2.5 gap-y-0.5 text-muted ${COMPARE_TEXT}`}>
           <KpiChange change={change} better={better} />
           <span>
             {t('kpi.versus')}{' '}
-            <span dir="ltr" className="font-mono text-figure">
+            <span dir="ltr" className="font-mono">
               <Figure cell={previous.cell} money={series.money} />
             </span>{' '}
             {t('kpi.in')} {previous.shown}

@@ -2,7 +2,7 @@ import type { Better, QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
 import { computeKpi } from './kpi';
-import { Figure, KpiChange, KpiFigure } from './kpiParts';
+import { COMPARE_TEXT, Figure, KpiChange, KpiFigure } from './kpiParts';
 
 interface KpiCardProps {
   result: QueryResult;
@@ -24,10 +24,10 @@ export function KpiCard({ result, money, better = 'up' }: KpiCardProps) {
     <div className="flex flex-col">
       <KpiFigure cell={value} money={amount} />
       {change !== null && (
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-label text-muted">
+        <p className={`mt-1.5 flex flex-wrap items-center [justify-content:var(--figure-align,flex-start)] gap-x-2.5 gap-y-0.5 text-muted ${COMPARE_TEXT}`}>
           <KpiChange change={change} better={better} />
           <span>
-            {t('kpi.versus')} <span dir="ltr" className="font-mono text-figure">
+            {t('kpi.versus')} <span dir="ltr" className="font-mono">
               <Figure cell={previous} money={amount} />
             </span>
           </span>
