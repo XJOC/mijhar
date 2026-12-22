@@ -318,6 +318,16 @@
     caret-color: var(--color-accent);
   }
 
+  /* The box an answer fills on a page of its own; a figure inside grows up to its ceiling (DESIGN.md, The Answer Leads). */
+  .answer-stage {
+    --figure-max: min(168px, 26dvh);
+    container-type: inline-size;
+  }
+
+  .answer-stage[data-figure] {
+    background-color: color-mix(in oklab, var(--color-accent) 14%, var(--color-panel));
+  }
+
   ::selection {
     background-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
     color: var(--color-ink);
