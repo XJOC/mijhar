@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, Layout, Schema } from '../../api/types';
@@ -13,11 +13,13 @@ import { hasTable } from './defOps';
 import { DeskMore, StageLine, type MoreEntry } from './DeskMore';
 import type { LabelIndex } from './labels';
 import type { Missing } from './missing';
+import { Panel, PanelBody } from './Panel';
 import { PanelRouter, type OpenState } from './Panels';
 import { pillKeyOf, type OpenPanel } from './panelState';
 import { QuestionRows } from './QuestionPanel';
 import { StepsLoading } from './StepSection';
 import { TableStart } from './TableStart';
+import { useIsPhone } from './useIsPhone';
 import { useValueSuggestions } from './useValueSuggestions';
 
 export interface DeskControls {
@@ -40,15 +42,15 @@ export interface DeskLayoutProps {
   values?: FilterValues | undefined;
   /** The organisation's card shape. */
   shape: Layout;
-  /** The database select, with what there is to say about it. */
+  /** The database select; null when there is nothing to choose. */
   database: ReactNode;
   /** The display settings, behind the "الشكل" tab. */
   display: ReactNode;
-  tools: (desk: DeskControls) => ReactNode;
-  /** The panel "المزيد" opened, between the tools and the answer. */
+  /** The panel "المزيد" opened, between the rows and the answer. */
   drawer?: ReactNode;
   entries: readonly MoreEntry[];
-  answer: ReactNode;
+  /** The answer under its one line of tools. */
+  answer: (desk: DeskControls) => ReactNode;
   /** The answer is one figure alone, which takes the stage's wash. */
   figure: boolean;
   folded: boolean;
@@ -73,8 +75,12 @@ interface SidePanelProps {
   className: string;
 }
 
-/** "الأعمدة | الشكل": opening the display settings never hides the rows or the answer. */
+/**
+ * "الأعمدة | الشكل": opening the display settings never hides the rows or the answer. A phone has no tabs: its
+ * column strip opens the shelf, and "كل الأشكال" the display settings.
+ */
 function SidePanel({ side, onSide, columns, display, database, className }: SidePanelProps) {
+  const phone = useIsPhone();
   const id = useId();
   const sides: Side[] = ['columns', 'shape'];
   const onKey = (event: KeyboardEvent) => {
@@ -85,18 +91,21 @@ function SidePanel({ side, onSide, columns, display, database, className }: Side
     document.getElementById(`${id}-${next}-tab`)?.focus();
   };
   return (
-    <aside aria-label={t('desk.side')} className={`flex min-h-0 min-w-0 flex-col bg-panel phone:overflow-auto ${className}`}>
+    <aside aria-label={t('desk.side')} className={`flex min-h-0 min-w-0 flex-col bg-panel ${className}`}>
       {database}
-      <div role="tablist" aria-label={t('desk.side')} className="flex shrink-0 gap-2 border-b border-seam px-4 max-phone:px-3.5">
+      {!phone && <div role="tablist" aria-label={t('desk.side')} className="flex shrink-0 gap-2 border-b border-seam px-4 max-phone:px-3.5">
         {sides.map((value) => (
           <button key={value} type="button" role="tab" id={`${id}-${value}-tab`} data-side-tab={value} aria-selected={side === value}
             aria-controls={`${id}-${value}`} tabIndex={side === value ? 0 : -1} onClick={() => onSide(value)} onKeyDown={onKey} className={TAB}>
             {t(value === 'columns' ? 'builder.columns_title' : 'desk.shape_tab')}
           </button>
         ))}
-      </div>
-      <div role="tabpanel" id={`${id}-columns`} aria-labelledby={`${id}-columns-tab`} hidden={side !== 'columns'}>{columns}</div>
-      <div role="tabpanel" id={`${id}-shape`} aria-labelledby={`${id}-shape-tab`} hidden={side !== 'shape'}>{side === 'shape' && display}</div>
+      </div>}
+      {phone ? columns : <>
+        {/* The shelf keeps its head and foot in place and scrolls its columns, so it needs a height of its own. */}
+        <div role="tabpanel" id={`${id}-columns`} aria-labelledby={`${id}-columns-tab`} hidden={side !== 'columns'} className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">{columns}</div>
+        <div role="tabpanel" id={`${id}-shape`} aria-labelledby={`${id}-shape-tab`} hidden={side !== 'shape'} className="min-h-0 overflow-auto">{side === 'shape' && display}</div>
+      </>}
     </aside>
   );
 }
@@ -138,8 +147,8 @@ const SHAPES: Record<Layout, { frame: string; card: string; main: string }> = {
   spaced: { frame: 'gap-3 p-3', card: 'rounded-sheet border border-seam', main: 'gap-3' },
 };
 
-/** The rows, the tools line under them, and what stands in their place while the tables are read. */
-function RowsCard({ props, ready, panel, more, showShapes }: { props: DeskLayoutProps; ready: boolean; panel: ReturnType<typeof useOpenPanel>; more: ReactNode; showShapes: () => void }) {
+/** The four rows, and what stands in their place while the tables are read. */
+function RowsCard({ props, ready, panel }: { props: DeskLayoutProps; ready: boolean; panel: ReturnType<typeof useOpenPanel> }) {
   const { shape, folded, onFold, missing } = props;
   const seamed = shape === 'seamed';
   return (
@@ -149,14 +158,34 @@ function RowsCard({ props, ready, panel, more, showShapes }: { props: DeskLayout
       ) : folded ? (
         <div className="px-4 py-2"><Button onClick={onFold}>{t('builder.expand')}</Button></div>
       ) : (
-        <div className={seamed ? '' : 'overflow-hidden rounded-t-sheet'}>
+        <div className={seamed ? '' : 'overflow-hidden rounded-sheet'}>
           <StageLine />
           <QuestionRows openKey={panel.openKey} onOpen={panel.onOpen} missing={missing} />
         </div>
       )}
-      <div className="border-t border-seam">{props.tools({ showShapes, more })}</div>
     </div>
   );
+}
+
+/** "كل الأشكال" opens the side panel's second tab, and on a phone a sheet with the same settings. */
+function useDisplaySettings(display: ReactNode, root: RefObject<HTMLDivElement | null>) {
+  const [side, setSide] = useState<Side>('columns');
+  const [sheet, setSheet] = useState<HTMLElement | null>(null);
+  const phone = useIsPhone();
+  const show = () => {
+    if (phone) {
+      setSheet(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      return;
+    }
+    setSide('shape');
+    root.current?.querySelector<HTMLElement>('[data-side-tab="shape"]')?.focus();
+  };
+  const panel = phone && sheet !== null && (
+    <Panel title={t('desk.shape_tab')} anchor={sheet} onClose={() => setSheet(null)}>
+      <PanelBody>{display}</PanelBody>
+    </Panel>
+  );
+  return { side, setSide, show, panel };
 }
 
 /**
@@ -167,15 +196,11 @@ export default function DeskLayout(props: DeskLayoutProps) {
   const { def, shape, missing, onDef, folded, onFold } = props;
   const panel = useOpenPanel();
   const suggestions = useValueSuggestions(props.projectId, props.admin);
-  const [side, setSide] = useState<Side>('columns');
   const root = useRef<HTMLDivElement>(null);
+  const settings = useDisplaySettings(props.display, root);
   const builder = builderOf(props);
   const ready = builder !== null;
   const style = SHAPES[shape];
-  const showShapes = () => {
-    setSide('shape');
-    root.current?.querySelector<HTMLElement>('[data-side-tab="shape"]')?.focus();
-  };
   const more = ready ? <DeskMore entries={props.entries} blocked={missing.length > 0 && !def.source} folded={folded} onFold={onFold} /> : null;
   return (
     <BuilderEnvProvider value={builder}>
@@ -183,20 +208,21 @@ export default function DeskLayout(props: DeskLayoutProps) {
         // The rows fold into one column by the desk's own width, not the window's.
         <div ref={root} data-shape={shape} className="desk @container min-h-0 min-w-0">
           <div className={`grid h-full min-h-0 grid-cols-[304px_minmax(0,1fr)] max-sheet:grid-cols-[272px_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col ${style.frame}`}>
-            <SidePanel side={side} onSide={setSide} database={props.database} display={props.display}
+            <SidePanel side={settings.side} onSide={settings.setSide} database={props.database} display={props.display}
               className={`${style.card} ${shape === 'seamed' ? 'border-e max-phone:border-e-0 max-phone:border-b' : ''}`}
               columns={ready ? <ColumnShelf onOpen={panel.onOpen} missing={missing} /> : <div className="p-4"><Skeleton lines={6} /></div>} />
             <div className={`flex min-h-0 min-w-0 flex-col overflow-auto max-phone:overflow-visible ${style.main}`}>
-              <RowsCard props={props} ready={ready} panel={panel} more={more} showShapes={showShapes} />
+              <RowsCard props={props} ready={ready} panel={panel} />
               {props.drawer}
               <div data-shape={shape} data-figure={props.figure ? '' : undefined}
                 className={`answer-stage flex min-h-90 flex-1 flex-col overflow-hidden max-phone:flex-none max-phone:overflow-visible ${props.figure ? '' : 'bg-panel'}`}>
-                {props.answer}
+                {props.answer({ showShapes: settings.show, more })}
               </div>
             </div>
           </div>
         </div>
       )}
+      {settings.panel}
       {ready && panel.open !== null && <PanelRouter open={panel.open} setOpen={panel.setOpen} onDef={onDef} suggestions={suggestions} />}
     </BuilderEnvProvider>
   );

@@ -70,7 +70,7 @@ const open = (id: number) => `/cards/${String(id)}/edit?dashboard=3`;
 describe('the card editor of someone who is not an admin', () => {
   test('a question on a database they use opens in the builder with its SQL', () => {
     const html = render(open(9));
-    for (const part of [t('editor.run'), t('builder.sql_generated'), t('builder.edit_sql'), t('build.databases_used')]) {
+    for (const part of [t('builder.sql_generated'), t('builder.edit_sql')]) {
       expect(html).toContain(part);
     }
   });

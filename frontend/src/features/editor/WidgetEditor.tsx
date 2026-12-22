@@ -169,7 +169,8 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
       bare={builder.active}
     />
   );
-  const answer = <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />;
+  // With one database there is nothing to choose, so the desk says nothing about it.
+  const only = choices.length === 1 && choices[0]?.id === form.project_id && choices[0].is_active;
   return (
     <LinkProvider value={{ lit, setLit }}>
       <Workbench
@@ -187,12 +188,11 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
             tab={tab}
             onTab={onTab}
             extra={extra}
-            database={<DatabaseGroup value={form.project_id} databases={choices} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />}
+            database={only ? null : <DatabaseGroup inline value={form.project_id} databases={choices} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />}
             display={column}
-            answer={answer}
-            alone={preview.bare === true}
+            frame={preview}
           />
-        ) : <SqlCard {...{ draft, schema, runPrimary, looksReason, directSql, tab, onTab, extra, column, answer }} />}
+        ) : <SqlCard {...{ draft, schema, runPrimary, looksReason, directSql, tab, onTab, extra, column }} answer={<PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />} />}
       </Workbench>
       {inBrowser && draft.dirty && <LeaveGuard done={done} />}
     </LinkProvider>

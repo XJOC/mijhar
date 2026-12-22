@@ -14,8 +14,14 @@ interface PreviewTabsProps {
   runButton: ReactNode;
   /** The line under the tabs: how a download of the result went. */
   notice: ReactNode;
-  /** The panes fill the box they are in, which scrolls them. */
+  /**
+   * The panes fill the box they are in, which scrolls them, and the tabs share one line that never wraps (the desk).
+   */
   fill?: boolean;
+  /** On that line, after the tabs. */
+  lead?: ReactNode;
+  /** Under that line, over the panes. */
+  below?: ReactNode;
 }
 
 const TAB =
@@ -24,7 +30,7 @@ const PANE = 'flex flex-col gap-2.5 px-6 pt-3 pb-6 max-sheet:px-4.5 max-phone:or
 const FILL = 'flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto px-4 pt-2 pb-3 max-phone:order-2 max-phone:flex-none max-phone:overflow-visible max-phone:px-3.5';
 
 /** "البطاقة" and "الصفوف": the card in its row, or the result as a table (ARIA tabs, arrow keys move). */
-export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = false }: PreviewTabsProps) {
+export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = false, lead, below }: PreviewTabsProps) {
   const words = useSubjectText();
   const [tab, setTab] = useState<TabId>('card');
   const id = useId();
@@ -60,8 +66,8 @@ export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = fa
 
   return (
     <>
-      <div className={`flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-seam max-phone:order-1 max-phone:px-3.5 ${fill ? 'px-4' : 'px-6 max-sheet:px-4.5'}`}>
-        <div role="tablist" aria-label={t('preview.title')} className="flex gap-5 max-phone:gap-3">
+      <div className={`@container flex shrink-0 items-center gap-x-2 border-b border-seam max-phone:order-1 max-phone:px-3.5 ${fill ? 'px-4 !gap-x-1.5 max-phone:overflow-x-auto max-phone:[&>*]:shrink-0' : 'flex-wrap justify-between px-6 max-sheet:px-4.5'}`}>
+        <div role="tablist" aria-label={t('preview.title')} className={`flex max-phone:gap-3 ${fill ? 'shrink-0 gap-4 whitespace-nowrap max-phone:!flex-nowrap' : 'gap-5'}`}>
           {tabButton('card', words('editor.tab_card'))}
           {tabButton(
             'rows',
@@ -71,8 +77,10 @@ export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = fa
             </>,
           )}
         </div>
+        {lead}
         {runButton}
       </div>
+      {below !== undefined && <div className="contents max-phone:block max-phone:order-1">{below}</div>}
       {notice !== false && notice !== null && <div className="px-6 pt-2 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">{notice}</div>}
       <section role="tabpanel" id={`${id}-card`} aria-labelledby={`${id}-card-tab`} hidden={tab !== 'card'} className={fill ? FILL : PANE}>
         {card}

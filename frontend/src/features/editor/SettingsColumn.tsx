@@ -107,6 +107,8 @@ interface DatabaseGroupProps {
   onChange: (id: number) => void;
   /** The list holds only what this person's role uses, and says so. */
   usedOnly?: boolean;
+  /** One line, label and select side by side: the head of the desk's side panel. */
+  inline?: boolean;
 }
 
 /**
@@ -114,21 +116,22 @@ interface DatabaseGroupProps {
  * the list, marked, so a card already on it opens as it is; its preview then
  * says why it does not run.
  */
-export function DatabaseGroup({ value, databases, onChange, usedOnly = false }: DatabaseGroupProps) {
+export function DatabaseGroup({ value, databases, onChange, usedOnly = false, inline = false }: DatabaseGroupProps) {
   const id = useId();
   return (
-    <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
-      <label htmlFor={id} className="text-label font-medium text-ink-2">
+    <section className={inline ? 'flex shrink-0 items-center gap-2 border-b border-seam px-4 py-0.5 max-phone:px-3.5 max-phone:py-1' : 'flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3'}>
+      <label htmlFor={id} className="shrink-0 text-label font-medium text-ink-2">
         {t('editor.database')}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
+      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} title={inline && usedOnly ? t('build.databases_used') : undefined}
+        className={inline ? `${SETTINGS_SELECT} min-w-0 flex-1 max-phone:h-11` : SETTINGS_SELECT}>
         {databases.map((database) => (
           <option key={database.id} value={database.id}>
             {database.is_active ? database.name : `${database.name} (${t('projects.inactive')})`}
           </option>
         ))}
       </select>
-      {usedOnly && <p className="text-label-small text-muted">{t('build.databases_used')}</p>}
+      {usedOnly && !inline && <p className="text-label-small text-muted">{t('build.databases_used')}</p>}
     </section>
   );
 }

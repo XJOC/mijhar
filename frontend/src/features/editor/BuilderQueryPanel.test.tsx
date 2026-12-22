@@ -5,7 +5,7 @@ import { ApiError } from '../../api/client';
 import { t } from '../../i18n';
 import { generateSql } from '../builder/generate';
 import { contractDef } from '../builder/testDefs';
-import { BuilderQueryPanel } from './BuilderQueryPanel';
+import { HistoryButtons, SqlNotes, SqlToggle } from './BuilderQueryPanel';
 import type { BuilderCard } from './useBuilderCard';
 import type { Preview } from './usePreview';
 
@@ -46,7 +46,13 @@ function card(change: Partial<BuilderCard> = {}): BuilderCard {
 }
 
 function render(builder: BuilderCard, preview: Preview = idle): string {
-  return renderToStaticMarkup(<BuilderQueryPanel builder={builder} preview={preview} onRun={() => undefined} runPrimary={false} />);
+  return renderToStaticMarkup(
+    <>
+      <HistoryButtons builder={builder} />
+      <SqlToggle builder={builder} open={false} id="sql" onToggle={() => undefined} />
+      <SqlNotes builder={builder} preview={preview} onRun={() => undefined} open={false} id="sql" />
+    </>,
+  );
 }
 
 test('the block is titled as written by the builder, read only, with its edit button', () => {
@@ -80,19 +86,6 @@ test('a big table says why the preview waits, and a view says its own reason', (
   expect(render(card())).not.toContain(t('builder.wait_large'));
 });
 
-test('while the tables are read the meta says so, and Run waits for a question that can run', () => {
-  const html = render(card({ schema: { isPending: true } as BuilderCard['schema'], runnable: false }));
-  expect(html).toContain(t('builder.loading_schema'));
-  expect(html).toContain('disabled');
-});
-
-test('an automatic preview says it updated by itself, and a capped one says it shows the first rows', () => {
-  const ran = { ...idle, lastGood: { at: Date.UTC(2026, 11, 9, 9, 14), result: { columns: ['a'], rows: Array.from({ length: 100 }, () => [1]), truncated: false } }, result: { columns: ['a'], rows: Array.from({ length: 100 }, () => [1]), truncated: false }, ranSql: 'x' };
-  const html = render(card({ capped: true }), ran);
-  expect(html).toContain(t('builder.updated_by_itself'));
-  expect(html).toContain(t('builder.first_rows'));
-});
-
 test('generated SQL starts collapsed, and detaching always exposes the warning', () => {
   expect(render(card())).toMatch(/aria-expanded="false" aria-controls=/);
   expect(render(card({ warning: true }))).toMatch(/aria-expanded="true" aria-controls=/);
@@ -102,6 +95,5 @@ test('a visual-only grant leaves the builder usable without any SQL controls', (
   const ready = render(card({ limited: true }));
   expect(ready).not.toContain(t('builder.view_sql'));
   expect(ready).not.toContain(t('builder.edit_sql'));
-  expect(ready).toContain(t('editor.run'));
   expect(ready).toContain(t('builder.preview_undo'));
 });

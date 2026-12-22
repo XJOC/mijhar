@@ -14,6 +14,9 @@ const PATHS = {
   upload: 'M12 15V4m0 0-4 4m4-4 4 4M5 20h14',
   copy: 'M9 8h11v12H9zM15 8V4H4v12h5',
   chevronDown: 'M6 9l6 6 6-6',
+  // Drawn for right to left (undo turns back toward the start); the caller mirrors them in ltr.
+  undo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h4',
+  redo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4',
   // Points toward where reading goes: drawn for left to right, mirrored in rtl by the caller's class.
   chevronForward: 'M9 6l6 6-6 6',
   updown: 'M8 9l4-4 4 4M8 15l4 4 4-4',

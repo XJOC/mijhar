@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
+import { removeCondition } from '../builder/defOps';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { useResultTools } from '../results/useResultTools';
 import { PreviewCard, type BuilderCardState } from './PreviewCard';
@@ -20,10 +22,24 @@ export interface PreviewFrame {
   bare?: boolean;
 }
 
+/** What the desk puts in the answer's one line, and around it. */
+export interface DeskHead {
+  /** After the tabs: the shapes. */
+  lead: ReactNode;
+  /** Before "نسخ" and "تنزيل". */
+  end: ReactNode;
+  more: ReactNode;
+  below: ReactNode;
+  /** Where the table's display controls are drawn; null while the settings are shut. */
+  controlsSlot: HTMLElement | null;
+}
+
 interface PreviewAreaProps {
   draft: CardDraft;
   runPrimary: boolean;
   frame: PreviewFrame;
+  /** Set on the builder's desk. */
+  desk?: DeskHead;
 }
 
 function builderState(draft: CardDraft): BuilderCardState | undefined {
@@ -40,13 +56,20 @@ function builderState(draft: CardDraft): BuilderCardState | undefined {
   return builder.broken ? 'broken' : 'ready';
 }
 
+/** "أزل آخر شرط", offered with an empty answer to whoever may change the question. */
+function dropCondition(draft: CardDraft): (() => void) | undefined {
+  const { builder, access } = draft;
+  const def = builder.def;
+  if (access === 'looks' || !def || def.conditions.length === 0) return undefined;
+  return () => builder.setDef(removeCondition(def, def.conditions.length - 1));
+}
+
 /** The two preview tabs: the card as its frame places it, and the result's rows. */
-export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
+export function PreviewArea({ draft, runPrimary, frame, desk }: PreviewAreaProps) {
   const { form, preview } = draft;
   const state = builderState(draft);
-  // On the desk the answer sits on its stage; a question's card is the stage itself.
-  const desk = draft.builder.active;
-  const fill = desk && frame.bare === true;
+  // On the desk a question's card is the stage itself.
+  const fill = desk !== undefined && frame.bare === true;
   const layout = useBoardLayout();
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
   const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title });
@@ -61,21 +84,31 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
       onRun={draft.run}
       writesSql={draft.access !== 'looks' && !draft.builder.limited}
       stage={fill}
+      onDropCondition={fill ? dropCondition(draft) : undefined}
       {...(state === undefined ? {} : { builder: state, capped: draft.builder.capped })}
     />
   );
-  // The desk's tools line has its own "تشغيل".
-  const runButton = !desk && (
+  // The desk has its own "تشغيل".
+  const runButton = desk === undefined && (
     <span className="hidden max-phone:block">
       <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} />
     </span>
   );
   return (
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
-      fill={desk}
+      fill={desk !== undefined}
+      lead={desk?.lead}
+      below={desk?.below}
       rowCount={preview.result?.rows.length ?? null}
       card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card, fill)}</PreviewDrill>}
-      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{tools.buttons}</div>}
+      runButton={desk === undefined
+        ? <div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{tools.buttons}</div>
+        : <div className="ms-auto flex items-center gap-1 py-1 [&>div]:flex-nowrap">
+          {desk.controlsSlot !== null && createPortal(controls, desk.controlsSlot)}
+          {desk.end}{tools.buttons}
+          {/* A phone scrolls this line sideways; "المزيد" stays in sight at its end. */}
+          <div className="shrink-0 bg-panel max-phone:sticky max-phone:end-0 max-phone:z-10">{desk.more}</div>
+        </div>}
       notice={tools.notice}
       rows={
         preview.result === null ? (
