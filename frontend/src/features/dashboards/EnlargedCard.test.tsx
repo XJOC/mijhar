@@ -37,22 +37,31 @@ const run = {
   dataUpdatedAt: 0,
 };
 
-test.each<Layout>(['seamed', 'spaced'])('the %s stage draws the result it was handed and names the card’s actions, asking for nothing', (layout) => {
-  const fetch = vi.fn();
-  vi.stubGlobal('fetch', fetch);
-  const html = renderToStaticMarkup(
+function draw(layout: Layout, card: Partial<typeof widget> | { chart_type: 'hbar' } = {}) {
+  return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <EnlargedCard widget={widget} layout={layout} run={run as never} actions={{}} info={{ id: 1, title: 'Sales', rows: false, off: false }} tools={tools} receipt={null} onClose={() => undefined} />
+        <EnlargedCard widget={{ ...widget, ...card }} layout={layout} run={run as never} actions={{}} info={{ id: 1, title: 'Sales', rows: false, off: false }} tools={tools} receipt={null} onClose={() => undefined} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+test.each<Layout>(['seamed', 'spaced'])('the %s stage draws the result it was handed and names the card’s actions, asking for nothing', (layout) => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  const html = draw(layout);
   expect(html).toContain(`data-shape="${layout}"`);
   expect(html).toContain('data-figure=""');
   expect(html).toContain('964');
-  for (const word of [t('export.no_filters'), t('question.open'), t('widget.refresh'), t('result.download'), t('action.close'), t('question.tab_chart'), t('board.table')]) {
+  for (const word of [t('export.no_filters'), t('question.open'), t('widget.refresh'), t('result.download'), t('action.close')]) {
     expect(html).toContain(word);
   }
   expect(fetch).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
+});
+
+test('a chart can be read as a table, and one figure alone offers no such switch', () => {
+  expect(draw('seamed', { chart_type: 'hbar' })).toContain(t('board.table'));
+  expect(draw('seamed')).not.toContain(t('board.table'));
 });

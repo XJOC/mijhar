@@ -34,6 +34,11 @@ interface EnlargedCardProps {
 
 type View = 'chart' | 'table';
 
+/** One figure and its comparison: there is no table behind it worth a switch. */
+function isLoneFigure(widget: CardFace): boolean {
+  return widget.chart_type === 'kpi' && widget.visual_config.kpi_mode !== 'series';
+}
+
 /** A mark here filters the dashboard as on the board. Its menu must be inside the dialog to be reachable. */
 function StageDrill({ dashboardId, children }: { dashboardId: number; children: ReactNode }) {
   const { filters, applied } = useContext(DrillContext);
@@ -90,7 +95,7 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
 
 /** The answer itself, on the stage: a single figure alone takes the wash and stands in the middle. */
 function Stage({ widget, layout, run, actions, info, view }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { view: View }) {
-  const figure = widget.chart_type === 'kpi' && widget.visual_config.kpi_mode !== 'series' && view === 'chart' && run.isSuccess && run.data.rows.length > 0;
+  const figure = isLoneFigure(widget) && run.isSuccess && run.data.rows.length > 0;
   const table = view === 'table' && run.isSuccess && run.data.rows.length > 0;
   return (
     <div
@@ -175,7 +180,7 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
           </p>
         </div>
         <div className="flex flex-wrap items-end justify-end gap-x-4 gap-y-2 max-phone:w-full">
-          {widget.chart_type !== 'table' && (
+          {widget.chart_type !== 'table' && !isLoneFigure(widget) && (
             <div className="min-w-48 max-phone:w-full [&>div>span]:sr-only">
               <Segmented<View>
                 label={t('board.view')}
