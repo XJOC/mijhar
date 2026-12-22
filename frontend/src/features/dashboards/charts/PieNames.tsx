@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import type { Marks } from '../drillContext';
+import { useOnStage } from './BarList';
 import type { PieNames as Place } from './chartConfig';
 
 interface PieNamesProps {
@@ -31,6 +32,12 @@ const PLACE: Record<PieNamesProps['place'], string> = {
   phone: 'hidden max-h-32 w-full max-phone:flex',
 };
 
+// On the answer stage there is room for every amount, and the three stand in tight columns, so a share is never
+// read across a gap from its name. Every row is a slice of the same grid.
+const STAGE_COLUMNS =
+  'in-[.answer-stage]:grid! in-[.answer-stage]:w-auto in-[.answer-stage]:max-w-136 in-[.answer-stage]:grid-cols-[auto_minmax(0,max-content)_max-content_max-content]! in-[.answer-stage]:content-start in-[.answer-stage]:gap-x-3 in-[.answer-stage]:max-phone:w-full in-[.answer-stage]:max-phone:max-h-56 in-[.answer-stage]:max-phone:justify-center';
+const STAGE_ROW = 'in-[.answer-stage]:col-span-full! in-[.answer-stage]:grid! in-[.answer-stage]:grid-cols-subgrid';
+
 /** Scrolling a long legend should never move the board under the pointer. */
 function useVisibleRow(current: number | null, pinned: boolean) {
   const list = useRef<HTMLUListElement>(null);
@@ -57,7 +64,9 @@ function rowStyle(pinned: boolean, active: boolean, long: boolean) {
 
 export function PieNames({ names, colors, shares, place, dir, marks, figures, other = false, current = null, onInspect }: PieNamesProps) {
   const list = useVisibleRow(current, other);
-  const showValue = figures.every((value) => (value?.length ?? 0) <= 9);
+  // A board's narrow legend drops long amounts rather than cut the names.
+  const short = figures.every((value) => (value?.length ?? 0) <= 9);
+  const stage = useOnStage(list);
   const spacing = names.length > 10 ? 'leading-5' : 'gap-1.5';
   const density = names.length > 13 ? 'phone:@min-[421px]:pointer-fine:min-h-5.5' : '';
   const phone = names.length > 5 ? 'max-phone:grid! max-phone:auto-rows-max max-phone:grid-cols-2 max-phone:gap-x-4 max-phone:gap-y-0' : '';
@@ -69,7 +78,7 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures, ot
       onBlur={() => onInspect?.(null)}
       tabIndex={!marks.active && names.length > 5 ? 0 : undefined}
       onKeyDown={(event) => moveMarkFocus(event, 'y')}
-      className={`relative shrink-0 flex-col self-center overflow-y-auto text-label text-ink-2 in-[.answer-stage]:text-[length:clamp(var(--text-label),2cqi,20px)] ${place === 'side' ? 'in-[.answer-stage]:max-w-96 in-[.answer-stage]:max-phone:max-h-48' : ''} ${spacing} ${phone} ${PLACE[place]}`}
+      className={`relative shrink-0 flex-col self-center overflow-y-auto text-label text-ink-2 in-[.answer-stage]:text-[length:clamp(var(--text-label),2cqi,20px)] ${place === 'side' ? STAGE_COLUMNS : ''} ${spacing} ${phone} ${PLACE[place]}`}
       data-testid="pie-names"
     >
       {names.map((name, index) => (
@@ -78,14 +87,14 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures, ot
           data-inspected={index === current || undefined}
           onPointerEnter={(event) => { if (event.pointerType !== 'touch') onInspect?.(index); }}
           onFocus={() => onInspect?.(index)}
-          className={`flex min-h-6 min-w-0 shrink-0 items-center gap-1.5 max-phone:min-h-8 max-phone:py-0.5 ${density} ${rowStyle(other && index === names.length - 1, index === current, name.length > 9)} ${markRowClass(marks, index)}`}
+          className={`flex min-h-6 min-w-0 shrink-0 items-center gap-1.5 max-phone:min-h-8 max-phone:py-0.5 ${density} ${STAGE_ROW} ${rowStyle(other && index === names.length - 1, index === current, name.length > 9)} ${markRowClass(marks, index)}`}
         >
           <MarkButton marks={marks} index={index} name={name} figure={figures[index] ?? null} />
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-hair" style={{ backgroundColor: colors[index] }} />
           <span className="min-w-0 flex-1 truncate max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:wrap-anywhere" title={name}>
             {name}
           </span>
-          {showValue && <span dir="ltr" className="min-w-[4ch] shrink-0 text-end font-mono text-mono-small text-ink max-phone:hidden in-[.answer-stage]:text-[length:1em]">{figures[index]}</span>}
+          {(short || stage) && <span dir="ltr" className={`min-w-[4ch] shrink-0 text-end font-mono text-mono-small text-ink in-[.answer-stage]:text-[length:1em] ${stage ? '' : 'max-phone:hidden'}`}>{figures[index]}</span>}
           <span className="w-[6.5ch] shrink-0 text-end font-mono text-muted max-phone:w-auto">
             <bdi dir="ltr">{shares[index]}</bdi>
           </span>

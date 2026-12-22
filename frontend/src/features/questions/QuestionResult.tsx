@@ -64,19 +64,24 @@ function Drawing({ question, run, asTable, onClearFilters }: DrawingProps) {
 }
 
 /** How the drawing sits in the stage: a table meets its edges, a lone figure or a message stands in the middle. */
-function frameClass(drawn: boolean, table: boolean, centred: boolean): string {
+function frameClass(drawn: boolean, table: boolean, centred: boolean, figure: boolean): string {
   if (!drawn) {
     return 'justify-center p-4 text-center [&_div]:justify-center';
   }
   if (table) {
     return '';
   }
-  return centred ? 'p-4 [--figure-align:center] [&>*]:my-auto [&>*]:shrink-0' : 'p-4 [--figure-align:center]';
+  if (!figure) {
+    return 'p-4';
+  }
+  // A huge figure keeps clear of the edges; a seamed stage's edges are the window's.
+  const air = 'px-12 py-4 max-phone:px-4 [--figure-align:center]';
+  return centred ? `${air} [&>*]:my-auto [&>*]:shrink-0` : air;
 }
 
 // The ring is as wide as the box is tall, so the group is held near that and its names sit beside it, not at the
 // stage's far edge.
-const PIE_GROUP = 'p-4 [container-type:size] [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[calc(100cqb+26rem)]';
+const PIE_GROUP = 'p-4 [container-type:size] [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[calc(100cqb+30rem)]';
 
 interface QuestionResultProps {
   question: Question;
@@ -107,7 +112,7 @@ export function QuestionResult({ question, run, view, shape, onClearFilters }: Q
     >
       {/* Out of the flow, so long rows scroll inside the stage instead of stretching it. */}
       <div className="absolute inset-0 flex flex-col">
-        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${pie ? PIE_GROUP : frameClass(drawn, table, centred)}`}>
+        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${pie ? PIE_GROUP : frameClass(drawn, table, centred, isKpiLike(question.chart_type))}`}>
           <Drawing question={question} run={run} asTable={table} onClearFilters={onClearFilters} />
         </div>
         <Foot run={run} counted={table || !isKpiLike(question.chart_type)} />
