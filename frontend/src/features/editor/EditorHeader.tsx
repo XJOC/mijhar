@@ -3,9 +3,11 @@ import { Link } from 'react-router';
 
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
 import { Button, buttonClass } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { RequestError } from '../../components/form';
 import { t } from '../../i18n';
 import { useSubjectText } from '../questions/words';
+import { useLeaveGuard } from './useLeaveGuard';
 
 export interface EditorHeaderProps {
   /** Where what is being edited lives. */
@@ -66,5 +68,25 @@ export function EditorHeader(props: EditorHeaderProps) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** "تخرج بلا حفظ؟", asked once when a way out would lose what was not saved. */
+export function LeaveGuard({ done }: { done: () => boolean }) {
+  const blocker = useLeaveGuard(done);
+  if (blocker.state !== 'blocked') return null;
+  const stay = () => blocker.reset();
+  return (
+    <Dialog
+      title={t('desk.leave_title')}
+      onClose={stay}
+      onSubmit={stay}
+      actions={<>
+        <Button type="submit" variant="primary">{t('desk.stay')}</Button>
+        <Button onClick={() => blocker.proceed()}>{t('desk.leave')}</Button>
+      </>}
+    >
+      <p className="text-control text-ink-2">{t('desk.leave_text')}</p>
+    </Dialog>
   );
 }

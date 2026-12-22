@@ -64,21 +64,19 @@ function openedForm(saved: WidgetForm): WidgetForm {
 
 interface StatusInput {
   form: WidgetForm;
-  saved: WidgetForm;
   preview: Preview;
   builder: BuilderCard;
   entry: CardEntry;
   sqlNewerThanRun: boolean;
   access: CardAccess;
-  alsoChanged: boolean;
+  dirty: boolean;
 }
 
 /** One primary at a time: the builder's rule for a builder card, the editor's for a SQL one. */
-function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged }: StatusInput): EditorStatus {
+function draftStatus({ form, preview, builder, entry, sqlNewerThanRun, access, dirty }: StatusInput): EditorStatus {
   const invalid = validateWidget(form);
   const state = {
-    // Both come from the same constructors, so their keys are in the same order.
-    dirty: alsoChanged || JSON.stringify(form) !== JSON.stringify(saved),
+    dirty,
     sqlNewerThanRun,
     ran: preview.ranSql !== null,
     lastRunFailed: preview.error !== null,
@@ -117,12 +115,16 @@ export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEnt
   const shownSql = builder.active ? (builder.previewSql ?? '') : form.sql_query;
   // With looks alone there is no SQL here to move on from the run.
   const sqlNewerThanRun = access !== 'looks' && preview.ranSql !== null && preview.ranSql !== shownSql;
-  const status = draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged: host.alsoChanged === true });
+  // Both come from the same constructors, so their keys are in the same order.
+  const dirty = host.alsoChanged === true || JSON.stringify(form) !== JSON.stringify(saved);
+  const status = draftStatus({ form, preview, builder, entry, sqlNewerThanRun, access, dirty });
   const { run, runOn } = useCardRuns({ runPath: host.runPath, saved, form, access, builder, preview, filters, values });
   return {
     form,
     setForm,
     status,
+    /** Something would be lost by leaving now. */
+    dirty,
     filters,
     isNew,
     /** The saved card has a rows source, which someone who is not sent it cannot see. */
