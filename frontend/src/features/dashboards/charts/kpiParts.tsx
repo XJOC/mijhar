@@ -26,6 +26,13 @@ function fitToCell(text: string, money: boolean): CSSProperties {
   return { fontSize: `min(1em, calc(${width} / ${em.toFixed(2)}))` };
 }
 
+/**
+ * The line under a figure. It grows with the figure's ceiling and the cell, so beside a stage's huge number it
+ * is not a footnote; on a board it stays the label size.
+ */
+export const COMPARE_TEXT =
+  'text-label [--compare:max(var(--text-label),min(2cqi,calc(var(--figure-max,44px)*0.13)))] text-(length:--compare)';
+
 /** A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. */
 export function Figure({ cell, money, fit = false }: { cell: Cell; money: boolean; fit?: boolean }) {
   const text = formatCell(cell);
@@ -41,19 +48,21 @@ export function Value({ value, money, decimals }: { value: number; money: boolea
 
 export function Triangle({ up }: { up: boolean }) {
   return (
-    <svg width="9" height="9" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+    <svg width="0.65em" height="0.65em" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
       <path d={up ? 'M4 1 7.5 7h-7z' : 'M4 7 .5 1h7z'} fill="currentColor" />
     </svg>
   );
 }
 
-/** The KPI's big figure: mono, ink, the phone size in a narrow cell, muted when NULL. A gauge centres it inside its arc. */
+/**
+ * The KPI's big figure: mono, ink, muted when NULL. It grows with its container up to `--figure-max` (a board
+ * cell's 44px unless a stage raises it); `--figure-align` centres it where it stands alone.
+ */
 export function KpiFigure({ cell, money, centred = false }: { cell: Cell; money: boolean; centred?: boolean }) {
   return (
     <span
       dir="ltr"
-      // A narrow cell takes the phone size, so a long figure is not cut at its start.
-      className={`${centred ? 'self-center' : 'mt-2 self-start max-phone:mt-1'} font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone ${cell === null ? 'text-muted' : ''}`}
+      className={`${centred ? 'self-center' : 'mt-2 [align-self:var(--figure-align,flex-start)] max-phone:mt-1'} font-mono text-[length:clamp(24px,15cqi,var(--figure-max,44px))] leading-[1.2] font-medium tracking-[-0.02em] ${cell === null ? 'text-muted' : ''}`}
     >
       <Figure cell={cell} money={money} fit />
     </span>
@@ -70,7 +79,7 @@ const TONE_CLASS = { good: 'text-up', bad: 'text-down', flat: 'text-muted' } as 
 export function KpiChange({ change, better = 'up' }: { change: number; better?: Better }) {
   if (change === 0) {
     return (
-      <span dir="ltr" className="font-mono text-figure font-medium text-muted">
+      <span dir="ltr" className="font-mono text-[length:1em] font-medium text-muted">
         {formatPercent(change)}
       </span>
     );
@@ -81,7 +90,7 @@ export function KpiChange({ change, better = 'up' }: { change: number; better?: 
       dir="ltr"
       role="img"
       aria-label={`${t(up ? 'kpi.up' : 'kpi.down')} ${formatPercent(change)}`}
-      className={`inline-flex items-center gap-0.75 font-mono text-figure font-medium ${TONE_CLASS[changeTone(change, better)]}`}
+      className={`inline-flex items-center gap-0.75 font-mono text-[length:1em] font-medium ${TONE_CLASS[changeTone(change, better)]}`}
     >
       <Triangle up={up} />
       {formatPercent(change)}

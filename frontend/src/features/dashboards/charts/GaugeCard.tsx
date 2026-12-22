@@ -89,8 +89,9 @@ function Inside({ gauge, geo, width }: DialProps) {
   const word = gauge.beyond === null ? band?.name : gauge.beyond === 'above' ? 'gauge.above_max' : 'gauge.below_min';
   return (
     <div
-      className="absolute flex -translate-x-1/2 flex-col items-center text-center whitespace-nowrap"
-      style={{ insetInlineStart: width / 2, top: geo.centreY - Math.min(geo.radius - geo.stroke - lowered, 52) }}
+      className="@container absolute flex -translate-x-1/2 flex-col items-center text-center whitespace-nowrap"
+      // A container as wide as the arc's opening, so a long amount shrinks to stay inside it.
+      style={{ insetInlineStart: width / 2, width: 2 * (geo.radius - geo.stroke), top: geo.centreY - Math.min(geo.radius - geo.stroke - lowered, 52) }}
     >
       <KpiFigure cell={gauge.value} money={gauge.money} centred />
       {word !== undefined && band !== undefined && <span className={`text-label font-medium ${TONE_TEXT[band.tone]}`}>{t(word)}</span>}
