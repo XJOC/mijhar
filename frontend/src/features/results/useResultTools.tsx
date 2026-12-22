@@ -50,11 +50,11 @@ function useCopy(result: QueryResult | null, partial: boolean) {
   const label = partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy');
   return {
     button: (
-      // A phone shows the one word; the whole name is still what is read out.
+      // A phone, or a line over an answer that is short of room, shows the one word; the whole name is still read out.
       <Button aria-label={label} title={t('result.copy_hint')} disabled={result === null} onClick={() => result !== null && void copy(result)} className="max-phone:h-11">
         <Icon name="copy" />
-        <span className="max-phone:hidden">{label}</span>
-        <span className="hidden max-phone:inline">{t('question.short_copy')}</span>
+        <span className="max-phone:hidden @max-[1200px]:hidden">{label}</span>
+        <span className="hidden max-phone:inline @max-[1200px]:inline">{t('question.short_copy')}</span>
       </Button>
     ),
     failure: refused !== null && refused === result && (

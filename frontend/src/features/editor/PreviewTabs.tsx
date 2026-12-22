@@ -15,7 +15,8 @@ interface PreviewTabsProps {
   /** The line under the tabs: how a download of the result went. */
   notice: ReactNode;
   /**
-   * The panes fill the box they are in, which scrolls them, and the tabs share one line that never wraps (the desk).
+   * The panes fill the box they are in, which scrolls them, and the tabs share one line (the desk). Only a tablet's
+   * width breaks it, before the answer's actions.
    */
   fill?: boolean;
   /** On that line, after the tabs. */
@@ -66,7 +67,8 @@ export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = fa
 
   return (
     <>
-      <div className={`@container flex shrink-0 items-center gap-x-2 border-b border-seam max-phone:order-1 max-phone:px-3.5 ${fill ? 'px-4 !gap-x-1.5 max-phone:overflow-x-auto max-phone:[&>*]:shrink-0' : 'flex-wrap justify-between px-6 max-sheet:px-4.5'}`}>
+      {/* Positioned, or the words kept for screen readers leave the scrolled line and widen the page. */}
+      <div className={`@container relative flex shrink-0 items-center gap-x-2 border-b border-seam max-phone:order-1 max-phone:px-3.5 ${fill ? 'bg-panel px-4 !gap-x-1.5 phone:@max-[780px]:flex-wrap max-phone:overflow-x-auto max-phone:[&>*]:shrink-0' : 'flex-wrap justify-between px-6 max-sheet:px-4.5'}`}>
         <div role="tablist" aria-label={t('preview.title')} className={`flex max-phone:gap-3 ${fill ? 'shrink-0 gap-4 whitespace-nowrap max-phone:!flex-nowrap' : 'gap-5'}`}>
           {tabButton('card', words('editor.tab_card'))}
           {tabButton(

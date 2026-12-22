@@ -65,7 +65,7 @@ export function HistoryButtons({ builder }: { builder: BuilderCard }) {
     <Button key={turn} disabled={!builder[turn]} onClick={builder[turn]} title={t(turn === 'undo' ? 'builder.preview_undo' : 'builder.preview_redo')} className="border-transparent px-2 max-phone:h-11">
       <Icon name={turn} size={16} className="ltr:-scale-x-100" />
       {/* The words give way to the arrows when the shapes need the room, and on a narrow line. */}
-      <span className="@min-[1060px]:@max-[1096px]:sr-only @max-[900px]:sr-only">{t(turn === 'undo' ? 'builder.preview_undo' : 'builder.preview_redo')}</span>
+      <span className="@min-[1060px]:@max-[1200px]:sr-only @max-[960px]:sr-only">{t(turn === 'undo' ? 'builder.preview_undo' : 'builder.preview_redo')}</span>
     </Button>
   ));
 }
