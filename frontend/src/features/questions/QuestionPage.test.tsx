@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../api/client';
 import { questionKeys } from '../../api/questions';
-import type { Me, QueryResult, Question, WorkspaceTree } from '../../api/types';
+import type { FilterValues, Layout, Me, QueryResult, Question, WorkspaceTree } from '../../api/types';
 import { plural, t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
+import { SETTINGS_KEY } from '../dashboards/useBoardLayout';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { QuestionPage } from './QuestionPage';
 import { RemoveQuestion } from './RemoveQuestion';
@@ -48,17 +49,19 @@ interface Seed {
   failed?: ApiError;
   waiting?: boolean;
   search?: string;
+  shape?: Layout;
 }
 
-function render({ me = admin, question: asked = question, result = rows, databases = shop, failed, waiting = false, search = '' }: Seed = {}): string {
+function render({ me = admin, question: asked = question, result = rows, databases = shop, failed, waiting = false, search = '', shape = 'seamed' }: Seed = {}): string {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false, staleTime: Infinity } } });
   client.setQueryData(ME_QUERY_KEY, me);
+  client.setQueryData(SETTINGS_KEY, { board_layout: shape });
   client.setQueryData(WORKSPACE_TREE_KEY, tree(databases, asked.can_build));
   if (failed !== undefined) {
     client.getQueryCache().build(client, { queryKey: questionKeys.one(asked.id) }).setState({ status: 'error', error: failed });
   } else if (!waiting) {
     client.setQueryData(questionKeys.one(asked.id), asked);
-    const applied = { status: search === '' ? [] : ['مكتمل'] };
+    const applied: FilterValues = asked.filters.length === 0 ? {} : { status: search.includes('status=') ? ['مكتمل'] : [] };
     client.setQueryData(questionKeys.run(asked.id, applied), result);
   }
   return renderToStaticMarkup(
@@ -94,7 +97,7 @@ describe('a question’s page', () => {
     expect(html).toContain('href="/dashboards/3"');
   });
 
-  it('offers edit, add and delete to who builds, and only refresh to a viewer', () => {
+  it('offers edit, add and delete to who builds, and refresh and the link to a viewer', () => {
     const built = render();
     expect(built).toContain('href="/questions/7/edit"');
     expect(built).toContain(t('question.add_to_board'));
@@ -104,7 +107,8 @@ describe('a question’s page', () => {
     expect(seen).not.toContain('/questions/7/edit');
     expect(seen).not.toContain(t('question.add_to_board'));
     expect(seen).not.toContain(t('browse.actions_of').replace('{name}', question.title));
-    expect(seen).toContain(`aria-label="${t('widget.refresh')}"`);
+    expect(text(seen)).toContain(t('widget.refresh'));
+    expect(text(seen)).toContain(t('question.copy_link'));
   });
 
   it('does not offer to add it to a board to who does not use its database', () => {
@@ -139,6 +143,33 @@ describe('a question’s page', () => {
   it('says when no dashboard shows it, and when only unseen ones do', () => {
     expect(render({ question: { ...question, dashboards: [], hidden_dashboards: 0 } })).toContain(t('question.no_boards'));
     expect(render({ question: { ...question, dashboards: [], hidden_dashboards: 1 } })).toContain(plural('question.only_hidden', 1, '1'));
+  });
+});
+
+const number: Question = { ...question, chart_type: 'kpi', filters: [] };
+const figure: QueryResult = { columns: ['total'], rows: [['7744821.69']], truncated: false };
+const stage = (html: string) => /<section[^>]*answer-stage[^>]*>|<section[^>]*class="answer-stage[^>]*>/.exec(html)?.[0] ?? '';
+
+describe('the answer stage', () => {
+  it('takes the organization’s card shape', () => {
+    for (const shape of ['seamed', 'spaced'] as const) {
+      expect(stage(render({ shape }))).toContain(`data-shape="${shape}"`);
+    }
+  });
+
+  it('washes a lone number, and not a table, a series, or an empty result', () => {
+    expect(stage(render({ question: number, result: figure }))).toContain('data-figure="true"');
+    expect(stage(render({ question: number, result: figure, search: '?view=table' }))).not.toContain('data-figure=');
+    expect(stage(render({ question: { ...number, visual_config: { ...number.visual_config, kpi_mode: 'series' } }, result: figure }))).not.toContain('data-figure=');
+    expect(stage(render({ question: number, result: { ...figure, rows: [] } }))).not.toContain('data-figure=');
+  });
+
+  it('switches a drawing to its rows from the address, and offers no switch to a table', () => {
+    const drawn = render({ question: number, result: figure });
+    expect(drawn).toContain(t('question.tab_table'));
+    expect(drawn).not.toContain('<table');
+    expect(render({ question: number, result: figure, search: '?view=table' })).toContain('<table');
+    expect(render()).not.toContain('aria-pressed');
   });
 });
 

@@ -1,7 +1,7 @@
 // `/questions/:id`: the question alone, run with the filters its address holds, and the dashboards that show it.
 
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import { questionQuery, questionRunQuery, runPath } from '../../api/questions';
@@ -12,22 +12,65 @@ import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { FilterBar } from '../dashboards/FilterBar';
 import { readFilterValues, writeFilterValues } from '../dashboards/filters';
+import { useBoardLayout } from '../dashboards/useBoardLayout';
+import { Segmented } from '../editor/Segmented';
 import { filesOf } from '../results/resultFile';
 import { useResultTools } from '../results/useResultTools';
 import { QuestionDashboards } from './QuestionDashboards';
 import { QuestionHeader } from './QuestionHeader';
-import { QuestionResult } from './QuestionResult';
+import { QuestionResult, type View } from './QuestionResult';
 import { SubjectContext } from './words';
 
+const VIEWS: readonly View[] = ['chart', 'table'];
+const VIEW_PARAM = 'view';
+
+// The first screen: the header, the filters and the stage, which takes what is left of the window. A seamed stage
+// runs into the page's bottom padding, so its edge is the window's.
+const FIRST_SCREEN = 'flex min-h-full flex-col data-[shape=seamed]:min-h-[calc(100%+var(--spacing)*6)] max-phone:min-h-0 max-phone:data-[shape=seamed]:min-h-0';
+
 function Loading() {
+  const shape = useBoardLayout();
   return (
-    <div className="flex flex-col gap-3.5">
+    <div data-shape={shape} className={FIRST_SCREEN}>
       <SkeletonBar className="h-option w-64" />
-      <div className="rounded-md border border-seam bg-panel p-3.5">
+      <div
+        data-shape={shape}
+        className="answer-stage mt-3 flex-1 bg-panel p-4 data-[shape=seamed]:-mx-6 data-[shape=seamed]:border-y data-[shape=seamed]:border-seam max-phone:min-h-80 max-phone:data-[shape=seamed]:-mx-3.5"
+      >
         <Skeleton lines={6} />
       </div>
     </div>
   );
+}
+
+/** "الرسم | الجدول", kept in the address so a copied link opens what was on the screen. A table needs no switch. */
+function useView(question: Question): { view: View; control: ReactNode } {
+  const [params, setParams] = useSearchParams();
+  // A filter of the same name owns the parameter.
+  const offered = question.chart_type !== 'table' && !question.filters.some((filter) => filter.name === VIEW_PARAM);
+  const view: View = offered && params.get(VIEW_PARAM) === 'table' ? 'table' : 'chart';
+  function change(next: View) {
+    const address = new URLSearchParams(params);
+    if (next === 'table') {
+      address.set(VIEW_PARAM, next);
+    } else {
+      address.delete(VIEW_PARAM);
+    }
+    setParams(address, { replace: true });
+  }
+  const control = offered && (
+    <div className="ms-auto [&_button]:h-10 [&_button]:px-4 [&_button]:text-control max-phone:[&_button]:h-11">
+      <Segmented
+        hideLabel
+        label={t('question.view')}
+        value={view}
+        options={VIEWS}
+        optionLabel={(option) => t(option === 'table' ? 'question.tab_table' : 'question.view_chart')}
+        onChange={change}
+      />
+    </div>
+  );
+  return { view, control };
 }
 
 function Loaded({ question }: { question: Question }) {
@@ -39,25 +82,30 @@ function Loaded({ question }: { question: Question }) {
     files: filesOf(runPath(question.id), { filters: applied }),
     title: question.title,
   });
+  const shape = useBoardLayout();
+  const { view, control } = useView(question);
   const filtered = Object.values(applied).some((values) => values.length > 0);
   const clear = filtered ? () => setParams(writeFilterValues(question.filters, {}, params)) : undefined;
   return (
     <>
-      <QuestionHeader question={question} onRefresh={() => void run.refetch()} refreshing={run.isFetching} result={tools.buttons} />
-      {tools.notice}
-      {question.filters.length > 0 ? (
-        // Keyed by the applied values, so going back or forward restarts the draft from them.
-        <FilterBar
-          key={JSON.stringify(applied)}
-          owner={{ kind: 'questions', id: question.id }}
-          filters={question.filters}
-          applied={applied}
-          onApply={(values) => setParams(writeFilterValues(question.filters, values, params))}
-        />
-      ) : (
-        <div className="h-4.5" />
-      )}
-      <QuestionResult question={question} run={run} onClearFilters={clear} />
+      <div data-shape={shape} className={FIRST_SCREEN}>
+        <QuestionHeader question={question} onRefresh={() => void run.refetch()} refreshing={run.isFetching} result={tools.buttons} />
+        {tools.notice}
+        <div className="my-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:h-0 [&>form]:m-0 [&>form]:flex-1">
+          {question.filters.length > 0 && (
+            // Keyed by the applied values, so going back or forward restarts the draft from them.
+            <FilterBar
+              key={JSON.stringify(applied)}
+              owner={{ kind: 'questions', id: question.id }}
+              filters={question.filters}
+              applied={applied}
+              onApply={(values) => setParams(writeFilterValues(question.filters, values, params))}
+            />
+          )}
+          {control}
+        </div>
+        <QuestionResult question={question} run={run} view={view} shape={shape} onClearFilters={clear} />
+      </div>
       <QuestionDashboards question={question} />
     </>
   );

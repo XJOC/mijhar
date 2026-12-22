@@ -3,9 +3,10 @@ import { Link } from 'react-router';
 
 import type { Question } from '../../api/types';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
-import { Button, buttonClass, IconButton } from '../../components/Button';
+import { Button, buttonClass } from '../../components/Button';
 import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
+import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
@@ -35,22 +36,50 @@ function useMayAdd(question: Question): boolean {
 
 const lockReason = (question: Question) => t(question.lock === 'alerts' ? 'question.lock_alerts' : 'question.lock_public_link');
 
-/** "تعديل", or its lock when a public link or an alert holds the question. */
+/** "تعديل السؤال", the page's one primary, or its lock when a public link or an alert holds the question. */
 function EditAction({ question }: { question: Question }) {
   if (question.lock !== null) {
     return (
-      <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted max-phone:h-11`}>
+      <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted`}>
         {t('question.edit')}
       </LockButton>
     );
   }
   return (
-    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass()} no-underline max-phone:h-11`}>
+    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass('primary')} no-underline ${TARGET} ${STACKED}`}>
       <Icon name="build" />
       {t('question.edit')}
     </Link>
   );
 }
+
+// The address already holds the applied filters and the view, so it is the link to what is on the screen.
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    showToast({ text: t('dashboard.link_copied') });
+  } catch {
+    showToast({ text: t('share.copy_failed') });
+  }
+}
+
+const TARGET = 'h-10 max-phone:h-auto max-phone:min-h-11';
+// On phones the actions share one row of equal columns, the icon over its word.
+const STACKED = 'max-phone:flex-col max-phone:gap-1 max-phone:px-0.5 max-phone:py-1.5 max-phone:text-label-small max-phone:leading-tight max-phone:whitespace-normal';
+
+// The result's buttons and the menu's trigger come from their own components, so the row dresses them from here:
+// quiet until hover, and as large as the rest. Menu rows keep their own look.
+const ROW =
+  'flex flex-wrap items-center gap-1 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(min-content,1fr)] max-phone:grid-flow-col max-phone:items-stretch max-phone:gap-0.5 ' +
+  // The narrowest phones have no room for seven words side by side.
+  'max-[360px]:grid-flow-row max-[360px]:grid-cols-4 ' +
+  '[&_button:not([role=menuitem])]:h-10 [&_button:not([role=menuitem])]:border-transparent ' +
+  'max-phone:[&_button:not([role=menuitem])]:h-full max-phone:[&_button:not([role=menuitem])]:min-h-11 max-phone:[&_button:not([role=menuitem])]:w-full ' +
+  'max-phone:[&_button:not([role=menuitem])]:flex-col max-phone:[&_button:not([role=menuitem])]:gap-1 max-phone:[&_button:not([role=menuitem])]:px-0.5 ' +
+  'max-phone:[&_button:not([role=menuitem])]:py-1.5 max-phone:[&_button:not([role=menuitem])]:text-label-small max-phone:[&_button:not([role=menuitem])]:leading-tight ' +
+  'max-phone:[&_button:not([role=menuitem])]:whitespace-normal ' +
+  // The download button's chevron has no room under a word.
+  'max-phone:[&_button>svg:last-child:not(:first-child)]:hidden';
 
 interface ActionsProps {
   question: Question;
@@ -63,32 +92,42 @@ interface ActionsProps {
   onReview: () => void;
 }
 
+/** The "…" of rare actions: the assistant's edit and the trash. */
+function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 'onReview' | 'onRemove'>) {
+  return (
+    <RowMenu
+      label={t('browse.actions_of').replace('{name}', question.title)}
+      groups={[[
+        { label: t('edit_review.title'), icon: 'upload', run: onReview,
+          lockedBy: question.lock === null ? undefined : lockReason(question) },
+        { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
+      ]]}
+      className="[&>button]:w-10"
+    />
+  );
+}
+
 function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
-    <div role="group" aria-label={t('question.actions')} className="flex flex-wrap items-center gap-2 max-phone:gap-1.5">
-      <IconButton label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh} className="max-phone:size-11">
-        <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
-      </IconButton>
-      {result}
+    <div role="group" aria-label={t('question.actions')} className={ROW}>
+      {question.can_build && <EditAction question={question} />}
       {mayAdd && (
-        <Button onClick={onAdd} className="max-phone:h-11">
+        <Button onClick={onAdd}>
           <Icon name="gridPlus" />
           {t('question.add_to_board')}
         </Button>
       )}
-      {question.can_build && <EditAction question={question} />}
-      {question.can_build && (
-        <RowMenu
-          label={t('browse.actions_of').replace('{name}', question.title)}
-          groups={[[
-            { label: t('edit_review.title'), icon: 'upload', run: onReview,
-              lockedBy: question.lock === null ? undefined : lockReason(question) },
-            { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
-          ]]}
-          className="[&>button]:size-control max-phone:[&>button]:size-11"
-        />
-      )}
+      <span className="contents max-phone:[&>div]:contents">{result}</span>
+      <Button onClick={() => void copyLink()}>
+        <Icon name="link" />
+        {t('question.copy_link')}
+      </Button>
+      <Button disabled={refreshing} onClick={onRefresh}>
+        <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
+        {t(refreshing ? 'widget.refreshing' : 'widget.refresh')}
+      </Button>
+      {question.can_build && <More question={question} onReview={onReview} onRemove={onRemove} />}
     </div>
   );
 }
@@ -101,14 +140,16 @@ export function QuestionHeader({ question, onRefresh, refreshing, result }: Pick
   const [removing, setRemoving] = useState(false);
   return (
     <>
-      <Breadcrumbs items={crumbs} />
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-headline font-semibold text-balance">{question.title}</h1>
-          <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 text-label-small text-muted">
-            <Icon name="bookmark" size={14} />
-            {t('question.saved')}
-          </span>
+      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Breadcrumbs items={crumbs} />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-headline font-semibold text-balance">{question.title}</h1>
+            <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 text-label-small text-muted">
+              <Icon name="bookmark" size={14} />
+              {t('question.saved')}
+            </span>
+          </div>
         </div>
         <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} result={result} onAdd={() => setActive('add')}
           onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
