@@ -6,6 +6,7 @@ import { Button, buttonClass } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { RequestError } from '../../components/form';
 import { t } from '../../i18n';
+import { suggestedName } from '../builder/outputNames';
 import { formatRunTime } from '../dashboards/runTime';
 import { useSubjectText } from '../questions/words';
 import type { CardDraft } from './useCardDraft';
@@ -18,6 +19,8 @@ export interface EditorHeaderProps {
   cancelTo: string;
   title: string;
   onTitle: (title: string) => void;
+  /** A name from the question's own words, offered while the field is empty. */
+  suggestedTitle?: string | undefined;
   note: string;
   /** When the shown answer arrived; said after the note, on the builder's desk. */
   updatedAt?: number | undefined;
@@ -40,9 +43,16 @@ export function updatedAt({ builder, preview }: CardDraft): number | undefined {
   return builder.active && !preview.pending && preview.error === null ? preview.lastGood?.at : undefined;
 }
 
+/** The builder's words for the question, to offer as its name. */
+export function suggestedTitle({ builder }: CardDraft): string | undefined {
+  const { def, labels } = builder;
+  return def === null ? undefined : suggestedName(def, labels) || undefined;
+}
+
 // Keep actions in reading order: a sticky row can cover focused controls when its message wraps.
 export function EditorHeader(props: EditorHeaderProps) {
   const words = useSubjectText();
+  const offered = props.title.trim() === '' && props.suggestedTitle ? props.suggestedTitle : undefined;
   return (
     <div className="flex items-end justify-between gap-6 border-b border-seam px-6 pt-2.5 pb-3 max-phone:contents">
       <div className="min-w-0 flex-1 max-phone:flex-none max-phone:border-b max-phone:border-seam max-phone:px-3.5 max-phone:py-3">
@@ -52,9 +62,10 @@ export function EditorHeader(props: EditorHeaderProps) {
             value={props.title}
             onChange={(event) => props.onTitle(event.target.value)}
             aria-label={words('widgets.name')}
-            placeholder={words('widgets.name')}
-            className="mt-0.5 block w-full max-w-140 border-b border-dashed border-transparent bg-transparent pb-0.5 text-headline font-semibold text-ink placeholder:text-muted hover:border-seam-strong focus:border-solid focus:border-accent focus:outline-none"
+            placeholder={offered ?? words('widgets.name')}
+            className={`mt-0.5 block ${offered === undefined ? 'w-full max-w-140' : 'field-sizing-content w-auto max-w-full'} border-b border-dashed border-seam-strong bg-transparent pb-0.5 text-headline font-semibold text-ink placeholder:text-muted hover:border-seam-strong focus:border-solid focus:border-accent focus:outline-none`}
           />
+          {offered !== undefined && <Button onClick={() => props.onTitle(offered)} className="max-phone:h-11">{t('desk.use_name')}</Button>}
           {props.beside}
         </div>
         {props.under}

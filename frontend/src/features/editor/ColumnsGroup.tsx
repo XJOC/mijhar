@@ -116,7 +116,7 @@ export function ColumnsGroup({ type, visual, result, onVisual }: ColumnsGroupPro
         type={type}
         visual={shown.visual}
         result={result}
-        label={withAutoMark(columnLabeller(result), shown)}
+        label={withAutoMark(columnLabeller(result, visual.table_columns), shown)}
         onVisual={(next) => onVisual(keepSaved(visual, shown.visual, next))}
       />
       {savedAxes && (

@@ -8,7 +8,7 @@ import { resolveOpenTab, TAB_PARAM } from '../dashboards/tabs';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { cardOf } from '../dashboards/cardKind';
 import { DeleteCardGroup } from './DeleteCardGroup';
-import { EditorHeader, updatedAt } from './EditorHeader';
+import { EditorHeader, suggestedTitle, updatedAt } from './EditorHeader';
 import { PreviewBoard } from './PreviewBoard';
 import type { SourceTab } from './SourceTabs';
 import type { CardAccess } from './useBuilderCard';
@@ -62,6 +62,7 @@ export function CardEditor({ dashboard, widget, databaseId, databases, access, l
       note={t(draft.status.note)}
       noteWarn={draft.status.noteWarn}
       updatedAt={updatedAt(draft)}
+      suggestedTitle={suggestedTitle(draft)}
       savePrimary={draft.status.primary === 'save'}
       saveDisabled={draft.status.saveDisabled}
       saving={save.pending}

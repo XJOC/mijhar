@@ -175,6 +175,20 @@ export function saveBreakdown(def: BuilderDef, index: number | null, breakdown: 
   return prune({ ...def, breakdowns: replaceAt(def.breakdowns, index, breakdown), sort });
 }
 
+/**
+ * A first measure split by words comes out alphabetical, where the eye finds no order, so the change that makes
+ * that pair brings "the measure, descending" as a visible sort. Only the making of the pair does: a question that
+ * already has it, and one whose sort was removed, stay as they are. Dates keep their own order.
+ */
+export function rankNewPair(before: BuilderDef, next: BuilderDef, isText: (column: ColumnRef) => boolean): BuilderDef {
+  const paired = (def: BuilderDef) => def.measures.length > 0 && def.breakdowns.length > 0;
+  const [measure] = next.measures;
+  const [first] = next.breakdowns;
+  if (paired(before) || before.sort.length > 0 || next.sort.length > 0 || !measure || !first) return next;
+  if (next.breakdowns.some((b) => b.bucket !== null) || !isText(first.column)) return next;
+  return { ...next, sort: [{ by: { result: measure.as }, dir: 'desc' }] };
+}
+
 export function removeBreakdown(def: BuilderDef, index: number): BuilderDef {
   return prune({ ...def, breakdowns: removeAt(def.breakdowns, index) });
 }

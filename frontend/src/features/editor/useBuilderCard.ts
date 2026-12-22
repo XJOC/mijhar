@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
-import type { DashboardFilter, FilterValues, PreviewSource } from '../../api/types';
+import type { DashboardFilter, FilterValues, PreviewSource, Schema } from '../../api/types';
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
-import { hasTable } from '../builder/defOps';
+import { hasTable, rankNewPair } from '../builder/defOps';
+import { columnInfo } from '../builder/columnInfo';
+import { relabel } from '../builder/outputNames';
+import type { LabelIndex } from '../builder/labels';
 import { stageSchema } from '../builder/stages';
 import { newLines } from '../builder/linkedSqlMarks';
 import { findMissing } from '../builder/missing';
@@ -108,14 +111,14 @@ function useDetach(def: BuilderDef | null, setForm: BuilderCardInput['setForm'])
  * Until a person picks a type, the question's own suggestion is applied after every change; after that it is
  * only offered. A saved card has been picked already.
  */
-function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm'], isNew: boolean, suggestion: VisualSuggestion | null) {
+function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm'], isNew: boolean, suggestion: VisualSuggestion | null, labels: LabelIndex) {
   const [picked, setPicked] = useState(!isNew);
   return {
     picked,
     /** Writes the new question into the form, with the suggested type while none was picked. */
     write: (next: BuilderDef, nextSuggestion: VisualSuggestion | null) =>
       setForm((current) => {
-        const written = { ...current, builder: next, sql_query: builderSql(next) };
+        const written = { ...current, builder: next, sql_query: builderSql(next), visual_config: relabel(current.visual_config, current.builder, next, labels) };
         return !picked && nextSuggestion !== null ? applySuggestion(written, nextSuggestion, isNew) : written;
       }),
     /** Any change of the card's type by a person is a pick. */
@@ -133,7 +136,7 @@ function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm']
   };
 }
 
-function useHistory(def: BuilderDef | null, project: number, write: (next: BuilderDef) => void) {
+function useHistory(def: BuilderDef | null, project: number, write: (next: BuilderDef) => void, settle: (before: BuilderDef, next: BuilderDef) => BuilderDef) {
   const [stack, setStack] = useState({ project, state: initialHistory });
   const history = stack.project === project ? stack.state : initialHistory;
   const move = (back: boolean) => {
@@ -154,9 +157,15 @@ function useHistory(def: BuilderDef | null, project: number, write: (next: Build
       if (!def || def === next) return;
       setStack({ project, state: record(history, def) });
       setFolded(false);
-      write(next);
+      write(settle(def, next));
     },
   };
+}
+
+/** A person's change, with what the builder adds to it. Undo and redo put back exactly what was. */
+function settler(tables: Schema | undefined) {
+  return (before: BuilderDef, next: BuilderDef) =>
+    tables === undefined ? next : rankNewPair(before, next, (column) => columnInfo(next, stageSchema(next, tables), column)?.kind === 'text');
 }
 
 /**
@@ -193,7 +202,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   });
   const suggestion = def === null || schema.data === undefined || !hasTable(def) ? null : suggestVisual(def, schema.data);
   const lines = def === null ? [] : builderLines(def);
-  const type = useSuggestedType(form, setForm, isNew, suggestion);
+  const type = useSuggestedType(form, setForm, isNew, suggestion, labels);
   const write = (next: BuilderDef) => {
     if (!hasTable(next)) preview.reset();
     type.write(next, physical.data === undefined || !hasTable(next) ? null : suggestVisual(next, stageSchema(next, physical.data)));
@@ -223,7 +232,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
     picked: type.picked,
     onUserForm: type.onUserForm,
     applySuggested: type.applySuggested,
-    ...useHistory(def, form.project_id, write),
+    ...useHistory(def, form.project_id, write, settler(physical.data)),
     values,
   };
 }
