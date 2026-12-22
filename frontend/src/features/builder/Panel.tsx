@@ -146,11 +146,25 @@ function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLE
   }, [panel, anchor]);
 }
 
+/** The panel sits at the end of the page, so a Tab past its last control would leave the question for the browser. */
+function keepTabInside(panel: HTMLElement, event: KeyboardEvent): void {
+  const stops = Array.from(panel.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]'))
+    .filter((item) => !item.matches(':disabled') && item.tabIndex >= 0 && item.getClientRects().length > 0);
+  const [first] = stops;
+  const last = stops.at(-1);
+  if (first === undefined || last === undefined) return;
+  if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
 export function Panel({ title, anchor, onClose, onBack, onDone, children }: PanelProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   usePanelBehavior(panel, anchor, onClose);
-  const confirmOnEnter = (event: KeyboardEvent) => {
+  const onPanelKey = (event: KeyboardEvent) => {
+    if (event.key === 'Tab' && panel.current !== null) keepTabInside(panel.current, event);
     if (event.key === 'Enter' && !event.defaultPrevented && event.target instanceof HTMLInputElement) {
       event.preventDefault();
       onDone?.();
@@ -164,7 +178,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
         ref={panel}
         role="dialog"
         aria-labelledby={titleId}
-        onKeyDown={confirmOnEnter}
+        onKeyDown={onPanelKey}
         className="builder-panel fixed z-50 flex w-96 sheet:w-102 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82dvh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-seam px-3 py-2.5">
