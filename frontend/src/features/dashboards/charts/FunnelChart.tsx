@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
@@ -23,6 +25,10 @@ const ACROSS_WIDTH = 480;
 
 type Layout = 'rows' | 'dense' | 'across';
 
+// On the answer stage the steps share the height (`--rows` of them), as a bar list's rows do.
+const STAGE_TEXT = 'in-[.answer-stage]:text-[length:clamp(var(--text-figure),min(18cqb/var(--rows),4cqi),20px)]';
+const STAGE_NAME = 'in-[.answer-stage]:text-[length:clamp(var(--text-control),min(18cqb/var(--rows),4cqi),20px)]';
+
 interface StepProps {
   step: FunnelStep;
   index: number;
@@ -39,7 +45,7 @@ function figureOf(step: FunnelStep): string | null {
 /** The step's full-width track in `grid`, with its accent fill: the empty rest is what was lost since the first step. */
 function Track({ share }: { share: number }) {
   return (
-    <div aria-hidden="true" className="relative h-2.5 rounded-e-[3px] bg-grid">
+    <div aria-hidden="true" className="relative h-2.5 rounded-e-[3px] bg-grid in-[.answer-stage]:h-[clamp(10px,28cqb/var(--rows),48px)]">
       <div className="absolute inset-y-0 start-0 rounded-e-[3px] bg-series-1" style={{ width: `${(Math.min(share, 1) * 100).toFixed(1)}%` }} />
     </div>
   );
@@ -47,7 +53,7 @@ function Track({ share }: { share: number }) {
 
 function Count({ step, funnel, className = '' }: { step: FunnelStep; funnel: Funnel; className?: string }) {
   return (
-    <span dir="ltr" className={`font-mono text-figure whitespace-nowrap text-ink-2 ${className}`}>
+    <span dir="ltr" className={`font-mono text-figure whitespace-nowrap text-ink-2 ${STAGE_TEXT} ${className}`}>
       <Figure cell={step.cell} money={funnel.money} />
     </span>
   );
@@ -65,7 +71,7 @@ function ConversionText({ step, worst }: { step: FunnelStep; worst: boolean }) {
 /** Between two steps: the conversion from the one before; the lowest one in the funnel is coral and says so. */
 function Between({ step, worst }: { step: FunnelStep; worst: boolean }) {
   return (
-    <li className={`flex items-center gap-1.5 py-0.75 text-label-small ${worst ? 'text-down' : 'text-muted'}`}>
+    <li className={`flex items-center gap-1.5 py-0.75 text-label-small ${STAGE_TEXT} ${worst ? 'text-down' : 'text-muted'}`}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 5v14M6 13l6 6 6-6" />
       </svg>
@@ -88,13 +94,13 @@ function RowStep({ step, index, funnel, layout, marks }: StepProps) {
       {index > 0 && !dense && <Between step={step} worst={worst} />}
       <li className={`flex flex-col ${markRowClass(marks, index)} ${dense ? 'mt-3 gap-0.5 first-of-type:mt-0' : 'gap-1'}`}>
         <MarkButton marks={marks} index={index} name={step.name} figure={figureOf(step)} />
-        <div className="flex items-baseline gap-2.5 text-control">
+        <div className={`flex items-baseline gap-2.5 text-control ${STAGE_NAME}`}>
           <span className="min-w-0 flex-1 truncate" title={step.name}>
             {step.name}
           </span>
           {dense && index > 0 && <span className="flex min-w-15.5 justify-end"><ConversionText step={step} worst={worst} /></span>}
           <Count step={step} funnel={funnel} className={dense ? 'min-w-14 text-end @max-[320px]:hidden' : ''} />
-          <span dir="ltr" className="min-w-13.5 text-end font-mono text-figure font-medium">
+          <span dir="ltr" className={`min-w-13.5 text-end font-mono text-figure font-medium ${STAGE_TEXT}`}>
             {formatShare(step.share)}
           </span>
         </div>
@@ -164,7 +170,8 @@ function Body({ funnel, rows, marks }: { funnel: Funnel; rows: number; marks: Ma
         ref={list}
         aria-label={funnelText(funnel)}
         onKeyDown={(event) => moveMarkFocus(event, across ? 'x' : 'y')}
-        className={`flex min-h-0 flex-1 pt-0.5 ${across ? 'flex-row items-stretch' : 'flex-col overflow-y-auto'}`}
+        style={{ '--rows': funnel.steps.length } as CSSProperties}
+        className={`flex min-h-0 flex-1 pt-0.5 ${across ? 'flex-row items-stretch' : 'flex-col overflow-y-auto in-[.answer-stage]:justify-evenly in-[.answer-stage]:[container-type:size]'}`}
       >
         {layout === 'dense' && <DenseHead />}
         {funnel.steps.map((step, index) =>

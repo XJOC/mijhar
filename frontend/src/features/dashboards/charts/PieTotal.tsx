@@ -28,13 +28,13 @@ export function PieTotal({ total, money, decimals }: PieTotalProps) {
   const fit: CSSProperties = { fontSize: `min(1em, calc(var(--ring-d, 0px) / ${(chars * CHAR_EM).toFixed(2)}))` };
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 top-(--ring-cy,50%) flex -translate-y-1/2 flex-col items-center text-center @max-[240px]:hidden"
+      className="pointer-events-none absolute inset-x-0 top-(--ring-cy,50%) flex -translate-y-1/2 flex-col items-center text-center @max-[240px]:hidden in-[.answer-stage]:text-[length:clamp(1rem,4cqi,44px)]"
       data-testid="pie-total"
     >
       <span dir="ltr" className="font-mono text-figure-kpi-phone font-medium text-ink" style={fit}>
         {money ? <Amount>{text}</Amount> : text}
       </span>
-      <span className="text-label-small text-muted">{t('chart.pie_total')}</span>
+      <span className="text-label-small text-muted in-[.answer-stage]:text-[length:clamp(var(--text-label-small),0.45em,20px)]">{t('chart.pie_total')}</span>
     </div>
   );
 }
