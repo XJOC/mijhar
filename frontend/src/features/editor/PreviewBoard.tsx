@@ -11,7 +11,7 @@ import { COLUMNS, THIRD } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { arrangedRow, editedRow, type RowCell } from './boardRow';
-import { useRowUnit } from './useRowUnit';
+import { BOARD_ROW, useRowUnit } from './useRowUnit';
 import type { WidgetForm } from './widgetInput';
 
 /** A card that shares the row, drawn as a dim cell with its title only. */
@@ -89,13 +89,15 @@ export function PreviewBoard({ dashboard, widgetId, form, card, needsDashboard =
   const layout = useBoardLayout();
   const row = useEditedRow(dashboard, widgetId, form.width);
   const neighbours = row.flatMap((cell) => (cell.widget === null ? [] : [cell.widget]));
-  const style = { '--board-row': `${String(unit)}px` } as CSSProperties;
+  // A figure does not shrink with the columns: under the board's own row its last lines are sliced off.
+  const style = { '--board-row': `${String(isKpiLike(form.chart_type) ? BOARD_ROW : unit)}px` } as CSSProperties;
   return (
     <>
       <div className="flex min-h-control items-center text-label text-muted">
         <WhereLine form={form} neighbours={neighbours} needsDashboard={needsDashboard} />
       </div>
-      <div ref={board} style={style} className={boardClass(layout)}>
+      {/* On a phone a row grows to its content, as the board's own does there. */}
+      <div ref={board} style={style} className={boardClass(layout, { fit: true })}>
         {row.map((cell, index) => {
           if (cell.gap === true) {
             return <div key={`gap-${String(index)}`} aria-hidden="true" className={`max-phone:hidden ${columnSpan(cell.width)}`} />;
