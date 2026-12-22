@@ -81,7 +81,7 @@ function render(me: Me, view: DashboardView): string {
 
 const EDIT_LINK = 'href="/dashboards/3/edit"';
 const MENU = t('browse.actions_of').replace('{name}', 'Sales');
-const SHARE = t('share.open');
+const SHARE = t('board.share');
 
 describe('the title row and the cards', () => {
   test('offers direct arrangement on editable boards to both builders and admins', () => {
@@ -99,7 +99,7 @@ describe('the title row and the cards', () => {
     for (const part of [SHARE, EDIT_LINK, MENU, 'href="/cards/1/edit?dashboard=3"', 'href="/cards/2/edit?dashboard=3"']) {
       expect(html).toContain(part);
     }
-    const actions = [EDIT_LINK, t('dashboard.refresh_all'), t('export.open'), SHARE, MENU];
+    const actions = [EDIT_LINK, t('export.open'), SHARE, t('dashboard.refresh_all'), MENU];
     const positions = actions.map((action) => html.indexOf(action));
     expect(positions).not.toContain(-1);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
@@ -117,7 +117,7 @@ describe('the title row and the cards', () => {
 
   test('a viewer is offered nothing to change and told of no lock', () => {
     const html = render(person, board({ can_build: false }));
-    for (const part of [SHARE, EDIT_LINK, MENU, '/cards/', t('dashboard.edit'), t('lock.dashboard'), t('lock.card')]) {
+    for (const part of [SHARE, EDIT_LINK, MENU, '/cards/', t('board.edit'), t('board.add_card'), t('lock.dashboard'), t('lock.card')]) {
       expect(html).not.toContain(part);
     }
   });
@@ -128,7 +128,7 @@ describe('locks', () => {
     const html = render(person, board({ lock: 'public_link', delete_lock: 'public_link' }));
     expect(html.split(t('lock.dashboard')).length).toBeGreaterThan(2);
     expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain(t('dashboard.edit'));
+    expect(html).toContain(t('board.edit'));
     expect(html).not.toContain(EDIT_LINK);
     expect(html).not.toContain('/cards/');
   });
@@ -137,7 +137,7 @@ describe('locks', () => {
     const view = board({ delete_lock: 'alerts', widgets: [card(1, { locked: true }), card(2, { locked: false })] });
     const html = render(person, view);
     expect(html).toContain(t('lock.card'));
-    expect(html).toContain(`aria-label="${t('lock.card_label')}"`);
+    expect(html).toContain('data-card-tool="locked"');
     expect(html).not.toContain('href="/cards/1/edit');
     expect(html).toContain('href="/cards/2/edit?dashboard=3"');
     expect(html).toContain(EDIT_LINK);

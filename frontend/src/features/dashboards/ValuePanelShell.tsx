@@ -27,7 +27,9 @@ export function ValuePanelShell({ id, label, shape, onClose, children }: ValuePa
     const panel = shell.current;
     const bar = panel?.closest('form');
     // The form shares a flex row with the tabs and can be narrower than the panel.
-    const row = bar?.parentElement;
+    let row = bar?.parentElement;
+    // A short window dissolves the board's sticky bar, and the boxes around the form with it.
+    while (row && getComputedStyle(row).display === 'contents') row = row.parentElement;
     // A fixed sheet has no offsetParent when opened on a phone.
     const chip = panel?.parentElement;
     if (!panel || !bar || !row || !chip) return;

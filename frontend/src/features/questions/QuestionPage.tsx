@@ -10,6 +10,7 @@ import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { isKpiLike } from '../dashboards/cardKind';
 import { FilterBar } from '../dashboards/FilterBar';
 import { readFilterValues, writeFilterValues } from '../dashboards/filters';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
@@ -47,7 +48,9 @@ function Loading() {
 function useView(question: Question): { view: View; control: ReactNode } {
   const [params, setParams] = useSearchParams();
   // A filter of the same name owns the parameter.
-  const offered = question.chart_type !== 'table' && !question.filters.some((filter) => filter.name === VIEW_PARAM);
+  // A table of one cell says nothing, so a lone figure has no switch and its line goes to the answer.
+  const figure = isKpiLike(question.chart_type) && question.visual_config.kpi_mode !== 'series';
+  const offered = question.chart_type !== 'table' && !figure && !question.filters.some((filter) => filter.name === VIEW_PARAM);
   const view: View = offered && params.get(VIEW_PARAM) === 'table' ? 'table' : 'chart';
   function change(next: View) {
     const address = new URLSearchParams(params);
@@ -91,7 +94,7 @@ function Loaded({ question }: { question: Question }) {
       <div data-shape={shape} className={FIRST_SCREEN}>
         <QuestionHeader question={question} onRefresh={() => void run.refetch()} refreshing={run.isFetching} result={tools.buttons} />
         {tools.notice}
-        <div className="my-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:h-0 [&>form]:m-0 [&>form]:flex-1">
+        <div className="my-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:my-1.5 [&>form]:m-0 [&>form]:flex-1">
           {question.filters.length > 0 && (
             // Keyed by the applied values, so going back or forward restarts the draft from them.
             <FilterBar

@@ -6,7 +6,7 @@ import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
 import { resolveAxes } from './axes';
-import { barStyle, BarValue } from './BarList';
+import { barStyle, BarValue, longestFigure, STAGE_BAR, STAGE_FIGURE, STAGE_LIST, STAGE_NAME, useOnStage } from './BarList';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { formatNumber } from './format';
@@ -33,6 +33,8 @@ interface RowProps {
   index: number;
   colors: readonly string[];
   marks: Marks;
+  /** The longest figure of the list, in characters. */
+  figure: number;
 }
 
 /**
@@ -40,7 +42,7 @@ interface RowProps {
  * track's start. One series is a 16px bar with its value at its end; several
  * are 8px bars, each with its own value. In a narrow cell the row stacks.
  */
-function Row({ hbar, index, colors, marks }: RowProps) {
+function Row({ hbar, index, colors, marks, figure }: RowProps) {
   const { result, data, largest, comparison } = hbar;
   const text = barFigure(result, data, index);
   const multi = data.series.length > 1;
@@ -52,8 +54,8 @@ function Row({ hbar, index, colors, marks }: RowProps) {
       className={`${markRowClass(marks, index)} col-span-2 grid grid-cols-subgrid @max-[292px]:col-span-1 @max-[292px]:flex @max-[292px]:flex-col @max-[292px]:gap-1 @max-[292px]:py-1.25`}
     >
       <MarkButton marks={marks} index={index} name={label} figure={text} />
-      <span className="flex min-w-0 max-w-[40cqi] items-baseline gap-2.5 self-center py-1.25 @max-[292px]:max-w-none @max-[292px]:justify-between @max-[292px]:py-0">
-        <span className="truncate" title={label}>
+      <span className="flex min-w-0 max-w-[40cqi] items-baseline gap-2.5 self-center py-1.25 in-[.answer-stage]:py-0.5 @max-[292px]:max-w-none @max-[292px]:justify-between @max-[292px]:py-0">
+        <span className={`truncate ${STAGE_NAME}`} title={label}>
           {label}
         </span>
         {!multi && first !== undefined && (
@@ -62,17 +64,17 @@ function Row({ hbar, index, colors, marks }: RowProps) {
           </span>
         )}
       </span>
-      <span className="flex flex-col justify-center gap-0.5 border-s border-seam-strong py-1.25 @max-[292px]:border-s-0 @max-[292px]:py-0">
+      <span className="flex flex-col justify-center gap-0.5 border-s border-seam-strong py-1.25 in-[.answer-stage]:py-0.5 @max-[292px]:border-s-0 @max-[292px]:py-0">
         {data.series.map((series, k) => (
           <span key={series.name} className="flex min-w-0 items-center gap-2">
             <i
               aria-hidden="true"
-              className={`block min-w-px rounded-e-[3px] ${multi ? 'h-2' : 'h-4 @max-[292px]:h-2'} w-(--bar-inline) @max-[292px]:w-(--bar-stacked)`}
-              style={{ ...barStyle(series.values[index] ?? null, largest), backgroundColor: colors[k] } as CSSProperties}
+              className={`block min-w-px shrink-0 rounded-e-[3px] font-mono ${multi ? 'h-2 text-mono-small' : 'h-4 text-figure @max-[292px]:h-2'} ${STAGE_FIGURE} w-(--bar-inline) @max-[292px]:w-(--bar-stacked) ${STAGE_BAR}`}
+              style={{ ...barStyle(series.values[index] ?? null, largest, figure), backgroundColor: colors[k] } as CSSProperties}
             />
             <span
               dir="ltr"
-              className={`font-mono whitespace-nowrap ${multi ? 'text-mono-small' : 'text-figure @max-[292px]:hidden'} ${comparison[k] === true ? 'text-muted' : 'text-ink-2'}`}
+              className={`font-mono whitespace-nowrap ${multi ? 'text-mono-small' : 'text-figure @max-[292px]:hidden'} ${STAGE_FIGURE} ${comparison[k] === true ? 'text-muted' : 'text-ink-2'}`}
             >
               <BarValue text={k === 0 ? text : barFigure(result, data, index, k)} money={series.money} />
             </span>
@@ -103,8 +105,11 @@ function Body({ hbar, title, rows, stamp, marks }: { hbar: HBar; title: string; 
   const { data } = hbar;
   const colors = plotColors(CSS_PALETTE, data, 'bar');
   const { ref: list, rows: fitting } = useFittingRows<HTMLUListElement>(`${String(data.labels.length)}|${String(size?.width)}|${String(size?.height)}`);
-  const shown = fitting ?? data.labels.length;
+  // A board cell drops the rows it cannot hold; the stage keeps them all and scrolls.
+  const stage = useOnStage(ref);
+  const shown = stage ? data.labels.length : (fitting ?? data.labels.length);
   const dropped = data.labels.length - shown;
+  const figure = Math.max(...data.series.map((series, k) => longestFigure(data.labels.map((_, index) => barFigure(hbar.result, data, index, k)), series.money)));
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
       {rows >= 2 && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} squares />}
@@ -112,10 +117,12 @@ function Body({ hbar, title, rows, stamp, marks }: { hbar: HBar; title: string; 
         ref={list}
         aria-label={hbarText(title, hbar)}
         onKeyDown={(event) => moveMarkFocus(event, 'y')}
-        className="grid min-h-0 flex-1 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] content-start gap-x-2.5 overflow-hidden pt-0.5 text-control @max-[292px]:grid-cols-1"
+        // Every series of a row takes a share of the height of its own.
+        style={{ '--rows': data.labels.length * data.series.length } as CSSProperties}
+        className={`${STAGE_LIST} grid min-h-0 flex-1 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] content-start gap-x-2.5 overflow-hidden pt-0.5 text-control in-[.answer-stage]:overflow-y-auto @max-[292px]:grid-cols-1`}
       >
         {data.labels.slice(0, shown).map((label, index) => (
-          <Row key={`${String(index)}-${label}`} hbar={hbar} index={index} colors={colors} marks={marks} />
+          <Row key={`${String(index)}-${label}`} hbar={hbar} index={index} colors={colors} marks={marks} figure={figure} />
         ))}
         {dropped > 0 && <li className="col-span-full pt-1.5 text-label-small text-muted">{plural('hbar.more', dropped, formatNumber(dropped))}</li>}
       </ul>

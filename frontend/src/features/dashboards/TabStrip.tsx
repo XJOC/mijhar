@@ -38,6 +38,11 @@ interface TabStripProps {
   onOpen: (tab: Tab) => void;
 }
 
+interface StripProps extends TabStripProps {
+  /** How the strip behaves in the place that holds it, such as under a sticky bar. */
+  className?: string;
+}
+
 /** Every tab in full, for a strip whose names do not fit. */
 function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
   return (
@@ -81,7 +86,7 @@ function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
  * The dashboard's tabs as a tablist. Arrow keys move focus and Enter or Space
  * opens the focused tab, so arrowing past a tab never runs its queries.
  */
-export function TabStrip({ tabs, openId, onOpen }: TabStripProps) {
+export function TabStrip({ tabs, openId, onOpen, className = '' }: StripProps) {
   const { list, ink } = useInk(openId, tabs);
   const edges = useStripEdges(list, tabs);
   // The tab that holds the one tab stop: the focused one while focus is in the strip, else the open one.
@@ -105,7 +110,7 @@ export function TabStrip({ tabs, openId, onOpen }: TabStripProps) {
   const scrollToOpen = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
   return (
-    <div className="relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-bg max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5">
+    <div className={`relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-bg max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5 ${className}`}>
       <div
         ref={list}
         role="tablist"

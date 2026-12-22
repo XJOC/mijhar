@@ -69,7 +69,7 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures, ot
       onBlur={() => onInspect?.(null)}
       tabIndex={!marks.active && names.length > 5 ? 0 : undefined}
       onKeyDown={(event) => moveMarkFocus(event, 'y')}
-      className={`relative shrink-0 flex-col self-center overflow-y-auto text-label text-ink-2 ${spacing} ${phone} ${PLACE[place]}`}
+      className={`relative shrink-0 flex-col self-center overflow-y-auto text-label text-ink-2 in-[.answer-stage]:text-[length:clamp(var(--text-label),2cqi,20px)] ${place === 'side' ? 'in-[.answer-stage]:max-w-96 in-[.answer-stage]:max-phone:max-h-48' : ''} ${spacing} ${phone} ${PLACE[place]}`}
       data-testid="pie-names"
     >
       {names.map((name, index) => (
@@ -85,7 +85,7 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures, ot
           <span className="min-w-0 flex-1 truncate max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:wrap-anywhere" title={name}>
             {name}
           </span>
-          {showValue && <span dir="ltr" className="min-w-[4ch] shrink-0 text-end font-mono text-mono-small text-ink max-phone:hidden">{figures[index]}</span>}
+          {showValue && <span dir="ltr" className="min-w-[4ch] shrink-0 text-end font-mono text-mono-small text-ink max-phone:hidden in-[.answer-stage]:text-[length:1em]">{figures[index]}</span>}
           <span className="w-[6.5ch] shrink-0 text-end font-mono text-muted max-phone:w-auto">
             <bdi dir="ltr">{shares[index]}</bdi>
           </span>

@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
-import { Button, buttonClass, IconButton } from '../../components/Button';
+import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { ExportPanel } from '../export/ExportPanel';
@@ -13,8 +13,10 @@ import { filtersSummary } from '../export/summary';
 import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { MenuRow } from '../browse/RowMenu';
+import { newCardAddress } from '../create/newChoices';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
+import { NAMED_ACTION } from './cardTools';
 import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
@@ -50,20 +52,27 @@ function useCopyLink(tab: Tab | null) {
   };
 }
 
-/** "تعديل", or its lock on a dashboard that holds a builder. Not on phones. */
-function EditAction({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | null }) {
+/** "تعديل اللوحة" and "أضف بطاقة", or the lock on a dashboard that holds a builder. Not on phones. */
+function EditActions({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | null }) {
+  const location = useLocation();
   if (dashboard.lock !== null) {
     return (
-      <LockButton reason={t('lock.dashboard')} className={`${buttonClass()} text-muted max-phone:hidden`}>
-        {t('dashboard.edit')}
+      <LockButton reason={t('lock.dashboard')} className={`${NAMED_ACTION} text-muted max-phone:hidden`}>
+        {t('board.edit')}
       </LockButton>
     );
   }
   return (
-    <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass()} no-underline max-phone:hidden`}>
-      <Icon name="build" />
-      {t('dashboard.edit')}
-    </Link>
+    <>
+      <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass('primary')} h-10 no-underline max-phone:hidden`}>
+        <Icon name="build" />
+        {t('board.edit')}
+      </Link>
+      <Link to={newCardAddress(dashboard.id, location)} className={`${NAMED_ACTION} max-phone:hidden`}>
+        <Icon name="plus" />
+        {t('board.add_card')}
+      </Link>
+    </>
   );
 }
 
@@ -89,61 +98,77 @@ interface ActionsProps extends HeaderProps {
   onShareOpen: (open: boolean) => void;
 }
 
-/** Keep actions on the current board ahead of export and public sharing. */
-function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
+/** What is used monthly or less, behind "…". */
+function MoreMenu({ dashboard, admin, applied, onArrange, copy }: ActionsProps & { copy: ReturnType<typeof useCopyLink> }) {
   const queryClient = useQueryClient();
-  const copy = useCopyLink(tab);
   const navigate = useNavigate();
   const matchLayouts = () => void navigate(`/settings/metabase-layouts?dashboard=${String(dashboard.id)}`);
   return (
-    <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap items-center gap-1.5 max-phone:gap-1 [&>div>button[aria-haspopup=dialog]]:border-transparent [&>div>button[aria-haspopup=dialog]]:text-ink-2">
+    // The menu's own trigger is sized for a tile; here it is one of the row's actions.
+    <div className="flex justify-center [&>div>button]:size-10 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full">
+      <DashboardMenu
+        dashboard={dashboard}
+        leading={(close) => (
+          <>
+            <MenuRow close={close} item={copy.item} />
+            {admin && (
+              <>
+                <MenuRow close={close} item={{ label: t('layouts.title'), icon: 'grid', run: matchLayouts }} />
+                <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
+                <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />
+              </>
+            )}
+          </>
+        )}
+        onArrange={() => onArrange('map')}
+      />
+    </div>
+  );
+}
+
+/** Keep actions on the current board ahead of export and public sharing. */
+function HeaderActions(props: ActionsProps) {
+  const { dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen } = props;
+  const queryClient = useQueryClient();
+  const copy = useCopyLink(tab);
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-x-2 max-phone:w-full">
       <span role="status" className="self-center text-label text-up empty:absolute">
         {saved ? t('arrange.saved') : ''}
       </span>
       {copy.notice}
-      {dashboard.can_build && <EditAction dashboard={dashboard} tab={tab} />}
-      {dashboard.can_build && dashboard.lock === null && (
-        <Button aria-label={t('arrange.menu')} title={t('arrange.menu')} onClick={() => onArrange('board')}>
-          <Icon name="grid" />
-          {t('arrange.quick')}
-        </Button>
-      )}
-      {canRefresh && (
-        // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
-        // are marked old and run again when their tab is next opened.
-        <IconButton
-          label={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
-          onClick={() => void queryClient.invalidateQueries({ queryKey: ['widgets'] })}
-        >
-          <Icon name="refresh" />
-        </IconButton>
-      )}
-      {!dashboard.can_build && (
-        <button type="button" onClick={copy.item.run} className={`${buttonClass()} border-transparent`}>
-          <Icon name="link" />
-          <span className="max-phone:sr-only">{copy.item.label}</span>
-        </button>
-      )}
-      <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
-      {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
-      {dashboard.can_build && (
-        <DashboardMenu
-          dashboard={dashboard}
-          leading={(close) => (
-            <>
-              <MenuRow close={close} item={copy.item} />
-              {admin && (
-                <>
-                  <MenuRow close={close} item={{ label: t('layouts.title'), icon: 'grid', run: matchLayouts }} />
-                  <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
-                  <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />
-                </>
-              )}
-            </>
-          )}
-          onArrange={() => onArrange('map')}
-        />
-      )}
+      <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col max-phone:items-stretch">
+        {dashboard.can_build && <EditActions dashboard={dashboard} tab={tab} />}
+        {dashboard.can_build && dashboard.lock === null && (
+          <button type="button" aria-label={t('arrange.menu')} title={t('arrange.menu')} onClick={() => onArrange('board')} className={NAMED_ACTION}>
+            <Icon name="grid" />
+            {t('board.arrange')}
+          </button>
+        )}
+        {!dashboard.can_build && (
+          <button type="button" title={copy.item.label} onClick={copy.item.run} className={NAMED_ACTION}>
+            <Icon name="link" />
+            {t('board.copy_link')}
+          </button>
+        )}
+        <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />
+        {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
+        {canRefresh && (
+          // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
+          // are marked old and run again when their tab is next opened.
+          <button
+            type="button"
+            aria-label={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
+            title={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
+            onClick={() => void queryClient.invalidateQueries({ queryKey: ['widgets'] })}
+            className={NAMED_ACTION}
+          >
+            <Icon name="refresh" />
+            {t('widget.refresh')}
+          </button>
+        )}
+        {dashboard.can_build && <MoreMenu {...props} copy={copy} />}
+      </div>
     </div>
   );
 }

@@ -100,12 +100,12 @@ function SavedList({ choose }: { choose: (id: number) => void }) {
   </QueryView>;
 }
 
-export function FromQuestion() {
+export function FromQuestion({ label = t('builder.saved_from') }: { label?: string }) {
   const [anchor, open] = useState<HTMLElement | null>(null);
   const [id, choose] = useState<number | null>(null);
   const close = () => { open(null); choose(null); };
   return <div className="mt-3">
-    <Button aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>{t('builder.saved_from')}</Button>
+    <Button aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)} className="max-phone:h-11">{label}</Button>
     {anchor && <Panel title={t('builder.saved_from')} anchor={anchor} onClose={close} {...(id ? { onBack: () => choose(null) } : {})}>
       <PanelBody>{id ? <SavedChoice id={id} close={close} /> : <SavedList choose={choose} />}</PanelBody>
     </Panel>}

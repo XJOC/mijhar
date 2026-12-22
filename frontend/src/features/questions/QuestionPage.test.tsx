@@ -159,17 +159,34 @@ describe('the answer stage', () => {
 
   it('washes a lone number, and not a table, a series, or an empty result', () => {
     expect(stage(render({ question: number, result: figure }))).toContain('data-figure="true"');
-    expect(stage(render({ question: number, result: figure, search: '?view=table' }))).not.toContain('data-figure=');
     expect(stage(render({ question: { ...number, visual_config: { ...number.visual_config, kpi_mode: 'series' } }, result: figure }))).not.toContain('data-figure=');
     expect(stage(render({ question: number, result: { ...figure, rows: [] } }))).not.toContain('data-figure=');
   });
 
-  it('switches a drawing to its rows from the address, and offers no switch to a table', () => {
-    const drawn = render({ question: number, result: figure });
+  it('switches a drawing to its rows from the address', () => {
+    const chart: Question = { ...number, visual_config: { ...number.visual_config, kpi_mode: 'series' } };
+    const drawn = render({ question: chart, result: figure });
     expect(drawn).toContain(t('question.tab_table'));
     expect(drawn).not.toContain('<table');
-    expect(render({ question: number, result: figure, search: '?view=table' })).toContain('<table');
+    expect(render({ question: chart, result: figure, search: '?view=table' })).toContain('<table');
+  });
+
+  it('offers no switch to a table or a lone figure, and ignores the address there', () => {
     expect(render()).not.toContain('aria-pressed');
+    const alone = render({ question: number, result: figure, search: '?view=table' });
+    expect(alone).not.toContain('aria-pressed');
+    expect(alone).not.toContain('<table');
+  });
+});
+
+describe('the actions on a phone', () => {
+  it('show one short word and keep the whole name for who hears it', () => {
+    const html = render();
+    for (const [name, short] of [['question.edit', 'question.short_edit'], ['question.add_to_board', 'question.short_add'], ['question.copy_link', 'question.short_link']] as const) {
+      expect(html).toContain(`aria-label="${t(name)}"`);
+      expect(html).toContain(`>${t(short)}</span>`);
+    }
+    expect(html).toContain(`aria-label="${t('result.copy')}"`);
   });
 });
 

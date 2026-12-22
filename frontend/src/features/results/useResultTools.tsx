@@ -47,11 +47,14 @@ function useCopy(result: QueryResult | null, partial: boolean) {
       setRefused(shown);
     }
   }
+  const label = partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy');
   return {
     button: (
-      <Button title={t('result.copy_hint')} disabled={result === null} onClick={() => result !== null && void copy(result)} className="max-phone:h-11">
+      // A phone shows the one word; the whole name is still what is read out.
+      <Button aria-label={label} title={t('result.copy_hint')} disabled={result === null} onClick={() => result !== null && void copy(result)} className="max-phone:h-11">
         <Icon name="copy" />
-        {partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy')}
+        <span className="max-phone:hidden">{label}</span>
+        <span className="hidden max-phone:inline">{t('question.short_copy')}</span>
       </Button>
     ),
     failure: refused !== null && refused === result && (

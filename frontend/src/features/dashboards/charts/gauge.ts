@@ -130,14 +130,15 @@ const MAX_RADIUS = 130;
 const MIN_RADIUS = 36;
 const STROKE_RANGE = { min: 9, max: 14 } as const;
 
-export function gaugeGeometry(width: number, height: number): GaugeGeometry {
+/** A board cell caps the radius; on the answer stage the arc takes what the box gives, and thickens with it. */
+export function gaugeGeometry(width: number, height: number, stage = false): GaugeGeometry {
   const labelCuts = height >= 120 && width >= 200;
   const top = labelCuts ? 26 : 8;
-  const radius = Math.max(MIN_RADIUS, Math.min(width / 2 - 34, height - top - 26, MAX_RADIUS));
+  const radius = Math.max(MIN_RADIUS, Math.min(width / 2 - 34, height - top - 26, stage ? Infinity : MAX_RADIUS));
   const centreY = top + radius + 4;
   return {
     radius,
-    stroke: Math.max(STROKE_RANGE.min, Math.min(STROKE_RANGE.max, radius / 7)),
+    stroke: Math.max(STROKE_RANGE.min, stage ? radius / 9 : Math.min(STROKE_RANGE.max, radius / 7)),
     centreY,
     height: Math.min(height, centreY + 22),
     labelCuts,

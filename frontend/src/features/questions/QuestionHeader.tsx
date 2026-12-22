@@ -36,19 +36,29 @@ function useMayAdd(question: Question): boolean {
 
 const lockReason = (question: Question) => t(question.lock === 'alerts' ? 'question.lock_alerts' : 'question.lock_public_link');
 
+/** A phone has room for one short word under the icon; the control keeps its whole name for who hears it. */
+function Words({ full, short }: { full: string; short: string }) {
+  return (
+    <>
+      <span className="max-phone:hidden">{full}</span>
+      <span className="hidden max-phone:inline">{short}</span>
+    </>
+  );
+}
+
 /** "تعديل السؤال", the page's one primary, or its lock when a public link or an alert holds the question. */
 function EditAction({ question }: { question: Question }) {
   if (question.lock !== null) {
     return (
       <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted`}>
-        {t('question.edit')}
+        <Words full={t('question.edit')} short={t('question.short_edit')} />
       </LockButton>
     );
   }
   return (
-    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass('primary')} no-underline ${STACKED}`}>
+    <Link to={`/questions/${String(question.id)}/edit`} aria-label={t('question.edit')} className={`${buttonClass('primary')} no-underline ${STACKED}`}>
       <Icon name="build" />
-      {t('question.edit')}
+      <Words full={t('question.edit')} short={t('question.short_edit')} />
     </Link>
   );
 }
@@ -63,22 +73,19 @@ async function copyLink() {
   }
 }
 
-// On phones the actions share one row of equal columns, the icon over its word.
-const STACKED = 'max-phone:flex-col max-phone:gap-1 max-phone:px-0.5 max-phone:py-1.5 max-phone:text-label-small max-phone:leading-tight max-phone:whitespace-normal';
+// On phones the actions share one row of equal columns, one short word under each icon.
+const STACKED = 'max-phone:flex-col max-phone:gap-1 max-phone:px-0.5 max-phone:py-1 max-phone:text-label-small max-phone:leading-tight';
 
 // The result's buttons and the menu's trigger come from their own components, so the row dresses them from here:
 // quiet until hover, and as large as the rest. Menu rows keep their own look.
 const ROW =
   'flex flex-wrap items-center gap-1 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(min-content,1fr)] max-phone:grid-flow-col max-phone:items-stretch max-phone:gap-0.5 ' +
-  // The narrowest phones have no room for seven words side by side.
-  'max-[360px]:grid-flow-row max-[360px]:grid-cols-4 ' +
   // A link keeps `h-control` from its button class unless the row outranks it.
-  '[&>a]:h-10 max-phone:[&>a]:h-auto max-phone:[&>a]:min-h-11 ' +
+  '[&>a]:h-10 max-phone:[&>a]:h-14 ' +
   '[&_button:not([role=menuitem])]:h-10 [&_button:not([role=menuitem])]:border-transparent ' +
-  'max-phone:[&_button:not([role=menuitem])]:h-full max-phone:[&_button:not([role=menuitem])]:min-h-11 max-phone:[&_button:not([role=menuitem])]:w-full ' +
+  'max-phone:[&_button:not([role=menuitem])]:h-14 max-phone:[&_button:not([role=menuitem])]:w-full ' +
   'max-phone:[&_button:not([role=menuitem])]:flex-col max-phone:[&_button:not([role=menuitem])]:gap-1 max-phone:[&_button:not([role=menuitem])]:px-0.5 ' +
-  'max-phone:[&_button:not([role=menuitem])]:py-1.5 max-phone:[&_button:not([role=menuitem])]:text-label-small max-phone:[&_button:not([role=menuitem])]:leading-tight ' +
-  'max-phone:[&_button:not([role=menuitem])]:whitespace-normal ' +
+  'max-phone:[&_button:not([role=menuitem])]:py-1 max-phone:[&_button:not([role=menuitem])]:text-label-small max-phone:[&_button:not([role=menuitem])]:leading-tight ' +
   // The download button's chevron has no room under a word.
   'max-phone:[&_button>svg:last-child:not(:first-child)]:hidden';
 
@@ -103,7 +110,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
           lockedBy: question.lock === null ? undefined : lockReason(question) },
         { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
       ]]}
-      className="[&>button]:w-10"
+      className="[&>button]:w-10 max-phone:min-[360px]:min-w-11"
     />
   );
 }
@@ -114,19 +121,19 @@ function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onR
     <div role="group" aria-label={t('question.actions')} className={ROW}>
       {question.can_build && <EditAction question={question} />}
       {mayAdd && (
-        <Button onClick={onAdd}>
+        <Button aria-label={t('question.add_to_board')} onClick={onAdd}>
           <Icon name="gridPlus" />
-          {t('question.add_to_board')}
+          <Words full={t('question.add_to_board')} short={t('question.short_add')} />
         </Button>
       )}
       <span className="contents max-phone:[&>div]:contents">{result}</span>
-      <Button onClick={() => void copyLink()}>
+      <Button aria-label={t('question.copy_link')} onClick={() => void copyLink()}>
         <Icon name="link" />
-        {t('question.copy_link')}
+        <Words full={t('question.copy_link')} short={t('question.short_link')} />
       </Button>
-      <Button disabled={refreshing} onClick={onRefresh}>
+      <Button aria-label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh}>
         <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
-        {t(refreshing ? 'widget.refreshing' : 'widget.refresh')}
+        <Words full={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} short={t('widget.refresh')} />
       </Button>
       {question.can_build && <More question={question} onReview={onReview} onRemove={onRemove} />}
     </div>

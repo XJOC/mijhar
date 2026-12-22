@@ -1,14 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { expect, test } from 'vitest';
 
 import { t } from '../../i18n';
+import type { CardTool } from './cardTools';
 import { CardHeader } from './WidgetHeader';
-
-const media = vi.hoisted(() => {
-  const query = { matches: false };
-  vi.stubGlobal('matchMedia', () => query);
-  return query;
-});
 
 function header(databaseName: string | null, period: string | null = null): string {
   return renderToStaticMarkup(
@@ -50,20 +46,40 @@ test('a card with no period shows none', () => {
   expect(header(null)).not.toContain('@max-[240px]:hidden');
 });
 
-test.each([false, true])('mounts just one set of actions when the menu media query matches = %s', (menu) => {
-  media.matches = menu;
-  const html = renderToStaticMarkup(
-    <CardHeader
-      title="Visits"
-      headingId="h"
-      truncated={false}
-      compact
-      stamp={null}
-      tools={[{ id: 'refresh', label: t('widget.refresh'), icon: 'refresh', onSelect: () => undefined, disabled: false, spinning: false }]}
-    />,
+const REFRESH = { id: 'refresh', label: t('widget.refresh'), icon: 'refresh', onSelect: () => undefined, disabled: false, spinning: false } as const;
+
+function toolsHeader(tools: CardTool[], onEnlarge?: () => void): string {
+  return renderToStaticMarkup(
+    <CardHeader title="Visits" headingId="h" truncated={false} compact stamp={null} tools={tools} onEnlarge={onEnlarge} />,
   );
+}
+
+test('a card shows enlarge and its menu at all times, the other actions inside the menu', () => {
+  const html = toolsHeader([REFRESH], () => undefined);
   expect(html.match(/data-card-tools=/g)).toHaveLength(1);
-  expect(html).toContain(t('widget.refresh'));
-  expect(html.includes(t('widget.menu'))).toBe(menu);
-  expect(html.includes(t('widget.actions'))).toBe(!menu);
+  expect(html).toContain(`aria-label="${t('board.enlarge')}"`);
+  expect(html).toContain(`aria-label="${t('widget.menu')}"`);
+  expect(html).toContain('data-card-tool="refresh"');
+  expect(html).not.toContain('opacity-0');
+});
+
+test('a card with nothing to act on, such as a public one, has no buttons', () => {
+  expect(toolsHeader([])).not.toContain('data-card-tools');
+});
+
+test.each([0, 2])('the bell stands before the two buttons only when the card has alerts (%s)', (count) => {
+  const bell: CardTool = {
+    id: 'alert', label: t('alert.bell'), icon: 'bell', widgetId: 1, cardTitle: 'x',
+    summary: { count, met: 0, failed: 0 }, newTo: '/new', filtersNote: '',
+  };
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <CardHeader title="Visits" headingId="h" truncated={false} compact stamp={null} tools={[REFRESH, bell]} onEnlarge={() => undefined} />
+    </MemoryRouter>,
+  );
+  // With alerts it leaves the menu; without, it is a row of it.
+  expect(html.includes('data-card-tool="alert"')).toBe(count === 0);
+  if (count > 0) {
+    expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('data-card-enlarge'));
+  }
 });
