@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { ApiError } from '../../api/client';
 import type { BuilderDef } from '../../api/builder';
@@ -11,9 +11,13 @@ import { formula } from './ComputedPanel';
 import { emptyDef } from './defOps';
 import { buildLabelIndex } from './labels';
 import { findMissing } from './missing';
-import QuestionPanel from './QuestionPanel';
+import DeskLayout, { type DeskLayoutProps } from './DeskLayout';
 import { shopSchema } from './testSchema';
 import { bareDef, contractDef } from './testDefs';
+
+// The shelf and the start page are their own files with their own tests.
+vi.mock('./ColumnShelf', () => ({ ColumnShelf: () => 'shelf-stub' }));
+vi.mock('./TableStart', () => ({ TableStart: () => 'start-stub' }));
 
 const filters: DashboardFilter[] = [{ name: 'city', label: 'المدينة', kind: 'text', multiple: true, allowed_values: [] }];
 
@@ -28,70 +32,81 @@ function query(state: 'ready' | 'loading' | 'failed', schema: Schema = shopSchem
   } as unknown as UseQueryResult<Schema>;
 }
 
-function render(def: BuilderDef, state: 'ready' | 'loading' | 'failed' = 'ready', labels = buildLabelIndex(undefined, shopSchema())): string {
-  const schema = shopSchema();
+function desk(change: Partial<DeskLayoutProps>): string {
+  const props: DeskLayoutProps = {
+    def: contractDef(),
+    onDef: () => undefined,
+    projectId: 1,
+    filters,
+    schema: query('ready'),
+    labels: new Map(),
+    missing: [],
+    admin: true,
+    shape: 'seamed',
+    database: 'database-slot',
+    display: 'display-slot',
+    tools: ({ more }) => more,
+    entries: [],
+    answer: 'answer-slot',
+    figure: false,
+    folded: false,
+    onFold: () => undefined,
+    onSql: undefined,
+    ...change,
+  };
   return renderToStaticMarkup(
     <MemoryRouter>
-      <QuestionPanel
-        def={def}
-        onDef={() => undefined}
-        projectId={1}
-        filters={filters}
-        schema={query(state)}
-        labels={labels}
-        missing={findMissing(def, schema, filters)}
-        admin
-      />
+      <DeskLayout {...props} />
     </MemoryRouter>,
   );
 }
 
+function render(def: BuilderDef, state: 'ready' | 'loading' | 'failed' = 'ready', labels = buildLabelIndex(undefined, shopSchema())): string {
+  return desk({ def, schema: query(state), labels, missing: findMissing(def, shopSchema(), filters) });
+}
+
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-test('a new question searches real tables directly and offers ready questions before later steps', () => {
+test('with no table the desk gives way to the start page', () => {
   const html = render(emptyDef());
-  expect(html).toContain(t('builder.pick_table'));
-  expect(html).toContain(t('builder.search_table'));
-  expect(html).toContain(t('builder.starters'));
-  expect(html).toContain('customers');
-  expect(html).not.toContain(t('builder.step.summary'));
-  expect(html).not.toContain(t('builder.step.conditions'));
-  expect(html).not.toContain(t('builder.join_add'));
+  expect(html).toContain('start-stub');
+  expect(html).not.toContain('answer-slot');
 });
 
-test('a question shows its four steps with a pill for each choice', () => {
+test('a question shows its four rows with a pill for each choice', () => {
   const html = render(contractDef());
-  for (const title of ['builder.step.data', 'builder.step.conditions', 'builder.step.summary', 'builder.step.order'] as const) {
+  for (const title of ['desk.row_measure', 'desk.row_breakdown', 'desk.row_condition', 'desk.row_sort'] as const) {
     expect(html).toContain(`aria-label="${t(title)}"`);
   }
   const words = text(html);
-  expect(words).toContain('orders');
   expect(words).toContain('completed');
   expect(words).toContain(t('builder.preset.last_12_months'));
   expect(words).toContain(t('builder.fn.count'));
   expect(words).toContain(t('builder.by_bucket.month'));
   // Two or more conditions say they hold together.
   expect(words).toContain(t('builder.conditions_all'));
+  expect(html).toContain('shelf-stub');
+  expect(html).toContain('answer-slot');
+});
+
+test('both card shapes reach the desk and its stage', () => {
+  const seamed = desk({ shape: 'seamed' });
+  const spaced = desk({ shape: 'spaced' });
+  expect(seamed).toContain('data-shape="seamed"');
+  expect(seamed).not.toContain('rounded-sheet');
+  expect(spaced).toContain('data-shape="spaced"');
+  expect(spaced).toContain('rounded-sheet');
+});
+
+test('a lone figure takes the wash of its stage instead of the panel', () => {
+  expect(desk({ figure: true })).toContain('data-figure=""');
+  expect(desk({ figure: false })).not.toContain('data-figure');
 });
 
 test('every pill opens a dialog and none has a remove mark of its own', () => {
   const html = render(contractDef());
   expect(html).toContain('aria-haspopup="dialog"');
   expect(html).not.toContain('aria-label="×"');
-});
-
-test('a table with no foreign keys says so and still offers the manual join', () => {
-  const schema = shopSchema();
-  schema.tables.push({ name: 'lonely', approx_rows: 20, columns: [{ name: 'id', type: 'int', primary_key: true }], relations: [] });
-  const html = renderToStaticMarkup(
-    <MemoryRouter>
-      <QuestionPanel def={bareDef('lonely')} onDef={() => undefined} projectId={1} filters={[]} schema={query('ready', schema)} labels={new Map()} missing={[]} admin />
-    </MemoryRouter>,
-  );
-  expect(text(html)).toContain(t('builder.no_fk_before'));
-  expect(html).toContain(t('builder.join_add'));
-  // No count of suggestions beside "ربط جدول".
-  expect(text(html)).not.toContain(t('builder.join_count').replace('{count}', '0'));
 });
 
 test('a column that left the table turns its pill coral, struck through, and the step explains it', () => {
@@ -115,30 +130,21 @@ test('the admin names show beside the originals, and the original alone when the
   const labels = buildLabelIndex({ tables: [{ name: 'orders', label: 'الطلبات', columns: [{ name: 'status', label: 'الحالة' }] }] }, schema);
   const def: BuilderDef = { ...bareDef(), conditions: [{ column: { table: 'orders', name: 'status' }, op: 'is', values: ['paid'] }] };
   const words = text(render(def, 'ready', labels));
-  expect(words).toContain('الطلبات orders');
   expect(words).toContain('الحالة status');
   const plain = text(render(def));
-  expect(plain).not.toContain('الطلبات');
+  expect(plain).not.toContain('الحالة');
 });
 
-test('while the tables are read each step is a skeleton, and a failure has its message and a retry', () => {
+test('while the tables are read each row is a skeleton, and a failure has its message and a retry', () => {
   const loading = render(bareDef(), 'loading');
   expect(loading).toContain('aria-busy="true"');
-  expect(loading).not.toContain(t('builder.join_add'));
+  expect(loading).not.toContain(t('builder.measure_add'));
   const failed = render(bareDef(), 'failed');
   expect(failed).toContain('role="alert"');
   expect(failed).toContain(t('action.retry'));
 });
 
-test('join keys, row checks and the step preview are reachable without opening SQL', () => {
-  const html = render(contractDef());
-  expect(html).toContain('customer_id');
-  expect(html).toContain(t('builder.join_effect'));
-  expect(html).toContain(t('builder.preview_step'));
-  expect(html).toContain(t('builder.group_by'));
-});
-
-test('selected column count includes every joined table in the denominator', () => {
+test('rows with no summary name the columns shown, counted over every joined table', () => {
   const def = bareDef();
   def.joins = [{ from: 'orders', table: 'customers', column: 'customer_id', ref_column: 'id', kind: 'left' }];
   def.columns = [{ table: 'orders', name: 'id' }, { table: 'customers', name: 'city' }];
@@ -159,19 +165,4 @@ test('quick calculations reject invalid operands and protect division', () => {
   expect(formula('amount', 'plus', '1 + 10', true)).toBe('');
   expect(formula('amount', 'divide', 'units', false)).toBe('amount / NULLIF(units, 0)');
   expect(formula('amount', 'discount', '15', true)).toBe('amount * (1 - 15 / 100)');
-});
-
-test('the data step offers joins only while another table is available', () => {
-  const schema = shopSchema();
-  schema.tables = schema.tables.filter((item) => item.name === 'daily_sales');
-  const html = renderToStaticMarkup(
-    <MemoryRouter>
-      <QuestionPanel def={bareDef('daily_sales')} onDef={() => undefined} projectId={1} filters={[]}
-        schema={query('ready', schema)} labels={new Map()} missing={[]} admin />
-    </MemoryRouter>,
-  );
-  expect(html).not.toContain(t('builder.join_add'));
-  expect(html).not.toContain(t('builder.no_fk_before'));
-  expect(html).toContain(t('builder.columns_title'));
-  expect(render(bareDef())).toContain(t('builder.join_add'));
 });
