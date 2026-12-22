@@ -73,7 +73,6 @@ test('a failed question says why on its stage, with one way to run again', () =>
     </MemoryRouter>,
   );
   expect(html).toContain(t('errors.query_timeout'));
-  expect(html).toContain(t('builder.error_next'));
   expect(html).not.toContain(t('editor.card_failed'));
   expect(html.match(/<button/g)).toHaveLength(1);
 });

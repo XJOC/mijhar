@@ -1000,7 +1000,7 @@ Each filter of the dashboard editor's filter list carries a source for the value
     - "قاعدة البيانات" is a select, with the note that the query runs on that database, within its limits and timeout. A new query starts on the database the board's first card reads.
     - Then comes the SQL block (132px, resizable, 170px on phones, syntax colours), under a run bar: the last preview time and value count, then "معاينة القيم".
     - The hint under the block states the column rule. It also says the query cannot use dashboard filters such as `{{region}}`.
-    - On the question desk a failed run is said once, on the stage where the answer would stand: the cause, the next step and "إعادة المحاولة" as the one primary. The line over the answer then drops "تشغيل". On phones it stands at the top of the stage. For a card, the preview shows the cause in coral under the SQL's preview and says that saving is still allowed, because viewers will see the list's error.
+    - On the question desk a failed run is said once, on the stage where the answer would stand: the cause, whose sentence carries its own next step, and "إعادة المحاولة" as the one primary. The line over the answer then drops "تشغيل". On phones it stands at the top of the stage. For a card, the preview shows the cause in coral under the SQL's preview and says that saving is still allowed, because viewers will see the list's error.
     - Saving with an empty query, or with no database, stops before sending and says why under the block.
 - **Preview:** it runs the unsaved SQL through the card editor's preview route, with the database's limits, and never uses the cache. It keeps the first 1,000 values.
   - It first says which column is sent and which is shown, with each column name in LTR mono.

@@ -72,10 +72,11 @@ test('editing the text opens the warning band with its two buttons, not a modal'
   expect(html).not.toContain('aria-modal');
 });
 
-test('a database error is one Arabic sentence with the next step, and no machine code', () => {
+test('a database error is one Arabic sentence with its own next step, and no machine code', () => {
   const html = render(card(), { ...idle, error: new ApiError(504, 'query_timeout'), ranSql: 'x' });
   expect(html).toContain(t('errors.query_timeout'));
-  expect(html).toContain(t('builder.error_next'));
+  // Advice on periods and joins fits a slow question alone, and that error already gives it.
+  expect(html).not.toContain(t('builder.error_next'));
   expect(html).toContain(t('builder.retry'));
   expect(html).not.toContain('query_timeout');
 });

@@ -38,13 +38,11 @@ function WaitingReason({ builder }: { builder: BuilderCard }) {
   return <p className="text-label text-muted text-pretty">{t(verdict.reason === 'view' ? 'builder.wait_view' : 'builder.wait_large')}</p>;
 }
 
-/** The database's error with its next step. */
+/** The database's error, which carries its own next step. */
 function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => void }) {
   return (
     <p role="alert" className="text-label text-down text-pretty">
-      {/* The messages carry no full stop, so the next step takes a line of its own. */}
-      <span className="block">{errorMessage(error)}</span>
-      {t('builder.error_next')}{' '}
+      {errorMessage(error)}{' '}
       <button type="button" onClick={onRerun} className="underline underline-offset-3">
         {t('builder.retry')}
       </button>
