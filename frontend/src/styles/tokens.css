@@ -324,6 +324,12 @@
     container-type: inline-size;
   }
 
+  /* The organization's card shape: a spaced stage is a card of its own, a seamed one meets what is beside it. */
+  .answer-stage[data-shape='spaced'] {
+    border: 1px solid var(--color-seam);
+    border-radius: 10px;
+  }
+
   .answer-stage[data-figure] {
     background-color: color-mix(in oklab, var(--color-accent) 14%, var(--color-panel));
   }

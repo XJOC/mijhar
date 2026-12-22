@@ -495,6 +495,8 @@ Three screens show an answer: a question's page, the question builder and a dash
 - **One place for each thing.** The place (crumbs and title) and the actions share the first line, the filters are the second, the answer is the rest. No panel repeats what another shows.
 - **The answer stage** (`.answer-stage` in `tokens.css`): the box an answer fills. It sets `--figure-max`, and `KpiFigure` grows with its container up to it: `clamp(24px, 15cqi, var(--figure-max))`. On a board the ceiling is 44px, on a stage `min(168px, 26dvh)`. A stage that holds a single figure alone takes the answer wash, `color-mix(in oklab, accent 14%, panel)`, with ink text, so it holds in both themes and with any client colour.
 
+- **Both card shapes, everywhere.** The organisation's choice between Seamed and Spaced (see Layout) reaches these three screens whole, and neither is a fallback of the other. *Seamed* (متلاصقة): cards touch and share one-pixel seams; on a question's page the stage runs to the edges of the main area under a seam; in the builder the side panel, the rows and the answer share seams. *Spaced* (منفصلة): every card stands alone with a 12px gap, its own seam border and a 10px radius; on a question's page the stage is one such card inside the page's margins; in the builder the side panel, the rows and the answer are three such cards. Still no shadows. `useBoardLayout` is the one source, and `.answer-stage` takes it as `data-shape`.
+
 ### Cards / Containers (board cells)
 - **Corner Style:** none inside the board; the board has a 6px outer radius.
 - **Background:** panel; hover mixes 30% of the raised panel into it.
