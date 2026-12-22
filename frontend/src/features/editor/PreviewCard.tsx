@@ -142,7 +142,7 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
   const dim = stale && result !== null ? 'opacity-50' : '';
   if (stage) {
     // A chart needs a height to draw in; a figure and a table take what their content needs on a phone.
-    const tall = form.chart_type === 'kpi' || form.chart_type === 'table' ? '' : 'max-phone:h-80';
+    const tall = form.chart_type === 'kpi' || form.chart_type === 'table' ? '' : 'max-phone:h-80 max-phone:flex-none';
     return (
       <section aria-labelledby={headingId} className="@container relative flex min-h-0 min-w-0 flex-1 flex-col max-phone:flex-none">
         <h2 id={headingId} className="sr-only">{title}</h2>
