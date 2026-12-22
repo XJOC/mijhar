@@ -30,9 +30,9 @@ test('the page lists each table with its columns and rows, then the other ways t
   expect(html).toContain('90,000');
   expect(html).toContain(t('builder.view'));
   expect(html).toContain(t('builder.starters'));
-  expect(html).toContain(t('builder.saved_from'));
-  expect(html).toContain(t('builder.write_sql'));
-  expect(start()).not.toContain(t('builder.write_sql'));
+  expect(html).toContain(t('shelf.saved'));
+  expect(html).toContain(t('shelf.sql'));
+  expect(start()).not.toContain(t('shelf.sql'));
 });
 
 test('rows share seams or stand 12px apart, as the organization chose', () => {
@@ -61,4 +61,23 @@ test('named tables come first, then larger ones, and a column name finds its tab
 
 test('a database without tables says so', () => {
   expect(start('seamed', undefined, { tables: [] })).toContain(t('shelf.no_tables'));
+});
+
+const logs = (count: number): Schema => ({
+  tables: Array.from({ length: count }, (_, index) => ({ name: `log_${String(index + 10)}`, approx_rows: 0, columns: [{ name: 'at', type: 'date', primary_key: false }], relations: [] })),
+});
+
+test('a long list of unnamed tables opens on eight with a named way to the rest', () => {
+  const html = start('seamed', undefined, logs(12));
+  expect(html.match(/>log_\d+</g)).toHaveLength(8);
+  expect(html).toContain(t('shelf.all_tables').replace('{count}', '12'));
+  expect(start('seamed', undefined, logs(8))).not.toContain(t('shelf.all_tables').replace('{count}', '8'));
+});
+
+test('the ready questions come after the named tables and before the rest', () => {
+  const html = start('seamed', () => undefined);
+  const at = (text: string) => html.indexOf(text);
+  expect(at('Shop customers')).toBeLessThan(at(t('builder.starters')));
+  expect(at(t('builder.starters'))).toBeLessThan(at(t('shelf.sql')));
+  expect(at(t('shelf.sql'))).toBeLessThan(at(t('shelf.other_tables')));
 });

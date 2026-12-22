@@ -43,7 +43,7 @@ function Columns({ items, openKey, onPress }: ColumnsProps) {
         aria-haspopup="dialog"
         aria-expanded={openKey === item.key}
         onClick={(event) => onPress(item, event.currentTarget)}
-        className="relative flex min-h-control w-full shrink-0 cursor-grab items-center gap-2 px-3 py-1 text-start text-control hover:bg-panel-2 focus-visible:outline-offset-[-2px] active:cursor-grabbing aria-expanded:bg-accent-wash max-phone:min-h-11"
+        className="relative flex min-h-option w-full shrink-0 cursor-grab items-center gap-2 px-3 py-0.5 text-start text-control hover:bg-panel-2 focus-visible:outline-offset-[-2px] active:cursor-grabbing aria-expanded:bg-accent-wash max-phone:min-h-11"
       >
         <TypeIcon info={item.info} />
         <span className="min-w-0 flex-1">
@@ -91,7 +91,7 @@ function TableHead({ onOpen, gone }: { onOpen: OpenPanel; gone: boolean }) {
   const table = def.source?.table ?? def.table;
   const rows = schema.tables.find((item) => item.name === def.table)?.approx_rows;
   return (
-    <div className="flex flex-col gap-1 px-3 pt-3 pb-2">
+    <div className="flex flex-col gap-0.5 px-3 pt-2 pb-1">
       {def.source && <span className="text-label text-muted">{t('builder.stage_source')}</span>}
       <h3 className="flex items-center gap-2 text-body font-semibold">
         <Icon name="table" size={18} className="text-muted" />
@@ -140,15 +140,20 @@ function GroupList({ sections, searching, onOpen, missing, ...press }: ListProps
           </section>
         );
       })}
-      {sections.related.length > 0 && <p className="border-t border-seam px-3 pt-3 text-label text-muted text-pretty">{t('builder.related_intro')}</p>}
+      {sections.related.length > 0 && (
+        <div className="border-t border-seam px-3 pt-1.5">
+          <h4 className="text-control font-semibold">{t('shelf.related')}</h4>
+          <p className="text-label-small text-muted text-pretty">{t('shelf.related_note')}</p>
+        </div>
+      )}
       {sections.related.map((group) => (
         <section key={group.table}>
-          <h4>
+          <h5>
             <GroupHeading>
               <span className="text-control font-semibold text-ink"><TableName table={group.table} /></span>
               <span>{t('builder.via')} <Id>{group.via}</Id></span>
             </GroupHeading>
-          </h4>
+          </h5>
           <Columns items={group.items} {...press} />
         </section>
       ))}
@@ -169,7 +174,7 @@ function Foot({ onOpen }: { onOpen: OpenPanel }) {
   const canJoin = schema.tables.some((table) => !used.has(table.name));
   if (limited && !canJoin) return null;
   return (
-    <div className="flex shrink-0 flex-wrap gap-1 border-t border-seam bg-panel px-1 py-1.5">
+    <div className="flex shrink-0 flex-wrap gap-1 border-t border-seam bg-panel px-1 py-0.5">
       {!limited && (
         <button type="button" aria-haspopup="dialog" onClick={(event) => onOpen({ kind: 'computed', index: null }, event.currentTarget)} className={ACTION}>
           <Icon name="plus" size={16} />
