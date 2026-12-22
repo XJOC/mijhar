@@ -6,7 +6,7 @@ import { ROW_TITLE } from './RowDrop';
 
 /** A group of pills that wrap. */
 export function Pills({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-phone:max-w-none max-phone:flex-nowrap max-phone:[&>*]:shrink-0">{children}</div>;
+  return <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">{children}</div>;
 }
 
 /** The four rows while the tables are being read: skeleton bars, and the pickers stay closed. */

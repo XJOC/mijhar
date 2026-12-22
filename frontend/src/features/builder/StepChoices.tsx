@@ -52,7 +52,7 @@ export function ConditionRow({ openKey, onOpen, missing, moving }: RowProps) {
             </Pill>
           );
         })}
-        <AddButton onOpen={(anchor) => onOpen({ kind: 'cond-pick' }, anchor)}>
+        <AddButton another={def.conditions.length > 0} onOpen={(anchor) => onOpen({ kind: 'cond-pick' }, anchor)}>
           {def.conditions.length > 0 ? t('builder.condition_another') : t('builder.condition_add')}
         </AddButton>
       </Pills>
@@ -137,7 +137,7 @@ export function MeasureRow({ openKey, onOpen, missing, moving }: RowProps) {
             </Pill>
           );
         })}
-        <AddButton onOpen={(anchor) => onOpen({ kind: 'measure-fn' }, anchor)}>
+        <AddButton another={def.measures.length > 0} onOpen={(anchor) => onOpen({ kind: 'measure-fn' }, anchor)}>
           {def.measures.length > 0 ? t('builder.measure_another') : t('builder.measure_add')}
         </AddButton>
       </Pills>
@@ -160,7 +160,7 @@ export function BreakdownRow({ openKey, onOpen, missing, moving }: RowProps) {
             </Pill>
           );
         })}
-        <AddButton onOpen={(anchor) => onOpen({ kind: 'break-pick' }, anchor)}>
+        <AddButton another={def.breakdowns.length > 0} onOpen={(anchor) => onOpen({ kind: 'break-pick' }, anchor)}>
           {def.breakdowns.length > 0 ? t('builder.breakdown_another') : t('builder.breakdown_add')}
         </AddButton>
       </Pills>
@@ -187,7 +187,7 @@ export function SortRow({ openKey, onOpen, missing, moving }: RowProps) {
           );
         })}
         {canSort && (
-          <AddButton onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'asc' } }, anchor)}>
+          <AddButton another={def.sort.length > 0} onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'asc' } }, anchor)}>
             {t('builder.sort_add')}
           </AddButton>
         )}

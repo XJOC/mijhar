@@ -76,7 +76,6 @@ export function PreviewArea({ draft, runPrimary, frame, desk }: PreviewAreaProps
   const card = (
     <PreviewCard
       form={frame.size === undefined ? form : { ...form, ...frame.size }}
-      bare={frame.bare === true}
       preview={preview}
       layout={layout}
       filtered={draft.filtered}
@@ -103,11 +102,10 @@ export function PreviewArea({ draft, runPrimary, frame, desk }: PreviewAreaProps
       card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card, fill)}</PreviewDrill>}
       runButton={desk === undefined
         ? <div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{tools.buttons}</div>
-        : <div className="ms-auto flex items-center gap-1 py-1 [&>div]:flex-nowrap">
+        : <div className="ms-auto flex items-center gap-1 py-1 max-phone:w-full max-phone:flex-wrap max-phone:justify-between [&>div]:flex-nowrap">
           {desk.controlsSlot !== null && createPortal(controls, desk.controlsSlot)}
           {desk.end}{tools.buttons}
-          {/* A phone scrolls this line sideways; "المزيد" stays in sight at its end. */}
-          <div className="shrink-0 bg-panel max-phone:sticky max-phone:end-0 max-phone:z-10">{desk.more}</div>
+          {desk.more}
         </div>}
       notice={tools.notice}
       rows={

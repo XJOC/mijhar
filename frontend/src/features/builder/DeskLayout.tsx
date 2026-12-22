@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, Layout, Schema } from '../../api/types';
@@ -135,7 +135,7 @@ function Start({ props, ready }: { props: DeskLayoutProps; ready: boolean }) {
       ) : (
         <>
           {head}
-          <QueryView query={props.schema} loading={<div className="p-4"><Skeleton lines={8} /></div>}>{() => null}</QueryView>
+          <div className="p-4"><QueryView query={props.schema} loading={<Skeleton lines={8} />}>{() => null}</QueryView></div>
         </>
       )}
     </div>
@@ -154,7 +154,7 @@ function RowsCard({ props, ready, panel }: { props: DeskLayoutProps; ready: bool
   return (
     <div className={`shrink-0 bg-panel ${SHAPES[shape].card} ${seamed ? 'border-b' : ''}`}>
       {!ready ? (
-        <QueryView query={props.schema} loading={<StepsLoading />}>{() => null}</QueryView>
+        <div className={props.schema.isError ? 'p-4' : ''}><QueryView query={props.schema} loading={<StepsLoading />}>{() => null}</QueryView></div>
       ) : folded ? (
         <div className="px-4 py-2"><Button onClick={onFold}>{t('builder.expand')}</Button></div>
       ) : (
@@ -188,6 +188,19 @@ function useDisplaySettings(display: ReactNode, root: RefObject<HTMLDivElement |
   return { side, setSide, show, panel };
 }
 
+/** The start page is gone with the button that was pressed, so focus goes on to the columns of the chosen table. */
+function useFocusShelf(chosen: boolean, root: RefObject<HTMLDivElement | null>) {
+  const was = useRef(chosen);
+  useEffect(() => {
+    if (chosen && !was.current && document.activeElement === document.body) {
+      // The shelf's search, or on a phone's strip its first column: a search field there would raise the keyboard.
+      const shelf = root.current?.querySelector('aside');
+      (shelf?.querySelector<HTMLElement>('input') ?? shelf?.querySelector<HTMLElement>('[data-column], button'))?.focus();
+    }
+    was.current = chosen;
+  }, [chosen, root]);
+}
+
 /**
  * The desk (DESIGN.md, Question builder): the column shelf or the display settings at inline-start, the four rows,
  * and the answer under them. The open editor, its suggestions and the environment sit above the shelf and the rows.
@@ -198,6 +211,7 @@ export default function DeskLayout(props: DeskLayoutProps) {
   const suggestions = useValueSuggestions(props.projectId, props.admin);
   const root = useRef<HTMLDivElement>(null);
   const settings = useDisplaySettings(props.display, root);
+  useFocusShelf(hasTable(def), root);
   const builder = builderOf(props);
   const ready = builder !== null;
   const style = SHAPES[shape];

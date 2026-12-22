@@ -55,11 +55,12 @@ test('the preview card and the run bar give the Arabic cause without the machine
   expect(html).not.toContain('query_timeout');
 });
 
-test('the preview draws the card tools dimmed and out of reach', () => {
+// They did nothing here and pushed the title to two lines, so the preview leaves them out.
+test('the preview draws no card tools', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
       <PreviewCard form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
     </MemoryRouter>,
   );
-  expect(html).toMatch(/data-card-tools="" [^>]*inert=""[^>]*class="[^"]*opacity-60/);
+  expect(html).not.toContain('data-card-tools');
 });

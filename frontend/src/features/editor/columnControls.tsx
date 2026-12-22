@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-import type { QueryResult, VisualConfig } from '../../api/types';
+import type { QueryResult, VisualConfig, TableColumn } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { toggleMoney, valueColumns } from './previewInput';
 
@@ -20,8 +20,11 @@ export function Group({ children }: { children: ReactNode }) {
 }
 
 /** A column's name, with a note when the last preview's result no longer has it. */
-export function columnLabeller(result: QueryResult): (column: string) => string {
-  return (column) => (result.columns.includes(column) ? column : `${column} ${t('widgets.column_missing')}`);
+export function columnLabeller(result: QueryResult, named: readonly TableColumn[] = []): (column: string) => string {
+  return (column) => {
+    const name = named.find((item) => item.name === column)?.label ?? column;
+    return result.columns.includes(column) ? name : `${name} ${t('widgets.column_missing')}`;
+  };
 }
 
 interface AxisSelectProps {

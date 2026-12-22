@@ -4,6 +4,7 @@ import { useBuilderEnv } from './BuilderContext';
 import { BuilderIcon } from './builderIcons';
 import { presetOf } from './conditionModel';
 import { fnWord } from './MeasurePanels';
+import { outputs } from './outputNames';
 import { Word } from './Pill';
 import { isResultRef } from './refs';
 import { Id, RefName } from './ui';
@@ -117,10 +118,12 @@ export function BreakdownWords({ breakdown, gone }: { breakdown: BuilderBreakdow
 }
 
 export function SortWords({ sort, gone }: { sort: BuilderSort; gone: boolean }) {
+  const { def, labels } = useBuilderEnv();
+  const by = sort.by;
   return (
     <>
       <BuilderIcon name="sort" className="text-muted" />
-      {isResultRef(sort.by) ? <Id>{sort.by.result}</Id> : <RefName column={sort.by} struck={gone} />}
+      {isResultRef(by) ? <span>{outputs(def, labels).find((o) => o.as === by.result)?.words ?? by.result}</span> : <RefName column={by} struck={gone} />}
       {gone ? <span className="text-down">{t('builder.gone')}</span> : <Word>{t(sort.dir === 'desc' ? 'builder.sort_desc' : 'builder.sort_asc')}</Word>}
     </>
   );

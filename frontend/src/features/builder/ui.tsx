@@ -25,7 +25,7 @@ export function NameView({ name, struck = false }: { name: DisplayName; struck?:
   }
   return (
     <>
-      <span className={`wrap-anywhere ${strike}`}>{name.text}</span> <Id className={`text-muted ${strike}`}>{name.original}</Id>
+      <span className={`wrap-anywhere ${strike}`}>{name.text}</span> <span data-original><Id className={`text-muted ${strike}`}>{name.original}</Id></span>
     </>
   );
 }

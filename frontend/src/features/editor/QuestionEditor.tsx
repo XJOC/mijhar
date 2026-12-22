@@ -11,7 +11,7 @@ import { questionPath } from '../questions/path';
 import { SaveError } from '../questions/SaveError';
 import { useSubjectText } from '../questions/words';
 import { folderOf, pathName, type FolderPath } from '../workspace/treeModel';
-import { EditorHeader, updatedAt } from './EditorHeader';
+import { EditorHeader, suggestedTitle, updatedAt } from './EditorHeader';
 import { toFilters } from './filterInput';
 import { previewLeads } from './FiltersSection';
 import { questionContent, questionSize, toQuestionBody } from './questionInput';
@@ -145,6 +145,7 @@ function QuestionEditorHeader({ question, folders, state, leads }: HeaderProps) 
       note={filters.refused ? t('question.note_filters') : words(needsName ? 'build.note_blank_title' : note)}
       noteWarn={filters.refused || draft.status.noteWarn}
       updatedAt={updatedAt(draft)}
+      suggestedTitle={suggestedTitle(draft)}
       savePrimary={draft.status.primary === 'save' && !leads}
       saveDisabled={draft.status.saveDisabled}
       saving={draft.save.pending}

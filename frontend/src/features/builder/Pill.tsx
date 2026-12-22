@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { Icon, type IconName } from '../../components/icons';
+import { useIsPhone } from '../../components/useIsPhone';
+import { t } from '../../i18n';
 import { useLink } from './BuilderContext';
 import { BuilderIcon, type BuilderIconName } from './builderIcons';
 
@@ -64,10 +66,13 @@ interface AddProps {
   /** The first step's wide button, when there is nothing chosen yet. */
   wide?: boolean;
   disabled?: boolean;
+  /** A row that already has a pill: a phone says "+ آخر", and the button keeps its full name. */
+  another?: boolean;
 }
 
 /** "إضافة شرط", "ربط جدول": a quiet button that opens a picker. */
-export function AddButton({ onOpen, children, icon = 'plus', wide = false, disabled = false }: AddProps) {
+export function AddButton({ onOpen, children, icon = 'plus', wide = false, disabled = false, another = false }: AddProps) {
+  const phone = useIsPhone();
   const shape = wide
     ? 'h-field w-full justify-center border border-seam-strong text-ink'
     : 'min-h-9 border border-dashed border-seam-strong px-2.5 py-1 text-ink-2 hover:bg-panel-2 hover:text-ink';
@@ -76,11 +81,12 @@ export function AddButton({ onOpen, children, icon = 'plus', wide = false, disab
       type="button"
       aria-haspopup="dialog"
       disabled={disabled}
+      aria-label={another && phone && typeof children === 'string' ? children : undefined}
       onClick={(event) => onOpen(event.currentTarget)}
       className={`inline-flex items-center gap-1.5 rounded-sm text-label transition-colors duration-150 ease-standard max-phone:min-h-11 ${shape}`}
     >
       <Icon name={icon} size={16} className="text-muted" />
-      {children}
+      {another && phone ? t('desk.another') : children}
     </button>
   );
 }

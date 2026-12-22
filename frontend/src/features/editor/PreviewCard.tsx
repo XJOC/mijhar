@@ -6,7 +6,6 @@ import { t } from '../../i18n';
 import { drawsBarList } from '../dashboards/charts/barLayout';
 import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
 import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
-import { cardTools } from '../dashboards/cardTools';
 import { useSubjectText } from '../questions/words';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { rowSpanClass, spanClass } from '../dashboards/grid';
@@ -32,8 +31,6 @@ interface PreviewCardProps {
   capped?: boolean;
   /** False with looks alone, whose card is never told about a query. */
   writesSql?: boolean;
-  /** Without the card tools: a question's page has none. */
-  bare?: boolean;
   /** Alone on the desk's stage: no cell of its own, and no title over what the head already names. */
   stage?: boolean;
   /** On the stage, an empty answer offers to drop the question's last condition. */
@@ -42,17 +39,6 @@ interface PreviewCardProps {
 
 /** `no_table` and `broken` hold the question back; `loading` is the schema still being read. */
 export type BuilderCardState = 'no_table' | 'broken' | 'loading' | 'ready';
-
-// The board's tools, drawn in the board's order but doing nothing here.
-const INERT_TOOLS = cardTools({
-  editTo: '',
-  onRefresh: () => undefined,
-  refreshing: false,
-  fetching: false,
-  onExport: () => undefined,
-  exporting: false,
-  forbidden: false,
-});
 
 // The loading shapes of these types are their own (charts.md, "Four states").
 const NEW_TYPES: readonly ChartType[] = ['progress', 'gauge', 'hbar', 'funnel', 'combo', 'pivot', 'waterfall', 'sankey', 'map'];
@@ -66,7 +52,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, onDropCondition }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped' | 'bare'>) {
+function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, onDropCondition }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped'>) {
   const words = useSubjectText();
   const kind = form.chart_type;
   if (builder === 'no_table') {
@@ -127,7 +113,7 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, bare = false, stage = false, onDropCondition }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, stage = false, onDropCondition }: PreviewCardProps) {
   const headingId = useId();
   const words = useSubjectText();
   const result = preview.pending || preview.error !== null ? null : preview.result;
@@ -163,7 +149,8 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
         truncated={result?.truncated === true}
         compact={compact}
         stamp={stamp}
-        tools={bare ? [] : INERT_TOOLS}
+        // A preview's card does nothing, and tools that take the title's room would only push it to two lines.
+        tools={[]}
         inert
       />
       <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${dim}`}>{body}</div>
