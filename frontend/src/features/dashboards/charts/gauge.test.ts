@@ -121,6 +121,12 @@ test('the boundary labels need 120px of height and 200px of width', () => {
   expect(gaugeGeometry(190, 200).labelCuts).toBe(false);
 });
 
+test('on the answer stage the radius follows the box', () => {
+  expect(gaugeGeometry(1100, 500, true).radius).toBe(500 - 26 - 26);
+  expect(gaugeGeometry(400, 600, true).radius).toBe(400 / 2 - 34);
+  expect(gaugeGeometry(1100, 500, true).stroke).toBeGreaterThan(14);
+});
+
 test('the arc is a seventh of the radius, between 9 and 14px', () => {
   expect(gaugeGeometry(900, 600).stroke).toBe(14);
   expect(gaugeGeometry(160, 100).stroke).toBe(9);

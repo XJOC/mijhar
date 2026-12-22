@@ -74,6 +74,10 @@ function frameClass(drawn: boolean, table: boolean, centred: boolean): string {
   return centred ? 'p-4 [--figure-align:center] [&>*]:my-auto [&>*]:shrink-0' : 'p-4 [--figure-align:center]';
 }
 
+// The ring is as wide as the box is tall, so the group is held near that and its names sit beside it, not at the
+// stage's far edge.
+const PIE_GROUP = 'p-4 [container-type:size] [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[calc(100cqb+26rem)]';
+
 interface QuestionResultProps {
   question: Question;
   run: UseQueryResult<QueryResult>;
@@ -93,6 +97,7 @@ export function QuestionResult({ question, run, view, shape, onClearFilters }: Q
   const alone = drawn && centred && question.chart_type === 'kpi';
   // Phones scroll as one page, so the stage takes a height of its own there.
   const phone = isKpiLike(question.chart_type) && !table ? 'max-phone:min-h-[52dvh]' : 'max-phone:h-[70dvh] max-phone:flex-none';
+  const pie = drawn && !table && question.chart_type === 'pie';
   return (
     <section
       aria-label={question.title}
@@ -102,7 +107,7 @@ export function QuestionResult({ question, run, view, shape, onClearFilters }: Q
     >
       {/* Out of the flow, so long rows scroll inside the stage instead of stretching it. */}
       <div className="absolute inset-0 flex flex-col">
-        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${frameClass(drawn, table, centred)}`}>
+        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${pie ? PIE_GROUP : frameClass(drawn, table, centred)}`}>
           <Drawing question={question} run={run} asTable={table} onClearFilters={onClearFilters} />
         </div>
         <Foot run={run} counted={table || !isKpiLike(question.chart_type)} />

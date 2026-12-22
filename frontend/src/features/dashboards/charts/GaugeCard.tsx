@@ -1,5 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { useOnStage } from './BarList';
 import { ChartProblemView } from './ChartProblemView';
 import { formatNumber } from './format';
 import { arcPath, arcPoint, computeGauge, gaugeGeometry, type BandTone, type Gauge, type GaugeGeometry } from './gauge';
@@ -29,6 +30,8 @@ interface DialProps {
   geo: GaugeGeometry;
   width: number;
 }
+
+const STAGE_WORD = 'in-[.answer-stage]:text-[length:clamp(var(--text-label),2cqi,22px)]';
 
 /** The track, the three-band scale around it (only the band the value is in is tinted), the value arc and its tick. */
 function DialShapes({ gauge, geo, width }: DialProps) {
@@ -83,18 +86,20 @@ function DialLabels({ gauge, geo, width }: DialProps) {
 }
 
 /** Inside the arc: the figure, and under it the band's name in its colour or the word for a value past an end. */
-function Inside({ gauge, geo, width }: DialProps) {
+function Inside({ gauge, geo, width, stage }: DialProps & { stage: boolean }) {
   const band = gauge.band === null ? undefined : gauge.bands[gauge.band];
   const lowered = geo.radius < 70 ? 8 : 0;
+  // A big arc holds a bigger figure, so the block starts higher inside it.
+  const lift = stage ? geo.radius * 0.42 : 52;
   const word = gauge.beyond === null ? band?.name : gauge.beyond === 'above' ? 'gauge.above_max' : 'gauge.below_min';
   return (
     <div
       className="@container absolute flex -translate-x-1/2 flex-col items-center text-center whitespace-nowrap"
       // A container as wide as the arc's opening, so a long amount shrinks to stay inside it.
-      style={{ insetInlineStart: width / 2, width: 2 * (geo.radius - geo.stroke), top: geo.centreY - Math.min(geo.radius - geo.stroke - lowered, 52) }}
+      style={{ insetInlineStart: width / 2, width: 2 * (geo.radius - geo.stroke), top: geo.centreY - Math.min(geo.radius - geo.stroke - lowered, lift) }}
     >
       <KpiFigure cell={gauge.value} money={gauge.money} centred />
-      {word !== undefined && band !== undefined && <span className={`text-label font-medium ${TONE_TEXT[band.tone]}`}>{t(word)}</span>}
+      {word !== undefined && band !== undefined && <span className={`text-label font-medium ${STAGE_WORD} ${TONE_TEXT[band.tone]}`}>{t(word)}</span>}
     </div>
   );
 }
@@ -102,7 +107,7 @@ function Inside({ gauge, geo, width }: DialProps) {
 /** The three bands with their ranges; the current one takes its state colour and its name in ink. */
 function Key({ gauge, beside }: { gauge: Gauge; beside: boolean }) {
   return (
-    <ul className={`flex gap-1 text-label text-muted ${beside ? 'flex-col' : 'mt-2 flex-row flex-wrap justify-center gap-x-4 gap-y-0.5'}`}>
+    <ul className={`flex gap-1 text-label text-muted ${STAGE_WORD} ${beside ? 'flex-col' : 'mt-2 flex-row flex-wrap justify-center gap-x-4 gap-y-0.5'}`}>
       {gauge.bands.map((band, index) => {
         const current = index === gauge.band;
         return (
@@ -126,9 +131,10 @@ const BESIDE_WIDTH = 400;
 function Body({ gauge, label, rows }: { gauge: Gauge; label: string; rows: number }) {
   const { ref: rootRef, size: rootSize } = useSize<HTMLDivElement>();
   const { ref: slotRef, size: slotSize } = useSize<HTMLDivElement>();
+  const stage = useOnStage(rootRef);
   const beside = rows === 1 && (rootSize?.width ?? 0) >= BESIDE_WIDTH;
   const key = beside || rows >= 2;
-  const geo = rootSize === null || slotSize === null ? null : gaugeGeometry(slotSize.width, rootSize.height - (key && !beside ? KEY_ROOM : 0));
+  const geo = rootSize === null || slotSize === null ? null : gaugeGeometry(slotSize.width, rootSize.height - (key && !beside ? KEY_ROOM : 0), stage);
   const width = slotSize?.width ?? 0;
   return (
     <div
@@ -142,7 +148,7 @@ function Body({ gauge, label, rows }: { gauge: Gauge; label: string; rows: numbe
               <DialShapes gauge={gauge} geo={geo} width={width} />
               <DialLabels gauge={gauge} geo={geo} width={width} />
             </svg>
-            <Inside gauge={gauge} geo={geo} width={width} />
+            <Inside gauge={gauge} geo={geo} width={width} stage={stage} />
           </>
         )}
       </div>

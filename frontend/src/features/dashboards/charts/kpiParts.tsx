@@ -31,7 +31,7 @@ function fitToCell(text: string, money: boolean): CSSProperties {
  * is not a footnote; on a board it stays the label size.
  */
 export const COMPARE_TEXT =
-  'text-label [--compare:max(var(--text-label),min(2cqi,calc(var(--figure-max,44px)*0.13)))] text-(length:--compare)';
+  'text-label [--compare:max(var(--text-label),min(2.6cqi,calc(var(--figure-max,44px)*0.17)))] text-(length:--compare)';
 
 /** A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. */
 export function Figure({ cell, money, fit = false }: { cell: Cell; money: boolean; fit?: boolean }) {
