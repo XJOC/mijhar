@@ -20,7 +20,7 @@ function item(def = bareDef(), key = 'orders.total'): ShelfItem {
 test('the menu names every action with the column, and starts focus on the first', () => {
   const html = renderToStaticMarkup(inBuilder(bareDef(), <ColumnActionList item={item()} onChoose={() => undefined} />));
   const words = [t('builder.fn.sum'), t('builder.fn.avg'), t('builder.fn.max'), t('builder.fn.min'), t('builder.fn.distinct'), t('shelf.split'), t('shelf.filter'), t('shelf.sort')];
-  for (const word of words) expect(html).toContain(`${word} <bdi>المبلغ</bdi>`);
+  for (const word of words) expect(html).toContain(`${word} <bdi>Order amount</bdi>`);
   expect(html.match(/role="menuitem"/g)).toHaveLength(words.length);
   expect(html.match(/data-first/g)).toHaveLength(1);
   expect(html).not.toContain(t('shelf.edit_computed'));

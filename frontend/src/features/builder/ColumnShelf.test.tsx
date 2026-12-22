@@ -21,11 +21,11 @@ const columns = (html: string) => [...html.matchAll(/data-column="([^"]+)"/g)].m
 
 test('a table lists its columns and those of the linked tables before any is joined', () => {
   const html = shelf(bareDef());
-  expect(html).toContain('الطلبات');
+  expect(html).toContain('Shop orders');
   expect(html).toContain(t('shelf.change_table'));
   expect(html).toContain(t('builder.fn.count'));
   expect(columns(html)).toEqual(expect.arrayContaining(['orders.total', 'customers.city', 'coupons.code', 'order_items.qty']));
-  expect(html).toContain('المدينة');
+  expect(html).toContain('Home city');
   expect(html).toContain('customer_id');
   expect(html).toContain(t('builder.computed_add'));
   expect(html).toContain(t('shelf.join_add'));
@@ -57,7 +57,7 @@ test('a later stage says what it reads and offers no other table', () => {
   // Missing parts are found against the database's own schema, not the stage's, so none are passed here.
   const html = renderToStaticMarkup(inBuilder(def, <ColumnShelf onOpen={() => undefined} missing={[]} />, {}, schema));
   expect(html).toContain(t('builder.stage_source'));
-  expect(html).toContain('الطلبات');
+  expect(html).toContain('Shop orders');
   expect(columns(html)).toContain('step_1.total');
   expect(html).not.toContain(t('shelf.change_table'));
 });
@@ -78,7 +78,7 @@ test('the search reads both names of a column', () => {
     const sections = shelfSections(bareDef(), schema, labels, text);
     return [...sections.base, ...sections.related.flatMap((group) => group.items)].map((item) => item.key);
   };
-  expect(found('المدينة')).toEqual(['customers.city']);
+  expect(found('Home city')).toEqual(['customers.city']);
   expect(found('TOTAL')).toEqual(['orders.total']);
   expect(found('nothing')).toEqual([]);
 });

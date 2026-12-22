@@ -8,8 +8,8 @@ import { shopSchema } from './testSchema';
 
 export const shopLabels = {
   tables: [
-    { name: 'orders', label: 'الطلبات', columns: [{ name: 'total', label: 'المبلغ' }] },
-    { name: 'customers', label: 'العملاء', columns: [{ name: 'city', label: 'المدينة' }] },
+    { name: 'orders', label: 'Shop orders', columns: [{ name: 'total', label: 'Order amount' }] },
+    { name: 'customers', label: 'Shop customers', columns: [{ name: 'city', label: 'Home city' }] },
   ],
 };
 

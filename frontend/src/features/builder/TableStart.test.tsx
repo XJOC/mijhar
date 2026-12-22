@@ -25,8 +25,8 @@ test('the page lists each table with its columns and rows, then the other ways t
   const html = start('seamed', () => undefined);
   expect(html).toContain(t('shelf.start_title'));
   expect(html).toContain('<b>database</b>');
-  expect(html).toContain('الطلبات');
-  expect(html).toContain('<bdi>المبلغ</bdi>');
+  expect(html).toContain('Shop orders');
+  expect(html).toContain('<bdi>Order amount</bdi>');
   expect(html).toContain('90,000');
   expect(html).toContain(t('builder.view'));
   expect(html).toContain(t('builder.starters'));
@@ -50,7 +50,7 @@ test('named tables come first, then larger ones, and a column name finds its tab
   const labels = buildLabelIndex(shopLabels, schema);
   const names = (text: string) => startRows(schema.tables, labels, text).map((row) => row.table.name);
   expect(names('')).toEqual(['orders', 'customers', 'order_items', 'coupons', 'daily_sales']);
-  expect(names('المدينة')).toEqual(['customers']);
+  expect(names('Home city')).toEqual(['customers']);
   expect(names('qty')).toEqual(['order_items']);
   expect(names('zzz')).toEqual([]);
   const orders = startRows(schema.tables, labels, 'created_at')[0];
