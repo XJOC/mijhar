@@ -1,8 +1,10 @@
 import { lazy, Suspense, useId, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { Schema } from '../../api/types';
+import { Button } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
-import { language } from '../../i18n';
+import { language, t } from '../../i18n';
 import { useSubjectText } from '../questions/words';
 import { formatNumber } from '../dashboards/charts/format';
 import { shownAxes } from './previewInput';
@@ -64,6 +66,33 @@ function RowsPanel({ draft, schema }: Pick<SourceTabsProps, 'draft' | 'schema'>)
   );
 }
 
+/** The rows behind a mark are offered by a type with marks, or once a rows query is written. */
+export function rowsOffered({ builder, form }: CardDraft): boolean {
+  return !builder.limited && (hasMarks(form.chart_type) || form.rows_sql.trim() !== '');
+}
+
+/**
+ * On the desk, where there are no tabs: the panel "المزيد" opened, with its name and a way to close it. The host
+ * holds which one, so a refused save can open the filters.
+ */
+export function SourceDrawer({ draft, schema, tab, onTab, extra }: Omit<SourceTabsProps, 'sql'>) {
+  const words = useSubjectText();
+  const shown = tab === 'extra' && extra !== undefined ? 'extra' : tab === 'rows' && rowsOffered(draft) ? 'rows' : null;
+  if (shown === null) return null;
+  const title = shown === 'extra' ? extra?.label : words('editor.rows_tab');
+  return (
+    <section aria-label={title} className="shrink-0 border-b border-seam bg-panel">
+      <div className="flex items-center justify-between gap-3 border-b border-seam px-4 py-1.5">
+        <h2 className="text-control font-semibold">{title}</h2>
+        <Button autoFocus onClick={() => onTab('sql')} className="border-transparent">
+          <Icon name="close" size={16} />{t('action.close')}
+        </Button>
+      </div>
+      {shown === 'extra' ? extra?.panel : <RowsPanel draft={draft} schema={schema} />}
+    </section>
+  );
+}
+
 /** A tab's word, with how many the host's own holds, or the dot that says a rows query is written. */
 function TabLabel({ tab, extra, written }: { tab: SourceTab; extra: SourceExtra | undefined; written: boolean }) {
   const words = useSubjectText();
@@ -91,7 +120,7 @@ export function SourceTabs({ sql, draft, schema, tab, onTab, extra }: SourceTabs
   const words = useSubjectText();
   const id = useId();
   const { form } = draft;
-  const rows = !draft.builder.limited && (hasMarks(form.chart_type) || form.rows_sql.trim() !== '');
+  const rows = rowsOffered(draft);
   const tabs: SourceTab[] = ['sql', ...(extra === undefined ? [] : ['extra' as const]), ...(rows ? ['rows' as const] : [])];
   if (tabs.length === 1) {
     return <>{sql}</>;
@@ -108,7 +137,7 @@ export function SourceTabs({ sql, draft, schema, tab, onTab, extra }: SourceTabs
   }
 
   return (
-    <div className={draft.builder.active ? 'flex shrink-0 flex-col' : 'flex flex-col max-phone:order-4'}>
+    <div className="flex flex-col max-phone:order-4">
       <div role="tablist" aria-label={words('editor.source_tabs')} className="flex gap-5 overflow-x-auto border-b border-seam px-6 max-sheet:px-4.5 max-phone:px-3.5">
         {tabs.map((which) => (
           <button

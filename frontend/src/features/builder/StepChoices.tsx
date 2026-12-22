@@ -1,24 +1,21 @@
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import type { ShelfColumn } from './columnActions';
 import { columnInfo } from './columnInfo';
-import { depth, nextStage } from './stages';
-import { withAlternatives } from './defOps';
-import { SELECT_CLASS } from './Options';
+import { hasSummary, withAlternatives } from './defOps';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
-import type { Missing } from './missing';
 import { sourceKey } from './missing';
 import { MissingNotes } from './MissingNotes';
-import type { OpenPanel } from './panelState';
-import { AddButton, Pill } from './Pill';
+import { AddButton, Pill, Word } from './Pill';
+import type { RowsProps } from './QuestionPanel';
+import { RowDrop } from './RowDrop';
 import { ConditionWords, BreakdownWords, MeasureWords, SortWords } from './PillWords';
-import { Pills, StepSection, SubLabel } from './StepSection';
+import { Pills } from './StepSection';
 import { Hint } from './ui';
 
-interface StepProps {
-  openKey: string | null;
-  onOpen: OpenPanel;
-  missing: Missing[];
+interface RowProps extends RowsProps {
+  moving: ShelfColumn | null;
 }
 
 function ConditionsMode() {
@@ -26,7 +23,7 @@ function ConditionsMode() {
   const fixed = def.conditions.filter((c) => !c.op.startsWith('filter')).length;
   if (fixed < 2) return def.conditions.length > 1 ? <Hint>{t('builder.conditions_all')}</Hint> : null;
   return <>
-    <select className={SELECT_CLASS + ' max-w-full sm:max-w-64'} aria-label={t('builder.conditions_mode')}
+    <select className="h-9 max-w-full rounded-sm border border-seam bg-bg px-2 text-label text-ink max-phone:h-11" aria-label={t('builder.conditions_mode')}
       value={def.any_of ? 'any' : 'all'} onChange={(event) => onDef?.(withAlternatives(def, event.target.value === 'any'))}>
       <option value="all">{t('builder.conditions_all')}</option>
       <option value="any">{t('builder.conditions_any')}</option>
@@ -35,11 +32,11 @@ function ConditionsMode() {
   </>;
 }
 
-export function StepConditions({ openKey, onOpen, missing }: StepProps) {
+export function ConditionRow({ openKey, onOpen, missing, moving }: RowProps) {
   const { def } = useBuilderEnv();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
   return (
-    <StepSection title="builder.step.conditions" stage={def.conditions.length ? 'filter' : undefined}>
+    <RowDrop zone="condition" moving={moving} onOpen={onOpen}>
       <Pills>
         {def.conditions.map((condition, index) => {
           const key = `condition:${String(index)}`;
@@ -61,7 +58,7 @@ export function StepConditions({ openKey, onOpen, missing }: StepProps) {
       </Pills>
       <MissingNotes missing={missing} kinds={['condition']} />
       <ConditionsMode />
-    </StepSection>
+    </RowDrop>
   );
 }
 
@@ -111,13 +108,27 @@ function SummaryOptions() {
   </details>;
 }
 
-/** "التلخيص": what to calculate and what to break it down by. With neither, the card shows rows as they are. */
-export function StepSummary({ openKey, onOpen, missing }: StepProps) {
+/** The columns shown when nothing is calculated: the answer is the rows as they are. */
+function ShownColumns({ openKey, onOpen }: Pick<RowProps, 'openKey' | 'onOpen'>) {
+  const { def, schema } = useBuilderEnv();
+  const tables = new Set([def.table, ...def.joins.map((join) => join.table)]);
+  const all = schema.tables.reduce((sum, table) => sum + (tables.has(table.name) ? table.columns.length : 0), def.computed.length);
+  const count = def.columns.length;
+  return (
+    <Pill linkKey={count === 0 ? 'table' : 'column:0'} open={openKey === 'columns'} onOpen={(anchor) => onOpen({ kind: 'columns' }, anchor)}>
+      <Word>{t('builder.columns_title')}</Word>{' '}
+      {count === 0 ? t('builder.columns_all') : t('builder.columns_some').replace('{count}', String(count)).replace('{all}', String(all))}
+    </Pill>
+  );
+}
+
+export function MeasureRow({ openKey, onOpen, missing, moving }: RowProps) {
   const { def } = useBuilderEnv();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
   return (
-    <StepSection title="builder.step.summary" stage={def.breakdowns.length + def.measures.length ? 'summary' : undefined}>
+    <RowDrop zone="measure" moving={moving} onOpen={onOpen}>
       <Pills>
+        {!hasSummary(def) && <ShownColumns openKey={openKey} onOpen={onOpen} />}
         {def.measures.map((measure, index) => {
           const key = `measure:${String(index)}`;
           return (
@@ -130,7 +141,16 @@ export function StepSummary({ openKey, onOpen, missing }: StepProps) {
           {def.measures.length > 0 ? t('builder.measure_another') : t('builder.measure_add')}
         </AddButton>
       </Pills>
-      <SubLabel>{t('builder.group_by')}</SubLabel>
+      <MissingNotes missing={missing} kinds={['measure', 'column']} />
+    </RowDrop>
+  );
+}
+
+export function BreakdownRow({ openKey, onOpen, missing, moving }: RowProps) {
+  const { def } = useBuilderEnv();
+  const gone = new Set(missing.map((item) => sourceKey(item.source)));
+  return (
+    <RowDrop zone="breakdown" moving={moving} onOpen={onOpen}>
       <Pills>
         {def.breakdowns.map((breakdown, index) => {
           const key = `breakdown:${String(index)}`;
@@ -145,18 +165,18 @@ export function StepSummary({ openKey, onOpen, missing }: StepProps) {
         </AddButton>
       </Pills>
       <SummaryOptions />
-      <MissingNotes missing={missing} kinds={['measure', 'breakdown']} />
-    </StepSection>
+      <MissingNotes missing={missing} kinds={['breakdown']} />
+    </RowDrop>
   );
 }
 
-/** "الترتيب والحد": sort pills and the limit. With no limit a hint says the project's own limit still applies. */
-export function StepOrder({ openKey, onOpen, missing }: StepProps) {
+/** The sorts, and the limit as the last pill. */
+export function SortRow({ openKey, onOpen, missing, moving }: RowProps) {
   const { def } = useBuilderEnv();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
   const canSort = def.measures.length + def.breakdowns.length > 0 || def.table !== '';
   return (
-    <StepSection title="builder.step.order">
+    <RowDrop zone="sort" moving={moving} onOpen={onOpen}>
       <Pills>
         {def.sort.map((sort, index) => {
           const key = `sort:${String(index)}`;
@@ -167,9 +187,7 @@ export function StepOrder({ openKey, onOpen, missing }: StepProps) {
           );
         })}
         {canSort && (
-          <AddButton
-            onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'asc' } }, anchor)}
-          >
+          <AddButton onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'asc' } }, anchor)}>
             {t('builder.sort_add')}
           </AddButton>
         )}
@@ -179,39 +197,7 @@ export function StepOrder({ openKey, onOpen, missing }: StepProps) {
           {def.limit !== null && <span className="text-muted">{t('builder.limit_rows')}</span>}
         </Pill>
       </Pills>
-      {(!missing.length || def.source) && <StageActions key={def.table} blocked={!!missing.length} />}
       <MissingNotes missing={missing} kinds={['sort']} />
-    </StepSection>
+    </RowDrop>
   );
-}
-
-/** The three steps after the data: conditions, summary, and sort with limit. */
-export function StepChoices(props: StepProps) {
-  return (
-    <>
-      <StepConditions {...props} />
-      <StepSummary {...props} />
-      <StepOrder {...props} />
-    </>
-  );
-}
-
-function StageActions({ blocked }: { blocked: boolean }) {
-  const { def, schema, onDef } = useBuilderEnv();
-  const [error, setError] = useState(false);
-  const previous = def.source;
-  const current = depth(def);
-  const advance = () => {
-    const next = nextStage(def, schema);
-    setError(!next);
-    if (next) onDef?.(next);
-  };
-  return <div className="ms-auto flex flex-wrap items-center gap-2 text-label max-phone:ms-0">
-    {previous && <>
-      <span className="font-medium">{t('builder.stage').replace('{n}', String(current))}</span>
-      <Button title={t('builder.previous_hint')} onClick={() => onDef?.(previous)}>{t('builder.previous_stage')}</Button>
-    </>}
-    {!blocked && current < 5 && <Button onClick={advance}>{t('builder.next_stage')}</Button>}
-    {(error || current >= 5) && <span role="status">{t(current >= 5 ? 'builder.stage_limit' : 'builder.stage_invalid')}</span>}
-  </div>;
 }

@@ -11,7 +11,7 @@ import { questionPath } from '../questions/path';
 import { SaveError } from '../questions/SaveError';
 import { useSubjectText } from '../questions/words';
 import { folderOf, pathName, type FolderPath } from '../workspace/treeModel';
-import { EditorHeader } from './EditorHeader';
+import { EditorHeader, updatedAt } from './EditorHeader';
 import { toFilters } from './filterInput';
 import { previewLeads } from './FiltersSection';
 import { questionContent, questionSize, toQuestionBody } from './questionInput';
@@ -144,6 +144,7 @@ function QuestionEditorHeader({ question, folders, state, leads }: HeaderProps) 
       onTitle={(title) => draft.setForm({ ...draft.form, title })}
       note={filters.refused ? t('question.note_filters') : words(needsName ? 'build.note_blank_title' : note)}
       noteWarn={filters.refused || draft.status.noteWarn}
+      updatedAt={updatedAt(draft)}
       savePrimary={draft.status.primary === 'save' && !leads}
       saveDisabled={draft.status.saveDisabled}
       saving={draft.save.pending}
@@ -180,7 +181,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
       preview={{
         size: questionSize(draft.form.chart_type),
         bare: true,
-        render: (card) => <QuestionPreview card={card} layout={layout} />,
+        render: (card, fill) => <QuestionPreview card={card} layout={layout} fill={fill} />,
       }}
     />
   );

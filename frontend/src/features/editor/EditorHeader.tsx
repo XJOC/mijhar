@@ -3,9 +3,13 @@ import { Link } from 'react-router';
 
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
 import { Button, buttonClass } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { RequestError } from '../../components/form';
 import { t } from '../../i18n';
+import { formatRunTime } from '../dashboards/runTime';
 import { useSubjectText } from '../questions/words';
+import type { CardDraft } from './useCardDraft';
+import { useLeaveGuard } from './useLeaveGuard';
 
 export interface EditorHeaderProps {
   /** Where what is being edited lives. */
@@ -15,6 +19,8 @@ export interface EditorHeaderProps {
   title: string;
   onTitle: (title: string) => void;
   note: string;
+  /** When the shown answer arrived; said after the note, on the builder's desk. */
+  updatedAt?: number | undefined;
   /** The note turns warn while the preview needs a run. */
   noteWarn: boolean;
   savePrimary: boolean;
@@ -27,6 +33,11 @@ export interface EditorHeaderProps {
   beside?: ReactNode;
   /** Under the title: what a save reaches beyond this screen. */
   under?: ReactNode;
+}
+
+/** When the desk's answer arrived: nothing for a SQL card, a run in flight or a failed one. */
+export function updatedAt({ builder, preview }: CardDraft): number | undefined {
+  return builder.active && !preview.pending && preview.error === null ? preview.lastGood?.at : undefined;
 }
 
 // Keep actions in reading order: a sticky row can cover focused controls when its message wraps.
@@ -49,8 +60,9 @@ export function EditorHeader(props: EditorHeaderProps) {
         {props.under}
       </div>
       <div className="flex items-center gap-2 max-phone:flex-wrap max-phone:justify-end max-phone:border-b max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
-        <span role="status" className={`me-1.5 text-label max-phone:min-w-0 max-phone:flex-1 max-phone:basis-24 max-phone:wrap-anywhere ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
+        <span role="status" className={`me-1.5 text-label whitespace-nowrap max-phone:whitespace-normal max-phone:min-w-0 max-phone:flex-1 max-phone:basis-24 max-phone:wrap-anywhere ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
           {props.note}
+          {props.updatedAt !== undefined && <span className="text-muted"> · {t('desk.updated').replace('{time}', formatRunTime(props.updatedAt).slice(0, 5))}</span>}
         </span>
         {props.errorLine ?? <RequestError error={props.saveError} />}
         <Link to={props.cancelTo} className={`${buttonClass()} no-underline max-phone:h-auto max-phone:min-h-11 max-phone:whitespace-normal`}>
@@ -66,5 +78,25 @@ export function EditorHeader(props: EditorHeaderProps) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** "تخرج بلا حفظ؟", asked once when a way out would lose what was not saved. */
+export function LeaveGuard({ done }: { done: () => boolean }) {
+  const blocker = useLeaveGuard(done);
+  if (blocker.state !== 'blocked') return null;
+  const stay = () => blocker.reset();
+  return (
+    <Dialog
+      title={t('desk.leave_title')}
+      onClose={stay}
+      onSubmit={stay}
+      actions={<>
+        <Button type="submit" variant="primary">{t('desk.stay')}</Button>
+        <Button onClick={() => blocker.proceed()}>{t('desk.leave')}</Button>
+      </>}
+    >
+      <p className="text-control text-ink-2">{t('desk.leave_text')}</p>
+    </Dialog>
   );
 }

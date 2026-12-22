@@ -91,7 +91,6 @@ describe('NewQuestionPage without a project to save in', () => {
 describe('NewQuestionPage SQL entry', () => {
   it('starts a MySQL question in the builder by default', () => {
     const html = render('/questions/new?folder=2');
-    expect(html).toContain(t('builder.sql_generated'));
     expect(html).toContain(t('builder.pick_table'));
     expect(html).toContain(t('editor.database'));
     expect(html).not.toContain('grid-cols-[320px_minmax(0,1fr)]');
