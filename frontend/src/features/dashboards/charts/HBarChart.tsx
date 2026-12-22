@@ -6,7 +6,7 @@ import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
 import { resolveAxes } from './axes';
-import { barStyle, BarValue, STAGE_BAR, STAGE_FIGURE, STAGE_LIST, STAGE_NAME, useOnStage } from './BarList';
+import { barStyle, BarValue, longestFigure, STAGE_BAR, STAGE_FIGURE, STAGE_LIST, STAGE_NAME, useOnStage } from './BarList';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { formatNumber } from './format';
@@ -33,6 +33,8 @@ interface RowProps {
   index: number;
   colors: readonly string[];
   marks: Marks;
+  /** The longest figure of the list, in characters. */
+  figure: number;
 }
 
 /**
@@ -40,7 +42,7 @@ interface RowProps {
  * track's start. One series is a 16px bar with its value at its end; several
  * are 8px bars, each with its own value. In a narrow cell the row stacks.
  */
-function Row({ hbar, index, colors, marks }: RowProps) {
+function Row({ hbar, index, colors, marks, figure }: RowProps) {
   const { result, data, largest, comparison } = hbar;
   const text = barFigure(result, data, index);
   const multi = data.series.length > 1;
@@ -67,8 +69,8 @@ function Row({ hbar, index, colors, marks }: RowProps) {
           <span key={series.name} className="flex min-w-0 items-center gap-2">
             <i
               aria-hidden="true"
-              className={`block min-w-px rounded-e-[3px] ${multi ? 'h-2' : 'h-4 @max-[292px]:h-2'} w-(--bar-inline) @max-[292px]:w-(--bar-stacked) ${STAGE_BAR}`}
-              style={{ ...barStyle(series.values[index] ?? null, largest), backgroundColor: colors[k] } as CSSProperties}
+              className={`block min-w-px shrink-0 rounded-e-[3px] font-mono ${multi ? 'h-2 text-mono-small' : 'h-4 text-figure @max-[292px]:h-2'} ${STAGE_FIGURE} w-(--bar-inline) @max-[292px]:w-(--bar-stacked) ${STAGE_BAR}`}
+              style={{ ...barStyle(series.values[index] ?? null, largest, figure), backgroundColor: colors[k] } as CSSProperties}
             />
             <span
               dir="ltr"
@@ -107,6 +109,7 @@ function Body({ hbar, title, rows, stamp, marks }: { hbar: HBar; title: string; 
   const stage = useOnStage(ref);
   const shown = stage ? data.labels.length : (fitting ?? data.labels.length);
   const dropped = data.labels.length - shown;
+  const figure = Math.max(...data.series.map((series, k) => longestFigure(data.labels.map((_, index) => barFigure(hbar.result, data, index, k)), series.money)));
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
       {rows >= 2 && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} squares />}
@@ -119,7 +122,7 @@ function Body({ hbar, title, rows, stamp, marks }: { hbar: HBar; title: string; 
         className={`${STAGE_LIST} grid min-h-0 flex-1 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] content-start gap-x-2.5 overflow-hidden pt-0.5 text-control in-[.answer-stage]:overflow-y-auto @max-[292px]:grid-cols-1`}
       >
         {data.labels.slice(0, shown).map((label, index) => (
-          <Row key={`${String(index)}-${label}`} hbar={hbar} index={index} colors={colors} marks={marks} />
+          <Row key={`${String(index)}-${label}`} hbar={hbar} index={index} colors={colors} marks={marks} figure={figure} />
         ))}
         {dropped > 0 && <li className="col-span-full pt-1.5 text-label-small text-muted">{plural('hbar.more', dropped, formatNumber(dropped))}</li>}
       </ul>

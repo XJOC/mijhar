@@ -39,6 +39,16 @@ export type BarRow = 'inline' | 'stacked';
 // under them it has the row to itself.
 const LONGEST_BAR: Record<BarRow, number> = { inline: 76, stacked: 100 };
 
+/**
+ * A bar's width beside its value, as a CSS length. Where the row is too narrow for the longest figure, every bar gives
+ * up the same share, so lengths stay in proportion: left to shrink on their own, the longest bars end up equal.
+ * `figure` is that longest figure in characters, and `ch` is read in the bar's own font, which must be the figure's.
+ */
+export function inlineBar(value: number | null, largest: number, figure: number): string {
+  const share = barWidth(value, largest, 'stacked') / 100;
+  return `calc(max(0px, min(${String(LONGEST_BAR.inline)}%, 100% - ${String(figure)}ch - 8px)) * ${share.toFixed(4)})`;
+}
+
 /** A bar's width as a percentage of the space its row gives the bar. */
 export function barWidth(value: number | null, largest: number, row: BarRow): number {
   if (value === null || largest <= 0) {

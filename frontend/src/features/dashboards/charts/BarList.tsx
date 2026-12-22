@@ -6,7 +6,7 @@ import { t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import type { Marks } from '../drillContext';
-import { barWidth } from './barLayout';
+import { barWidth, inlineBar } from './barLayout';
 import type { ChartData } from './chartData';
 import { barFigure, barTotal } from './hbar';
 import { Figure } from './kpiParts';
@@ -18,10 +18,18 @@ export function useOnStage(ref: RefObject<HTMLElement | null>): boolean {
   return onStage;
 }
 
-/** Both widths, so the cell's container query picks one without a re-render. */
-export function barStyle(value: number | null, largest: number): CSSProperties {
+// The riyal symbol and its space, in characters of the figure.
+const SYMBOL = 2;
+
+/** The longest figure a list writes beside its bars, in characters. */
+export function longestFigure(figures: readonly (string | null)[], money: boolean): number {
+  return Math.max(0, ...figures.map((figure) => (figure ?? t('value.null')).length)) + (money ? SYMBOL : 0);
+}
+
+/** Both widths, so the cell's container query picks one without a re-render. A skeleton has no figure to make room for. */
+export function barStyle(value: number | null, largest: number, figure?: number): CSSProperties {
   return {
-    '--bar-inline': `${barWidth(value, largest, 'inline').toFixed(1)}%`,
+    '--bar-inline': figure === undefined ? `${barWidth(value, largest, 'inline').toFixed(1)}%` : inlineBar(value, largest, figure),
     '--bar-stacked': `${barWidth(value, largest, 'stacked').toFixed(1)}%`,
   } as CSSProperties;
 }
@@ -59,6 +67,7 @@ export function BarList({ result, data, marks, stamp }: BarListProps) {
   const money = data.series[0]?.money === true;
   const largest = Math.max(0, ...values.map((value) => value ?? 0));
   const total = barTotal(result, data);
+  const figure = longestFigure(data.labels.map((_, index) => barFigure(result, data, index)), money);
   // The rows scroll and the footer stays: in a short cell the total and its time remain in view.
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -82,8 +91,8 @@ export function BarList({ result, data, marks, stamp }: BarListProps) {
               <span className="flex min-w-0 items-center gap-2 @max-[292px]:contents">
                 <span
                   aria-hidden="true"
-                  className={`h-4 w-(--bar-inline) min-w-0 rounded-e-[3px] bg-series-1 @max-[292px]:col-span-2 @max-[292px]:row-start-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked) ${STAGE_BAR}`}
-                  style={barStyle(value, largest)}
+                  className={`h-4 w-(--bar-inline) shrink-0 rounded-e-[3px] font-mono text-figure ${STAGE_FIGURE} bg-series-1 @max-[292px]:col-span-2 @max-[292px]:row-start-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked) ${STAGE_BAR}`}
+                  style={barStyle(value, largest, figure)}
                 />
                 <span
                   dir="ltr"

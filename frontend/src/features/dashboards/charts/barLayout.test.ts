@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import type { QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
-import { barLayout, barWidth, drawsBarList } from './barLayout';
+import { barLayout, barWidth, drawsBarList, inlineBar } from './barLayout';
 
 function days(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `2024-03-${String(index + 1).padStart(2, '0')}`);
@@ -65,6 +65,13 @@ test('beside its value the longest bar leaves room for the figure; under it the 
   expect(barWidth(200, 200, 'stacked')).toBe(100);
   expect(barWidth(50, 200, 'inline')).toBe(19);
   expect(barWidth(50, 200, 'stacked')).toBe(25);
+});
+
+test('beside a long figure every bar gives up the same share, so lengths stay in proportion', () => {
+  const room = 'max(0px, min(76%, 100% - 14ch - 8px))';
+  expect(inlineBar(200, 200, 14)).toBe(`calc(${room} * 1.0000)`);
+  expect(inlineBar(50, 200, 14)).toBe(`calc(${room} * 0.2500)`);
+  expect(inlineBar(null, 200, 14)).toBe(`calc(${room} * 0.0000)`);
 });
 
 test('a NULL, a negative value or an all-zero list draws no bar in either row', () => {
