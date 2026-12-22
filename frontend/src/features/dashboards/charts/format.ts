@@ -223,11 +223,14 @@ function readDate(label: string): DateLabel | null {
 /**
  * Chart labels with each date written in Arabic, as DESIGN.md (Chart axes)
  * does: "6 نوفمبر", the year only when the dates span more than one, a month
- * as "نوفمبر 2026", and a time kept after its date. Other labels stay as
- * they are. Tables, previews and CSV keep dates as returned.
+ * as "نوفمبر 2026", and a time kept after its date. Dates that are all the
+ * first of a month are months, however the query wrote them. Other labels
+ * stay as they are. Tables, previews and CSV keep dates as returned.
  */
 export function formatDateLabels(labels: readonly string[]): string[] {
   const dates = labels.map(readDate);
+  const known = dates.filter((date) => date !== null);
+  const monthly = known.length > 1 && known.every((date) => date.date.getUTCDate() === 1 && date.time === null);
   const firstYear = dates.find((date) => date !== null)?.year;
   const spansYears = dates.some((date) => date !== null && date.year !== firstYear);
   const day = spansYears ? dayYearFormat : dayFormat;
@@ -239,7 +242,7 @@ export function formatDateLabels(labels: readonly string[]): string[] {
     if (parsed === null || parsed === undefined) {
       return label;
     }
-    if (!parsed.hasDay) {
+    if (monthly || !parsed.hasDay) {
       return monthFormat.format(parsed.date);
     }
     const stamp = parsed.date.getTime();

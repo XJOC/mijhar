@@ -204,6 +204,12 @@ test('a month-only value is the month and its year', () => {
   expect(formatDateLabels(['2026-11'])).toEqual(['نوفمبر 2026']);
 });
 
+test('dates that are all the first of a month are read as months', () => {
+  expect(formatDateLabels(['2025-12-01', '2026-01-01'])).toEqual(['ديسمبر 2025', 'يناير 2026']);
+  expect(formatDateLabels(['2026-01-01', '2026-01-02'])).toEqual(['1 يناير', '2 يناير']);
+  expect(formatDateLabels(['2026-01-01'])).toEqual(['1 يناير']);
+});
+
 test('a DATETIME keeps its time after the date', () => {
   expect(formatDateLabels(['2026-11-06 14:30:00', '2026-11-06T09:05:12'])).toEqual(['6 نوفمبر 14:30', '6 نوفمبر 09:05:12']);
 });
