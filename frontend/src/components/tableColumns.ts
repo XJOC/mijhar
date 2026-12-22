@@ -1,4 +1,26 @@
-import type { Cell, TableColumn } from '../api/types';
+import type { Cell, QueryResult, TableColumn } from '../api/types';
+import { isDateTimeCell } from '../features/dashboards/charts/format';
+
+// A DATE, or a DATETIME or TIMESTAMP, as the server sends it.
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Per column of dates and date-times alone: the characters of its longest value. */
+export function dateLengths({ columns, rows }: QueryResult): (number | undefined)[] {
+  return columns.map((_, index) => {
+    let longest: number | undefined;
+    for (const row of rows) {
+      const cell = row[index] ?? null;
+      if (cell === null) {
+        continue;
+      }
+      if (typeof cell !== 'string' || !(isDateTimeCell(cell) || DATE.test(cell))) {
+        return undefined;
+      }
+      longest = Math.max(longest ?? 0, cell.length);
+    }
+    return longest;
+  });
+}
 
 export function tableColumns(names: string[], settings: readonly TableColumn[] = []) {
   const prefs = new Map(settings.map((item, rank) => [item.name, { ...item, rank }]));

@@ -1,13 +1,13 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
-import { displayedCell, layoutColumns } from './tableColumns';
+import { displayedCell, dateLengths, layoutColumns } from './tableColumns';
 import type { Cell, QueryResult, TableColumn } from '../api/types';
 import {
   formatCell,
   formatDateTime,
   formatNumber,
-  isDateTimeCell,
+  
   isIdColumn,
   isNumericCell,
 } from '../features/dashboards/charts/format';
@@ -129,27 +129,6 @@ export function CellText({ cell, raw = false, money = false }: { cell: Cell; raw
       {money && !raw ? <Amount>{text}</Amount> : text}
     </span>
   );
-}
-
-// A DATE, or a DATETIME or TIMESTAMP, as the server sends it.
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Per column of dates and date-times alone: the characters of its longest value. */
-function dateLengths({ columns, rows }: QueryResult): (number | undefined)[] {
-  return columns.map((_, index) => {
-    let longest: number | undefined;
-    for (const row of rows) {
-      const cell = row[index] ?? null;
-      if (cell === null) {
-        continue;
-      }
-      if (typeof cell !== 'string' || !(isDateTimeCell(cell) || DATE.test(cell))) {
-        return undefined;
-      }
-      longest = Math.max(longest ?? 0, cell.length);
-    }
-    return longest;
-  });
 }
 
 /** Per column: whether its numbers read as stored, and whether they are amounts. */
