@@ -8,6 +8,7 @@ import { t, type MessageKey } from '../../i18n';
 import type { DeskControls } from '../builder/DeskLayout';
 import type { MoreEntry } from '../builder/DeskMore';
 import type { VisualReason } from '../builder/suggestVisual';
+import { useIsPhone } from '../../components/useIsPhone';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { useSubjectText } from '../questions/words';
 import { HistoryButtons, SqlNotes, SqlToggle } from './BuilderQueryPanel';
@@ -67,11 +68,12 @@ function Shapes({ draft, onAll, running }: { draft: CardDraft; onAll: () => void
           </button>
         ))}
       </div>
-      <Button onClick={onAll} className="border-transparent px-2 whitespace-nowrap max-phone:h-11">
+      <Button onClick={onAll} className="border-transparent px-2 whitespace-nowrap max-phone:h-11 max-phone:!px-1">
         <span className={running ? 'contents @min-[1180px]:hidden' : 'contents @min-[1060px]:hidden'}>
-          <ChartTypeIcon type={form.chart_type} size={18} />
+          {/* A phone's first line has no room for the pictures beside the name. */}
+          <span className="inline-flex max-phone:hidden"><ChartTypeIcon type={form.chart_type} size={18} /></span>
           {t(CHART_TYPE_LABEL[form.chart_type])}
-          <Icon name="chevronDown" size={14} className="text-muted" />
+          <span className="inline-flex max-phone:hidden"><Icon name="chevronDown" size={14} className="text-muted" /></span>
           <span className="sr-only">{t('desk.all_shapes')}</span>
         </span>
         <span className={running ? 'hidden @min-[1180px]:inline' : 'hidden @min-[1060px]:inline'}>{t('desk.all_shapes')}</span>
@@ -107,11 +109,14 @@ function useAnswerHead({ draft, runPrimary }: Pick<BuilderDeskProps, 'draft' | '
   const { builder, preview } = draft;
   const [sql, setSql] = useState(false);
   const sqlId = useId();
+  const phone = useIsPhone();
+  // A phone has two lines: undo and redo join the tabs and the shape, and the actions take the second.
+  const history = <HistoryButtons builder={builder} />;
   return ({ showShapes, more }: DeskControls): DeskHead => ({
-    lead: <Shapes draft={draft} onAll={showShapes} running={runPrimary} />,
+    lead: <><Shapes draft={draft} onAll={showShapes} running={runPrimary} />{phone && <div className="ms-auto flex">{history}</div>}</>,
     end: <>
       {runPrimary && <RunButton onRun={draft.run} pending={preview.pending} primary disabled={!builder.runnable} className="max-phone:h-11" />}
-      <HistoryButtons builder={builder} />
+      {!phone && history}
       <SqlToggle builder={builder} open={sql} id={sqlId} onToggle={() => setSql(!sql)} />
     </>,
     more,
