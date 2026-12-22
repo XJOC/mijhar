@@ -1,0 +1,99 @@
+import { useState, type ReactNode } from 'react';
+
+import type { QueryResult } from '../../api/types';
+import { Button } from '../../components/Button';
+import { Icon } from '../../components/icons';
+import { showToast } from '../../components/toast';
+import { plural, t } from '../../i18n';
+import { CardReceipt } from '../dashboards/CardReceipt';
+import type { FormatChoice } from '../dashboards/cardTools';
+import { formatNumber } from '../dashboards/charts/format';
+import { DownloadMenu } from '../dashboards/DownloadMenu';
+import { rowsOutcome, useReceipt } from '../export/receipt';
+import { useExportJob } from '../export/useExportJob';
+import { resultToText } from './copyText';
+import { downloadResult, resultFileName, type ResultFiles, type ResultFormat } from './resultFile';
+
+const FORMATS: Record<ResultFormat, Pick<FormatChoice, 'name' | 'extension' | 'label'>> = {
+  xlsx: { name: 'Excel', extension: '.xlsx', label: t('widget.download_xlsx') },
+  csv: { name: 'CSV', extension: '.csv', label: t('widget.download_csv') },
+  json: { name: 'JSON', extension: '.json', label: t('result.download_json') },
+};
+
+interface ResultToolsInput {
+  /** The result on the screen; null while there is none, which holds both buttons. */
+  result: QueryResult | null;
+  files: ResultFiles | null;
+  title: string;
+}
+
+/** Whether the screen holds the first rows only, cut by the server or by the builder's preview. */
+function isPartial(result: QueryResult, files: ResultFiles | null): boolean {
+  const cap = files?.screenCap ?? null;
+  return result.truncated || (cap !== null && result.rows.length >= cap);
+}
+
+function useCopy(result: QueryResult | null, partial: boolean) {
+  const [failed, setFailed] = useState(false);
+  const count = result?.rows.length ?? 0;
+  async function copy(shown: QueryResult) {
+    try {
+      await navigator.clipboard.writeText(resultToText(shown));
+      setFailed(false);
+      showToast({ text: plural('result.copied', count, formatNumber(count)) });
+    } catch {
+      // No clipboard without https, or the browser refused.
+      setFailed(true);
+    }
+  }
+  return {
+    button: (
+      <Button title={t('result.copy_hint')} disabled={result === null} onClick={() => result !== null && void copy(result)} className="max-phone:h-11">
+        <Icon name="copy" />
+        {partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy')}
+      </Button>
+    ),
+    failure: failed && (
+      <p role="alert" className="text-label text-down">
+        {t('result.copy_failed')}
+      </p>
+    ),
+  };
+}
+
+/**
+ * Taking a question's result away: "نسخ" puts what is on the screen on the clipboard without a query, and "تنزيل"
+ * runs the same query once for a file. The page places the buttons, and the line that says how it went.
+ */
+export function useResultTools({ result, files, title }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
+  const copy = useCopy(result, result !== null && isPartial(result, files));
+  const job = useExportJob();
+  const [format, setFormat] = useState<ResultFormat>('xlsx');
+  const receipt = useReceipt(job, format);
+  const running = job.state.phase === 'running';
+
+  function start(source: ResultFiles, next: ResultFormat) {
+    const name = resultFileName(title, next);
+    setFormat(next);
+    void job.run(async (signal) => rowsOutcome({ id: 0, title }, await downloadResult(source, next, name, signal), name, next === 'xlsx' ? 1 : 0));
+  }
+
+  const formats = (files?.formats ?? []).map((id): FormatChoice => ({ id, ...FORMATS[id], onSelect: () => files !== null && start(files, id) }));
+  return {
+    buttons: (
+      <>
+        {copy.button}
+        <DownloadMenu
+          page
+          tool={{ id: 'download', icon: 'download', label: t(running ? 'widget.exporting' : 'result.download_menu'), disabled: running || result === null || files === null, formats }}
+        />
+      </>
+    ),
+    notice: (receipt !== null || copy.failure) && (
+      <>
+        {copy.failure}
+        {receipt !== null && <CardReceipt receipt={receipt} onCancel={job.cancel} onRetry={job.retry} onClose={job.dismiss} />}
+      </>
+    ),
+  };
+}

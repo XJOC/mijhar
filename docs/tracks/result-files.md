@@ -27,5 +27,5 @@
 
 ## الملفات
 * الخادم (`crates/bi-server/src/`): `routes/export/{mod,result}.rs` و`routes/questions.rs` و`routes/questions/{run,field_tests}.rs` و`routes/questions/tests/runs.rs` و`routes/preview.rs` و`routes/mod.rs` و`query/mod.rs`، و`crates/bi-server/tests/sqlite_server.rs`.
-* الواجهة (`frontend/src/`): `features/results/*` (جديد)، و`features/dashboards/{DownloadMenu,CardReceipt}.tsx` و`features/dashboards/{cardTools,useCardExport,useReceipt}.ts`، و`features/editor/{PreviewArea,PreviewTabs}.tsx` و`features/editor/{usePreview,useBuilderCard,useBuilderPreview}.ts`، و`features/questions/{QuestionPage,QuestionHeader}.tsx`، و`i18n/{ar,en}.json`، واختباراتها.
+* الواجهة (`frontend/src/`): `features/results/*` (جديد)، و`features/dashboards/{DownloadMenu,CardReceipt}.tsx` و`features/dashboards/{cardTools,useCardExport}.ts` و`features/export/receipt.ts` (جديد) و`components/icons.tsx`، و`features/editor/{PreviewArea,PreviewTabs}.tsx` و`features/editor/{usePreview,useBuilderCard,useBuilderPreview}.ts`، و`features/questions/{QuestionPage,QuestionHeader}.tsx`، و`i18n/{ar,en}.json`، واختباراتها.
 * الوثائق: `PROJECT_PLAN.md` (العقد وجدول المسارات) و`DESIGN.md` و`docs/tracks/result-files.md` و`docs/reports/result-files.md`.

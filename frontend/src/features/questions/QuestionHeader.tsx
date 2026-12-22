@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Question } from '../../api/types';
@@ -56,18 +56,21 @@ interface ActionsProps {
   question: Question;
   onRefresh: () => void;
   refreshing: boolean;
+  /** Copying and downloading the result. */
+  result: ReactNode;
   onAdd: () => void;
   onRemove: () => void;
   onReview: () => void;
 }
 
-function Actions({ question, onRefresh, refreshing, onAdd, onRemove, onReview }: ActionsProps) {
+function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
     <div role="group" aria-label={t('question.actions')} className="flex flex-wrap items-center gap-2 max-phone:gap-1.5">
       <IconButton label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh}>
         <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
       </IconButton>
+      {result}
       {mayAdd && (
         <Button onClick={onAdd}>
           <Icon name="gridPlus" />
@@ -91,7 +94,7 @@ function Actions({ question, onRefresh, refreshing, onAdd, onRemove, onReview }:
 }
 
 /** Where the question is, its name, and what can be done with it. */
-export function QuestionHeader({ question, onRefresh, refreshing }: Pick<ActionsProps, 'question' | 'onRefresh' | 'refreshing'>) {
+export function QuestionHeader({ question, onRefresh, refreshing, result }: Pick<ActionsProps, 'question' | 'onRefresh' | 'refreshing' | 'result'>) {
   const crumbs = useCrumbs(question);
   const [active, setActive] = useState<'add' | 'review' | null>(null);
   const dismiss = () => setActive(null);
@@ -107,7 +110,7 @@ export function QuestionHeader({ question, onRefresh, refreshing }: Pick<Actions
             {t('question.saved')}
           </span>
         </div>
-        <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} onAdd={() => setActive('add')}
+        <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} result={result} onAdd={() => setActive('add')}
           onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
       </div>
       {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}

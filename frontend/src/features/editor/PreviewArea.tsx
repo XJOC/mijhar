@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
+import { useResultTools } from '../results/useResultTools';
 import { PreviewCard, type BuilderCardState } from './PreviewCard';
 import { PreviewDrill } from './PreviewDrill';
 import { TableDisplay } from './TableDisplay';
@@ -44,6 +45,8 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   const { form, preview } = draft;
   const state = builderState(draft);
   const layout = useBoardLayout();
+  // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
+  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title });
   const card = (
     <PreviewCard
       form={frame.size === undefined ? form : { ...form, ...frame.size }}
@@ -66,7 +69,8 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
       card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card)}</PreviewDrill>}
-      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{controls}{runButton}</div>}
+      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{controls}{tools.buttons}{runButton}</div>}
+      notice={tools.notice}
       rows={
         preview.result === null ? (
           <p className="text-control text-muted">{t('editor.rows_not_run')}</p>

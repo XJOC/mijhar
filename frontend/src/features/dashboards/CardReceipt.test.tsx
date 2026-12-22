@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { t } from '../../i18n';
 import { CardReceipt } from './CardReceipt';
-import type { Receipt } from './useCardExport';
+import type { Receipt } from '../export/receipt';
 
 const noop = () => undefined;
 

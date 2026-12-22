@@ -10,6 +10,7 @@ interface PreviewRequest {
   sql: string;
   /** What goes to the server: the SQL, or the question it writes the same SQL of. */
   source: PreviewSource;
+  whole: PreviewSource | null;
   filters: readonly DashboardFilter[];
   values: FilterValues;
 }
@@ -19,6 +20,8 @@ interface BuilderPreviewInput {
   sql: string | null;
   /** The question behind the text, with the same cap, for whoever sends no SQL; null for an admin. */
   question: PreviewSource | null;
+  /** The same without the cap, for the files of the result; null when nothing is capped. */
+  whole: PreviewSource | null;
   projectId: number;
   filters: readonly DashboardFilter[];
   values: FilterValues;
@@ -34,7 +37,7 @@ interface BuilderPreviewInput {
  * request at a time, never the same text twice in a row. The scheduler holds those rules; this feeds it the
  * newest request and sends it through the editor's preview.
  */
-export function useBuilderPreview({ sql, question, projectId, filters, values, preview, runnable, auto }: BuilderPreviewInput) {
+export function useBuilderPreview({ sql, question, whole, projectId, filters, values, preview, runnable, auto }: BuilderPreviewInput) {
   // What the scheduler reads when it sends: the newest request and the preview's newest function.
   const newest = useRef<PreviewRequest | null>(null);
   const runPreview = useRef(preview.runAsync);
@@ -43,14 +46,15 @@ export function useBuilderPreview({ sql, question, projectId, filters, values, p
 
   useEffect(() => {
     runPreview.current = preview.runAsync;
-    newest.current = sql === null ? null : { projectId, sql, source: question ?? { sql }, filters, values };
+    newest.current = sql === null ? null : { projectId, sql, source: question ?? { sql }, whole, filters, values };
   });
 
   // Declared before the effect that schedules, so the scheduler exists when a change reaches it.
   useEffect(() => {
-    const made = new PreviewScheduler<PreviewRequest>((request) =>
-      runPreview.current(request.projectId, toPreviewBody(request.source, request.filters, request.values), request.sql),
-    );
+    const made = new PreviewScheduler<PreviewRequest>((request) => {
+      const body = (source: PreviewSource) => toPreviewBody(source, request.filters, request.values);
+      return runPreview.current(request.projectId, body(request.source), request.sql, request.whole === null ? undefined : body(request.whole));
+    });
     scheduler.current = made;
     return () => {
       made.stop();

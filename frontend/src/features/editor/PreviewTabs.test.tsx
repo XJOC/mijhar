@@ -6,7 +6,7 @@ import { PreviewTabs } from './PreviewTabs';
 
 test('one run action is reachable outside both preview panels and the tab list', () => {
   const html = renderToStaticMarkup(
-    <PreviewTabs rowCount={37} card="Plot" rows="Data" runButton={<button type="button">{t('editor.run')}</button>} />,
+    <PreviewTabs rowCount={37} card="Plot" rows="Data" runButton={<button type="button">{t('editor.run')}</button>} notice={null} />,
   );
   const run = html.indexOf(t('editor.run'));
   expect(html.split(t('editor.run'))).toHaveLength(2);

@@ -119,6 +119,17 @@ describe('a question’s page', () => {
     expect(html).not.toContain('href="/questions/7/edit"');
   });
 
+  it('offers copying and the three files to whoever sees the result', () => {
+    const html = render({ me: viewer, question: { ...question, can_build: false }, databases: [] });
+    expect(text(html)).toContain(t('result.copy'));
+    expect(html.match(/data-card-tool="(xlsx|csv|json)"/g)).toHaveLength(3);
+  });
+
+  it('says how much copying takes when the server cut the result', () => {
+    const html = render({ result: { ...rows, truncated: true } });
+    expect(text(html)).toContain(plural('result.copy_first', 1, '1'));
+  });
+
   it('offers to clear the filters when they leave nothing', () => {
     const html = render({ result: { columns: ['city', 'total'], rows: [], truncated: false }, search: '?status=%D9%85%D9%83%D8%AA%D9%85%D9%84' });
     expect(html).toContain(t('widget.empty_filtered'));

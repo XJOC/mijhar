@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 
+import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
@@ -10,12 +11,31 @@ import { useMenuFollowsButton } from './menuPlacement';
 const ROW =
   'flex h-field w-full items-center gap-2.5 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:bg-panel focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60';
 
+function FormatRows({ tool, page, onChoose }: { tool: DownloadTool; page: boolean; onChoose: (format: FormatChoice) => void }) {
+  return tool.formats.map((format) => (
+    <button key={format.id} type="button" role="menuitem" data-card-tool={format.id} onClick={() => onChoose(format)} className={page ? `${ROW} max-phone:h-11` : ROW}>
+      <Icon name={tool.icon} size={18} />
+      <span className="font-medium">{format.name}</span>
+      <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
+        {format.extension}
+      </span>
+    </button>
+  ));
+}
+
+interface DownloadMenuProps {
+  tool: DownloadTool;
+  /** On a page of its own, a question's or the editor's, the button is a full one with its word. */
+  page?: boolean;
+}
+
 /**
- * The card's download button: one 26px icon button that opens a menu of
- * formats. The menu is a native popover, so the cell's clipping cannot cut it
- * and the browser closes it on Escape and on a click outside.
+ * The download button: a card's 26px icon button, or a page's full one, that
+ * opens a menu of formats. The menu is a native popover, so the cell's
+ * clipping cannot cut it and the browser closes it on Escape and on a click
+ * outside.
  */
-export function DownloadMenu({ tool }: { tool: DownloadTool }) {
+export function DownloadMenu({ tool, page = false }: DownloadMenuProps) {
   const menuId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -40,7 +60,7 @@ export function DownloadMenu({ tool }: { tool: DownloadTool }) {
 
   return (
     <>
-      {/* The card's 26px icon button, written out because the popover needs a ref to it. */}
+      {/* Written out, not `IconButton`, because the popover needs a ref to it. */}
       <button
         ref={button}
         type="button"
@@ -49,29 +69,31 @@ export function DownloadMenu({ tool }: { tool: DownloadTool }) {
         aria-haspopup="menu"
         popoverTarget={menuId}
         disabled={tool.disabled}
-        className="grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+        className={
+          page
+            ? `${buttonClass()} max-phone:h-11`
+            : 'grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60'
+        }
       >
-        <Icon name={tool.icon} size={16} />
+        <Icon name={tool.icon} size={page ? 18 : 16} />
+        {page && (
+          <>
+            {t('result.download')}
+            <Icon name="chevronDown" size={16} />
+          </>
+        )}
       </button>
       <div
         ref={menu}
         id={menuId}
         popover="auto"
         role="menu"
-        aria-label={t('download.menu')}
+        aria-label={t(page ? 'result.download_menu' : 'download.menu')}
         onKeyDown={moveMenuFocus}
         className="fixed inset-auto m-0 w-62 rounded-md border border-seam-strong bg-panel-2 p-1"
       >
-        <p className="px-2.5 pt-1 pb-1.5 text-label text-muted">{t('download.menu')}</p>
-        {tool.formats.map((format) => (
-          <button key={format.id} type="button" role="menuitem" data-card-tool={format.id} onClick={() => choose(format)} className={ROW}>
-            <Icon name={tool.icon} size={18} />
-            <span className="font-medium">{format.name}</span>
-            <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
-              {format.extension}
-            </span>
-          </button>
-        ))}
+        <p className="px-2.5 pt-1 pb-1.5 text-label text-muted">{t(page ? 'result.download_note' : 'download.menu')}</p>
+        <FormatRows tool={tool} page={page} onChoose={choose} />
       </div>
     </>
   );

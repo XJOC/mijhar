@@ -1,6 +1,6 @@
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import type { Receipt } from './useCardExport';
+import type { Receipt } from '../export/receipt';
 
 interface CardReceiptProps {
   receipt: Receipt;
@@ -9,7 +9,7 @@ interface CardReceiptProps {
   onClose: () => void;
 }
 
-const RUNNING = { csv: 'receipt.running_csv', xlsx: 'receipt.running_xlsx', pdf: 'receipt.running_pdf' } as const;
+const RUNNING = { csv: 'receipt.running_csv', xlsx: 'receipt.running_xlsx', pdf: 'receipt.running_pdf', json: 'receipt.running_json' } as const;
 
 const ACTION =
   'shrink-0 rounded-sm px-1.5 text-label text-accent-text underline-offset-2 hover:underline focus-visible:underline';

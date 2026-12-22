@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
-import { questionQuery, questionRunQuery } from '../../api/questions';
+import { questionQuery, questionRunQuery, runPath } from '../../api/questions';
 import type { Question } from '../../api/types';
 import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
@@ -12,6 +12,8 @@ import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { FilterBar } from '../dashboards/FilterBar';
 import { readFilterValues, writeFilterValues } from '../dashboards/filters';
+import { filesOf } from '../results/resultFile';
+import { useResultTools } from '../results/useResultTools';
 import { QuestionDashboards } from './QuestionDashboards';
 import { QuestionHeader } from './QuestionHeader';
 import { QuestionResult } from './QuestionResult';
@@ -32,11 +34,17 @@ function Loaded({ question }: { question: Question }) {
   const [params, setParams] = useSearchParams();
   const applied = useMemo(() => readFilterValues(question.filters, params), [question.filters, params]);
   const run = useQuery(questionRunQuery(question.id, applied));
+  const tools = useResultTools({
+    result: run.data ?? null,
+    files: filesOf(runPath(question.id), { filters: applied }),
+    title: question.title,
+  });
   const filtered = Object.values(applied).some((values) => values.length > 0);
   const clear = filtered ? () => setParams(writeFilterValues(question.filters, {}, params)) : undefined;
   return (
     <>
-      <QuestionHeader question={question} onRefresh={() => void run.refetch()} refreshing={run.isFetching} />
+      <QuestionHeader question={question} onRefresh={() => void run.refetch()} refreshing={run.isFetching} result={tools.buttons} />
+      {tools.notice}
       {question.filters.length > 0 ? (
         // Keyed by the applied values, so going back or forward restarts the draft from them.
         <FilterBar
