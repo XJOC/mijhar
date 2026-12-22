@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import { Button } from '../../components/Button';
@@ -10,7 +10,8 @@ import { joinCounts, runStage } from './stageQuery';
 
 interface Counts { before: number; all: number; hits: number }
 
-export function JoinStats({ index }: { index: number }) {
+/** `lead` is an action that shares the line of "أثر الربط", which then reads as a plain named action like it. */
+export function JoinStats({ index, lead, plain }: { index: number; lead?: ReactNode; plain?: string }) {
   const env = useBuilderEnv();
   const request = joinCounts(env.def, index);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -39,8 +40,13 @@ export function JoinStats({ index }: { index: number }) {
       setPending(false);
     }
   }
+  const word = t(pending ? 'state.loading' : error ? 'action.retry' : 'builder.join_effect');
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label [&>span]:rounded-sm [&>span]:bg-panel [&>span]:px-2 [&>span]:py-1" aria-live="polite">
-    <Button disabled={pending} onClick={() => void load()}>{t(pending ? 'state.loading' : error ? 'action.retry' : 'builder.join_effect')}</Button>
+    {lead}
+    {plain
+      ? <button type="button" disabled={pending} onClick={() => void load()} className={plain}>{word}</button>
+      : <Button disabled={pending} onClick={() => void load()}>{word}</Button>}
+    {lead && counts && <span aria-hidden="true" className="h-0 basis-full !p-0" />}
     {error && <span role="alert" className="text-down">{error}</span>}
     {!pending && !error && counts && <>
       <span>{t('builder.join_base')} {formatNumber(counts.before)}</span>
