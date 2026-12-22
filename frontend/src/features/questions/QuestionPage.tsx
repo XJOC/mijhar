@@ -81,6 +81,7 @@ function Loaded({ question }: { question: Question }) {
   const applied = useMemo(() => readFilterValues(question.filters, params), [question.filters, params]);
   const run = useQuery(questionRunQuery(question.id, applied));
   const tools = useResultTools({
+    phoneWords: true,
     result: run.data ?? null,
     files: filesOf(runPath(question.id), { filters: applied }),
     title: question.title,

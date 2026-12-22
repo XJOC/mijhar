@@ -180,13 +180,12 @@ describe('the answer stage', () => {
 });
 
 describe('the actions on a phone', () => {
-  it('show one short word and keep the whole name for who hears it', () => {
+  it('write the verb and its thing, and keep the whole name for who hears it', () => {
     const html = render();
-    for (const [name, short] of [['question.edit', 'question.short_edit'], ['question.add_to_board', 'question.short_add'], ['question.copy_link', 'question.short_link']] as const) {
+    for (const [name, shown] of [['question.edit', 'question.edit'], ['question.add_to_board', 'question.phone_add'], ['question.copy_link', 'question.copy_link'], ['result.copy', 'result.copy']] as const) {
       expect(html).toContain(`aria-label="${t(name)}"`);
-      expect(html).toContain(`>${t(short)}</span>`);
+      expect(html).toContain(`>${t(shown)}</span>`);
     }
-    expect(html).toContain(`aria-label="${t('result.copy')}"`);
   });
 });
 

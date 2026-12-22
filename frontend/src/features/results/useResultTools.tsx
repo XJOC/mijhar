@@ -25,6 +25,8 @@ interface ResultToolsInput {
   result: QueryResult | null;
   files: ResultFiles | null;
   title: string;
+  /** The page whose phone actions are a row of their own has room for the two words. */
+  phoneWords?: boolean;
 }
 
 /** Whether the screen holds the first rows only, cut by the server or by the builder's preview. */
@@ -33,7 +35,7 @@ function isPartial(result: QueryResult, files: ResultFiles | null): boolean {
   return result.truncated || (cap !== null && result.rows.length >= cap);
 }
 
-function useCopy(result: QueryResult | null, partial: boolean) {
+function useCopy(result: QueryResult | null, partial: boolean, phoneWords: boolean) {
   // The result the browser would not copy; the line about it leaves with that result.
   const [refused, setRefused] = useState<QueryResult | null>(null);
   const count = result?.rows.length ?? 0;
@@ -50,11 +52,18 @@ function useCopy(result: QueryResult | null, partial: boolean) {
   const label = partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy');
   return {
     button: (
-      // A phone, or a line over an answer that is short of room, shows the one word; the whole name is still read out.
+      // Short of room, fewer words show; the whole name is still read out.
       <Button aria-label={label} title={t('result.copy_hint')} disabled={result === null} onClick={() => result !== null && void copy(result)} className="max-phone:h-11">
         <Icon name="copy" />
         <span className="max-phone:hidden @max-[1200px]:hidden">{label}</span>
-        <span className="hidden max-phone:inline @max-[1200px]:inline">{t('question.short_copy')}</span>
+        <span className={`hidden @max-[1200px]:inline ${phoneWords ? 'max-phone:hidden' : 'max-phone:inline'}`}>{t('question.short_copy')}</span>
+        {phoneWords && (
+          <>
+            {/* The count of a cut result stays in the name; under an icon there is no room for it. */}
+            <span className="hidden max-phone:inline max-[340px]:hidden ltr:max-[374px]:hidden">{t('result.copy')}</span>
+            <span className="hidden max-[340px]:inline ltr:max-[374px]:inline">{t('question.short_copy')}</span>
+          </>
+        )}
       </Button>
     ),
     failure: refused !== null && refused === result && (
@@ -69,8 +78,8 @@ function useCopy(result: QueryResult | null, partial: boolean) {
  * Taking a question's result away: "نسخ" puts what is on the screen on the clipboard without a query, and "تنزيل"
  * runs the same query once for a file. The page places the buttons, and the line that says how it went.
  */
-export function useResultTools({ result, files, title }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
-  const copy = useCopy(result, result !== null && isPartial(result, files));
+export function useResultTools({ result, files, title, phoneWords = false }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
+  const copy = useCopy(result, result !== null && isPartial(result, files), phoneWords);
   const job = useExportJob();
   const [format, setFormat] = useState<ResultFormat>('xlsx');
   const receipt = useReceipt(job, format);
