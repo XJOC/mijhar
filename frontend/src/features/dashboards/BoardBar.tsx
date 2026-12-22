@@ -1,20 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
+import { useIsPhone } from '../../components/useIsPhone';
+
 // Pixels: the name's row, and the phone's top bar, which is already stuck above the board.
 const NAME_ROW = 32;
 const TOP_BAR = 52;
-const PHONE = '(width < 761px)';
-
-function usePhone(): boolean {
-  const [phone, setPhone] = useState(() => globalThis.matchMedia?.(PHONE).matches ?? false);
-  useEffect(() => {
-    const media = globalThis.matchMedia?.(PHONE);
-    const read = () => setPhone(media?.matches ?? false);
-    media?.addEventListener('change', read);
-    return () => media?.removeEventListener('change', read);
-  }, []);
-  return phone;
-}
 
 /** Whether the page's title has left the top, so the bar says which dashboard this is. */
 function useTitleGone(bar: RefObject<HTMLDivElement | null>, phone: boolean): boolean {
@@ -86,7 +76,7 @@ function useFit(bar: RefObject<HTMLDivElement | null>, phone: boolean) {
  */
 export function BoardBar({ title, children }: { title: string; children: ReactNode }) {
   const bar = useRef<HTMLDivElement>(null);
-  const phone = usePhone();
+  const phone = useIsPhone();
   const stuck = useTitleGone(bar, phone);
   useFit(bar, phone);
   return (

@@ -6,6 +6,7 @@ import type { DashboardFilter, FilterValues, Layout, Schema } from '../../api/ty
 import { Button } from '../../components/Button';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
+import { useIsPhone } from '../../components/useIsPhone';
 import { t } from '../../i18n';
 import { BuilderEnvProvider, type BuilderEnv } from './BuilderContext';
 import { ColumnShelf } from './ColumnShelf';
@@ -19,7 +20,6 @@ import { pillKeyOf, type OpenPanel } from './panelState';
 import { QuestionRows } from './QuestionPanel';
 import { StepsLoading } from './StepSection';
 import { TableStart } from './TableStart';
-import { useIsPhone } from './useIsPhone';
 import { useValueSuggestions } from './useValueSuggestions';
 
 export interface DeskControls {

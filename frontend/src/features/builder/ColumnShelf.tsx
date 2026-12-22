@@ -1,24 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { useIsPhone } from '../../components/useIsPhone';
 import { ColumnStrip } from './ColumnStrip';
 import { ShelfBody } from './ShelfBody';
 import { useColumnMenu } from './ColumnMenu';
 import type { Missing } from './missing';
 import type { OpenPanel } from './panelState';
 import { useBuilderEnv } from './BuilderContext';
-
-const PHONE = '(max-width: 760px)';
-
-function subscribe(notify: () => void): () => void {
-  const query = window.matchMedia(PHONE);
-  query.addEventListener('change', notify);
-  return () => query.removeEventListener('change', notify);
-}
-
-/** One tree per size: the shelf is never drawn twice and hidden once. */
-function useIsPhone(): boolean {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches, () => false);
-}
 
 /**
  * A choice on a related column joins its table, and the column moves up into the joined group. The pressed button is
@@ -56,7 +44,7 @@ function DesktopShelf({ onOpen, missing }: { onOpen: OpenPanel; missing: Missing
   );
 }
 
-/** The columns of the question's tables beside the answer; on phones a sideways strip that opens the whole shelf. */
+/** The columns of the question's tables beside the answer; on phones a sideways strip that opens the whole shelf. One tree per size, never drawn twice and hidden once. */
 export function ColumnShelf(props: { onOpen: OpenPanel; missing: Missing[] }): ReactNode {
   return useIsPhone() ? <ColumnStrip {...props} /> : <DesktopShelf {...props} />;
 }
