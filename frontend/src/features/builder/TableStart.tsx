@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { Layout, SchemaTable } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -83,53 +83,37 @@ function TableRow({ row: { table, named, columns, more }, shape, onPick }: { row
   );
 }
 
-function TableRows({ rows, shape, onPick }: { rows: StartRow[]; shape: Layout; onPick: (table: string) => void }) {
-  return (
-    <div className={SHAPES[shape].list}>
-      {rows.map((row) => (
-        <TableRow key={row.table.name} row={row} shape={shape} onPick={onPick} />
-      ))}
-    </div>
-  );
-}
+const FIRST_ROWS = 8;
 
-function Tables({ shape }: { shape: Layout }) {
-  const { schema, labels, def, onDef } = useBuilderEnv();
-  const [text, setText] = useState('');
-  const rows = startRows(schema.tables, labels, text);
-  const pick = (table: string) => onDef?.(withTable(def, table));
-  const named = rows.filter((row) => row.named);
-  const rest = rows.filter((row) => !row.named);
-  if (schema.tables.length === 0) return <p className="py-6 text-body text-muted">{t('shelf.no_tables')}</p>;
+/** A long list opens on its first rows and a named button for the rest; the search always reads every table. */
+function TableRows({ rows, shape, onPick, total }: { rows: StartRow[]; shape: Layout; onPick: (table: string) => void; total: number | null }) {
+  const [all, setAll] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const cut = total !== null && !all && rows.length > FIRST_ROWS;
+  // The button leaves with the press, so focus goes to the first row it brought.
+  useEffect(() => {
+    if (all) list.current?.querySelectorAll('button')[FIRST_ROWS]?.focus();
+  }, [all]);
   return (
     <>
-      <div
-        className="-mx-3 [&>label]:h-12"
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          if (rows.length === 1 && rows[0]) pick(rows[0].table.name);
-        }}
-      >
-        <SearchField value={text} onChange={setText} label={t('shelf.start_search')} />
+      <div ref={list} className={SHAPES[shape].list}>
+        {(cut ? rows.slice(0, FIRST_ROWS) : rows).map((row) => (
+          <TableRow key={row.table.name} row={row} shape={shape} onPick={onPick} />
+        ))}
       </div>
-      <div role="group" aria-label={t('builder.pick_table')} className="flex flex-col gap-5">
-        {rows.length === 0 && <NoMatches />}
-        {named.length > 0 && <TableRows rows={named} shape={shape} onPick={pick} />}
-        {rest.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {named.length > 0 && <h3 className="text-control font-medium text-muted">{t('shelf.other_tables')}</h3>}
-            <TableRows rows={rest} shape={shape} onPick={pick} />
-          </div>
-        )}
-      </div>
+      {cut && (
+        <Button onClick={() => setAll(true)} className="self-start max-phone:h-11">
+          <Icon name="chevronDown" size={16} />
+          {t('shelf.all_tables').replace('{count}', String(total))}
+        </Button>
+      )}
     </>
   );
 }
 
 function Ready({ shape }: { shape: Layout }) {
   const { schema, labels, onDef } = useBuilderEnv();
-  const choices = starters(schema);
+  const choices = starters(schema).slice(0, 4);
   if (choices.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
@@ -140,11 +124,13 @@ function Ready({ shape }: { shape: Layout }) {
             key={JSON.stringify(def)}
             type="button"
             onClick={() => onDef?.(def)}
-            className={`flex min-h-12 w-full flex-wrap items-center gap-x-3 px-4 py-2 text-start text-control hover:bg-panel-2 focus-visible:outline-offset-[-2px] ${SHAPES[shape].row}`}
+            className={`flex min-h-12 w-full items-center gap-3 px-4 py-1.5 text-start hover:bg-panel-2 focus-visible:outline-offset-[-2px] ${SHAPES[shape].row}`}
           >
             <Icon name={sum ? 'line' : def.joins.length ? 'link' : 'table'} size={16} className="text-accent-text" />
-            <span>{t(sum ? 'builder.starter_sum' : 'builder.starter_count').replace('{field}', columnLabel(labels, source, field) ?? field)}</span>
-            <span className="ms-auto text-label text-muted">{t('builder.starter_for').replace('{table}', tableLabel(labels, def.table) ?? def.table)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-control">{t(sum ? 'builder.starter_sum' : 'builder.starter_count').replace('{field}', columnLabel(labels, source, field) ?? field)}</span>
+              <span className="block text-label text-muted">{t('builder.starter_for').replace('{table}', tableLabel(labels, def.table) ?? def.table)}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -152,26 +138,78 @@ function Ready({ shape }: { shape: Layout }) {
   );
 }
 
-/** "من أي جدول تبدأ؟": the tables with their columns, then the other ways to start. `head` holds the database select. */
-export function TableStart({ onSql, head }: { onSql: (() => void) | undefined; head?: ReactNode }): ReactNode {
-  const shape = useBoardLayout();
+/** The ways to start that are not a table. */
+function OtherStarts({ shape, onSql }: { shape: Layout; onSql: (() => void) | undefined }) {
   return (
-    <section data-shape={shape} className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 max-phone:py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-headline font-semibold">{t('shelf.start_title')}</h2>
-        {head}
-      </div>
-      <Tables shape={shape} />
+    <>
       <Ready shape={shape} />
-      <div className="flex flex-wrap items-center gap-2 [&>div]:mt-0">
-        <FromQuestion />
+      <div className="flex items-center gap-2 [&>div]:mt-0">
+        <FromQuestion label={t('shelf.saved')} />
         {onSql && (
           <Button onClick={onSql} className="max-phone:h-11">
             <Icon name="sql" size={16} />
-            {t('builder.write_sql')}
+            {t('shelf.sql')}
           </Button>
         )}
       </div>
+    </>
+  );
+}
+
+// From 1100px the other ways stand beside the tables. The order in the page stays the order a phone reads:
+// search and named tables, the other ways, then the rest.
+const WIDE = 'min-[1100px]:max-w-5xl min-[1100px]:grid-cols-[minmax(0,1fr)_20rem] min-[1100px]:grid-rows-[auto_auto_1fr]';
+const SIDE = 'flex flex-col gap-3 min-[1100px]:col-start-2 min-[1100px]:row-span-2 min-[1100px]:row-start-2';
+
+/** "من أي جدول تبدأ؟": the tables with their columns, and the other ways to start. `head` holds the database select. */
+export function TableStart({ onSql, head }: { onSql: (() => void) | undefined; head?: ReactNode }): ReactNode {
+  const shape = useBoardLayout();
+  const { schema, labels, def, onDef } = useBuilderEnv();
+  const [text, setText] = useState('');
+  const rows = startRows(schema.tables, labels, text);
+  const searching = text.trim() !== '';
+  const pick = (table: string) => onDef?.(withTable(def, table));
+  const named = rows.filter((row) => row.named);
+  const rest = rows.filter((row) => !row.named);
+  const total = searching ? null : schema.tables.length;
+  // With no named table the list has nothing to come after: it leads, cut short.
+  const lead = named.length > 0 ? named : rest;
+  const others = named.length > 0 ? rest : [];
+  return (
+    <section data-shape={shape} className={`mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] content-start gap-x-6 gap-y-4 px-4 py-5 max-phone:py-4 ${WIDE}`}>
+      <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-headline font-semibold">{t('shelf.start_title')}</h2>
+        {head}
+      </div>
+      <div role="group" aria-label={t('builder.pick_table')} className="flex min-w-0 flex-col gap-4">
+        {schema.tables.length === 0 ? (
+          <p className="py-6 text-body text-muted">{t('shelf.no_tables')}</p>
+        ) : (
+          <div
+            className="-mx-3 [&>label]:h-12"
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (rows.length === 1 && rows[0]) pick(rows[0].table.name);
+            }}
+          >
+            <SearchField value={text} onChange={setText} label={t('shelf.start_search')} />
+          </div>
+        )}
+        {schema.tables.length > 0 && rows.length === 0 && <NoMatches />}
+        {lead.length > 0 && <TableRows key={String(searching)} rows={lead} shape={shape} onPick={pick} total={named.length > 0 ? null : total} />}
+      </div>
+      {!searching && (
+        <div className={SIDE}>
+          <OtherStarts shape={shape} onSql={onSql} />
+        </div>
+      )}
+      {others.length > 0 && (
+        <div className="flex min-w-0 flex-col gap-2 min-[1100px]:col-start-1">
+          <h3 className="text-control font-medium text-muted">{t('shelf.other_tables')}</h3>
+          <TableRows key={String(searching)} rows={others} shape={shape} onPick={pick} total={total} />
+        </div>
+      )}
     </section>
   );
 }
