@@ -68,9 +68,9 @@ function render(path: string, view: DashboardView = board(), seen: WorkspaceTree
 const open = (id: number) => `/cards/${String(id)}/edit?dashboard=3`;
 
 describe('the card editor of someone who is not an admin', () => {
-  test('a question on a database they use opens in the builder with its SQL and the rows tab', () => {
+  test('a question on a database they use opens in the builder with its SQL', () => {
     const html = render(open(9));
-    for (const part of [t('builder.side_question'), t('editor.run'), t('builder.sql_generated'), t('builder.edit_sql'), t('editor.rows_tab'), t('build.databases_used')]) {
+    for (const part of [t('editor.run'), t('builder.sql_generated'), t('builder.edit_sql'), t('build.databases_used')]) {
       expect(html).toContain(part);
     }
   });
@@ -89,7 +89,7 @@ describe('the card editor of someone who is not an admin', () => {
       expect(html).toContain(t('lock.database'));
       expect(html).toContain(t('widgets.chart_type'));
       expect(html).toContain(t('build.delete_card'));
-      for (const part of [t('editor.database'), t('builder.side_question'), t('editor.sql_tab'), 'cm-editor']) {
+      for (const part of [t('editor.database'), t('builder.sql_by_builder'), t('editor.sql_tab'), 'cm-editor']) {
         expect(html).not.toContain(part);
       }
     }

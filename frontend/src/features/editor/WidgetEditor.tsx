@@ -1,18 +1,19 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { WorkspaceDatabase } from '../../api/types';
 import { LinkProvider } from '../builder/BuilderContext';
 import '../builder/builder.css';
 import { useSchema } from '../explorer/schema';
-import { BuilderQueryPanel } from './BuilderQueryPanel';
 import { PreviewArea, type PreviewFrame } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
 import { SqlTables } from './SqlTables';
 import { LooksRunBar } from './RunBar';
-import { BuilderSwitch, QuestionSide, type Side } from './BuilderSide';
+import { BuilderDesk } from './BuilderSide';
+import { LeaveGuard } from './EditorHeader';
 import { DatabaseGroup, SettingsColumn } from './SettingsColumn';
 import { SourceTabs, type SourceExtra, type SourceTab } from './SourceTabs';
 import type { CardDraft } from './useCardDraft';
+import { useWritten } from './useLeaveGuard';
 
 export interface WidgetEditorProps {
   draft: CardDraft;
@@ -41,18 +42,11 @@ export interface WidgetEditorProps {
 interface WorkbenchProps {
   onSubmit: () => void;
   header: ReactNode;
-  settings: ReactNode;
-  tools: ReactNode;
-  /** The SQL, then the preview tabs. */
   children: ReactNode;
 }
 
-/**
- * The workbench (DESIGN.md, Card editor): settings stand still at inline-start
- * while the SQL and the card share the main area. On phones it is one
- * document, and each part sets its own place in it with `order`.
- */
-function Workbench({ onSubmit, header, settings, children, tools }: WorkbenchProps) {
+/** The editor's page: its head, and under it the desk or the SQL screen. On phones it is one document. */
+function Workbench({ onSubmit, header, children }: WorkbenchProps) {
   return (
     <form
       noValidate
@@ -66,12 +60,22 @@ function Workbench({ onSubmit, header, settings, children, tools }: WorkbenchPro
         max-phone:[&_button.h-control]:min-h-11 max-phone:[&_button.h-control]:h-auto max-phone:[&_button.h-control]:whitespace-normal
         max-phone:[&_:focus]:scroll-mt-topbar max-phone:[&_:focus]:scroll-mb-2"
     >
-      <div className="max-phone:contents">{header}{tools}</div>
-      <div className={settings === null ? 'min-h-0 min-w-0 overflow-auto max-phone:overflow-visible' : 'grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col'}>
-        {settings}
-        <div className={tools ? 'flex min-h-0 min-w-0 flex-col overflow-auto max-phone:overflow-visible' : 'flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents'}>{children}</div>
-      </div>
+      <div className="max-phone:contents">{header}</div>
+      {children}
     </form>
+  );
+}
+
+/**
+ * The SQL screen (DESIGN.md, Card editor): settings stand still at inline-start while the SQL and the card share
+ * the main area. On phones each part sets its own place with `order`.
+ */
+function SqlScreen({ settings, children }: { settings: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col">
+      {settings}
+      <div className="flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents">{children}</div>
+    </div>
   );
 }
 
@@ -81,17 +85,11 @@ interface QueryAreaProps {
   runPrimary: boolean;
 }
 
-/**
- * The query area: the generated SQL of a builder card, or the SQL editor of any other. Of a card on a database the
- * person does not use, the run bar alone.
- */
+/** The SQL editor of a card that is not a builder card, or the run bar alone for one whose looks alone are theirs. */
 function CardQuery({ draft, schema, runPrimary, looksReason, directSql = false }: QueryAreaProps & Pick<WidgetEditorProps, 'looksReason' | 'directSql'>) {
   const { form, setForm, preview, builder, filters } = draft;
   if (looksReason !== undefined) {
     return <LooksRunBar reason={looksReason} preview={preview} onRun={draft.run} primary={runPrimary} />;
-  }
-  if (builder.active) {
-    return <BuilderQueryPanel builder={builder} preview={preview} onRun={draft.run} runPrimary={runPrimary} />;
   }
   return (
     <QueryPanel
@@ -119,7 +117,26 @@ function canUseBuilderOnly({ builder, form }: CardDraft) {
   return true;
 }
 
-/** The editor shared by a card and a saved question: its settings, its query, and its preview. */
+type SqlCardProps = QueryAreaProps & Pick<WidgetEditorProps, 'looksReason' | 'directSql' | 'tab' | 'onTab' | 'extra'> & {
+  column: ReactNode;
+  answer: ReactNode;
+};
+
+/** A SQL card, or one whose looks alone are theirs: the screen it has always had. */
+function SqlCard({ draft, schema, runPrimary, looksReason, directSql = false, tab, onTab, extra, column, answer }: SqlCardProps) {
+  const query = <CardQuery draft={draft} schema={schema} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />;
+  const source = draft.access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />;
+  return (
+    <SqlScreen settings={column}>
+      {directSql ? <div className="contents max-phone:order-first max-phone:block">{source}</div> : source}
+      {answer}
+    </SqlScreen>
+  );
+}
+
+const subscribeNothing = () => () => undefined;
+
+/** The editor shared by a card and a saved question: the desk for a builder card, the SQL screen for any other. */
 export function WidgetEditor({ draft, databases, directSql = false, looksReason, header, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
   const { form, setForm, builder, access } = draft;
   // The choice lit in the question and the lines it wrote light together, so both sides read one state.
@@ -128,17 +145,9 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const schema = useSchema(form.project_id, access !== 'looks');
   const choices = canUseBuilderOnly(draft) ? databases : databases.filter((db) => !db.builder_only);
   const runPrimary = draft.status.primary === 'run';
-
-  const [side, setSide] = useState<Side>('question');
-  const showSteps = builder.active && side === 'question';
-  const tools = builder.active ? (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-seam bg-panel px-6 py-2 max-phone:grid max-phone:grid-cols-1 max-phone:gap-2 max-phone:px-3.5">
-      <BuilderSwitch side={side} onSide={setSide} />
-      <div className="min-w-0 flex-1 basis-40 phone:[&>section]:grid phone:[&>section]:grid-cols-[auto_minmax(0,1fr)] phone:[&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:max-w-full phone:[&_select]:w-auto phone:[&_select]:justify-self-start [&_p]:col-span-2">
-        <DatabaseGroup value={form.project_id} databases={choices} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />
-      </div>
-    </div>
-  ) : null;
+  const { send, done } = useWritten();
+  // Leaving is a browser's matter: a page drawn to text has no history to hold.
+  const inBrowser = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const column = (
     <SettingsColumn
       form={form}
@@ -157,23 +166,35 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
       sized={settings.sized}
       clicks={settings.clicks}
       footer={settings.footer}
+      bare={builder.active}
     />
   );
-  const query = (
-    <>
-      {showSteps && !builder.folded && <QuestionSide key={form.project_id} builder={builder} filters={draft.filters} projectId={form.project_id} />}
-      <CardQuery draft={draft} schema={schema} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />
-    </>
-  );
-  const source = access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />;
+  const answer = <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />;
   return (
     <LinkProvider value={{ lit, setLit }}>
-      <Workbench onSubmit={draft.submit} header={header} settings={showSteps ? null : column} tools={tools}>
-        {directSql ? <div className="contents max-phone:order-first max-phone:block">{source}</div> : source}
+      <Workbench
+        onSubmit={() => {
+          send(form);
+          draft.submit();
+        }}
+        header={header}
+      >
         {builder.active ? (
-          <div className="flex min-w-0 flex-col"><PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} /></div>
-        ) : <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />}
+          <BuilderDesk
+            draft={draft}
+            schema={schema.data}
+            runPrimary={runPrimary}
+            tab={tab}
+            onTab={onTab}
+            extra={extra}
+            database={<DatabaseGroup value={form.project_id} databases={choices} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />}
+            display={column}
+            answer={answer}
+            alone={preview.bare === true}
+          />
+        ) : <SqlCard {...{ draft, schema, runPrimary, looksReason, directSql, tab, onTab, extra, column, answer }} />}
       </Workbench>
+      {inBrowser && draft.dirty && <LeaveGuard done={done} />}
     </LinkProvider>
   );
 }

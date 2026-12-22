@@ -14,14 +14,17 @@ interface PreviewTabsProps {
   runButton: ReactNode;
   /** The line under the tabs: how a download of the result went. */
   notice: ReactNode;
+  /** The panes fill the box they are in, which scrolls them. */
+  fill?: boolean;
 }
 
 const TAB =
   'border-b-2 border-transparent pt-2.5 pb-2.25 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink';
 const PANE = 'flex flex-col gap-2.5 px-6 pt-3 pb-6 max-sheet:px-4.5 max-phone:order-2 max-phone:px-3.5 max-phone:pb-4';
+const FILL = 'flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto px-4 pt-2 pb-3 max-phone:order-2 max-phone:flex-none max-phone:overflow-visible max-phone:px-3.5';
 
 /** "البطاقة" and "الصفوف": the card in its row, or the result as a table (ARIA tabs, arrow keys move). */
-export function PreviewTabs({ rowCount, card, rows, runButton, notice }: PreviewTabsProps) {
+export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = false }: PreviewTabsProps) {
   const words = useSubjectText();
   const [tab, setTab] = useState<TabId>('card');
   const id = useId();
@@ -57,7 +60,7 @@ export function PreviewTabs({ rowCount, card, rows, runButton, notice }: Preview
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-seam px-6 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">
+      <div className={`flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-seam max-phone:order-1 max-phone:px-3.5 ${fill ? 'px-4' : 'px-6 max-sheet:px-4.5'}`}>
         <div role="tablist" aria-label={t('preview.title')} className="flex gap-5 max-phone:gap-3">
           {tabButton('card', words('editor.tab_card'))}
           {tabButton(
@@ -71,10 +74,10 @@ export function PreviewTabs({ rowCount, card, rows, runButton, notice }: Preview
         {runButton}
       </div>
       {notice !== false && notice !== null && <div className="px-6 pt-2 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">{notice}</div>}
-      <section role="tabpanel" id={`${id}-card`} aria-labelledby={`${id}-card-tab`} hidden={tab !== 'card'} className={PANE}>
+      <section role="tabpanel" id={`${id}-card`} aria-labelledby={`${id}-card-tab`} hidden={tab !== 'card'} className={fill ? FILL : PANE}>
         {card}
       </section>
-      <section role="tabpanel" id={`${id}-rows`} aria-labelledby={`${id}-rows-tab`} hidden={tab !== 'rows'} className={PANE}>
+      <section role="tabpanel" id={`${id}-rows`} aria-labelledby={`${id}-rows-tab`} hidden={tab !== 'rows'} className={fill ? FILL : PANE}>
         {rows}
       </section>
     </>

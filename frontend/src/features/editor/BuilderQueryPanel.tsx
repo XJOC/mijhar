@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import { Button } from '../../components/Button';
@@ -20,6 +20,10 @@ interface BuilderQueryPanelProps {
   preview: Preview;
   onRun: () => void;
   runPrimary: boolean;
+  /** The suggested shapes and the way to all of them. */
+  shapes?: ReactNode;
+  /** "المزيد". */
+  more?: ReactNode;
 }
 
 /** The inline warning before the text is taken over: it detaches the card from the builder. Not a modal. */
@@ -60,23 +64,12 @@ function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => voi
   );
 }
 
-/** Under the SQL: the database's error, how to start from SQL, or how to read the link. */
+/** Under the SQL: the database's error, why no SQL is theirs, or how to read the link. */
 function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error: unknown; onRerun: () => void }) {
   if (error !== null) {
     return <PreviewFailure error={error} onRerun={onRerun} />;
   }
-  if (builder.limited) return <p className="text-label text-muted">{t('build.no_sql')}</p>;
-  if (builder.def?.table === '') {
-    return (
-      <p className="text-label text-muted">
-        {t('builder.write_sql_hint')}{' '}
-        <button type="button" onClick={builder.startSql} className="text-accent-text underline underline-offset-3">
-          {t('builder.write_sql')}
-        </button>
-      </p>
-    );
-  }
-  return <p className="text-label text-muted">{t('builder.hover_hint')}</p>;
+  return <p className="text-label text-muted">{t(builder.limited ? 'build.no_sql' : 'builder.hover_hint')}</p>;
 }
 
 /** The meta line: reading the tables, running, the failure, or when the preview last ran and how many rows. */
@@ -94,48 +87,58 @@ function BuilderMeta({ builder, preview }: { builder: BuilderCard; preview: Prev
   return <RunMeta preview={preview} stale={false} label={auto ? 'builder.updated_by_itself' : 'editor.last_run'} capped={builder.capped} />;
 }
 
-export function BuilderQueryPanel({ builder, preview, onRun, runPrimary }: BuilderQueryPanelProps) {
+function HistoryButton({ turn, onClick }: { turn: 'undo' | 'redo'; onClick: (() => void) | undefined }) {
+  return (
+    <Button disabled={!onClick} onClick={onClick} className="border-transparent px-2">
+      {/* The arrow turns back against the reading direction for undo. */}
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+        className={turn === 'redo' ? 'ltr:-scale-x-100' : 'rtl:-scale-x-100'}>
+        <path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4" />
+      </svg>
+      {t(turn === 'undo' ? 'builder.preview_undo' : 'builder.preview_redo')}
+    </Button>
+  );
+}
+
+/** The tools line between the rows and the answer, with the generated SQL folded under it. */
+export function BuilderQueryPanel({ builder, preview, onRun, runPrimary, shapes, more }: BuilderQueryPanelProps) {
   const labelId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
   const link = useLink();
   const goneKeys = new Set(builder.missing.map((item) => sourceKey(item.source)));
-  const empty = builder.def?.table === '';
   const expanded = open || builder.warning;
   return (
-    <section className="flex shrink-0 flex-col gap-2 border-b border-seam bg-panel px-6 py-2 max-sheet:px-4.5 max-phone:px-3.5">
-      <div className="flex flex-wrap items-center gap-2">
-        {(!empty || builder.undo) && <>
-          <Button disabled={!builder.undo} onClick={builder.undo}>{t('builder.preview_undo')}</Button>
-          <Button disabled={!builder.redo} onClick={builder.redo}>{t('builder.preview_redo')}</Button>
-        </>}
-        {!empty && <Button onClick={builder.toggleSteps} aria-expanded={!builder.folded}>
-          {t(builder.folded ? 'builder.expand' : 'builder.fold')}
-        </Button>}
-        {!builder.limited && <Button onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls={bodyId} className="border-transparent">
+    <section className="flex shrink-0 flex-col gap-2 px-4 py-1.5 max-phone:px-3.5">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <HistoryButton turn="undo" onClick={builder.undo} />
+        <HistoryButton turn="redo" onClick={builder.redo} />
+        {shapes}
+        {!builder.limited && <Button onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls={bodyId} className="border-transparent px-2">
           <Icon name="sql" size={16} />{t('builder.view_sql')}
         </Button>}
-        {!empty && <div className="ms-auto flex flex-wrap items-center gap-2">
-          <BuilderMeta builder={builder} preview={preview} />
-          <RunButton onRun={onRun} pending={preview.pending} primary={runPrimary} disabled={!builder.runnable} shortcut />
-        </div>}
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          {/* Two short lines beside the run, so the tools keep to one. */}
+          <div className="max-w-40 text-end leading-tight"><BuilderMeta builder={builder} preview={preview} /></div>
+          <RunButton onRun={onRun} pending={preview.pending} primary={runPrimary} disabled={!builder.runnable} />
+          {more}
+        </div>
       </div>
-      {empty && <span className="sr-only"><BuilderMeta builder={builder} preview={preview} /></span>}
       <WaitingReason builder={builder} />
-      {(empty || preview.error !== null) && <BuilderFoot builder={builder} error={preview.error} onRerun={onRun} />}
-      {!builder.limited && <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
+      {preview.error !== null && <BuilderFoot builder={builder} error={preview.error} onRerun={onRun} />}
+      {!builder.limited && <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2 pb-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={labelId} className="text-label font-medium text-ink-2">
             SQL {t('builder.sql_generated')} <span className="font-normal text-muted">{t('builder.sql_by_builder')}</span>
           </h2>
-          {!empty && <Button onClick={builder.askDetach} aria-expanded={builder.warning}><Icon name="edit" />{t('builder.edit_sql')}</Button>}
+          <Button onClick={builder.askDetach} aria-expanded={builder.warning}><Icon name="edit" />{t('builder.edit_sql')}</Button>
         </div>
         {builder.warning && <DetachBand onStay={builder.stay} onDetach={builder.detach} />}
         {expanded && <Suspense fallback={<div className="h-20 rounded-md border border-seam bg-bg" />}>
           <LinkedSql lines={builder.lines} labelId={labelId} lit={link.lit} onLit={link.setLit}
             fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
         </Suspense>}
-        {!empty && preview.error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
+        {preview.error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
       </div>}
     </section>
   );

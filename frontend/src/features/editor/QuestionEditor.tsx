@@ -180,7 +180,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
       preview={{
         size: questionSize(draft.form.chart_type),
         bare: true,
-        render: (card) => <QuestionPreview card={card} layout={layout} />,
+        render: (card, fill) => <QuestionPreview card={card} layout={layout} fill={fill} />,
       }}
     />
   );

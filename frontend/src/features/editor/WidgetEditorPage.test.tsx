@@ -94,7 +94,7 @@ test('phone save actions stay in reading order before the builder without coveri
   const html = render('/dashboards/3/cards/new');
   const save = html.indexOf('type="submit"');
   expect(save).toBeGreaterThan(0);
-  expect(html.indexOf(t('builder.switch'))).toBeGreaterThan(save);
+  expect(html.indexOf(t('editor.database'))).toBeGreaterThan(save);
   const header = html.slice(html.indexOf('builder-workbench'), save);
   expect(header).not.toMatch(/max-phone:(sticky|fixed|absolute|order-last)/);
   expect(header).toContain('max-phone:min-h-11');
@@ -175,26 +175,25 @@ test('a text card is not opened here, where there is no SQL for it', () => {
   expectHomeLink(render('/cards/10/edit?dashboard=3', { ...dashboard, widgets: [note] }));
 });
 
-test('a new card on a MySQL project opens in the question builder, with its switch and its first step', () => {
+test('a new card on a MySQL project opens in the question builder, asking which table first', () => {
   const html = render('/dashboards/3/cards/new');
-  expect(html).toContain(t('builder.side_question'));
-  expect(html).toContain(t('builder.side_display'));
+  expect(html).toContain(t('builder.pick_table'));
   expect(html).toContain(t('editor.database'));
   expect(html).not.toContain('grid-cols-[320px_minmax(0,1fr)]');
-  expect(html).toContain(t('builder.sql_by_builder'));
+  expect(html).not.toContain(t('editor.sql_label'));
 });
 
 test.each(['postgres', 'sqlite'] as const)('a new card on a %s project starts as SQL, with no switch', (kind) => {
   const other = projects.map((item) => ({ ...item, kind }));
   const html = render('/dashboards/3/cards/new', dashboard, other);
-  expect(html).not.toContain(t('builder.side_question'));
+  expect(html).not.toContain(t('builder.pick_table'));
   expect(html).not.toContain(t('builder.sql_by_builder'));
   expect(html).toContain(t('editor.sql_label'));
 });
 
 test('a saved SQL card stays a SQL card even on a MySQL project', () => {
   const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
-  expect(html).not.toContain(t('builder.side_question'));
+  expect(html).not.toContain(t('builder.pick_table'));
 });
 
 test('a saved builder card opens in the builder, with the SQL block its question writes', () => {
@@ -203,6 +202,6 @@ test('a saved builder card opens in the builder, with the SQL block its question
     builder: { version: 1, table: 'orders', joins: [], computed: [], conditions: [], measures: [], breakdowns: [], columns: [], sort: [], limit: null },
   };
   const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [builderCard] });
-  expect(html).toContain(t('builder.side_question'));
   expect(html).toContain(t('builder.sql_by_builder'));
+  expect(html).not.toContain(t('editor.sql_label'));
 });

@@ -13,7 +13,7 @@ import type { CardDraft } from './useCardDraft';
 
 /** Where the previewed card stands: in its board row, or alone for a question. */
 export interface PreviewFrame {
-  render: (card: ReactNode) => ReactNode;
+  render: (card: ReactNode, fill: boolean) => ReactNode;
   /** A size of the frame's own, in place of the card's: a question has none saved. */
   size?: { width: number; height: number };
   /** Without the board's card tools, which a question's page does not have. */
@@ -44,6 +44,9 @@ function builderState(draft: CardDraft): BuilderCardState | undefined {
 export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   const { form, preview } = draft;
   const state = builderState(draft);
+  // On the desk the answer sits on its stage; a question's card is the stage itself.
+  const desk = draft.builder.active;
+  const fill = desk && frame.bare === true;
   const layout = useBoardLayout();
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
   const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title });
@@ -57,18 +60,21 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
       stale={draft.sqlNewerThanRun}
       onRun={draft.run}
       writesSql={draft.access !== 'looks' && !draft.builder.limited}
+      stage={fill}
       {...(state === undefined ? {} : { builder: state, capped: draft.builder.capped })}
     />
   );
-  const runButton = (
-    <span className={draft.builder.active ? 'hidden' : 'hidden max-phone:block'}>
-      <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} disabled={draft.builder.active && !draft.builder.runnable} />
+  // The desk's tools line has its own "تشغيل".
+  const runButton = !desk && (
+    <span className="hidden max-phone:block">
+      <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} />
     </span>
   );
   return (
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
+      fill={desk}
       rowCount={preview.result?.rows.length ?? null}
-      card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card)}</PreviewDrill>}
+      card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card, fill)}</PreviewDrill>}
       runButton={<div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{tools.buttons}</div>}
       notice={tools.notice}
       rows={

@@ -34,6 +34,8 @@ interface PreviewCardProps {
   writesSql?: boolean;
   /** Without the card tools: a question's page has none. */
   bare?: boolean;
+  /** Alone on the desk's stage: no cell of its own, and no title over what the head already names. */
+  stage?: boolean;
 }
 
 /** `no_table` and `broken` hold the question back; `loading` is the schema still being read. */
@@ -62,7 +64,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped' | 'bare'>) {
+function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped' | 'bare' | 'stage'>) {
   const words = useSubjectText();
   const kind = form.chart_type;
   if (builder === 'no_table') {
@@ -112,7 +114,7 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, bare = false }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, bare = false, stage = false }: PreviewCardProps) {
   const headingId = useId();
   const words = useSubjectText();
   const result = preview.pending || preview.error !== null ? null : preview.result;
@@ -120,13 +122,29 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
   const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
   const stamp = shownAt === null ? null : <Stamp at={shownAt} stale={stale} capped={capped} />;
   const bleed = form.chart_type === 'table' && result !== null && result.rows.length > 0;
+  const title = form.title.trim() === '' ? words('widgets.new_title') : form.title;
+  const body = (
+    <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} {...(writesSql === undefined ? {} : { writesSql })} />
+  );
+  const dim = stale && result !== null ? 'opacity-50' : '';
+  if (stage) {
+    // A chart needs a height to draw in; a figure and a table take what their content needs on a phone.
+    const tall = form.chart_type === 'kpi' || form.chart_type === 'table' ? '' : 'max-phone:h-80';
+    return (
+      <section aria-labelledby={headingId} className="@container relative flex min-h-0 min-w-0 flex-1 flex-col max-phone:flex-none">
+        <h2 id={headingId} className="sr-only">{title}</h2>
+        {result?.truncated === true && <p className="text-label text-warn">{t('widget.truncated')}</p>}
+        <div className={`flex min-h-0 flex-1 flex-col ${form.chart_type === 'kpi' ? 'justify-center' : 'overflow-auto max-phone:overflow-visible'} ${tall} ${dim}`}>{body}</div>
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby={headingId}
       className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 ${cellFrame(layout)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
     >
       <CardHeader
-        title={form.title.trim() === '' ? words('widgets.new_title') : form.title}
+        title={title}
         headingId={headingId}
         truncated={result?.truncated === true}
         compact={compact}
@@ -134,9 +152,7 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
         tools={bare ? [] : INERT_TOOLS}
         inert
       />
-      <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${stale && result !== null ? 'opacity-50' : ''}`}>
-        <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} {...(writesSql === undefined ? {} : { writesSql })} />
-      </div>
+      <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${dim}`}>{body}</div>
       {form.chart_type === 'kpi' && stamp !== null && <div className="mt-2">{stamp}</div>}
     </section>
   );

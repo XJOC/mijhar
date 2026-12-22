@@ -39,6 +39,8 @@ interface SettingsColumnProps {
   onValues: (values: FilterValues) => void;
   onRun: () => void;
   builder: BuilderCard;
+  /** The groups alone, inside the desk's side panel. */
+  bare?: boolean;
 }
 
 /** One group of the column under a 13px ink-2 heading, with a seam below. */
@@ -186,10 +188,14 @@ function DisplayGroups(props: SettingsColumnProps) {
 
 export function SettingsColumn(props: SettingsColumnProps) {
   const words = useSubjectText();
+  const groups = <DisplayGroups {...props} onForm={props.builder.active ? props.builder.onUserForm : props.onForm} />;
+  if (props.bare) {
+    return <div>{groups}</div>;
+  }
   return (
     <aside aria-label={words('editor.settings')}
       className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0">
-      <DisplayGroups {...props} onForm={props.builder.active ? props.builder.onUserForm : props.onForm} />
+      {groups}
     </aside>
   );
 }

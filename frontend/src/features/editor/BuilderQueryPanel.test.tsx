@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 
 import { ApiError } from '../../api/client';
 import { t } from '../../i18n';
-import { emptyDef } from '../builder/defOps';
 import { generateSql } from '../builder/generate';
 import { contractDef } from '../builder/testDefs';
 import { BuilderQueryPanel } from './BuilderQueryPanel';
@@ -67,12 +66,6 @@ test('editing the text opens the warning band with its two buttons, not a modal'
   expect(html).not.toContain('aria-modal');
 });
 
-test('with no table the block offers writing SQL by hand and has no edit button', () => {
-  const html = render(card({ def: emptyDef(), lines: [], verdict: null, runnable: false, broken: true }));
-  expect(html).toContain(t('builder.write_sql'));
-  expect(html).not.toContain(t('builder.edit_sql'));
-});
-
 test('a database error is one Arabic sentence with the next step, and no machine code', () => {
   const html = render(card(), { ...idle, error: new ApiError(504, 'query_timeout'), ranSql: 'x' });
   expect(html).toContain(t('errors.query_timeout'));
@@ -107,10 +100,8 @@ test('generated SQL starts collapsed, and detaching always exposes the warning',
 
 test('a visual-only grant leaves the builder usable without any SQL controls', () => {
   const ready = render(card({ limited: true }));
-  const start = render(card({ limited: true, def: emptyDef() }));
-  expect(start).toContain(t('build.no_sql'));
-  expect(start).not.toContain(t('builder.write_sql'));
   expect(ready).not.toContain(t('builder.view_sql'));
   expect(ready).not.toContain(t('builder.edit_sql'));
-  expect(ready).toContain(t('builder.fold'));
+  expect(ready).toContain(t('editor.run'));
+  expect(ready).toContain(t('builder.preview_undo'));
 });
