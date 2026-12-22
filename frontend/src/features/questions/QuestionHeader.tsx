@@ -39,13 +39,13 @@ const lockReason = (question: Question) => t(question.lock === 'alerts' ? 'quest
 function EditAction({ question }: { question: Question }) {
   if (question.lock !== null) {
     return (
-      <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted`}>
+      <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted max-phone:h-11`}>
         {t('question.edit')}
       </LockButton>
     );
   }
   return (
-    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass()} no-underline`}>
+    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass()} no-underline max-phone:h-11`}>
       <Icon name="build" />
       {t('question.edit')}
     </Link>
@@ -67,12 +67,12 @@ function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onR
   const mayAdd = useMayAdd(question);
   return (
     <div role="group" aria-label={t('question.actions')} className="flex flex-wrap items-center gap-2 max-phone:gap-1.5">
-      <IconButton label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh}>
+      <IconButton label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh} className="max-phone:size-11">
         <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
       </IconButton>
       {result}
       {mayAdd && (
-        <Button onClick={onAdd}>
+        <Button onClick={onAdd} className="max-phone:h-11">
           <Icon name="gridPlus" />
           {t('question.add_to_board')}
         </Button>
@@ -86,7 +86,7 @@ function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onR
               lockedBy: question.lock === null ? undefined : lockReason(question) },
             { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
           ]]}
-          className="[&>button]:size-control"
+          className="[&>button]:size-control max-phone:[&>button]:size-11"
         />
       )}
     </div>
