@@ -9,6 +9,7 @@ import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
+import { catalogAccess, catalogPath, isModelSource } from '../catalog/catalogRoute';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { LockButton, LockLine } from '../dashboards/Lock';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -52,6 +53,22 @@ function EditAction({ question }: { question: Question }) {
   );
 }
 
+function ModelAction({ question }: { question: Question }) {
+  const me = useMe();
+  const tree = useWorkspaceTree();
+  const destination = { projectId: question.project_id, folderId: question.folder_id };
+  const task = { questionId: question.id };
+  if (!me.isSuccess || me.isFetching || !tree.isSuccess || tree.isFetching ||
+      !catalogAccess(me.data, tree.data, { ...destination, ...task }) || !isModelSource(question, destination.projectId)) return null;
+  return (
+    <Link to={catalogPath(destination, task)}
+      className={`${buttonClass()} h-auto! min-h-11 max-w-full py-1.5 text-center wrap-anywhere whitespace-normal! no-underline`}>
+      <Icon name="link" />
+      {t('catalogHome.setup')}
+    </Link>
+  );
+}
+
 interface ActionsProps {
   question: Question;
   onRefresh: () => void;
@@ -64,7 +81,8 @@ interface ActionsProps {
 function Actions({ question, onRefresh, refreshing, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
-    <div role="group" aria-label={t('question.actions')} className="flex flex-wrap items-center gap-2 max-phone:gap-1.5">
+    <div role="group" aria-label={t('question.actions')} className="flex min-w-0 flex-wrap items-center gap-2 max-phone:gap-1.5
+      [&>a]:min-h-11 [&>button]:min-h-11 [&>button]:min-w-11">
       <IconButton label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh}>
         <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
       </IconButton>
@@ -75,6 +93,7 @@ function Actions({ question, onRefresh, refreshing, onAdd, onRemove, onReview }:
         </Button>
       )}
       {question.can_build && <EditAction question={question} />}
+      {question.builder && <ModelAction question={question} />}
       {question.can_build && (
         <RowMenu
           label={t('browse.actions_of').replace('{name}', question.title)}
@@ -83,7 +102,7 @@ function Actions({ question, onRefresh, refreshing, onAdd, onRemove, onReview }:
               lockedBy: question.lock === null ? undefined : lockReason(question) },
             { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
           ]]}
-          className="[&>button]:size-control"
+          className="[&>button]:size-11"
         />
       )}
     </div>
@@ -101,7 +120,7 @@ export function QuestionHeader({ question, onRefresh, refreshing }: Pick<Actions
       <Breadcrumbs items={crumbs} />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-headline font-semibold text-balance">{question.title}</h1>
+          <h1 className="text-headline font-semibold text-balance wrap-anywhere">{question.title}</h1>
           <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 text-label-small text-muted">
             <Icon name="bookmark" size={14} />
             {t('question.saved')}

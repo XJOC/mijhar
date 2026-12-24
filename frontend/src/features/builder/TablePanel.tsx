@@ -1,19 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { Link, useLocation, useMatch, useSearchParams } from 'react-router';
 
 import { questionListQuery, questionQuery } from '../../api/questions';
-import { Button } from '../../components/Button';
+import { Button, buttonClass } from '../../components/Button';
+import { inputClass } from '../../components/form';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
-import { savedSource } from './stages';
-
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { useMe } from '../auth/useMe';
+import { CatalogFolderContext } from '../catalog/catalogFolder';
+import { catalogDestinations, catalogPath } from '../catalog/catalogRoute';
 import { formatNumber } from '../dashboards/charts/format';
+import { useSubject } from '../questions/words';
+import { folderOf, pathName } from '../workspace/treeModel';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { useBuilderEnv } from './BuilderContext';
 import { NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
 import { columnLabel, displayName, tableLabel } from './labels';
+import { savedSource } from './stages';
 import { starters } from './starters';
 import { withTable } from './defOps';
 import { Hint, NameView } from './ui';
@@ -72,12 +79,16 @@ export function TablePanel({ anchor, onClose, ...options }: TablePanelProps) {
 export function TableStart() {
   const { schema, labels, def, onDef } = useBuilderEnv();
   const choices = starters(schema);
+  const newQuestion = useMatch('/questions/new');
+  const subject = useSubject();
   return <section className="mx-auto my-4 w-full max-w-3xl px-4">
     <h2 className="mb-2 font-medium">{t('builder.pick_table')}</h2>
     <div className="rounded-md border border-seam bg-panel py-3">
       <TableOptions current="" hasChoices={false} onPick={(name) => onDef?.(withTable(def, name))} />
     </div>
-    <FromQuestion />
+    <div className="mt-3">
+      {newQuestion && subject === 'question' ? <QuestionSources /> : <FromQuestion />}
+    </div>
     {choices.length > 0 && <>
       <h3 className="mt-4 mb-2 text-control font-medium">{t('builder.starters')}</h3>
       <div className="divide-y divide-seam rounded-md border border-seam bg-panel">
@@ -127,14 +138,57 @@ function SavedList({ choose }: { choose: (id: number) => void }) {
   </QueryView>;
 }
 
+const sourceAction = 'h-auto! min-h-11 max-w-full py-1.5 text-center wrap-anywhere whitespace-normal!';
+
+function QuestionSources() {
+  const { projectId } = useBuilderEnv();
+  const me = useMe();
+  const tree = useWorkspaceTree();
+  const editorFolder = useContext(CatalogFolderContext);
+  const origin = useLocation().key;
+  const [search] = useSearchParams();
+  const [picked, setPicked] = useState<string>();
+  if (!me.isSuccess || me.isFetching || !tree.isSuccess || tree.isFetching) return <FromQuestion />;
+  const folders = catalogDestinations(me.data, tree.data, projectId)?.folders;
+  if (!folders?.length) return <FromQuestion />;
+  const requested = editorFolder === null ? picked ?? search.get('folder') : String(editorFolder);
+  const destination = requested === null ? folders[0] : folders.find((path) => String(folderOf(path).id) === requested);
+  if (!destination) return <FromQuestion />;
+  const folderId = folderOf(destination).id;
+  return (
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <div className="flex min-w-0 flex-col items-start gap-2 rounded-md border border-seam bg-panel p-3">
+        <p className="text-body text-ink-2">{t('catalogHome.copy')}</p>
+        <div className="mt-auto"><FromQuestion /></div>
+      </div>
+      <div className="flex min-w-0 flex-col items-start gap-2 rounded-md border border-seam bg-panel p-3">
+        <p className="text-body text-ink-2">{t('catalogHome.follow')}</p>
+        {editorFolder === null && folders.length > 1 && (
+          <label className="flex w-full min-w-0 flex-col gap-1 text-control font-medium">
+            {t('catalogHome.destination')}
+            <select className={`${inputClass} min-h-11! min-w-0`} value={folderId}
+              onChange={(event) => setPicked(event.target.value)}>
+              {folders.map((path) => <option key={folderOf(path).id} value={folderOf(path).id}>{pathName(path)}</option>)}
+            </select>
+          </label>
+        )}
+        <Link className={`${buttonClass()} ${sourceAction} mt-auto no-underline`} to={catalogPath({ projectId, folderId })} state={origin}>
+          <Icon name="link" />
+          {t('catalogHome.fromCatalog')}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function FromQuestion() {
   const [anchor, open] = useState<HTMLElement | null>(null);
   const [id, choose] = useState<number | null>(null);
   const close = () => { open(null); choose(null); };
-  return <div className="mt-3">
-    <Button aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>{t('builder.saved_from')}</Button>
+  return <>
+    <Button className={sourceAction} aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>{t('builder.saved_from')}</Button>
     {anchor && <Panel title={t('builder.saved_from')} anchor={anchor} onClose={close} {...(id ? { onBack: () => choose(null) } : {})}>
       <PanelBody>{id ? <SavedChoice id={id} close={close} /> : <SavedList choose={choose} />}</PanelBody>
     </Panel>}
-  </div>;
+  </>;
 }
