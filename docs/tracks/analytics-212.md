@@ -629,3 +629,23 @@ import-note يملك docs/deploy/{install,local-trial}.md وtools/metabase-impor
 الملفات المعتمدة فقط target/pm/audit-catalog.md
 
 راجع ساكنًا تطابق عقود API في Rust مع TypeScript وما تحاكيه target/qa-models وtarget/qa-metrics، وإتاحة دخول الفهرس من المنتج والوصول للأسئلة المشتقة ونشر المقياس واستخدامه، وآثار فقد الإذن. اذكر حالات عدم التطابق المؤثرة بموضعها ودليلها وأولويتها. لا تعديل ولا تشغيل.
+
+
+## إدارة الاستكمال من 24 ديسمبر 2026
+انتقلت الإدارة إلى محادثة Claude Code واحدة تملك التجميع والفحوص والتسليم، ومعها منفّذ أو مراجعان في وقت واحد على الأكثر. لا تعود محادثات Codex السابقة. تبقى الشرائح أعلاه كما هي، وتُضاف إليها الملفات التالية لأن إصلاح الخلل أو إثبات الجاهزية احتاجها:
+
+| الملفات | السبب |
+|---|---|
+| `.github/workflows/check.yml` و`justfile` و`Dockerfile` (مرحلة `upgradecheck` وحدها) و`scripts/upgrade-check.mjs` و`scripts/upgrade-linux.sh` | الفحوص الثقيلة تجري على أجهزة GitHub بدل جهاز المالك، ومعها الترقية من الإصدار المنشور والرجوع إليه |
+| `AGENTS.md` والقسم 4 من `PROJECT_PLAN.md` | سطر واحد يذكر فحص GitHub ومتى يكفي |
+| الأقسام 0 و6 و7 و8 من `PROJECT_PLAN.md` | تسجيل قرار الميزات الست وترحيل `030` ومسارات الخادم الجديدة |
+| S `routes/widgets.rs` و`routes/widgets/{target,execute}.rs` | الملف تجاوز 350 سطراً، فانتقلت البطاقة المفتوحة وتشغيلها إلى ملفين بلا تغيير في السلوك |
+| S `routes/questions/run.rs` و`routes/questions/tests/runs.rs` | سؤال يُنقل أو يُحذف أثناء تشغيله كانت نتيجته تصل. ملفات النتيجة جديدة في 2.12 فأُغلق المسار كله |
+| S `test_support/{mod,queue}.rs` و`routes/catalog/{calculation/preflight,models/sample}.rs` | أداة اختبار واحدة للانتظار في الطابور بدل نسخة ثانية منها |
+| S `alerts/{draft,measure,field_tests}.rs` و`reports/{load,run}.rs` | التنبيه والتقرير يعيدان فحص اللوحة قبل كل رسالة، ويُكتب سبب التوقف |
+| D `repos/dashboards.rs` و`repos/dashboards/analytics.rs` و`repos/public_links.rs` و`repos/questions/{place,write}.rs` و`tests/dashboard_analytics.rs` | رفض تغيير فلتر يكسر بطاقة فترة أو مقياساً مشتركاً، داخل معاملة الحفظ نفسها |
+| `tools/metabase-import/src/mailings/{mod,protected,store,alerts,reports}.rs` و`src/report.rs` و`src/report/mailings.rs` و`tests/mailings_pins.rs` | المعاينة قبل الاستيراد كانت تَعِد بتنبيهات يرفضها الحفظ |
+| F `admin/alerts/{cardIndex,useEditorData}.ts` و`AlertEditorPage.tsx` و`CardGroup.tsx` واختباراتها | رابط قديم إلى بطاقة لا تقبل تنبيهاً يذكر السبب بدل «البطاقة محذوفة» |
+| `docs/deploy/{install,backup}.md` و`docs/releases/{features.json,v2.12.0.md}` و`docs/{progress.md,roadmap.html,metabase-progress.html}` | خطوات الترقية والرجوع، وسجل الميزات السبع |
+
+مراجعتان مستقلتان بالقراءة: `target/pm/review-permissions.md` للصلاحيات في كل القنوات، و`target/pm/review-contracts.md` لتطابق الخادم والواجهة ومحاكاة الشاشات. نتيجتاهما في التقرير.
