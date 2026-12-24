@@ -12,7 +12,7 @@ use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
 use super::board::{Board, BoardWidget, ExportBoard, Key};
-use super::{Mailed, State};
+use super::{Mailed, Protection, State};
 use crate::store::{StoreStepError, paths};
 
 /// The users, the alerts and reports there are, and the export's dashboards
@@ -35,16 +35,30 @@ pub(crate) async fn state(
         }
     }
     let unshareable = unshareable_boards(pool, &boards).await?;
-    Ok(State {
+    let users = users::list(pool).await?;
+    let mut state = State {
         boards,
         trashed,
         unshareable,
-        users: users::list(pool).await?,
+        users,
         alerts: alerts::list(pool, None).await?,
         reports: reports::list(pool).await?,
         alerts_held: held(alerts::count(pool).await?),
         reports_held: held(reports::count(pool).await?),
-    })
+        protection: Protection::default(),
+    };
+    // Nothing is planned without an admin, so there is nothing to refuse.
+    if let Some(admin) = state.creator().map(|user| user.id) {
+        state.protection = protection(pool, admin).await?;
+    }
+    Ok(state)
+}
+
+async fn protection(pool: &SqlitePool, admin: i64) -> Result<Protection, StoreError> {
+    let mut tx = pool.begin().await?;
+    let protection = Protection::read(&mut tx, admin).await?;
+    tx.commit().await?;
+    Ok(protection)
 }
 
 /// Check the matched boards in one read snapshot. Only a refusal of the

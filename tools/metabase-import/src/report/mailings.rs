@@ -199,5 +199,8 @@ fn skip_reason(reason: &SkipReason) -> String {
         SkipReason::Unshareable(title) => format!(
             "لا يمكن تثبيت البريد على اللوحة المحلية «{title}» لوجود فلاتر مترابطة أو مقارنة فترات أو مقياس مشترك"
         ),
+        SkipReason::Protected(title) => format!(
+            "لا يمكن تثبيت البريد على اللوحة «{title}» لأنها تعتمد على مصدر محمي بصلاحيات الحقول"
+        ),
     }
 }

@@ -26,6 +26,13 @@ fn import(dir: &Path, apply: bool) -> TestResult<String> {
 }
 
 async fn first_import(dir: &Path) -> TestResult<SqlitePool> {
+    let pool = prepare(dir).await?;
+    import(dir, true)?;
+    Ok(pool)
+}
+
+/// The export and an empty store that has its destination.
+async fn prepare(dir: &Path) -> TestResult<SqlitePool> {
     let pool = bi_store::db::open(&dir.join("mijhar.db")).await?;
     create_project(&pool, "shop").await?;
     users::create_admin(&pool, "admin@example.com", "Admin").await?;
@@ -46,7 +53,6 @@ async fn first_import(dir: &Path) -> TestResult<SqlitePool> {
         ]
     });
     fs::write(dir.join("dashboards/2.json"), other.to_string())?;
-    import(dir, true)?;
     Ok(pool)
 }
 
@@ -253,3 +259,92 @@ async fn unreadable_private_filters_are_a_store_error_instead_of_a_skip() -> Tes
     assert_eq!(reports::count(&pool).await?, 0);
     Ok(())
 }
+
+async fn protect(pool: &SqlitePool, slug: &str) -> TestResult<()> {
+    sqlx::query(
+        "INSERT INTO field_sources (project_id, source_revision)
+         SELECT id, 1 FROM projects WHERE slug = ?",
+    )
+    .bind(slug)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_board_on_a_protected_source_skips_its_mail_and_keeps_the_next() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    let dir = dir.path();
+    let pool = first_import(dir).await?;
+    create_project(&pool, "vault").await?;
+    sqlx::raw_sql(
+        r#"INSERT INTO questions_all
+            (project_id, title, chart_type, sql_query, visual_config_json)
+            SELECT id, 'Vault total', 'table', 'SELECT 1', '{"y":[]}'
+            FROM projects WHERE slug = 'vault';
+           INSERT INTO widgets (dashboard_id, question_id, position)
+            SELECT d.id, q.id, 10 FROM dashboards d, questions_all q
+            WHERE d.title = 'Sales board' AND q.title = 'Vault total';"#,
+    )
+    .execute(&pool)
+    .await?;
+    protect(&pool, "vault").await?;
+    add_alerts(dir)?;
+    add_subscriptions(dir)?;
+
+    let preview = import(dir, false)?;
+    assert!(preview.contains("* تنبيهات ستُنشأ موقوفة: 1\n"), "{preview}");
+    assert!(preview.contains("* تقارير مجدولة ستُنشأ موقوفة: 1\n"));
+    assert_eq!(skipped(&preview)?.matches(PROTECTED).count(), 2);
+
+    let applied = import(dir, true)?;
+    assert_eq!(skipped(&preview)?, skipped(&applied)?);
+    let independent = board_id(&pool, "Independent").await?;
+    let held = alerts::list(&pool, None).await?;
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].dashboard_id, independent);
+    let held = reports::list(&pool).await?;
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].dashboard_id, independent);
+    Ok(())
+}
+
+#[tokio::test]
+async fn new_boards_on_a_protected_source_are_written_without_mail() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    let dir = dir.path();
+    let pool = prepare(dir).await?;
+    protect(&pool, "shop").await?;
+    add_alerts(dir)?;
+    add_subscriptions(dir)?;
+
+    let preview = import(dir, false)?;
+    assert!(preview.contains("* تنبيهات ستُنشأ موقوفة: 0\n"), "{preview}");
+    assert_eq!(skipped(&preview)?.matches(PROTECTED).count(), 4);
+
+    let applied = import(dir, true)?;
+    assert_eq!(skipped(&preview)?, skipped(&applied)?);
+    board_id(&pool, "Sales board").await?;
+    assert_eq!(alerts::count(&pool).await?, 0);
+    assert_eq!(reports::count(&pool).await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn mail_held_before_a_source_was_protected_is_still_counted_as_there() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    let dir = dir.path();
+    let pool = first_import(dir).await?;
+    add_alerts(dir)?;
+    add_subscriptions(dir)?;
+    import(dir, true)?;
+    protect(&pool, "shop").await?;
+
+    let again = import(dir, true)?;
+    assert!(again.contains("* تنبيهات موجودة من قبل: 2\n"), "{again}");
+    assert!(again.contains("* تقارير مجدولة موجودة من قبل: 2\n"));
+    assert!(!skipped(&again)?.contains(PROTECTED));
+    Ok(())
+}
+
+const PROTECTED: &str = "تعتمد على مصدر محمي بصلاحيات الحقول";

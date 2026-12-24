@@ -62,6 +62,8 @@ pub(super) fn plan(sources: &Sources<'_>, subscriptions: &[Subscription], out: &
         if let Some(at) = twin {
             unmatched.swap_remove(at);
             out.existing_reports += 1;
+        } else if let Some(reason) = sources.source_refusal(&planned.dashboard) {
+            out.skipped.push(skip(reason, planned.lost));
         } else if i64::try_from(held_before + out.reports.len()).unwrap_or(i64::MAX) >= MAX_REPORTS
         {
             out.skipped.push(skip(SkipReason::Full, planned.lost));

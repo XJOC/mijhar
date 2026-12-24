@@ -75,6 +75,8 @@ pub(super) fn plan(sources: &Sources<'_>, alerts: &[Alert], out: &mut Mailed) {
         if let Some(at) = twin {
             unmatched.swap_remove(at);
             out.existing_alerts += 1;
+        } else if let Some(reason) = sources.source_refusal(&planned.dashboard) {
+            out.skipped.push(skip(reason, planned.lost));
         } else if i64::try_from(held_before + out.alerts.len()).unwrap_or(i64::MAX) >= MAX_ALERTS {
             out.skipped.push(skip(SkipReason::Full, planned.lost));
         } else {
