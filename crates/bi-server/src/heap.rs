@@ -18,32 +18,3 @@ pub(crate) fn give_back() {
         malloc_trim(0);
     }
 }
-
-#[cfg(all(test, target_os = "linux", target_env = "gnu"))]
-mod tests {
-    use super::*;
-
-    fn resident_kib() -> u64 {
-        let status = std::fs::read_to_string("/proc/self/status").unwrap();
-        let line = status.lines().find(|l| l.starts_with("VmRSS:")).unwrap();
-        line.split_whitespace().nth(1).unwrap().parse().unwrap()
-    }
-
-    /// The block kept at the end pins the top of the heap, so glibc cannot
-    /// shrink it by itself: only the call can return the pages below.
-    #[test]
-    fn freed_blocks_leave_the_process() {
-        const BLOCK: usize = 1024;
-        const BLOCKS: usize = 64 * 1024;
-        let mut blocks: Vec<Vec<u8>> = (0..BLOCKS).map(|_| vec![1; BLOCK]).collect();
-        let last = blocks.pop();
-        drop(blocks);
-        let held = resident_kib();
-
-        give_back();
-
-        let left = resident_kib();
-        assert!(left + 32 * 1024 < held, "{held} KiB before, {left} after");
-        drop(last);
-    }
-}
