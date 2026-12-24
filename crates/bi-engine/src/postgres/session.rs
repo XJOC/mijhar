@@ -10,7 +10,7 @@ use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgDatabaseError, PgPool, PgPoolOptions};
 
 use crate::EngineError;
-use crate::lending::still_connected;
+use crate::lending::{answer_ended, still_connected};
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -50,6 +50,7 @@ pub(crate) fn pool(
         })
         .test_before_acquire(false)
         .before_acquire(|conn, meta| Box::pin(still_connected(conn, meta.idle_for)))
+        .after_release(move |conn, _| Box::pin(answer_ended(conn, timeout)))
         .connect_lazy_with(options)
 }
 
@@ -163,6 +164,22 @@ mod tests {
                 .unwrap();
             assert!(done);
             assert_ne!(number().await, closed);
+        }
+
+        /// The visitor left, and the answer to their query does not come.
+        #[tokio::test]
+        async fn a_connection_whose_answer_does_not_end_is_replaced() {
+            let options = connect_options(&url()).unwrap();
+            let pool = pool(options, 1, Duration::from_secs(1), "shop");
+            let mut conn = pool.acquire().await.unwrap();
+            // Without the limit of the server itself, which ends it in time.
+            conn.execute("SET statement_timeout = 0").await.unwrap();
+            let asked = conn.fetch_one("SELECT pg_sleep(20)");
+            let left = tokio::time::timeout(Duration::from_millis(200), asked).await;
+            assert!(left.is_err());
+            drop(conn);
+            let next = tokio::time::timeout(Duration::from_secs(5), pool.acquire()).await;
+            assert!(next.is_ok_and(|conn| conn.is_ok()));
         }
 
         /// The writer role may INSERT, so only the session's own read-only

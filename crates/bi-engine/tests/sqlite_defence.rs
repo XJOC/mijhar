@@ -7,6 +7,7 @@
 //! opened, a query is cut at its deadline, and one that wants a gigabyte does
 //! not get it.
 
+mod leaving;
 #[cfg(test)]
 mod sqlite_support;
 
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 use bi_engine::EngineError;
 use bi_engine::executor::{Format, Status};
 use bi_engine::source::Sources;
+use leaving::left_after;
 use sqlite_support::{
     FOLDER, HEAVY, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, REPLACED,
     SALES, SWAP, UNSET, WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
@@ -466,6 +468,25 @@ async fn rows_are_read_one_by_one_and_the_limits_cut_the_read() {
     )
     .await;
     assert_eq!(json_of(&whole)["rows"][0][0], 100_000);
+}
+
+/// The next query takes the same connection at once, and gets its own answer.
+#[tokio::test]
+async fn a_query_left_at_any_point_spoils_no_other() {
+    let sources = Sources::new();
+    let mut project = project(92, SALES);
+    project.max_connections = 1;
+    for waits in 0.. {
+        let sql = format!("SELECT n, {waits} AS waits FROM numbers WHERE n <= 5");
+        let query = run_in(&sources, &project, &sql, Format::Json);
+        let ended = left_after(waits, query).await;
+        let next = run_in(&sources, &project, "SELECT 6 * 7", Format::Json).await;
+        assert_eq!(json_of(&next)["rows"][0][0], 42, "left after {waits} waits");
+        if let Some(run) = ended {
+            assert_eq!(json_of(&run)["rows"][4][0], 5);
+            break;
+        }
+    }
 }
 
 #[tokio::test]
