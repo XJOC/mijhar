@@ -48,11 +48,11 @@ test.each(Object.keys(SCREENS))('the %s grid follows the organization\'s card sh
   const seamed = render('seamed', SCREENS[name]);
   expect(seamed).toContain('ps-px pt-px');
   expect(seamed).toContain('-ms-px -mt-px');
-  expect(seamed).not.toContain('gap-3 grid-cols');
+  expect(seamed).not.toContain('grid gap-');
 
   const spaced = render('spaced', SCREENS[name]);
-  expect(spaced).toContain('grid gap-3');
-  expect(spaced).toContain('rounded-md');
+  expect(spaced).toContain('grid gap-4');
+  expect(spaced).toContain('rounded-sheet');
   expect(spaced).not.toContain('-ms-px');
 });
 

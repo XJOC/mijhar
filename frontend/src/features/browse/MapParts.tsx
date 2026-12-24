@@ -32,7 +32,7 @@ export function MapHead({ lead, title, tag, line, children }: { lead?: ReactNode
         {lead}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-headline font-semibold text-balance">{title}</h1>
+            <h1 className="text-board-title font-bold text-balance max-phone:text-headline">{title}</h1>
             {tag}
           </div>
           {line !== undefined && <p className="text-control text-muted">{line}</p>}
@@ -46,7 +46,7 @@ export function MapHead({ lead, title, tag, line, children }: { lead?: ReactNode
 /** What stands where a filter left nothing: the words, and the way to clear it. */
 export function NoMatch({ message, onClear }: { message: string; onClear: () => void }) {
   return (
-    <div role="status" className="mt-4.5 flex flex-col items-start gap-3 rounded-md border border-seam bg-panel px-4.5 py-5 text-control text-ink-2">
+    <div role="status" className="mt-4.5 flex flex-col items-start gap-3 rounded-sheet bg-panel px-4.5 py-5 text-control text-ink-2">
       <p>{message}</p>
       <Button onClick={onClear}>{t('browse.clear_filter')}</Button>
     </div>
@@ -55,7 +55,7 @@ export function NoMatch({ message, onClear }: { message: string; onClear: () => 
 
 function TileSkeleton({ cell }: { cell: string }) {
   return (
-    <li className={`${cell} flex flex-col gap-2.5 p-3`}>
+    <li className={`${cell} flex flex-col gap-3 p-3.5`}>
       <span className="block aspect-[5/2] animate-pulse rounded-sm bg-skel" />
       <SkeletonBar className="w-3/5" />
       <SkeletonBar className="h-2 w-2/5" />

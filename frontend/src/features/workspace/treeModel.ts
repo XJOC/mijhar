@@ -119,16 +119,3 @@ export function filterProjects(projects: readonly WorkspaceFolder[], text: strin
   }
   return projects.flatMap((project) => pruned(project, needle) ?? []);
 }
-
-/** Where a row sits against the path down to the open item: before it, on it, or off it. */
-export type Trace = 'pre' | 'on' | 'none';
-
-/** The trace of each child, given the index of the one the path runs through (-1 when none). */
-export function traces(count: number, onIndex: number): Trace[] {
-  return Array.from({ length: count }, (_, index): Trace => {
-    if (onIndex < 0 || index > onIndex) {
-      return 'none';
-    }
-    return index === onIndex ? 'on' : 'pre';
-  });
-}

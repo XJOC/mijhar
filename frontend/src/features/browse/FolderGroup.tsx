@@ -24,7 +24,7 @@ function QuestionTally({ count }: { count: number }) {
   return (
     <span title={plural('question.count', count, formatNumber(count))} className="flex items-center gap-0.5 text-muted">
       <Icon name="bookmark" size={14} />
-      <span aria-hidden="true" className="font-mono text-mono-small">
+      <span aria-hidden="true" className="font-figure text-figure-small">
         {count}
       </span>
       <span className="sr-only">{plural('question.count', count, formatNumber(count))}</span>
@@ -49,7 +49,7 @@ function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: Fold
       </h2>
       {/* A folder named only as the way down has no dashboards to count, and a zero beside questions reads as empty. */}
       {!folder.path_only && (folder.dashboards.length > 0 || (folder.question_count ?? 0) === 0) && (
-        <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>
+        <span className="font-figure text-figure-small text-muted">{folder.dashboards.length}</span>
       )}
       {(folder.question_count ?? 0) > 0 && <QuestionTally count={folder.question_count ?? 0} />}
       {/* The trigger follows the name, so the panel opens towards the page's end. */}
@@ -64,7 +64,7 @@ function OnlyQuestions({ folder }: { folder: WorkspaceFolder }) {
   return (
     <Link
       to={`/folders/${String(folder.id)}`}
-      className="flex items-center gap-2.5 rounded-md border border-seam bg-panel px-4 py-3.5 text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-cell-hover hover:text-ink"
+      className="flex items-center gap-2.5 rounded-sheet bg-panel px-4 py-3.5 text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-cell-hover hover:text-ink"
     >
       <Icon name="bookmark" className="shrink-0 text-muted" />
       <span className="text-pretty">{t('question.open_folder').replace('{count}', plural('question.count', count, formatNumber(count)))}</span>
@@ -84,7 +84,7 @@ function Inner({ folders }: { folders: readonly WorkspaceFolder[] }) {
           >
             <Icon name="folder" size={16} className="shrink-0 text-muted" />
             <span className="truncate">{folder.name}</span>
-            {(dashboardCount(folder) > 0 || questionCount(folder) === 0) && <span className="font-mono text-mono-small text-muted">{dashboardCount(folder)}</span>}
+            {(dashboardCount(folder) > 0 || questionCount(folder) === 0) && <span className="font-figure text-figure-small text-muted">{dashboardCount(folder)}</span>}
             {questionCount(folder) > 0 && <QuestionTally count={questionCount(folder)} />}
           </Link>
         </li>
@@ -98,7 +98,7 @@ function EmptyFolder({ folder }: { folder: WorkspaceFolder }) {
   const builds = folder.can_build === true;
   const builder = builds ? t('build.empty_folder') : t('browse.folder_empty_viewer');
   return (
-    <div className="rounded-md border border-seam bg-panel px-4 py-5 text-control text-ink-2">
+    <div className="rounded-sheet bg-panel px-4 py-5 text-control text-ink-2">
       <p>{t('browse.folder_empty')}</p>
       <p className="mt-1 text-label text-muted">{admin ? t('browse.folder_empty_admin') : builder}</p>
       {builds && editing.kind !== 'new-dashboard' && (

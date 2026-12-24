@@ -89,7 +89,7 @@ export function FolderQuestions({ count, query, filter }: FolderQuestionsProps) 
     <section aria-labelledby="folder-questions" className="mt-6.5">
       <h2 id="folder-questions" className="mb-2.5 text-title font-semibold">
         {t('question.section')}
-        <span className="ms-2 font-mono text-mono-small font-normal text-muted">{formatNumber(query.data?.length ?? count)}</span>
+        <span className="ms-2 font-figure text-figure-small font-normal text-muted">{formatNumber(query.data?.length ?? count)}</span>
       </h2>
       {query.isPending && <Rows count={count} />}
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}

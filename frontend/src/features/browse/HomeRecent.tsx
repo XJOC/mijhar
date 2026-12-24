@@ -10,6 +10,7 @@ import { Monogram } from '../workspace/Monogram';
 import { allDashboards, folderOf } from '../workspace/treeModel';
 import { placeLine } from './browseModel';
 import { DashboardTile, TilePlace } from './DashboardTile';
+import { PLAIN_PICTURE } from './Mini';
 import { agoWords } from './when';
 
 /** Three across, two at 1240px and below, one on phones. */
@@ -47,9 +48,9 @@ function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
   const { cell } = useGridShape();
   return (
     <li
-      className={`${cell} flex min-w-0 flex-col gap-2.5 p-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5`}
+      className={`${cell} flex min-w-0 flex-col gap-3 p-3.5 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5`}
     >
-      <span aria-hidden="true" className="grid aspect-[5/2] place-items-center rounded-sm border border-seam bg-bg text-muted max-phone:w-24 max-phone:shrink-0">
+      <span aria-hidden="true" className={`${PLAIN_PICTURE} max-phone:w-24 max-phone:shrink-0`}>
         <Icon name="table" size={22} />
       </span>
       <span className="flex min-w-0 flex-col">
@@ -57,7 +58,7 @@ function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
           to={`/data/${String(card.projectId)}/${encodeURIComponent(card.table)}`}
           className="truncate font-medium text-ink no-underline outline-none after:absolute after:inset-0 after:content-['']"
         >
-          <bdi dir="ltr" className="font-mono text-figure">
+          <bdi dir="ltr" className="font-mono text-code">
             {card.table}
           </bdi>
         </Link>
@@ -72,7 +73,7 @@ function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
 function Empty({ tree }: { tree: WorkspaceTree }) {
   const first = tree.projects.slice(0, START_PROJECTS);
   return (
-    <div className="rounded-md border border-seam bg-panel px-4.5 py-5.5 text-control text-ink-2">
+    <div className="rounded-sheet bg-panel px-4.5 py-5.5 text-control text-ink-2">
       <p>{t('home.recent_none')}</p>
       <p className="mt-1 text-label text-muted">{t('home.recent_none_hint')}</p>
       {first.length > 0 && (
@@ -81,7 +82,7 @@ function Empty({ tree }: { tree: WorkspaceTree }) {
             <li key={project.id}>
               <Link
                 to={`/folders/${String(project.id)}`}
-                className="flex items-center gap-2 rounded-sm border border-seam bg-bg py-1 ps-1.5 pe-3 text-ink no-underline transition-colors duration-150 ease-standard hover:bg-panel-2"
+                className="flex items-center gap-2 rounded-sm bg-bg py-1 ps-1.5 pe-3 text-ink no-underline transition-colors duration-150 ease-standard hover:bg-panel-2"
               >
                 <Monogram name={project.name} />
                 {project.name}

@@ -27,7 +27,7 @@ function SettingsButton() {
       aria-label={t('nav.settings')}
       title={t('nav.settings')}
       aria-current={isSettingsPath(pathname) ? 'true' : undefined}
-      className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-[current=true]:bg-accent-wash aria-[current=true]:text-ink max-phone:size-11"
+      className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink aria-[current=true]:bg-nav-on aria-[current=true]:text-ink max-phone:size-11"
     >
       <Icon name="settings" size={20} />
     </Link>
@@ -41,7 +41,7 @@ function SettingsButton() {
  */
 export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBarProps) {
   return (
-    <header className="col-span-full flex items-center gap-3 border-b border-seam bg-panel ps-3 pe-4 max-phone:sticky max-phone:top-0 max-phone:z-10 max-phone:min-h-13 max-phone:gap-1 max-phone:ps-1.5 max-phone:pe-2.5 max-phone:[&>button]:min-w-11 max-phone:[&>button]:min-h-11 max-phone:[&>a]:min-h-11 max-[320px]:grid max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[320px]:py-1">
+    <header className="col-span-full flex items-center gap-3 bg-bg ps-3 pe-4 max-phone:sticky max-phone:top-0 max-phone:z-10 max-phone:min-h-13 max-phone:gap-1 max-phone:ps-1.5 max-phone:pe-2.5 max-phone:[&>button]:min-w-11 max-phone:[&>button]:min-h-11 max-phone:[&>a]:min-h-11 max-[320px]:grid max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[320px]:py-1">
       <button
         ref={menuButtonRef}
         type="button"
@@ -49,7 +49,7 @@ export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBar
         aria-expanded={menuOpen}
         aria-controls={menuId}
         onClick={onMenu}
-        className="hidden size-11 place-items-center rounded-sm text-ink-2 hover:bg-panel-2 max-phone:grid"
+        className="hidden size-11 place-items-center rounded-sm text-ink-2 hover:bg-nav-hover max-phone:grid"
       >
         <Icon name="menu" />
       </button>

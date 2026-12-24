@@ -4,13 +4,13 @@ import { useBoardLayout } from '../../dashboards/useBoardLayout';
 // Seamed: panels share their seams. Every cell has its four borders and is
 // pulled 1px over its neighbours' (the grid pads 1px to make room), so a seam
 // is one line, and a short last row is its own strip with no empty cell drawn.
-// Spaced: 12px apart, each cell in its own frame, as on a spaced board.
+// Spaced: borderless cards on the frame's ground, 16px apart, as on a spaced board.
 const SHAPES: Record<Layout, { grid: string; cell: string }> = {
-  seamed: { grid: 'grid ps-px pt-px', cell: '-ms-px -mt-px' },
-  spaced: { grid: 'grid gap-3', cell: 'rounded-md' },
+  seamed: { grid: 'grid ps-px pt-px', cell: '-ms-px -mt-px border border-seam' },
+  spaced: { grid: 'grid gap-4 max-phone:gap-3', cell: 'rounded-sheet' },
 };
 
-const CELL = 'relative border border-seam bg-panel transition-colors duration-150 ease-standard hover:bg-cell-hover';
+const CELL = 'relative bg-panel transition-colors duration-150 ease-standard hover:bg-cell-hover';
 
 /**
  * The grid and the cell of home, a folder page, the databases and a database's

@@ -47,7 +47,7 @@ export function ProjectsTree({ projects, place, canCreate }: ProjectsTreeProps) 
   const shown = filterProjects(projects, text);
   const way = openPath(projects, place);
   const open = useOpen(new Set([...way].filter((id) => id !== place.folderId).map(folderKey)), filtering);
-  const context: TreeContext = { place, way, open, filtering, marks: !canCreate };
+  const context: TreeContext = { place, open, filtering, marks: !canCreate };
   const only = projects.length === 1 ? projects[0] : undefined;
 
   return (

@@ -59,7 +59,7 @@ function Headline({ database, count, sqlTo }: HeadlineProps) {
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-board-title font-semibold max-phone:line-clamp-2 max-phone:text-title max-phone:whitespace-normal">{database?.name}</h1>
+        <h1 className="truncate text-board-title font-bold max-phone:line-clamp-2 max-phone:text-title max-phone:whitespace-normal">{database?.name}</h1>
         {count !== null && (
           <p className="text-control text-muted">
             {plural('data.tables_count', count, formatNumber(count))}

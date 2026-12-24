@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { WorkspaceDashboard, WorkspaceFolder } from '../../api/types';
@@ -7,14 +6,11 @@ import { t } from '../../i18n';
 import type { RoutePlace } from './currentProject';
 import { Monogram } from './Monogram';
 import { countClass, folderItemClass, leafItemClass, projectItemClass } from './navStyles';
-import { Branch, Branches } from './TreeRows';
-import { dashboardCount, folderKey, traces } from './treeModel';
+import { dashboardCount, folderKey } from './treeModel';
 import type { Open } from './useOpen';
 
 export interface TreeContext {
   place: RoutePlace;
-  /** The folders on the way to the open dashboard or folder: their rows are on the location trace. */
-  way: ReadonlySet<number>;
   open: Open;
   filtering: boolean;
   /** Mark the folder where building starts; an admin builds everywhere, so theirs are not marked. */
@@ -36,39 +32,23 @@ function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; 
  * dashboards are left to the page.
  */
 export function FolderContents({ folder, context, hung }: { folder: WorkspaceFolder; context: TreeContext; hung: boolean }) {
-  const { place, way } = context;
+  const { place } = context;
   const under = folder.can_build === true;
   const dashboards = !context.filtering && !hung && place.folderId === folder.id ? [] : folder.dashboards;
-  const rows: { key: string; onWay: boolean; node: ReactNode }[] = [
-    ...folder.folders.map((inner) => ({
-      key: folderKey(inner.id),
-      onWay: way.has(inner.id),
-      node: <FolderBranch folder={inner} context={context} parentBuilds={under} />,
-    })),
-    ...dashboards.map((dashboard) => ({
-      key: `dashboard:${String(dashboard.id)}`,
-      onWay: dashboard.id === place.dashboardId,
-      node: <DashboardLeaf dashboard={dashboard} current={dashboard.id === place.dashboardId} />,
-    })),
-  ];
-  if (!hung) {
-    return (
-      <ul>
-        {rows.map((row) => (
-          <li key={row.key}>{row.node}</li>
-        ))}
-      </ul>
-    );
-  }
-  const marks = traces(rows.length, rows.findIndex((row) => row.onWay));
   return (
-    <Branches>
-      {rows.map((row, index) => (
-        <Branch key={row.key} trace={marks[index] ?? 'none'}>
-          {row.node}
-        </Branch>
+    // A level indents 16px, so folders several deep keep room for their names.
+    <ul className={hung ? 'ps-4' : ''}>
+      {folder.folders.map((inner) => (
+        <li key={folderKey(inner.id)}>
+          <FolderBranch folder={inner} context={context} parentBuilds={under} />
+        </li>
       ))}
-    </Branches>
+      {dashboards.map((dashboard) => (
+        <li key={`dashboard:${String(dashboard.id)}`}>
+          <DashboardLeaf dashboard={dashboard} current={dashboard.id === place.dashboardId} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

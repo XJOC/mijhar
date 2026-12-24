@@ -94,7 +94,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
   return (
     <nav
       aria-label={t('nav.sidebar')}
-      className={`flex min-h-0 flex-col border-e border-seam bg-panel text-control max-phone:flex-1 max-phone:border-e-0 ${hidden ? 'phone:hidden' : ''}`}
+      className={`flex min-h-0 flex-col bg-bg text-control max-phone:flex-1 ${hidden ? 'phone:hidden' : ''}`}
     >
       <div className={`flex h-13 shrink-0 items-center gap-1 pe-2 max-phone:pe-2.5 ${settings ? 'ps-2.5' : 'ps-4.5 max-phone:hidden'}`}>
         {settings ? <BackHome /> : <span className="text-label font-medium text-muted">{t('nav.sidebar')}</span>}
@@ -103,7 +103,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
           aria-label={t('column.hide')}
           title={t('column.hide')}
           onClick={onHide}
-          className="ms-auto grid size-tool shrink-0 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:hidden"
+          className="ms-auto grid size-tool shrink-0 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink max-phone:hidden"
         >
           <Icon name="panelStart" className="ltr:-scale-x-100" />
         </button>

@@ -32,7 +32,7 @@ function NewProjectButton({ className = '' }: { className?: string }) {
 
 function NoProjects() {
   return (
-    <div className="rounded-md border border-seam bg-panel px-4.5 py-5.5 text-control text-ink-2">
+    <div className="rounded-sheet bg-panel px-4.5 py-5.5 text-control text-ink-2">
       <p>{t('workspace.empty')}</p>
       <NewProjectButton className="mt-3" />
     </div>
@@ -55,7 +55,7 @@ function Home() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <ShowColumnButton />
-        <h1 className="text-board-title font-semibold max-phone:text-headline">{t('nav.home')}</h1>
+        <h1 className="text-board-title font-bold max-phone:text-headline">{t('nav.home')}</h1>
         {tree.isSuccess && tree.data.projects.length > 0 && <NewProjectButton className="ms-auto" />}
       </div>
       {editing.kind === 'new-folder' && (

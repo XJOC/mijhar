@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { WorkspaceFolder } from '../../api/types';
-import { allDashboards, dashboardCount, filterProjects, findDashboard, findFolder, folderPaths, openPath, pathName, traces } from './treeModel';
+import { allDashboards, dashboardCount, filterProjects, findDashboard, findFolder, folderPaths, openPath, pathName } from './treeModel';
 
 const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
 
@@ -70,9 +70,4 @@ test('a dashboard that matches deep down keeps its folders and drops the rest', 
 
 test('nothing matching leaves nothing', () => {
   expect(filterProjects(projects, 'zzz')).toEqual([]);
-});
-
-test('the path is drawn on the rows before the open one and on it, not after', () => {
-  expect(traces(4, 2)).toEqual(['pre', 'pre', 'on', 'none']);
-  expect(traces(3, -1)).toEqual(['none', 'none', 'none']);
 });

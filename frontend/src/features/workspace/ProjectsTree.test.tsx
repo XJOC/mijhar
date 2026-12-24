@@ -61,8 +61,10 @@ it('marks the folder page as the current place, at any depth', () => {
   expect(render(two, { folderId: 13 })).toMatch(/aria-current="page"[^>]*href="\/folders\/13"/);
 });
 
-it('draws the path to the open dashboard in the accent', () => {
-  expect(render(two, { dashboardId: 130 })).toContain('after:bg-accent-text');
+it('marks the open dashboard, and only it, as the current place', () => {
+  const html = render(two, { dashboardId: 130 });
+  expect(html).toMatch(/aria-current="page"[^>]*href="\/dashboards\/130"/);
+  expect(html.split('aria-current=')).toHaveLength(2);
 });
 
 it('gives a chevron to every row with folders or dashboards, open or not, and none to an empty one', () => {

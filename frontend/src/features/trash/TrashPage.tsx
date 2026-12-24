@@ -12,7 +12,7 @@ import { findFolder, pathName } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { TrashRow } from './TrashRow';
 
-const LIST = 'divide-y divide-seam rounded-md border border-seam bg-panel';
+const LIST = 'divide-y divide-seam rounded-sheet bg-panel';
 
 /** Rows in the list's own shape while it loads. */
 function Loading() {
@@ -32,7 +32,7 @@ function Loading() {
 
 function Empty() {
   return (
-    <div className="flex items-start gap-2.5 rounded-md border border-seam bg-panel px-4.5 py-5.5 text-control text-ink-2">
+    <div className="flex items-start gap-2.5 rounded-sheet bg-panel px-4.5 py-5.5 text-control text-ink-2">
       <Icon name="trash" className="mt-0.5 shrink-0 text-muted" />
       <div>
         <p>{t('trash.empty')}</p>

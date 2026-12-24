@@ -79,7 +79,7 @@ function CellSkeletons() {
 /** Only an admin gets here with none: anyone else is sent home. */
 function NoDatabases() {
   return (
-    <div className="rounded-md border border-seam bg-panel px-4.5 py-5.5 text-control text-ink-2">
+    <div className="rounded-sheet bg-panel px-4.5 py-5.5 text-control text-ink-2">
       <p>{t('data.none')}</p>
       <p className="mt-1 text-label text-muted">{t('data.none_hint')}</p>
       <ConnectionsLink className="mt-3" />

@@ -68,7 +68,7 @@ function headLine(folder: WorkspaceFolder, builder: boolean): string {
 /** "تبني هنا", beside the folder's name, for someone who builds in it by their role. */
 function BuildTag() {
   return (
-    <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-accent/45 bg-accent-wash px-2 text-label-small text-accent-text">
+    <span className="inline-flex h-5.5 items-center gap-1.5 rounded-xs border border-accent/45 bg-accent-wash px-2 text-label-small text-accent-text">
       <Icon name="build" size={14} />
       {t('build.here')}
     </span>
