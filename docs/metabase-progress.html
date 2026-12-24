@@ -58,6 +58,10 @@ footer{flex-wrap:wrap;padding-block:22px 32px;font-size:15px}
  h2{font-size:21px}
  .count{font-size:40px}
 }
+@media screen and (max-width:760px),screen and (pointer:coarse){
+ header a,.intro a,.compare a{display:flex;align-items:center;width:fit-content;min-height:44px}
+ .compare{padding-block:4px}
+}
 @page{size:A4 portrait;margin:11mm}
 @media print{
  body{print-color-adjust:exact;font-size:14px}
