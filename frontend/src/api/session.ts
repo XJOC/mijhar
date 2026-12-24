@@ -4,6 +4,7 @@ import { isForbidden, isUnauthenticated } from './errors';
 import type { Me } from './types';
 import { ME_QUERY_KEY } from '../features/auth/useMe';
 import { loginPageUrl } from '../features/auth/loginUrls';
+import { IDENTITY_KEY } from '../features/identity/brand';
 
 /**
  * The one way a session ends in the UI: after logout, and after any request
@@ -19,6 +20,9 @@ export function endSession(client: QueryClient, returnTo?: string): void {
 }
 
 const meHash = hashKey(ME_QUERY_KEY);
+// The organization's name and logos are public and the same for everyone. Dropping
+// them would ask for them again, and leave the page on an answer nothing updates.
+const identityHash = hashKey(IDENTITY_KEY);
 let denied = false;
 const listeners = new Set<() => void>();
 
@@ -39,7 +43,7 @@ function setDenied(value: boolean) {
 
 function discardContent(client: QueryClient) {
   // Removal destroys each query, aborting its signal even for inactive entries.
-  client.removeQueries({ predicate: (query) => query.queryHash !== meHash });
+  client.removeQueries({ predicate: ({ queryHash }) => queryHash !== meHash && queryHash !== identityHash });
   client.getMutationCache().clear();
 }
 
