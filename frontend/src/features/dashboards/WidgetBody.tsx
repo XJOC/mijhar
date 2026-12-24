@@ -1,9 +1,11 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { ChartType, QueryResult } from '../../api/types';
+import { t } from '../../i18n';
+import { hasPeriod, matchesMetric } from './AnalyticCard';
 import type { QueryWidget } from './cardKind';
 import { ChartSkeleton } from './charts/ChartSkeleton';
-import { KpiCard } from './charts/KpiCard';
+import { KpiCard, UnverifiedPeriod } from './charts/KpiCard';
 import { ResultChart } from './charts/ResultChart';
 import { MarkTable } from './MarkTable';
 
@@ -22,12 +24,14 @@ const SankeyChart = lazy(() => import('./charts/SankeyChart').then((module) => (
 const RegionChart = lazy(() => import('./charts/RegionChart').then((module) => ({ default: module.RegionChart })));
 const WaterfallChart = lazy(() => import('./charts/WaterfallChart').then((module) => ({ default: module.WaterfallChart })));
 
-const CHARTS = { combo: ComboChart, gauge: GaugeCard, pivot: PivotChart, sankey: SankeyChart, map: RegionChart, waterfall: WaterfallChart };
+const CHARTS = { combo: ComboChart, gauge: GaugeCard, sankey: SankeyChart, map: RegionChart, waterfall: WaterfallChart };
 
 interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
-  widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'width' | 'height'>;
+  widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'width' | 'height' | 'shared_metric'>;
   result: QueryResult;
+  /** Marks what takes the focus back once a retry has drawn it. */
+  onReady?: (element: HTMLElement | null) => void;
 }
 
 /** The new card's code arrives on demand: until it does, the card shows placeholders in its own shape. */
@@ -35,21 +39,42 @@ function Loaded({ kind, children }: { kind: ChartType; children: ReactNode }) {
   return <Suspense fallback={<ChartSkeleton kind={kind} />}>{children}</Suspense>;
 }
 
-/** The drawing for the widget's chart type. The card has already handled an empty result. */
-export function WidgetBody({ widget, result }: WidgetBodyProps) {
+function SharedAmount({ widget, result, onReady }: WidgetBodyProps) {
+  if (!matchesMetric(widget, result)) return <p role="alert" className="text-body text-ink-2">{t('cardSafety.metricUnavailable')}</p>;
+  const { money } = widget.visual_config;
+  return (
+    <div ref={onReady} tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2">
+      <KpiCard result={result} money={money} />
+      {money.length === 0 && <span className="text-control text-ink-2">{t('metricsUi.halala')}</span>}
+    </div>
+  );
+}
+
+function Kpi({ widget, result, onReady }: WidgetBodyProps) {
+  const { visual_config: visual, title, height } = widget;
+  if (visual.kpi_mode !== 'series') return <KpiCard result={result} money={visual.money} better={visual.better} />;
+  const series = <KpiSeriesCard result={result} visual={visual} title={title} rows={height} />;
+  return (
+    <Loaded kind="kpi">
+      {visual.period ? <div ref={onReady} tabIndex={-1} className="min-w-0">{series}</div> : series}
+    </Loaded>
+  );
+}
+
+/**
+ * The drawing for the widget's chart type. The card has already handled an empty result. A period result must not
+ * reach a table or another chart that would draw the raw days.
+ */
+export function WidgetBody(props: WidgetBodyProps) {
+  const { widget, result } = props;
   const { chart_type: type, visual_config: visual, title, width: cols, height: rows } = widget;
+  if (widget.shared_metric) return <SharedAmount {...props} />;
+  if (hasPeriod(widget, result) && (type !== 'kpi' || visual.kpi_mode !== 'series' || !visual.period || !result.period)) return <UnverifiedPeriod />;
   switch (type) {
     case 'kpi':
-      return visual.kpi_mode === 'series' ? (
-        <Loaded kind={type}>
-          <KpiSeriesCard result={result} visual={visual} title={title} rows={rows} />
-        </Loaded>
-      ) : (
-        <KpiCard result={result} money={visual.money} better={visual.better} />
-      );
+      return <Kpi {...props} />;
     case 'combo':
     case 'gauge':
-    case 'pivot':
     case 'sankey':
     case 'map':
     case 'waterfall': {
@@ -60,6 +85,12 @@ export function WidgetBody({ widget, result }: WidgetBodyProps) {
         </Loaded>
       );
     }
+    case 'pivot':
+      return (
+        <Loaded kind={type}>
+          <PivotChart result={result} visual={visual} title={title} rows={rows} onReady={props.onReady} />
+        </Loaded>
+      );
     case 'table':
       return <MarkTable result={result} columns={visual.table_columns} money={visual.money} category={visual.x} />;
     case 'progress':

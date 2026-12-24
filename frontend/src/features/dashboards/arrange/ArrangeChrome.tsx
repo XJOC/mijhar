@@ -159,8 +159,8 @@ export function EmptyArrange({ dashboard, tab }: { dashboard: DashboardView; tab
 /** The phone's actions, stuck to the bottom of the screen. */
 export function BottomBar(chrome: ChromeProps) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-12 hidden items-center gap-2 border-t border-seam-strong bg-panel px-3.5 py-2.5 max-phone:flex">
-      <span className="min-w-0 flex-1 text-label text-muted">{note(chrome)}</span>
+    <div className="fixed inset-x-0 bottom-0 z-12 hidden items-center gap-2 border-t border-seam-strong bg-panel px-3.5 py-2.5 max-phone:flex max-[360px]:flex-wrap max-[360px]:justify-end">
+      <span className="min-w-0 flex-1 text-label text-muted max-[360px]:basis-full">{note(chrome)}</span>
       <Button aria-label={t('arrange.undo')} title={t('arrange.undo')} disabled={!chrome.canUndo} onClick={chrome.onUndo} className="size-10">
         <UndoIcon />
       </Button>

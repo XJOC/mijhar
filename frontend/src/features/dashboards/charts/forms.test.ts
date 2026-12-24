@@ -32,3 +32,14 @@ test('every other drawing has its table alone, as does one still loading', () =>
   expect(answerForms('kpi', { ...visual, kpi_mode: 'series' }, months(12))).toEqual(['kpi', 'table']);
   expect(answerForms('bar', visual, undefined)).toEqual(['bar', 'table']);
 });
+
+test('a comparison of periods and a pivot in levels keep their own drawing: a table there would show rows that are not the answer', () => {
+  const period = { from: 'from', to: 'to', time_zone: 'UTC' as const, comparison: 'previous' as const, coverage_start: '2026-01-01', coverage_end: '2026-12-31' };
+  const compared: QueryResult = {
+    ...months(12),
+    period: { comparison: 'previous', timeZone: 'UTC', start: '2026-01-01', endExclusive: '2026-02-01', coverage: { start: '2026-01-01', endExclusive: '2027-01-01' }, executedAt: '2026-02-01T00:00Z' },
+  };
+  expect(answerForms('kpi', { ...visual, kpi_mode: 'series', period }, months(12))).toEqual([]);
+  expect(answerForms('kpi', { ...visual, kpi_mode: 'series' }, compared)).toEqual([]);
+  expect(answerForms('pivot', { ...visual, pivot_levels: { children: ['town'], measures: [{ as: 'total', fn: 'sum' }] } }, cities)).toEqual([]);
+});

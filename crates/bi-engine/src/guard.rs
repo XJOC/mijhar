@@ -19,6 +19,9 @@ use crate::source::SourceKind;
 use crate::{mysql, postgres, sqlite};
 
 mod lexical;
+mod linked;
+
+pub use linked::{LinkedFilters, linked_filters};
 
 fn dialect(kind: SourceKind) -> &'static dyn Dialect {
     match kind {
@@ -37,6 +40,14 @@ pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
 /// (MySQL), schema (PostgreSQL) or attached file (SQLite) other than
 /// `project_db`, which is the project's `db_name`.
 pub fn check_for(sql: &str, project_db: &str, kind: SourceKind) -> Result<(), EngineError> {
+    guarded_statement(sql, project_db, kind).map(drop)
+}
+
+fn guarded_statement(
+    sql: &str,
+    project_db: &str,
+    kind: SourceKind,
+) -> Result<Statement, EngineError> {
     lexical::check(sql, kind)?;
     // One tokenizer pass serves both the type check and the parser.
     let tokens = Tokenizer::new(dialect(kind), sql)
@@ -48,18 +59,18 @@ pub fn check_for(sql: &str, project_db: &str, kind: SourceKind) -> Result<(), En
     if kind == SourceKind::Sqlite && tokens.iter().any(is_split_bracket_name) {
         return Err(EngineError::SqlUnsupported);
     }
-    let statements = Parser::new(dialect(kind))
+    let mut statements = Parser::new(dialect(kind))
         .with_tokens_with_locations(tokens)
         .parse_statements()
-        .map_err(unsupported)?;
-    let statement = match statements.as_slice() {
-        [] => return Err(EngineError::SqlEmpty),
-        [statement] => statement,
-        _ => return Err(EngineError::SqlMultipleStatements),
-    };
+        .map_err(unsupported)?
+        .into_iter();
+    let statement = statements.next().ok_or(EngineError::SqlEmpty)?;
+    if statements.next().is_some() {
+        return Err(EngineError::SqlMultipleStatements);
+    }
     match statement.visit(&mut Guard { project_db, kind }) {
         ControlFlow::Break(error) => Err(error),
-        ControlFlow::Continue(()) => Ok(()),
+        ControlFlow::Continue(()) => Ok(statement),
     }
 }
 
@@ -903,5 +914,7 @@ mod tests {
 
 #[cfg(test)]
 mod boundary_tests;
+#[cfg(test)]
+mod linked_tests;
 #[cfg(test)]
 mod sqlite_tests;

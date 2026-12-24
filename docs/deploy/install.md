@@ -299,9 +299,9 @@ With systemd it is `/var/lib/mijhar/secret.key`.
 
 ## 10. Updating
 
-Back up the application database before startup migrations. Never open a migrated store with an older server. For rollback, restore a compatible pre-upgrade backup in isolation from users, outbound mail and live sources. Invalidate old sessions, public links and assistant grants. Reapply later revocations and verify source destinations, permissions and scheduled deliveries before reopening.
+Back up the application database before startup migrations, and keep the matching key and settings file. Stop the old server before the new version opens the database. When upgrading from 2.11 to 2.12, make the backup with 2.11. Migration `030` runs when the server starts, and the Metabase importer can apply it even without `--apply`. Never open a migrated store with an older server. For rollback, stop 2.12, set aside the upgraded database with any `-wal` and `-shm` files, and restore the pre-upgrade backup with its matching key, settings and 2.11.0 (the binary, or the image `ghcr.io/xjoc/mijhar:v2.11.0` in a new container; do not start the 2.12 container on the restored file). Keep the service isolated from users, outbound mail and live sources. Changes made after the backup will be absent. Invalidate old sessions, public links and assistant grants. Reapply later revocations and verify source destinations, permissions and scheduled deliveries before reopening.
 
-In v2.11.0, upgrading alone leaves field protection off. Admins can open **Settings → Data → Database connections → Field permissions** for MySQL and MariaDB. Suspend a protected source before DDL or a change to the connection or its destination, including an environment variable change. Reapprove every scope before reopening. See [field permissions](fields-en.md) · [العربية](fields.md).
+Upgrading alone leaves field protection off. Admins can open **Settings → Data → Database connections → Field permissions** for MySQL and MariaDB. Suspend a protected source before DDL or a change to the connection or its destination, including an environment variable change. Reapprove every scope before reopening. See [field permissions](fields-en.md) · [العربية](fields.md).
 
 * **Docker:** pull the new image, remove the container, and run the command from section 1 or 2 again. The volume keeps the database and the key:
   ```sh
@@ -355,12 +355,12 @@ What to know about it:
 
 ## 12. Moving from Metabase
 
-One command inside the running container brings your Metabase questions, dashboards, collections, alerts and database list into Mijhar. It needs no developer tools:
+One command inside the running container previews the import of your Metabase questions, dashboards, collections, alerts and database list. It needs no developer tools. [Back up the Mijhar application database](#9-what-to-back-up) before the first preview. Opening it applies any pending migrations even without `--apply`.
 
 ```sh
 docker exec -it mijhar mijhar import-metabase --url https://metabase.example.com
 ```
 
-It asks for a Metabase API key from the Administrators group and writes nothing until you add `--apply`. Database passwords are not moved: type them in the admin screen afterwards. The full steps are in [metabase.md](metabase.md) (Arabic).
+The command asks for a Metabase API key from the Administrators group. Only `--apply` saves imported content in Mijhar. Database passwords are not moved: type them in the admin screen afterwards. The full steps are in [metabase.md](metabase.md) (Arabic).
 
 Before importing again, run the command without `--apply` and review the saved questions section (مطابقة الأسئلة الموجودة). It distinguishes matching query text from a unique title match in the same folder and database that preserves different local query text. It gives the source and local question IDs and the number of new dashboards that will use each question, with details for up to 30 matches. The preview compares text without executing queries. Check the separate card entries for filter bindings that prevent sharing a question, and the skipped dashboard entries for titles already in the destination folder or repeated in the same import.

@@ -1,10 +1,11 @@
 //! What a card must meet before it is saved. The admin routes and the
 //! Metabase import both ask here, so the two cannot drift apart.
 
+mod analytics;
+
 use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
-use crate::builder;
 use crate::decimal::Decimal;
 use crate::json_fields::{Goal, Range, VisualConfig};
 use crate::models::ChartType;
@@ -32,7 +33,8 @@ pub fn not_blank(text: &str) -> bool {
 /// each, and the settings only some types read accepted in their own types,
 /// refused in the others, and present where the type needs them.
 pub fn visual_config_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
-    money_is_valid(&config.money)
+    analytics::visual_fits(chart_type, config)
+        && money_is_valid(&config.money)
         && crate::table_columns::valid(&config.table_columns)
         && settings_fit(chart_type, config)
 }
@@ -49,10 +51,7 @@ pub fn content_fits(input: &WidgetInput) -> bool {
             && input.project_id.is_some()
             && input.body.is_none()
             && input.rows_sql.as_deref().is_none_or(not_blank)
-            && input
-                .builder
-                .as_ref()
-                .is_none_or(|definition| builder::validate(definition).is_ok());
+            && analytics::source_fits(input);
     }
     let Some(body) = input.body.as_deref() else {
         return false;

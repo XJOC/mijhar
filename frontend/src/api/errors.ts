@@ -21,13 +21,27 @@ export function codeMessage(code: string | null): string {
   return t('errors.unknown');
 }
 
+/**
+ * The text for a request that only reads. It saves nothing, so its `conflict`
+ * is a card, question or list that changed while it was read, never a value in
+ * use.
+ */
+export function readErrorMessage(error: unknown): string {
+  return error instanceof ApiError && error.code === 'conflict' ? t('state.changed') : errorMessage(error);
+}
+
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
-/** The user may not open this: on a card, its project is one they have no grant on (PROJECT_PLAN.md section 6). */
+/**
+ * The user may not open this: on a card, its project is one they have no grant
+ * on (PROJECT_PLAN.md section 6). The page closes on it, so a 403 that names
+ * another reason does not count: `edit_locked` and `sql_not_allowed` turn down
+ * one change and leave what the user reads theirs to read.
+ */
 export function isForbidden(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 403;
+  return error instanceof ApiError && error.status === 403 && (error.code === null || error.code === 'forbidden');
 }
 
 /**

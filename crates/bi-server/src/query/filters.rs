@@ -37,14 +37,12 @@ pub fn names_are_valid(filters: &[DashboardFilter]) -> bool {
     })
 }
 
-/// A values query has SQL, and a filter takes its values from one source: a
-/// fixed list or a query, not both.
+/// A linked child always needs a query, including in imported drafts.
+/// A query must have SQL and cannot coexist with a fixed list.
 pub fn values_queries_are_valid(filters: &[DashboardFilter]) -> bool {
-    filters.iter().all(|filter| {
-        filter
-            .values_query
-            .as_ref()
-            .is_none_or(|query| not_blank(&query.sql) && filter.allowed_values.is_empty())
+    filters.iter().all(|filter| match &filter.values_query {
+        Some(query) => not_blank(&query.sql) && filter.allowed_values.is_empty(),
+        None => filter.depends_on.is_none(),
     })
 }
 
@@ -135,6 +133,7 @@ pub fn resolve_saved(
     now: NaiveDateTime,
     offset: UtcOffset,
 ) -> Result<FilterValues, AppError> {
+    super::unattended::require_independent(defined)?;
     let (held, lost) = on_dashboard(defined, values);
     if lost {
         return Err(AppError::SavedFilterMissing);
@@ -212,6 +211,7 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 
@@ -255,6 +255,7 @@ mod tests {
                 project_id: 1,
                 sql: sql.to_owned(),
             }),
+            depends_on: None,
             ..filter("a", allowed)
         };
         assert!(values_queries_are_valid(&[
@@ -279,6 +280,7 @@ mod tests {
         DashboardFilter {
             kind: FilterKind::Date,
             multiple: false,
+            depends_on: None,
             ..filter(name, &[])
         }
     }

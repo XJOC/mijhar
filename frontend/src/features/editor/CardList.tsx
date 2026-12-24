@@ -53,8 +53,10 @@ interface CardListProps {
 }
 
 /** Sends the cards a move or a size changed. */
-function useSaveChanges(dashboard: DashboardView, admin: boolean, invalidate: readonly QueryKey[]) {
-  return useAdminMutation(
+function useSaveChanges({ dashboard, admin, onStatus }: CardListProps, invalidate: readonly QueryKey[]) {
+  const locked = new Set(dashboard.widgets.filter((widget) => widget.locked || widget.shared_metric).map((widget) => widget.id));
+  const writesLocked = (changes: WidgetChange[]) => changes.some((change) => locked.has(change.id));
+  const { mutate, isPending, error } = useAdminMutation(
     (changes: WidgetChange[]) =>
       Promise.all(
         changes.map(async (change) => {
@@ -67,35 +69,37 @@ function useSaveChanges(dashboard: DashboardView, admin: boolean, invalidate: re
       ),
     invalidate,
   );
+  // Check the whole batch before the first write. Repeated positions can renumber even a distant card.
+  const submit: typeof mutate = (changes, options) => {
+    if (!writesLocked(changes)) mutate(changes, options);
+  };
+  function moveTo(widget: Widget, target: Tab) {
+    submit([moveToTab(widget, target, tabWidgets(dashboard.widgets, target))], {
+      onSuccess: () => onStatus({ kind: 'ok', text: t('tabs.card_moved').replace('{card}', cardListTitle(widget)).replace('{tab}', target.name) }),
+      onError: () => onStatus(null),
+    });
+  }
+  return { submit, moveTo, isPending, error, writesLocked };
 }
 
 /** The cards of the open tab in the order the viewer sees them, with the way to add one. */
-export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
+export function CardList(props: CardListProps) {
+  const { dashboard, tab, admin, onStatus } = props;
   // A card taken off a board changes how many dashboards its question is on.
   const invalidate = [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, questionKeys.all];
   const [adding, setAdding] = useState(false);
-  const save = useSaveChanges(dashboard, admin, invalidate);
-  const ordered = orderWidgets(dashboard.widgets);
-  const widgets = tabWidgets(ordered, tab);
+  const save = useSaveChanges(props, invalidate);
+  const widgets = tabWidgets(orderWidgets(dashboard.widgets), tab);
   const { noDatabase, foreign } = useCardPermissions(admin);
   // An arranged tab's order is its places, which the server keeps: moving up and down would do nothing.
   const arranged = isArranged(widgets);
-  // A move renumbers the cards it passes, so one that would write to a locked card is not offered.
-  const writesLocked = (index: number, step: -1 | 1) =>
-    moveWidget(widgets, index, step).some((change) => widgets.some((widget) => widget.id === change.id && widget.locked === true));
+  const blocksMove = (index: number, step: -1 | 1) => save.writesLocked(moveWidget(widgets, index, step));
 
   function added(title: string | null) {
     setAdding(false);
     if (title !== null) {
       onStatus({ kind: 'ok', text: t('question.added').replace('{name}', title) });
     }
-  }
-
-  function moveTo(widget: Widget, target: Tab) {
-    save.mutate([moveToTab(widget, target, tabWidgets(ordered, target))], {
-      onSuccess: () => onStatus({ kind: 'ok', text: t('tabs.card_moved').replace('{card}', cardListTitle(widget)).replace('{tab}', target.name) }),
-      onError: () => onStatus(null),
-    });
   }
 
   return (
@@ -107,6 +111,9 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
         </h3>
         <AddCardMenu dashboardId={dashboard.id} tab={tab} noDatabase={noDatabase} onAddQuestion={() => setAdding(true)} />
       </div>
+      {!arranged && widgets.length > 1 && widgets.some((widget) => widget.shared_metric) && (
+        <p className="text-label text-ink-2">{t('editorLock.move')}</p>
+      )}
       {widgets.length === 0 ? (
         <p className="text-control text-muted">{tab === null ? t('widgets.empty') : t('tabs.empty_list').replace('{name}', tab.name)}</p>
       ) : (
@@ -118,13 +125,13 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
               tabs={dashboard.tabs}
               invalidate={invalidate}
               foreign={foreign(widget)}
-              first={index === 0 || writesLocked(index, -1)}
-              last={index === widgets.length - 1 || writesLocked(index, 1)}
+              first={index === 0 || blocksMove(index, -1)}
+              last={index === widgets.length - 1 || blocksMove(index, 1)}
               saving={save.isPending}
               movable={!arranged}
-              onSave={(changes) => save.mutate(changes)}
-              onMove={(step) => save.mutate(moveWidget(widgets, index, step))}
-              onMoveToTab={(target) => moveTo(widget, target)}
+              onSave={save.submit}
+              onMove={(step) => save.submit(moveWidget(widgets, index, step))}
+              onMoveToTab={(target) => save.moveTo(widget, target)}
             />
           ))}
         </ol>

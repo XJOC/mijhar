@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
 import type { Layout, Schema } from '../../api/types';
@@ -16,7 +17,7 @@ function start(shape: Layout = 'seamed', onSql?: () => void, schema: Schema = sh
   client.setQueryData(SETTINGS_KEY, { board_layout: shape });
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      {inBuilder(emptyDef(), <TableStart onSql={onSql} head={<b>database</b>} />, {}, schema)}
+      <MemoryRouter>{inBuilder(emptyDef(), <TableStart onSql={onSql} head={<b>database</b>} />, {}, schema)}</MemoryRouter>
     </QueryClientProvider>,
   );
 }

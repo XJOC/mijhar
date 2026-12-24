@@ -1,14 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, test } from 'vitest';
 
 import type { Me, Project, WorkspaceDatabase, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { adminKeys } from '../admin/adminQueries';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { schemaQueryKey } from '../explorer/schema';
+import { folderPaths } from '../workspace/treeModel';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { FolderPick } from './FolderPick';
 import { NewQuestionPage } from './QuestionEditorPage';
 
 const DATABASES: WorkspaceDatabase[] = [
@@ -86,6 +88,11 @@ describe('NewQuestionPage without a project to save in', () => {
       expect(html).not.toContain(t('editor.sql_label'));
     }
   });
+});
+
+test('the word beside the folder choice keeps its width, since the header may break long words', () => {
+  const html = renderToStaticMarkup(<FolderPick folders={folderPaths(TREE.projects)} value={2} onChange={() => undefined} />);
+  expect(html).toMatch(new RegExp(`<label[^>]*class="shrink-0 [^>]*>${t('question.folder')}</label><select`));
 });
 
 describe('NewQuestionPage SQL entry', () => {

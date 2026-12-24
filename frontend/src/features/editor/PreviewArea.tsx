@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
+import { hasPeriod } from '../dashboards/AnalyticCard';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { useResultTools } from '../results/useResultTools';
 import { PreviewCard } from './PreviewCard';
@@ -61,7 +62,9 @@ interface PreviewAreaProps {
 export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   const { form, preview } = draft;
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
-  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title });
+  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title, visual: form.visual_config });
+  // A comparison stays on its board: its days are neither copied nor downloaded.
+  const comparison = hasPeriod(form, preview.result);
   return (
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
@@ -71,10 +74,10 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
           <span className="hidden max-phone:block">
             <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} />
           </span>
-          {controls}{tools.buttons}
+          {controls}{!comparison && tools.buttons}
         </div>
       }
-      notice={tools.notice}
+      notice={!comparison && tools.notice}
       rows={preview.result === null ? (
         <p className="text-control text-muted">{t('editor.rows_not_run')}</p>
       ) : (

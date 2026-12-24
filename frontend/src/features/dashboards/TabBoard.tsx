@@ -3,14 +3,17 @@ import { memo, useMemo, type ReactNode } from 'react';
 import type { FilterValues, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { questionPath } from '../questions/path';
+import { isPrivateCard } from './AnalyticCard';
 import { CardFrame } from './arrange/BoardHost';
 import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';
 import { cardOf, leadCard } from './cardKind';
 import { cardEditorPath } from './cardTools';
 import { boardClass, boardPlaces, growsOnPhone } from './grid';
+import { linkedPair } from './linkedFilters';
 import { boardSegments } from './tabs';
 import { HeadingCard, TextCard } from './TextCards';
+import { useDashboard } from './useDashboard';
 import { WidgetCard } from './WidgetCard';
 
 interface TabBoardProps {
@@ -46,6 +49,7 @@ interface BoardCardProps {
   /** The page of the saved question the card shows. */
   questionTo: string | undefined;
   savable: boolean;
+  alertsAllowed: boolean;
   databaseName: string | null;
   place: Cell | undefined;
   lead: boolean;
@@ -62,7 +66,7 @@ const BoardCard = memo(function BoardCard(props: BoardCardProps) {
   return card.kind === 'text' ? (
     <TextCard widget={card.widget} layout={layout} editTo={editTo} place={place} />
   ) : (
-    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} databaseName={databaseName} place={place} lead={lead} />
+    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} alertsAllowed={props.alertsAllowed} databaseName={databaseName} place={place} lead={lead} />
   );
 });
 
@@ -100,6 +104,9 @@ function CardRun({ widgets, className, store, render }: { widgets: readonly Widg
  * drawn here run, so a tab's queries start when the tab opens.
  */
 export function TabBoard({ widgets, layout, filters, onClearFilters, admin, editable, savable, databaseName, store }: TabBoardProps) {
+  // Even an alert on an ordinary card pins the whole board, including its other tabs.
+  const board = useDashboard(widgets[0]?.dashboard_id ?? 0, false);
+  const alertsAllowed = admin && board.isSuccess && !board.data.widgets.some(isPrivateCard) && linkedPair(board.data.filters) === undefined;
   const places = boardPlaces(widgets);
   const lead = leadCard(widgets);
   const draw = (widget: Widget) => (
@@ -113,12 +120,13 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, edit
           filters={filters}
           onClearFilters={onClearFilters}
           // A saved question is changed on its own page, which the card opens for who sees its folder.
-          editTo={editable && widget.locked !== true && (widget.question ?? null) === null ? cardEditorPath(widget) : undefined}
+          editTo={editable && !widget.shared_metric && widget.locked !== true && (widget.question ?? null) === null ? cardEditorPath(widget) : undefined}
           locked={editable && widget.locked === true ? t('lock.card') : undefined}
-          questionTo={widget.question?.open === true ? questionPath(widget.question.id, filters) : undefined}
-          savable={savable(widget)}
+          questionTo={!isPrivateCard(widget) && widget.question?.open === true ? questionPath(widget.question.id, filters) : undefined}
+          savable={!isPrivateCard(widget) && savable(widget)}
+          alertsAllowed={alertsAllowed}
           // The project is an admin's concern; a viewer sees the card as part of the board.
-          databaseName={admin ? databaseName(widget.project_id) : null}
+          databaseName={admin && !widget.shared_metric ? databaseName(widget.project_id) : null}
           place={places.get(widget.id)}
           lead={widget.id === lead}
         />

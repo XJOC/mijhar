@@ -173,7 +173,7 @@ export function WidgetHeader({ title, headingId, run, tools, onEnlarge, compact,
     <CardHeader
       title={title}
       headingId={headingId}
-      truncated={run.data?.truncated === true}
+      truncated={run.isSuccess && run.fetchStatus === 'idle' && run.data.truncated}
       compact={compact}
       ranAt={run.isSuccess ? run.dataUpdatedAt : undefined}
       lead={lead}

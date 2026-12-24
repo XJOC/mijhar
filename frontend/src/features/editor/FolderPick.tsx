@@ -18,7 +18,7 @@ export function FolderPick({ folders, value, onChange, stacked = false, disabled
   const id = useId();
   return (
     <span className={`flex min-w-0 ${stacked ? 'flex-col gap-1' : 'items-center gap-2'}`}>
-      <label htmlFor={id} className={stacked ? 'text-label font-medium text-ink-2' : 'text-label text-muted'}>
+      <label htmlFor={id} className={stacked ? 'text-label font-medium text-ink-2' : 'shrink-0 text-label text-muted'}>
         {t('question.folder')}
       </label>
       <select

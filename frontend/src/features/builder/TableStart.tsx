@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useMatch } from 'react-router';
 
 import type { Layout, SchemaTable } from '../../api/types';
 import { ChartTypeIcon } from '../../components/ChartTypeIcon';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { useMe } from '../auth/useMe';
+import { CatalogFolderContext } from '../catalog/catalogFolder';
+import { catalogDestinations, catalogPath } from '../catalog/catalogRoute';
 import { LINE_ACTION } from '../dashboards/cardTools';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
+import { FolderPick } from '../editor/FolderPick';
+import { useSubject } from '../questions/words';
+import { folderOf } from '../workspace/treeModel';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { useBuilderEnv } from './BuilderContext';
 import { columnLabel, rowsHeld, tableLabel, type LabelIndex } from './labels';
 import { NoMatches, SearchField } from './Options';
@@ -125,10 +133,13 @@ function TableRows({ rows, shape, onPick, searching }: { rows: StartRow[]; shape
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-8">
-      <h3 className="mb-3 text-title font-bold">{title}</h3>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h3 className="text-title font-bold">{title}</h3>
+        {aside}
+      </div>
       <div className="flex flex-wrap gap-2.5">{children}</div>
     </section>
   );
@@ -147,6 +158,51 @@ function Ready({ rows }: { rows: StartRow[] }) {
           {suggestedName(def, { labels, schema })}
         </button>
       ))}
+    </Section>
+  );
+}
+
+/** The catalog, for a new question whose author may write in the folder it is headed for; null where it has no place. */
+function useCatalogWay() {
+  const { projectId } = useBuilderEnv();
+  const place = useContext(CatalogFolderContext);
+  const asked = useMatch('/questions/new') !== null;
+  const subject = useSubject();
+  const me = useMe();
+  const tree = useWorkspaceTree();
+  if (place === null || !asked || subject !== 'question' || !me.isSuccess || me.isFetching || !tree.isSuccess || tree.isFetching) return null;
+  const folders = catalogDestinations(me.data, tree.data, projectId)?.folders ?? [];
+  // A folder no longer theirs offers nothing: another one is never put in its place in silence.
+  if (!folders.some((path) => folderOf(path).id === place.folderId)) return null;
+  return { ...place, folders, to: catalogPath({ projectId, folderId: place.folderId }) };
+}
+
+/** One way to start and what comes of it: two of them keep a tie to what they start from, in different ways. */
+function Way({ children, note }: { children: ReactNode; note: string }) {
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1">
+      {children}
+      <p className="min-w-0 flex-[1_1_18rem] text-control text-ink-2 text-pretty">{note}</p>
+    </div>
+  );
+}
+
+/** "أو بطريقة أخرى": from a saved question, from the model catalog, or in SQL. */
+function OtherWays({ onSql }: { onSql: (() => void) | undefined }) {
+  const catalog = useCatalogWay();
+  const origin = useLocation().key;
+  const sql = onSql && <button type="button" onClick={onSql} className={WAY}><Icon name="sql" />{t('shelf.sql')}</button>;
+  if (catalog === null) {
+    return <Section title={t('shelf.other_ways')}><FromQuestion className={WAY} />{sql}</Section>;
+  }
+  return (
+    // The catalog keeps its questions in a folder, so the choice stands before the way that needs it.
+    <Section title={t('shelf.other_ways')} aside={catalog.folders.length > 1 && <FolderPick folders={catalog.folders} value={catalog.folderId} onChange={catalog.onFolder} />}>
+      <Way note={t('catalogHome.copy')}><FromQuestion className={WAY} /></Way>
+      <Way note={t('catalogHome.follow')}>
+        <Link to={catalog.to} state={origin} className={`${WAY} no-underline`}><Icon name="link" />{t('catalogHome.fromCatalog')}</Link>
+      </Way>
+      {sql}
     </Section>
   );
 }
@@ -197,10 +253,7 @@ export function TableStart({ onSql, head, database = null }: TableStartProps): R
       {!searching && (
         <>
           <Ready rows={rows} />
-          <Section title={t('shelf.other_ways')}>
-            <FromQuestion className={WAY} />
-            {onSql && <button type="button" onClick={onSql} className={WAY}><Icon name="sql" />{t('shelf.sql')}</button>}
-          </Section>
+          <OtherWays onSql={onSql} />
         </>
       )}
     </section>

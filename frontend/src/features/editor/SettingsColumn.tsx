@@ -9,11 +9,12 @@ import { ClickGroup } from './ClickGroup';
 import { ColumnsGroup } from './ColumnsGroup';
 import { SETTINGS_SELECT } from './columnControls';
 import { HEIGHT_LABEL } from './layoutInput';
+import { usesBuilderSummary } from './previewInput';
 import { readerPreview } from './readerPreview';
 import { Segmented } from './Segmented';
 import { TypeTiles } from './TypeTiles';
 import type { BuilderCard, CardAccess } from './useBuilderCard';
-import { withType, type WidgetForm } from './widgetInput';
+import { summaryBuilder, withType, withVisual, type WidgetForm } from './widgetInput';
 import { HEIGHTS } from './widgetList';
 import { WidthPicker } from './WidthPicker';
 
@@ -67,7 +68,11 @@ function PreviewFilters({ filters, values, onValues, onRun }: Pick<SettingsColum
   }
   return (
     <SettingsGroup title="editor.filter_values">
-      <div onKeyDown={runOnEnter} className="flex flex-wrap gap-1.5">
+      <div
+        onKeyDown={runOnEnter}
+        className="flex flex-wrap gap-1.5 max-phone:[&>label]:basis-auto max-phone:[&>label]:h-auto max-phone:[&>label]:min-h-11
+          max-phone:[&>label>span]:whitespace-normal max-phone:[&>label>span]:wrap-anywhere"
+      >
         {filters.map((filter) => (
           <FilterField
             key={filter.name}
@@ -156,20 +161,28 @@ function SizeGroup({ form, onForm }: Pick<SettingsColumnProps, 'form' | 'onForm'
 /** The groups of the display side, which is the whole column of a SQL card. */
 function DisplayGroups(props: SettingsColumnProps) {
   const { form, onForm, isNew, databases, onDatabase, access, result, filters, values, onValues, onRun, builder, savedRows, footer } = props;
+  const source = builder.active && !builder.schema.isError ? summaryBuilder(form, databases, access) : null;
+  const periodSource = props.sized && source ? { builder: source, schema: builder.schema.data, filters, values } : undefined;
+  const summary = usesBuilderSummary(form.visual_config);
+  const plain = summary ? null : result;
   return (
     <>
       {access !== 'looks' && !builder.active && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />}
-      <SettingsGroup title="widgets.chart_type">
-        <TypeTiles result={result} value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew, result))} />
-        {builder.active && <SuggestionLine builder={builder} form={form} />}
-      </SettingsGroup>
+      {(!summary || access !== 'looks') && (
+        <SettingsGroup title="widgets.chart_type">
+          <TypeTiles result={plain} value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew, plain))} />
+          {builder.active && <SuggestionLine builder={builder} form={form} />}
+        </SettingsGroup>
+      )}
       <ColumnsGroup
         type={form.chart_type}
         visual={form.visual_config}
         result={result}
-        onVisual={(visual_config) => onForm({ ...form, visual_config })}
+        builder={source}
+        periodSource={periodSource}
+        onVisual={(visual) => onForm(withVisual(form, visual))}
       />
-      {props.clicks && (
+      {props.clicks && !summary && (
         <ClickGroup
           access={access}
           type={form.chart_type}
@@ -183,7 +196,7 @@ function DisplayGroups(props: SettingsColumnProps) {
       )}
       {props.sized && <SizeGroup form={form} onForm={onForm} />}
       {filters.length > 0 && <PreviewFilters filters={filters} values={values} onValues={onValues} onRun={onRun} />}
-      <ReaderGroup form={form} result={result} />
+      {!summary && <ReaderGroup form={form} result={result} />}
       {footer}
     </>
   );

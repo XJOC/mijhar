@@ -21,5 +21,5 @@ export function useReportPreview(body: ReportBody | null) {
     queryFn: settled === null ? skipToken : ({ signal }) => previewReport(settled, signal),
     placeholderData: keepPreviousData,
   });
-  return { query, waiting: key !== settledKey, idle: body === null };
+  return { query, waiting: key !== settledKey };
 }

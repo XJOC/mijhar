@@ -1,4 +1,5 @@
 import { autocompletion, CompletionContext } from '@codemirror/autocomplete';
+import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -87,6 +88,9 @@ function editorSuggestions(schema: () => Schema | undefined) {
 
   return async (doc: string) => {
     state = state.update({ changes: { from: 0, to: state.doc.length, insert: doc } }).state;
+    // An editor parses for 20ms and goes on in the background, so on a busy machine the text may not be parsed yet.
+    expect(ensureSyntaxTree(state, doc.length, 5000)).not.toBeNull();
+    state = state.update({}).state;
     const result = await source(new CompletionContext(state, doc.length, true));
     return result?.options.map((option) => option.label) ?? [];
   };

@@ -16,6 +16,7 @@ use crate::dates::timestamp;
 use crate::dates::{self, ReportTime};
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
+use crate::query::unattended::{require_independent, require_mail_card, require_shareable};
 use crate::reports::{self, Loaded};
 use crate::routes::admin::recipients::{self, RecipientBody};
 use crate::routes::input::require;
@@ -164,6 +165,11 @@ impl ScheduleDraft {
         now: NaiveDateTime,
     ) -> Result<Checked, AppError> {
         let loaded = reports::load(&state.pool, self.dashboard_id, &self.hidden_widgets).await?;
+        require_independent(&loaded.dashboard.filters)?;
+        require_shareable(&state.pool, self.dashboard_id).await?;
+        for card in &loaded.cards {
+            require_mail_card(&card.found.widget)?;
+        }
         require((1..=120).contains(&self.name.trim().chars().count()))?;
         require(!loaded.cards.is_empty())?;
         let every = widgets::list(&state.pool, self.dashboard_id).await?;

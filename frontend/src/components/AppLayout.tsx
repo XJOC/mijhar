@@ -57,7 +57,9 @@ export function AppLayout({ user }: { user: Me }) {
         className={`fixed inset-0 z-15 hidden bg-scrim transition-opacity duration-200 ease-standard max-phone:block ${drawer.open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       />
       <ShellContext value={shell}>
-        <main className={`min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : `${PADDED} ${joined ? SHEET : ''}`}`}>
+        {/* Labels only a screen reader hears are placed absolutely. Unless the page is their frame, they stretch the document
+            past the window and a jump to a field scrolls the top bar away. */}
+        <main className={`relative min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : `${PADDED} ${joined ? SHEET : ''}`}`}>
           <Outlet />
           {!fullBleed && <PageCredit className="mt-6" />}
         </main>

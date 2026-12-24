@@ -22,6 +22,24 @@ pub enum AppError {
     /// scheduled report) holds against this change by anyone else.
     #[error("locked by what an admin set on it")]
     EditLocked,
+    /// A feature that needs a signed-in reader, on a dashboard with a public
+    /// link, an alert or a scheduled report. An admin is refused too.
+    #[error("the dashboard is shared outside a session")]
+    BoardShared,
+    /// A pivot of several levels under a scheduled report, or an alert on its
+    /// own card. Mail cannot tell its totals from its rows.
+    #[error("a pivot of several levels cannot be mailed")]
+    PivotMailed,
+    /// More members than a pivot of several levels shows. Narrower filters can
+    /// bring it back.
+    #[error("the pivot has too many members")]
+    PivotTooLarge,
+    /// A metric or a period card is bound to filters this change would break.
+    #[error("a card depends on these filters")]
+    FilterInUse,
+    /// Dates a period card cannot compare, which its reader can change.
+    #[error(transparent)]
+    Period(#[from] crate::routes::periods::calendar::PeriodError),
     /// The body, query or path does not match what the route accepts.
     #[error("invalid input")]
     InvalidInput,
@@ -135,6 +153,11 @@ impl AppError {
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::SqlNotAllowed => (StatusCode::FORBIDDEN, "sql_not_allowed"),
             Self::EditLocked => (StatusCode::FORBIDDEN, "edit_locked"),
+            Self::BoardShared => (StatusCode::CONFLICT, "board_shared"),
+            Self::PivotMailed => (StatusCode::CONFLICT, "pivot_mailed"),
+            Self::PivotTooLarge => (StatusCode::UNPROCESSABLE_ENTITY, "pivot_too_large"),
+            Self::FilterInUse => (StatusCode::CONFLICT, "filter_in_use"),
+            Self::Period(err) => (StatusCode::UNPROCESSABLE_ENTITY, err.code()),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
             Self::GoogleSignInRequired => (StatusCode::CONFLICT, "google_sign_in_required"),
@@ -342,6 +365,29 @@ mod tests {
                 StatusCode::SERVICE_UNAVAILABLE,
                 "secret_key_mismatch",
             ),
+        ];
+        for (err, status, code) in cases {
+            assert_eq!(
+                render(err).await,
+                (status, serde_json::json!({ "code": code }))
+            );
+        }
+    }
+
+    /// 403 is left to a lost right, which closes the page the answer reaches.
+    #[tokio::test]
+    async fn a_refusal_an_admin_can_meet_names_its_reason_and_is_no_lost_right() {
+        use crate::routes::periods::calendar::PeriodError;
+
+        let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+        let cases = [
+            (AppError::BoardShared, StatusCode::CONFLICT, "board_shared"),
+            (AppError::PivotMailed, StatusCode::CONFLICT, "pivot_mailed"),
+            (AppError::FilterInUse, StatusCode::CONFLICT, "filter_in_use"),
+            (AppError::PivotTooLarge, invalid, "pivot_too_large"),
+            (PeriodError::Dates.into(), invalid, "period_dates"),
+            (PeriodError::Coverage.into(), invalid, "period_coverage"),
+            (PeriodError::Overlap.into(), invalid, "period_overlap"),
         ];
         for (err, status, code) in cases {
             assert_eq!(

@@ -117,16 +117,22 @@ function ChoiceSelect({ filter, value, onChange }: FilterFieldProps) {
 /** A multiple filter without a list: one box, values separated by commas. */
 function ListInput({ filter, value, onChange }: FilterFieldProps) {
   // The raw text is kept so a trailing comma survives while the user types.
-  const [text, setText] = useState(value.join(', '));
+  const [draft, setDraft] = useState({ text: value.join(', '), values: value });
+  // Cancelling a board draft may restore values without changing the URL or remounting the field.
+  if (draft.values.length !== value.length || draft.values.some((part, index) => value[index] !== part)) {
+    setDraft({ text: value.join(', '), values: value });
+  }
   return (
     <Chip label={filter.label}>
       <input
         dir={inputDir(filter)}
-        value={text}
+        value={draft.text}
         placeholder={t('filters.list_hint')}
         onChange={(event) => {
-          setText(event.target.value);
-          onChange(splitValues(event.target.value));
+          const text = event.target.value;
+          const values = splitValues(text);
+          setDraft({ text, values });
+          onChange(values);
         }}
         className={`${BARE_CONTROL} w-40`}
       />

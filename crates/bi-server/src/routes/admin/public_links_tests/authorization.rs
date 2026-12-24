@@ -4,12 +4,89 @@ use axum::extract::FromRequestParts;
 use axum::http::header;
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
+use bi_store::repos::{dashboards, locks, trash};
 use futures_util::StreamExt;
 use tower::ServiceExt;
 
 use super::*;
 use crate::auth::AdminAccess;
+use crate::query::unattended::branch_filters;
 use crate::test_support::api_request;
+
+#[tokio::test]
+async fn linking_filters_while_the_writer_is_busy_withholds_the_token_and_pin() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let dashboard = board(&state).await;
+    let cookie = admin(&state).await;
+    let project = fixtures::project(pool, "branches", true).await;
+    let filters = branch_filters(project.id, true);
+    let mut writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
+        .bind(serde_json::to_string(&filters).unwrap())
+        .bind(dashboard)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+
+    // With no protected sources this edit leaves the access revision alone.
+    let mut pending = std::pin::pin!(create(&state, &cookie, dashboard, json!({})));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), &mut pending)
+            .await
+            .is_err()
+    );
+    writer.commit().await.unwrap();
+    let sent = pending.await;
+    assert!(sent.status.is_client_error());
+    assert!(sent.body.get("token").is_none());
+    let saved = public_links::list(pool, Some(dashboard)).await.unwrap();
+    assert!(saved.is_empty());
+}
+
+#[tokio::test]
+async fn a_pin_committed_after_the_edit_check_prevents_linking_the_board() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (maker, _) = signed_in(pool, "maker@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let project = fixtures::project(pool, "branches", true).await.id;
+    let folder = fixtures::folder(pool, "Branches", 0).await.id;
+    for channel in ["public", "alert", "report"] {
+        let filters = branch_filters(project, false);
+        let board = fixtures::dashboard_with_filters(pool, folder, filters).await;
+        let widget = fixtures::sql_widget(pool, board.id, project, "SELECT 1").await;
+        let revision = trash::access_revision(pool).await.unwrap();
+        let edit = dashboards::DashboardInput {
+            title: "Linked".into(),
+            description: String::new(),
+            filters: branch_filters(project, true),
+        };
+        assert!(
+            !locks::of_dashboard(pool, board.id)
+                .await
+                .unwrap()
+                .has_pins()
+        );
+        match channel {
+            "public" => test_support::locks::public_link(pool, board.id, maker.id).await,
+            "alert" => test_support::locks::alert_on(pool, widget.id, maker.id).await,
+            _ => test_support::locks::schedule_on(pool, board.id, maker.id).await,
+        }
+        let saved = edit
+            .update_on(pool, &board, folder, revision, |_| true)
+            .await;
+        assert!(matches!(saved, Err(StoreError::Conflict)), "{channel}");
+        assert_eq!(dashboards::get(pool, board.id).await.unwrap(), board);
+        assert!(
+            locks::of_dashboard(pool, board.id)
+                .await
+                .unwrap()
+                .has_pins()
+        );
+    }
+}
 
 #[tokio::test]
 async fn losing_admin_while_waiting_for_the_writer_preserves_existing_links() {

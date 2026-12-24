@@ -5,14 +5,13 @@ import { questionListQuery, questionQuery } from '../../api/questions';
 import { Button } from '../../components/Button';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
-import { savedSource } from './stages';
-
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
 import { displayName, rowsHeld, tableLabel } from './labels';
+import { savedSource } from './stages';
 import { Hint, NameView } from './ui';
 
 interface TablePanelProps {

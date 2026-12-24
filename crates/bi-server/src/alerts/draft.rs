@@ -83,7 +83,7 @@ pub async fn preview_draft(
         Reading::Number(text) => text,
         Reading::Rows(sample) => sample.count.to_string(),
     };
-    channel.recheck(state).await?;
+    channel.recheck_board(state).await?;
     Ok(Preview { rendered, value })
 }
 
@@ -94,7 +94,7 @@ impl Channel<'_> {
         target: &mail::Target,
         access: &BrowserAccess,
     ) -> Result<(), AppError> {
-        self.recheck(state).await?;
+        self.recheck_board(state).await?;
         target.check_admin(&state.pool).await?;
         access.recheck(&state.pool).await
     }

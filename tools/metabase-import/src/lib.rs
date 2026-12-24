@@ -40,7 +40,8 @@ pub struct Options {
     pub db: PathBuf,
     /// `<metabase_db_id>` onto a mijhar database's slug.
     pub maps: Vec<(i64, String)>,
-    /// Write to the database; without it nothing is written.
+    /// Save imported content. Opening the Mijhar database applies pending
+    /// migrations even when this is false.
     pub apply: bool,
 }
 

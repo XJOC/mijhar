@@ -1,11 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { lazy, Suspense, useId, useMemo, useState, type ReactNode } from 'react';
 
-import { isForbidden } from '../../api/errors';
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
 import { LazySaveAsQuestion } from '../questions/lazyDialogs';
 import { newAlertPath } from './alertLinks';
+import { accessRefused, cardState, isPrivateCard } from './AnalyticCard';
 import { CardBody, type CardFace } from './CardBody';
 import { isCompactCard, type QueryWidget } from './cardKind';
 import { CardReceipt } from './CardReceipt';
@@ -29,6 +29,7 @@ interface WidgetCardProps {
   layout: Layout;
   filters: FilterValues;
   actions: CardActions;
+  alertsAllowed?: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
   databaseName: string | null;
   /** The card's saved cell on an arranged tab. */
@@ -59,9 +60,10 @@ const FIGURE_ROOM = ['', '', 'phone:[--figure-max:176px]', 'phone:[--figure-max:
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
 export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place, lead = false }: CardCellProps) {
   const headingId = useId();
-  const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
+  const { result } = cardState(widget, run);
+  const compact = isCompactCard(widget.chart_type, widget.visual_config, result);
   const placed = placedProps(place);
-  const table = widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0;
+  const table = widget.chart_type === 'table' && result !== undefined && result.rows.length > 0;
 
   return (
     <section
@@ -86,7 +88,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
 
 /** The bell's entry, for an admin on a card that has the server's alert counts (a viewer's dashboard carries none). */
 function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['alert'] {
-  if (widget.alerts === undefined) {
+  if (widget.alerts === undefined || widget.visual_config.pivot_levels !== undefined) {
     return undefined;
   }
   const filtered = Object.values(filters).some((values) => values.length > 0);
@@ -99,36 +101,46 @@ function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['
   };
 }
 
-/** The card's actions, from its run and its download; the header and the large view name the same ones. */
-function toolsOf(widget: QueryWidget, filters: FilterValues, actions: CardActions, run: UseQueryResult<QueryResult>, download: ReturnType<typeof useCardExport>, onSave: () => void) {
-  return cardTools({
-    editTo: actions.editTo,
-    locked: actions.locked,
-    questionTo: actions.questionTo,
-    onSave: actions.savable === true ? onSave : undefined,
+/**
+ * The card's run and what may be done with it; the header and the large view name the same actions. A shared amount or
+ * a comparison of periods stays on the screen: no file, no copy as a question, no alert.
+ */
+function useCard({ widget, filters, actions, alertsAllowed }: Pick<WidgetCardProps, 'widget' | 'filters' | 'actions'> & { alertsAllowed: boolean }) {
+  const privateCard = isPrivateCard(widget);
+  const run = useWidgetRun(widget.id, filters, privateCard ? widget : undefined);
+  const restricted = privateCard || run.data?.period !== undefined;
+  const hideSource = widget.shared_metric === true || (restricted && (!run.isEnabled || accessRefused(run)));
+  const download = useCardExport(widget, filters, run.data);
+  const [saving, setSaving] = useState(false);
+  const canSave = !restricted && actions.savable === true;
+  const tools = cardTools({
+    editTo: hideSource ? undefined : actions.editTo,
+    locked: hideSource ? undefined : actions.locked,
+    questionTo: restricted ? undefined : actions.questionTo,
+    onSave: canSave ? () => setSaving(true) : undefined,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
-    fetching: run.isFetching,
-    onExport: download.startCsv,
-    onExportXlsx: download.startXlsx,
-    onExportPdf: download.startPdf,
-    exporting: download.receipt?.kind === 'running',
-    forbidden: run.isError && isForbidden(run.error),
-    alert: alertEntry(widget, filters),
+    fetching: !run.isEnabled || run.fetchStatus !== 'idle',
+    onExport: download?.startCsv,
+    onExportXlsx: download?.startXlsx,
+    onExportPdf: download?.startPdf,
+    exporting: download?.receipt?.kind === 'running',
+    forbidden: accessRefused(run),
+    alert: alertsAllowed && !restricted ? alertEntry(widget, filters) : undefined,
   });
+  const receipt = download?.receipt && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />;
+  return { run, restricted, hideSource, tools, receipt, saving: saving && canSave, setSaving };
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, databaseName, place, lead = false }: WidgetCardProps) {
-  const run = useWidgetRun(widget.id, filters);
-  const download = useCardExport(widget, filters);
-  const off = widget.visual_config.click === 'off';
+export function WidgetCard({ widget, layout, filters, actions, alertsAllowed = false, databaseName, place, lead = false }: WidgetCardProps) {
+  const { run, restricted, hideSource, tools, receipt, saving, setSaving } = useCard({ widget, filters, actions, alertsAllowed });
+  const off = restricted || widget.visual_config.pivot_levels !== undefined || widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
-  const period = useMemo(() => headerPeriod(widget.chart_type, widget.visual_config, run.data), [widget.chart_type, widget.visual_config, run.data]);
-  const [saving, setSaving] = useState(false);
+  // A comparison of periods names its own two.
+  const drawn = restricted || !run.isSuccess ? undefined : run.data;
+  const period = useMemo(() => headerPeriod(widget.chart_type, widget.visual_config, drawn), [widget.chart_type, widget.visual_config, drawn]);
   const [large, setLarge] = useState(false);
-  const tools = toolsOf(widget, filters, actions, run, download, () => setSaving(true));
-  const receipt = download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />;
 
   return (
     <CardCell
@@ -147,9 +159,9 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           run={run}
           tools={tools}
           onEnlarge={() => setLarge(true)}
-          saved={widget.question !== undefined && widget.question !== null}
+          saved={!restricted && widget.question !== undefined && widget.question !== null}
           compact={compact}
-          databaseName={databaseName}
+          databaseName={hideSource ? null : databaseName}
           period={period}
         />
       )}

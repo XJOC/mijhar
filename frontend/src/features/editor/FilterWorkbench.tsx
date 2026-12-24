@@ -4,6 +4,8 @@ import { ValuesPreview } from './ValuesPreview';
 import { FilterList } from './FilterList';
 import { FilterRow } from './FilterRow';
 import { rangeChoices, type FilterDraft } from './filterInput';
+import { LinkedFilterPreview } from './LinkedFilterField';
+import { filterLabel, type LinkEditor } from './linkedFilters';
 import type { Preview } from './usePreview';
 
 // The admin page is narrower than the screen, so the columns follow the room the workbench has: the list
@@ -15,6 +17,7 @@ const FORM = '@container @min-[700px]:col-start-2 @min-[700px]:row-start-1';
 const PREVIEW = '@min-[700px]:col-start-2 @min-[700px]:row-start-2 @min-[1100px]:col-start-3 @min-[1100px]:row-start-1';
 
 interface FilterWorkbenchProps {
+  link?: LinkEditor;
   drafts: readonly FilterDraft[];
   selected: number;
   current: FilterDraft | undefined;
@@ -31,9 +34,9 @@ interface FilterWorkbenchProps {
 }
 
 /** The list at inline-start, the selected filter's form, and for a query the values preview at inline-end (260/340px at 1240px and below). */
-export function FilterWorkbench({ drafts, selected, current, errors, defaultProjectId, preview, previewPrimary, queryLocked, onSelect, onAdd, onChange, onRemove }: FilterWorkbenchProps) {
-  // A held query filter shows no SQL, so it has nothing to preview.
-  const queried = current?.source === 'query' && current.kept === undefined;
+export function FilterWorkbench({ drafts, selected, current, errors, defaultProjectId, preview, previewPrimary, queryLocked, link, onSelect, onAdd, onChange, onRemove }: FilterWorkbenchProps) {
+  // Never fall back to an independent query preview while a link is being repaired.
+  const queried = current?.source === 'query' && current.kept === undefined && (!link?.member || link.pair !== undefined);
   const words = useSubjectText();
   return (
     <div className="@container">
@@ -47,6 +50,7 @@ export function FilterWorkbench({ drafts, selected, current, errors, defaultProj
         <>
           <div className={`${FORM} ${queried ? '' : '@min-[1100px]:col-span-2'}`}>
             <FilterRow
+              link={link}
               draft={current}
               nameError={errors.name}
               sourceError={errors.source}
@@ -62,12 +66,11 @@ export function FilterWorkbench({ drafts, selected, current, errors, defaultProj
           </div>
           {queried && (
             <div className={PREVIEW}>
-            <ValuesPreview
-              preview={preview}
-              sql={current.querySql}
-              label={current.label.trim() === '' ? current.name : current.label.trim()}
-              multiple={current.multiple}
-            />
+              {link?.pair ? (
+                <LinkedFilterPreview pair={link.pair} />
+              ) : (
+                <ValuesPreview preview={preview} sql={current.querySql} label={filterLabel(current)} multiple={current.multiple} />
+              )}
             </div>
           )}
         </>

@@ -1,15 +1,15 @@
 //! Reads one query's rows from MySQL or MariaDB one at a time, each cell
-//! written straight into the output. A connection goes back to the pool only
-//! after a complete read; anything else may leave rows or a running statement
-//! behind, so it is closed, and so is one whose query may have set a user
-//! variable.
+//! written straight into the output. A connection goes back to the pool after a
+//! complete read, or when its request leaves while the query still runs
+//! (`Answering`). Anything else may leave rows or a running statement behind, so
+//! it is closed, and so is one whose query may have set a user variable.
 
 use std::time::Duration;
 
 use futures_util::TryStreamExt;
-use sqlx::mysql::{MySqlArguments, MySqlPool};
+use sqlx::mysql::{MySqlArguments, MySqlPool, MySqlStatement};
 use sqlx::pool::PoolConnection;
-use sqlx::{Arguments, AssertSqlSafe, Column, Executor, MySql, Row, SqlSafeStr, Statement};
+use sqlx::{Arguments, AssertSqlSafe, Column, Executor, MySql, Row, SqlSafeStr, SqlStr, Statement};
 use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
@@ -81,10 +81,8 @@ async fn read_rows(
     plan: Option<&Projection>,
 ) -> Result<Fetched, EngineError> {
     // Preparing first gives the column names even when no row comes back.
-    // The statement stays in the connection's cache, so running it does not
-    // prepare it again.
     let sql = AssertSqlSafe(rendered.sql.as_str()).into_sql_str();
-    let statement = conn.prepare(sql).await.map_err(|e| query_error(&e))?;
+    let (mut answering, statement) = Answering::prepare(conn, sql).await?;
     if let Some(plan) = plan {
         descriptor::check_description(plan, statement.columns())?;
     }
@@ -93,10 +91,11 @@ async fn read_rows(
     let mut writer = sink.writer(limits, names)?;
     let mut rows = statement
         .query_with(arguments(&rendered.binds)?)
-        .fetch(&mut **conn);
+        .fetch(&mut **answering.conn);
     let mut written = 0;
     let mut has_next = false;
     while let Some(row) = rows.try_next().await.map_err(|e| query_error(&e))? {
+        answering.close_if_left = true;
         if plan.is_some() {
             descriptor::check_row(statement.columns(), row.columns())?;
         }
@@ -120,10 +119,51 @@ async fn read_rows(
             break;
         }
     }
+    answering.close_if_left = false;
     Ok(Fetched {
         output: writer.finish(),
         has_next,
     })
+}
+
+/// A connection that is being read from. The request can leave at any wait, and
+/// its connection then goes back to the pool, which waits for the rest of the
+/// answer. While the query still runs that is right: queries nobody waits for do
+/// not pile up in the database beside new ones. While a statement is being
+/// prepared, or rows arrive, the connection is closed instead. The library does
+/// not know of the first and cannot go on from the middle of a row: it would wait
+/// for good, or take what is left for the answer to the next query. The start of
+/// the first row cannot be seen from here. Left in the middle of that one, the
+/// connection is closed when the pool has waited as long as a query may take.
+pub(crate) struct Answering<'a> {
+    pub(crate) conn: &'a mut PoolConnection<MySql>,
+    pub(crate) close_if_left: bool,
+}
+
+impl<'a> Answering<'a> {
+    /// The statement stays in the connection's cache, so running it does not
+    /// prepare it again.
+    pub(crate) async fn prepare(
+        conn: &'a mut PoolConnection<MySql>,
+        sql: SqlStr,
+    ) -> Result<(Self, MySqlStatement), EngineError> {
+        let mut answering = Self {
+            conn,
+            close_if_left: true,
+        };
+        let prepared = answering.conn.prepare(sql).await;
+        let statement = prepared.map_err(|e| query_error(&e))?;
+        answering.close_if_left = false;
+        Ok((answering, statement))
+    }
+}
+
+impl Drop for Answering<'_> {
+    fn drop(&mut self) {
+        if self.close_if_left {
+            self.conn.close_on_drop();
+        }
+    }
 }
 
 fn arguments(binds: &[BindValue]) -> Result<MySqlArguments, EngineError> {

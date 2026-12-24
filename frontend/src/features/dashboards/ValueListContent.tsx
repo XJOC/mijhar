@@ -13,6 +13,7 @@ import { SEARCH_FROM, useListState, type ListState } from './useListState';
 
 interface ValueListContentProps {
   name: string;
+  linked?: boolean;
   list: ValueList;
   multiple: boolean;
   applied: readonly string[];
@@ -75,7 +76,7 @@ function ListArea({ name, list, multiple, applied, searchable, listId, boxRef, s
 }
 
 /** The loaded list: search, rows, the chosen pane of a multiple choice, and the footer. */
-export function ValueListContent({ name, list, multiple, applied, fetchedAt, onApply, onClose }: ValueListContentProps) {
+export function ValueListContent({ name, linked, list, multiple, applied, fetchedAt, onApply, onClose }: ValueListContentProps) {
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -98,6 +99,7 @@ export function ValueListContent({ name, list, multiple, applied, fetchedAt, onA
     <>
       {searchable && (
         <SearchBox
+          linked={linked}
           inputRef={input}
           value={state.query}
           onChange={state.setQuery}

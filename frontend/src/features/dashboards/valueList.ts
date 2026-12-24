@@ -21,6 +21,28 @@ export interface ValueList {
 
 export type ValueListRead = { ok: true; list: ValueList } | { ok: false; problem: MessageKey };
 
+/** Even the visible rows have no membership proof when the server cuts the list. */
+export class LinkedListTruncatedError extends Error {}
+
+function validColumns(result: QueryResult): boolean {
+  return Array.isArray(result.columns) && (result.columns.length === 1 || result.columns.length === 2);
+}
+
+/** Check the wire result before React Query caches it, including rows that would be deduplicated. */
+export function checkLinkedList(result: QueryResult): void {
+  if (!validColumns(result) || !Array.isArray(result.rows) || typeof result.truncated !== 'boolean') {
+    throw new Error('Invalid linked filter list');
+  }
+  if (result.truncated || result.rows.length > VALUE_LIST_LIMIT) {
+    throw new LinkedListTruncatedError('Incomplete linked filter list');
+  }
+  for (const row of result.rows) {
+    if (!Array.isArray(row) || row.length !== result.columns.length || row.some((cell) => cell !== null && typeof cell !== 'string')) {
+      throw new Error('Invalid linked filter row');
+    }
+  }
+}
+
 /** Every value travels as text; MySQL stores a boolean as 1 or 0, which is what a filter compares with. */
 function cellText(cell: Cell | undefined): string | null {
   if (cell === null || cell === undefined) {
@@ -40,10 +62,10 @@ function cellText(cell: Cell | undefined): string | null {
  * sentence for the viewer, not a list.
  */
 export function readValueList(result: QueryResult): ValueListRead {
-  const labelled = result.columns.length === 2;
-  if (result.columns.length !== 1 && !labelled) {
+  if (!validColumns(result)) {
     return { ok: false, problem: 'valuelist.columns' };
   }
+  const labelled = result.columns.length === 2;
   const seen = new Set<string>();
   const options: ValueOption[] = [];
   for (const row of result.rows) {
@@ -51,12 +73,9 @@ export function readValueList(result: QueryResult): ValueListRead {
     if (value === null || value.trim() === '' || seen.has(value)) {
       continue;
     }
+    if (options.length === VALUE_LIST_LIMIT) return { ok: true, list: { options, labelled, truncated: true } };
     seen.add(value);
     options.push({ value, label: (labelled ? cellText(row[1]) : null) ?? value });
   }
-  const cut = options.length > VALUE_LIST_LIMIT;
-  return {
-    ok: true,
-    list: { options: cut ? options.slice(0, VALUE_LIST_LIMIT) : options, labelled, truncated: result.truncated || cut },
-  };
+  return { ok: true, list: { options, labelled, truncated: result.truncated } };
 }

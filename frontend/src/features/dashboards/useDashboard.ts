@@ -21,10 +21,14 @@ export function peekDashboard(id: number, signal?: AbortSignal): Promise<Dashboa
   return apiGet<DashboardView>(dashboardPath(id, true), signal);
 }
 
+export function readDashboard(id: number, signal: AbortSignal): Promise<DashboardView> {
+  return apiGet<DashboardView>(dashboardPath(id, false), signal);
+}
+
 export function useDashboard(id: number, enabled = true) {
   return useQuery({
     queryKey: dashboardQueryKey(id),
-    queryFn: ({ signal }) => apiGet<DashboardView>(dashboardPath(id, false), signal),
+    queryFn: ({ signal }) => readDashboard(id, signal),
     enabled,
   });
 }

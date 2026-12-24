@@ -1,6 +1,9 @@
+/** A condition to read, with nothing to press. */
+export const READ_ONLY_CHIP =
+  'flex h-field min-w-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-3.5 pe-3 text-control whitespace-nowrap';
+
 // DESIGN.md, Filter select: a 44px chip, the muted field name, then the value, which is what a glance looks for.
-export const CHIP =
-  'relative flex h-field min-w-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-3.5 pe-3 text-control whitespace-nowrap';
+export const CHIP = `relative ${READ_ONLY_CHIP}`;
 
 /** A dashboard's own filter: taller on phones, where its name stands over its value (`ChipWords`). */
 export const FILTER_CHIP = `${CHIP} max-phone:h-13`;

@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { RECOVERY_ACTION } from '../../components/ErrorState';
 import { RequestError } from '../../components/form';
 import { t } from '../../i18n';
 import { hasTable } from '../builder/defOps';
@@ -13,7 +14,7 @@ import { HistoryButtons } from './HistoryButtons';
 import type { CardDraft } from './useCardDraft';
 import { useLeaveGuard } from './useLeaveGuard';
 
-interface EditorHeaderProps {
+export interface EditorHeaderProps {
   draft: CardDraft;
   /** Where cancel goes. */
   cancelTo: string;
@@ -29,9 +30,12 @@ interface EditorHeaderProps {
   beside?: ReactNode;
 }
 
+/** A finger's target on every screen: the two ways out of the editor are pressed on a tablet as on a phone. */
+const HEADER_ACTION = `${RECOVERY_ACTION} min-h-11! min-w-11`;
+
 function Cancel({ to }: { to: string }) {
   return (
-    <Link to={to} className={`${LINE_ACTION} max-phone:h-auto max-phone:min-h-11`}>
+    <Link to={to} className={`${LINE_ACTION} ${HEADER_ACTION}`}>
       {t('action.cancel')}
     </Link>
   );
@@ -55,7 +59,7 @@ function Note({ draft, refusal }: Pick<EditorHeaderProps, 'draft' | 'refusal'>) 
   // Nothing is at risk before the first change, so nothing warns then.
   const warn = refusal !== undefined || (noteWarn && draft.dirty);
   return (
-    <span role="status" className={warn || saveDisabled ? `text-label ${warn ? 'text-warn' : 'text-muted'}` : 'sr-only'}>
+    <span role="status" className={warn || saveDisabled ? `text-control wrap-anywhere ${warn ? 'text-warn' : 'text-muted'}` : 'sr-only'}>
       {refusal ?? words(note)}
     </span>
   );
@@ -78,7 +82,7 @@ function Head({ draft, cancelTo, crumbs, refusal, waits = false, failure, beside
           onChange={(event) => setForm({ ...form, title: event.target.value })}
           aria-label={words('widgets.name')}
           placeholder={builder.name === '' ? words('widgets.name') : builder.name}
-          className="h-12 min-w-0 flex-[1_1_13.75rem] border-b border-seam-strong bg-transparent text-headline font-bold text-ellipsis text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink focus:shadow-[0_1px_0_var(--color-ink)] focus:outline-none"
+          className="min-h-12 min-w-11 flex-[1_1_13.75rem] border-b border-seam-strong bg-transparent text-headline font-bold text-ellipsis text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink focus:shadow-[0_1px_0_var(--color-ink)] focus:outline-none"
         />
         <div className="flex items-center gap-1 max-phone:w-full">
           {builder.active && <HistoryButtons builder={builder} />}
@@ -87,7 +91,7 @@ function Head({ draft, cancelTo, crumbs, refusal, waits = false, failure, beside
             type="submit"
             variant={status.primary === 'save' && !waits ? 'primary' : 'secondary'}
             disabled={status.saveDisabled || save.pending}
-            className="ms-1 max-phone:ms-auto max-phone:h-auto max-phone:min-h-11"
+            className={`ms-1 max-phone:ms-auto ${HEADER_ACTION}`}
           >
             {save.pending ? t('form.saving') : words('widgets.save')}
           </Button>

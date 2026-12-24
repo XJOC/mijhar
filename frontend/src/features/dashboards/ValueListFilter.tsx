@@ -39,7 +39,7 @@ function SummaryText({ summary }: { summary: ChipSummary }) {
  * Pointer-down outside the chip and its panel, or Escape, closes the panel
  * without applying; Escape also returns focus to the chip.
  */
-function useDismiss(open: boolean, close: () => void, root: { current: HTMLDivElement | null }, chip: { current: HTMLButtonElement | null }) {
+export function useDismiss(open: boolean, close: () => void, root: { current: HTMLDivElement | null }, chip: { current: HTMLButtonElement | null }) {
   useEffect(() => {
     if (!open) {
       return undefined;

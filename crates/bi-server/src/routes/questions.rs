@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 mod field_tests;
+pub(crate) mod metric;
+pub(crate) mod model_source;
 mod run;
 #[cfg(test)]
 mod tests;
@@ -13,9 +15,9 @@ use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::VisualConfig;
-use bi_store::models::{ChartType, Question, Role, UserPermissions};
+use bi_store::models::{ChartType, Project, Question, Role, UserPermissions};
 use bi_store::repos::questions::{self, QuestionDashboard, QuestionSummary};
-use bi_store::repos::{folders, locks, permissions};
+use bi_store::repos::{folders, locks, permissions, projects, trash};
 use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -30,6 +32,7 @@ use crate::rbac::locks::{Lock, question_lock};
 use crate::rbac::{self, FolderAccess, Reader};
 use crate::routes::access::{grants_and_folders, listed_folders};
 use crate::routes::admin::dashboards::FilterBody;
+use crate::routes::catalog::source;
 use crate::routes::input::{PathParams, QueryParams};
 use crate::state::AppState;
 
@@ -109,14 +112,31 @@ impl From<QuestionDashboard> for DashboardRef {
 #[serde(deny_unknown_fields)]
 pub struct ListParams {
     folder_id: Option<i64>,
+    model_source_id: Option<i64>,
+    project_id: Option<i64>,
 }
 
-/// The questions of the folders the user sees, or of one of them.
+/// Resolve one eligible source for the picker or list the visible questions.
 pub async fn list(
     browser: BrowserAccess,
     State(state): State<AppState>,
     QueryParams(params): QueryParams<ListParams>,
 ) -> Result<Response, AppError> {
+    match (params.model_source_id, params.project_id, params.folder_id) {
+        (Some(id), Some(project), Some(folder)) => {
+            // An edit lock can change without revoking the read session.
+            let revision = trash::access_revision(&state.pool).await?;
+            let source = source::for_author(&state, &browser, id, project, folder)
+                .await
+                .map_err(|_| StoreError::NotFound)?;
+            if trash::access_revision(&state.pool).await? != revision {
+                return Err(StoreError::NotFound.into());
+            }
+            return deliver_model_fields(&state.pool, browser, source.columns).await;
+        }
+        (None, None, _) => {}
+        _ => return Err(AppError::InvalidInput),
+    }
     let user = &browser.user;
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
@@ -144,6 +164,30 @@ pub async fn list(
     }
     let answer: Vec<_> = found.into_iter().map(SummaryBody::from).collect();
     browser.deliver(pool, Json(answer).into_response()).await
+}
+
+/// Stamps are evidence for the server, never fields for the picker.
+pub(super) async fn deliver_model_fields(
+    pool: &SqlitePool,
+    browser: BrowserAccess,
+    outputs: Vec<source::Output>,
+) -> Result<Response, AppError> {
+    #[derive(Serialize)]
+    struct Fields {
+        columns: Vec<model_source::Field>,
+    }
+
+    let columns = outputs
+        .into_iter()
+        .map(|field| model_source::Field {
+            name: field.name,
+            data_type: field.data_type,
+        })
+        .collect();
+    browser
+        .deliver(pool, Json(Fields { columns }).into_response())
+        .await
+        .map_err(|_| StoreError::NotFound.into())
 }
 
 // The store's totals include every board. Stream distinct placements once,
@@ -198,18 +242,17 @@ async fn open(state: &AppState, access: &FolderAccess, id: i64) -> Result<Questi
     Ok(question)
 }
 
-/// The question as it is answered to this user, who sees it.
-pub(crate) async fn view(
+/// The same source restrictions and edit locks apply before reading a model.
+async fn read_access(
     state: &AppState,
     (role, perms, access): (Role, &UserPermissions, &FolderAccess),
-    question: Question,
-) -> Result<QuestionView, AppError> {
+    question: &Question,
+) -> Result<(ContentAccess, Reader, Option<Lock>), AppError> {
     let content = ContentAccess::load(&state.pool, role, perms).await?;
     if !content.question(question.id) {
         return Err(AppError::Forbidden);
     }
     let reader = rbac::reader(role, access, question.folder_id);
-    let reads_sql = |database| rbac::reads_sql(role, perms, reader, database);
     // What locks a builder out is read for a builder alone.
     let lock = match reader {
         Reader::Builder => {
@@ -218,6 +261,55 @@ pub(crate) async fn view(
         }
         Reader::Admin | Reader::Viewer => None,
     };
+    Ok((content, reader, lock))
+}
+
+/// Authorize the saved source separately from reading its page. The caller
+/// must still check the definition against this project's catalog.
+pub(crate) async fn model_source_for(
+    state: &AppState,
+    browser: &BrowserAccess,
+    id: i64,
+    project_id: i64,
+    folder_id: i64,
+) -> Result<(Project, BuilderDef), AppError> {
+    let pool = &state.pool;
+    let user = &browser.user;
+    let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
+    if !access.builds(folder_id) || !rbac::authors_questions(user.role, &perms, project_id) {
+        return Err(StoreError::NotFound.into());
+    }
+    folders::get(pool, folder_id).await?;
+    let question = open(state, &access, id)
+        .await
+        .map_err(|_| StoreError::NotFound)?;
+    let (content, reader, lock) = read_access(state, (user.role, &perms, &access), &question)
+        .await
+        .map_err(|_| StoreError::NotFound)?;
+    if reader == Reader::Viewer
+        || lock.is_some()
+        || (!perms.field_sources.is_empty()
+            && !questions::all_placements_match(pool, id, |board| content.dashboard(board)).await?)
+    {
+        return Err(StoreError::NotFound.into());
+    }
+    let project = projects::get(pool, project_id).await?;
+    let def = model_source::definition(question, &project).ok_or(StoreError::NotFound)?;
+    browser
+        .recheck(pool)
+        .await
+        .map_err(|_| StoreError::NotFound)?;
+    Ok((project, def))
+}
+
+/// The question as it is answered to this user, who sees it.
+pub(crate) async fn view(
+    state: &AppState,
+    (role, perms, access): (Role, &UserPermissions, &FolderAccess),
+    question: Question,
+) -> Result<QuestionView, AppError> {
+    let (content, reader, lock) = read_access(state, (role, perms, access), &question).await?;
+    let reads_sql = |database| rbac::reads_sql(role, perms, reader, database);
     let mut on = questions::dashboards_of(&state.pool, question.id).await?;
     if on.trashed > 0 && !perms.field_sources.is_empty() {
         on.trashed = allowed_trash(&state.pool, &content, question.id).await?;
@@ -243,7 +335,11 @@ pub(crate) async fn view(
         sql_query: sql.then_some(question.sql_query),
         rows_sql: sql.then_some(question.rows_sql),
         builder: show_builder.then_some(question.builder),
-        visual_config: question.visual_config,
+        // A standalone question has no source dashboard to authorize a link.
+        visual_config: VisualConfig {
+            board_link: None,
+            ..question.visual_config
+        },
         filters: question
             .filters
             .into_iter()

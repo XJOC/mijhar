@@ -1,14 +1,140 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
 import { ApiError } from '../../api/client';
-import type { ChartType } from '../../api/types';
+import type { ChartType, KpiPeriodOptions, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
+import { CardBody, type CardFace } from './CardBody';
 import { CardEmpty, CardError, CardSkeleton } from './CardStates';
+import { WidgetBody } from './WidgetBody';
 
 const EDITOR = '/cards/4/edit?dashboard=3';
+
+const period: KpiPeriodOptions = {
+  coverage: { start: '2023-01-01', endExclusive: '2024-03-01' }, comparison: 'previous', timeZone: 'UTC',
+  start: '2024-02-01', endExclusive: '2024-02-02', executedAt: '2024-02-03T09:00Z',
+};
+const comparison: CardFace = {
+  id: 4, chart_type: 'kpi', title: 'Cost', height: 3, width: 12,
+  visual_config: {
+    x: 'day', y: ['cost'], money: [], kpi_mode: 'series', click: 'off',
+    period: { from: 'from', to: 'to', coverage_start: '2023-01-01', coverage_end: '2024-02-29', time_zone: 'UTC', comparison: 'previous' },
+  },
+};
+const metric: CardFace = {
+  ...comparison, shared_metric: true, visual_config: { x: null, y: ['net_sales'], money: [], click: 'off' },
+};
+const amount: QueryResult = { columns: ['net_sales'], rows: [['12345.00']], truncated: false };
+
+/** What a person reads: a large amount's fraction stands small in a mark of its own. */
+const text = (html: string) => html.replace(/<[^>]+>/g, '');
+
+test('a period on either side cannot go to a table or a single KPI, even with ordinary-looking rows', () => {
+  for (const chart_type of ['table', 'kpi'] as const) {
+    const widget = { ...comparison, chart_type, visual_config: { ...comparison.visual_config, kpi_mode: 'single' as const } };
+    for (const node of [
+      <WidgetBody widget={widget} result={amount} />,
+      <WidgetBody widget={{ ...widget, visual_config: metric.visual_config }} result={{ ...amount, period }} />,
+    ]) {
+      const html = render(node);
+      expect(html).toContain(t('timeView.unverified'));
+      expect(html).not.toMatch(/12,345|12345|<table/);
+    }
+  }
+});
+
+test('the card lets the verified comparison explain a run with no rows', async () => {
+  const client = new QueryClient();
+  const observer = new QueryObserver<QueryResult>(client, { queryKey: ['period'], enabled: false });
+  for (const [options, reason] of [
+    [period, t('timeCard.missingCurrent')],
+    [{ ...period, executedAt: '2024-02-01T09:00Z' }, t('timeCard.waiting')],
+    [{ ...period, comparison: 'year', start: '2024-02-29', endExclusive: '2024-03-01', executedAt: '2024-03-01T09:00Z' }, t('timeCard.noMatch')],
+  ] as const) {
+    const visual = comparison.visual_config;
+    const widget = { ...comparison, visual_config: { ...visual, period: visual.period && { ...visual.period, comparison: options.comparison } } };
+    observer.getCurrentQuery().setState({ status: 'success', data: { columns: ['day', 'cost'], rows: [], truncated: false, period: options } });
+    observer.updateResult();
+    const stream = await renderToReadableStream(<CardBody widget={widget} run={observer.getCurrentResult()} actions={{}} />);
+    await stream.allReady;
+    const html = await new Response(stream).text();
+    expect(html).toContain(reason);
+    expect(html).not.toContain(t('widget.empty'));
+  }
+  client.clear();
+});
+
+test('a refused comparison carries neither its previous days nor an editor action', () => {
+  const client = new QueryClient();
+  const observer = new QueryObserver<QueryResult>(client, { queryKey: ['period'], enabled: false });
+  const data = { columns: ['day', 'cost'], rows: [['2024-02-01', 615]], truncated: false, period };
+  observer.getCurrentQuery().setState({ data, status: 'error', error: new ApiError(403, 'forbidden') });
+  observer.updateResult();
+  const html = render(<CardBody widget={comparison} run={observer.getCurrentResult()} actions={{ editTo: EDITOR }} />);
+  expect(html).toContain(t('widget.forbidden'));
+  expect(html).not.toContain(EDITOR);
+  expect(html).not.toMatch(/615|<summary|<time /);
+  client.clear();
+});
+
+test('a metric hides the last answer during a refresh, errors and denials, and accepts a real zero', () => {
+  const client = new QueryClient();
+  const observer = new QueryObserver<QueryResult>(client, { queryKey: ['metric'], enabled: false });
+  const query = observer.getCurrentQuery();
+  const show = () => {
+    observer.updateResult();
+    return render(<CardBody widget={metric} run={observer.getCurrentResult()} actions={{ editTo: EDITOR }} />);
+  };
+  query.setState({ status: 'success', data: amount });
+  expect(text(show())).toContain('12,345.00');
+  for (const fetchStatus of ['fetching', 'paused'] as const) {
+    query.setState({ fetchStatus });
+    expect(show()).toContain('aria-busy="true"');
+    expect(show()).not.toContain('12,345');
+  }
+  query.setState({ fetchStatus: 'idle', status: 'error', error: new ApiError(504, 'query_timeout') });
+  expect(show()).toContain(t('action.retry'));
+  expect(show()).not.toContain('12,345');
+  expect(show()).not.toContain(EDITOR);
+  query.setState({ error: new ApiError(403, 'forbidden') });
+  expect(show()).toContain(t('widget.forbidden'));
+  expect(show()).not.toContain('12,345');
+  query.setState({ status: 'success', error: null, data: { ...amount, rows: [] } });
+  expect(show()).toContain(t('widget.empty'));
+  expect(show()).not.toContain(EDITOR);
+  query.setState({ data: { ...amount, rows: [['0.00']] } });
+  expect(show()).toContain('0.00');
+  client.clear();
+});
+
+test('metric cards never substitute an ordinary query, an impact preview, or a partial result', () => {
+  for (const data of [
+    { ...amount, columns: ['other'] }, { ...amount, rows: [[null]] }, { ...amount, truncated: true },
+    { ...amount, rows: [[12345.25]] }, { ...amount, rows: [['12,345.00']] },
+    { ...amount, rows: [[12345], [98765]] }, { ...amount, columns: ['before_net_sales', 'net_sales'], rows: [[12345, 98765]] },
+  ]) {
+    const html = render(<WidgetBody widget={metric} result={data} />);
+    expect(html).toContain('role="alert"');
+    expect(html).not.toMatch(/12,345|98,765/);
+  }
+});
+
+test('amounts preserve decimal text and use the one currency unit declared by the placement', () => {
+  const money = { ...metric, visual_config: { ...metric.visual_config, money: ['net_sales'] } };
+  const result = { ...amount, rows: [['9007199254740993.25']] };
+  const riyals = render(<WidgetBody widget={money} result={result} />);
+  const halalas = render(<WidgetBody widget={metric} result={result} />);
+  expect(riyals).toContain(t('money.riyal'));
+  expect(riyals).not.toContain(t('metricsUi.halala'));
+  expect(halalas).toContain(t('metricsUi.halala'));
+  expect(halalas).not.toContain(t('money.riyal'));
+  for (const html of [riyals, halalas]) expect(text(html)).toContain('9,007,199,254,740,993.25');
+  const invalid = { ...metric, visual_config: { ...metric.visual_config, money: ['other'] } };
+  expect(render(<WidgetBody widget={invalid} result={amount} />)).not.toContain('12,345');
+});
 
 function render(node: ReactNode): string {
   return renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
@@ -34,6 +160,12 @@ test('a failed card says why in Arabic and never shows the machine code', () => 
   expect(html).toContain(t('errors.query_timeout'));
   expect(html).toContain(t('action.retry'));
   expect(html).not.toContain('query_timeout');
+});
+
+test('a card that changed while it ran says so and offers a retry', () => {
+  const html = render(<CardError kind="line" error={new ApiError(409, 'conflict')} onRetry={() => undefined} actions={{}} />);
+  expect(html).toContain(t('state.changed'));
+  expect(html).toContain(t('action.retry'));
 });
 
 test('an admin can open a failed card in the editor; a viewer cannot', () => {

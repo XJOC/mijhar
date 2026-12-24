@@ -1,5 +1,3 @@
-import type { CSSProperties } from 'react';
-
 import type { Better, Cell } from '../../../api/types';
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
@@ -15,9 +13,9 @@ const SHARED_MIN_PX = 22;
  * width (cqi), so a long amount shrinks instead of losing its start. A cell may
  * hold back `--figure-room` for what stands on the figure's line.
  */
-function fitToCell(em: number): CSSProperties {
+export function fitToCell(em: number): string {
   const width = `min(100cqi, max(100cqi - var(--figure-room, 0px), ${(em * SHARED_MIN_PX).toFixed(0)}px))`;
-  return { fontSize: `min(1em, calc(${width} / ${em.toFixed(2)}))` };
+  return `min(1em, calc(${width} / ${em.toFixed(2)}))`;
 }
 
 /**
@@ -26,6 +24,16 @@ function fitToCell(em: number): CSSProperties {
  */
 export const COMPARE_TEXT =
   'text-label [--compare:max(var(--text-label),min(2.2cqi,calc(var(--figure-max,64px)*0.115)))] text-(length:--compare)';
+
+/** A large figure's whole part and, small, what follows the point. */
+export function Split({ whole, fraction }: { whole: string; fraction: string }) {
+  return (
+    <>
+      {whole}
+      {fraction !== '' && <span className="text-[length:0.46em] font-medium opacity-80">{fraction}</span>}
+    </>
+  );
+}
 
 /**
  * A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. One that fills its cell
@@ -38,13 +46,8 @@ export function Figure({ cell, money, fit = false }: { cell: Cell; money: boolea
     return <span>{amount ? <Amount>{text}</Amount> : text}</span>;
   }
   const [whole, fraction] = isNumericCell(cell) ? splitFraction(text) : [text, ''];
-  const written = (
-    <>
-      {whole}
-      {fraction !== '' && <span className="text-[length:0.46em] font-medium opacity-80">{fraction}</span>}
-    </>
-  );
-  return <span style={fitToCell(figureEm(whole, fraction, amount))}>{amount ? <Amount>{written}</Amount> : written}</span>;
+  const written = <Split whole={whole} fraction={fraction} />;
+  return <span style={{ fontSize: fitToCell(figureEm(whole, fraction, amount)) }}>{amount ? <Amount>{written}</Amount> : written}</span>;
 }
 
 /** A number a chart computed, with its column's digits after the point, as an amount when the column is. */
@@ -61,16 +64,18 @@ export function Triangle({ up }: { up: boolean }) {
   );
 }
 
+/** A card's leading figure grows with its container up to `--figure-max`: a one-row cell's 64px unless a taller card or a stage raises it. */
+export const LEAD_FIGURE = 'font-figure text-[length:clamp(28px,20cqi,var(--figure-max,64px))] leading-[1.08] font-bold';
+
 /**
- * The KPI's big figure: bold, ink, muted when NULL. It grows with its container up to `--figure-max` (a one-row
- * cell's 64px unless a taller card or a stage raises it), so the figures of a row are one size;
- * `--figure-align` centres it where it stands alone.
+ * The KPI's big figure: ink, muted when NULL. The figures of a row are one size; `--figure-align` centres one
+ * where it stands alone.
  */
 export function KpiFigure({ cell, money, centred = false }: { cell: Cell; money: boolean; centred?: boolean }) {
   return (
     <span
       dir="ltr"
-      className={`${centred ? 'self-center' : 'mt-2.5 [align-self:var(--figure-align,flex-start)] max-phone:mt-1'} font-figure text-[length:clamp(28px,20cqi,var(--figure-max,64px))] leading-[1.08] font-bold ${cell === null ? 'text-muted' : ''}`}
+      className={`${centred ? 'self-center' : 'mt-2.5 [align-self:var(--figure-align,flex-start)] max-phone:mt-1'} ${LEAD_FIGURE} ${cell === null ? 'text-muted' : ''}`}
     >
       <Figure cell={cell} money={money} fit />
     </span>

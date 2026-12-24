@@ -79,8 +79,8 @@ export interface CardToolState {
   onRefresh: () => void;
   refreshing: boolean;
   fetching: boolean;
-  /** Downloads the CSV. */
-  onExport: () => void;
+  /** Downloads the CSV; absent on a card whose result stays on the screen, which then offers no download at all. */
+  onExport: (() => void) | undefined;
   /** Downloads the workbook; absent where the tools only draw (the editor's preview). */
   onExportXlsx?: (() => void) | undefined;
   /** Downloads the PDF; absent where the tools only draw (the editor's preview). */
@@ -130,16 +130,16 @@ export function cardTools(state: CardToolState): CardTool[] {
   if (state.onSave !== undefined) {
     tools.push({ id: 'save', label: t('question.save_card'), icon: 'bookmarkPlus', onSelect: state.onSave, disabled: false, spinning: false });
   }
-  tools.push(
-    {
-      id: 'refresh',
-      label: state.refreshing ? t('widget.refreshing') : t('widget.refresh'),
-      icon: 'refresh',
-      onSelect: state.onRefresh,
-      disabled: state.fetching,
-      spinning: state.refreshing,
-    },
-    {
+  tools.push({
+    id: 'refresh',
+    label: state.refreshing ? t('widget.refreshing') : t('widget.refresh'),
+    icon: 'refresh',
+    onSelect: state.onRefresh,
+    disabled: state.fetching,
+    spinning: state.refreshing,
+  });
+  if (state.onExport !== undefined) {
+    tools.push({
       id: 'download',
       label: state.exporting ? t('widget.exporting') : t('download.menu'),
       icon: 'download',
@@ -149,8 +149,8 @@ export function cardTools(state: CardToolState): CardTool[] {
         { id: 'xlsx', name: 'Excel', extension: '.xlsx', label: t('widget.download_xlsx'), onSelect: state.onExportXlsx ?? (() => undefined) },
         { id: 'pdf', name: 'PDF', extension: '.pdf', label: t('widget.download_pdf'), onSelect: state.onExportPdf ?? (() => undefined) },
       ],
-    },
-  );
+    });
+  }
   if (state.alert !== undefined) {
     tools.push({ id: 'alert', label: state.alert.summary.count === 0 ? t('alert.bell_new') : t('alert.bell'), icon: 'bell', ...state.alert });
   }

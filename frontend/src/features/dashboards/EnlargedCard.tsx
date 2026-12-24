@@ -1,11 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 
 import type { ChartType, Layout, QueryResult } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { filtersSummary } from '../export/summary';
+import { cardState } from './AnalyticCard';
 import { CardBody, type CardFace } from './CardBody';
 import { isLoneFigure } from './cardKind';
 import { CardMenu } from './CardMenu';
@@ -16,7 +17,6 @@ import { DownloadMenu } from './DownloadMenu';
 import { CardContext, DrillContext, type CardInfo } from './drillContext';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
-import { writeFilterValues } from './filters';
 import { FormSwitch } from './FormSwitch';
 import { MarkTable } from './MarkTable';
 import { Freshness } from './WidgetHeader';
@@ -36,12 +36,13 @@ interface EnlargedCardProps {
   onClose: () => void;
 }
 
+const noChange = () => undefined;
+
 /** A mark here filters the dashboard as on the board. Its menu must be inside the dialog to be reachable. */
 function StageDrill({ dashboardId, children }: { dashboardId: number; children: ReactNode }) {
-  const { filters, applied } = useContext(DrillContext);
-  const [, setParams] = useSearchParams();
+  const { filters, applied, change = noChange } = useContext(DrillContext);
   return (
-    <DrillProvider dashboardId={dashboardId} filters={filters} applied={applied} onChange={(values) => setParams((now) => writeFilterValues(filters, values, now))}>
+    <DrillProvider dashboardId={dashboardId} filters={filters} applied={applied} onChange={change}>
       <div className="px-6 empty:hidden max-phone:px-3.5">
         <DrillNote />
       </div>
@@ -92,8 +93,8 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
 
 /** The answer itself, on the stage. A number stands on the brand's colour, in the middle when nothing is drawn under it. */
 function Stage({ widget, layout, run, actions, info, form }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { form: ChartType }) {
-  const answered = run.isSuccess && run.data.rows.length > 0;
-  const table = form === 'table' && answered;
+  const { kind, result } = cardState(widget, run);
+  const answered = kind === 'data';
   const figure = form === 'kpi' && answered;
   return (
     <div
@@ -106,8 +107,8 @@ function Stage({ widget, layout, run, actions, info, form }: Pick<EnlargedCardPr
         <CardContext value={info}>
           {/* The same drawing as on the board, given the room of the widest and tallest card. */}
           <div className={figure && isLoneFigure(widget) ? 'my-auto flex flex-col items-center [&_p]:justify-center [&>div]:items-center [&>div>span]:self-center' : 'flex min-h-0 flex-1 flex-col'}>
-            {table ? (
-              <MarkTable result={run.data} columns={widget.visual_config.table_columns} money={widget.visual_config.money} category={widget.visual_config.x} />
+            {form === 'table' && answered ? (
+              <MarkTable result={result} columns={widget.visual_config.table_columns} money={widget.visual_config.money} category={widget.visual_config.x} />
             ) : (
               <CardBody widget={{ ...widget, chart_type: form, width: 24, height: 3 }} run={run} actions={actions} />
             )}

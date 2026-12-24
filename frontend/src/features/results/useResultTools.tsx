@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
-import type { QueryResult } from '../../api/types';
+import type { QueryResult, VisualConfig } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { showToast } from '../../components/toast';
@@ -25,6 +25,8 @@ interface ResultToolsInput {
   result: QueryResult | null;
   files: ResultFiles | null;
   title: string;
+  /** How the result is drawn. A pivot in levels has no copy: its rows hold every total beside what it adds up. */
+  visual: VisualConfig;
   /** Among a page's named actions the buttons are two of them: quiet, and on phones an icon over one word. */
   named?: boolean;
   /** Where the focus goes back to when the receipt leaves, on a screen that shows the rows and not the buttons. */
@@ -92,8 +94,9 @@ function useCopy(result: QueryResult | null, partial: boolean, named: boolean) {
  * runs the same query once for a file. The page places the buttons or the menu's rows, and the line that says how it
  * went.
  */
-export function useResultTools({ result, files, title, named = false, origin }: ResultToolsInput): { buttons: ReactNode; entries: ResultEntry[]; notice: ReactNode } {
+export function useResultTools({ result, files, title, visual, named = false, origin }: ResultToolsInput): { buttons: ReactNode; entries: ResultEntry[]; notice: ReactNode } {
   const copy = useCopy(result, result !== null && isPartial(result, files), named);
+  const copies = visual.pivot_levels === undefined;
   const job = useExportJob();
   const [format, setFormat] = useState<ResultFormat>('xlsx');
   const receipt = useReceipt(job, format);
@@ -117,11 +120,11 @@ export function useResultTools({ result, files, title, named = false, origin }: 
   const retry = () => (files === null ? job.retry() : start(files, format));
   const held = running || result === null || files === null;
   return {
-    entries: [copy.entry, ...formats.map((one): ResultEntry => ({ key: one.id, icon: 'download', label: one.label, disabled: held, onPick: one.onSelect }))],
+    entries: [...(copies ? [copy.entry] : []), ...formats.map((one): ResultEntry => ({ key: one.id, icon: 'download', label: one.label, disabled: held, onPick: one.onSelect }))],
     buttons: (
       // One group, so a row that wraps keeps them together; among named actions each is one of the row's own.
       <div className={named ? 'contents' : 'flex flex-wrap items-center gap-2 max-phone:gap-1.5 max-[360px]:contents'}>
-        {copy.button}
+        {copies && copy.button}
         <DownloadMenu
           page
           className={named ? `${NAMED_ACTION} aria-disabled:cursor-not-allowed aria-disabled:opacity-60` : undefined}

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { Question, WorkspaceDatabase } from '../../api/types';
 import { runPath } from '../../api/questions';
 import { plural, t } from '../../i18n';
+import { CatalogFolderContext } from '../catalog/catalogFolder';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { questionPath } from '../questions/path';
@@ -125,9 +126,10 @@ export function QuestionEditor(props: QuestionEditorProps) {
   const { question, folders, databases } = props;
   const layout = useBoardLayout();
   const state = useQuestionDraft(props);
-  const { draft, filters, tab, setTab, looks } = state;
+  const { draft, filters, folderId, setFolderId, tab, setTab, looks } = state;
   const leads = valuesLead(tab, filters);
-  return (
+  const place = useMemo(() => ({ folderId, onFolder: setFolderId }), [folderId, setFolderId]);
+  const editor = (
     <WidgetEditor
       draft={draft}
       directSql={props.directSql}
@@ -137,7 +139,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
       asking={question === null ? {
         // The server refuses a question whose filters are wrong, so they are said before its name is asked for.
         ready: state.ready,
-        dialog: (onSave, onClose) => <SaveQuestionDialog draft={draft} folders={folders} folderId={state.folderId} onFolder={state.setFolderId} onSave={onSave} onClose={onClose} />,
+        dialog: (onSave, onClose) => <SaveQuestionDialog draft={draft} folders={folders} folderId={folderId} onFolder={setFolderId} onSave={onSave} onClose={onClose} />,
       } : undefined}
       settings={{ sized: false, clicks: !looks }}
       tab={tab}
@@ -155,4 +157,5 @@ export function QuestionEditor(props: QuestionEditorProps) {
       }}
     />
   );
+  return <CatalogFolderContext value={place}>{editor}</CatalogFolderContext>;
 }

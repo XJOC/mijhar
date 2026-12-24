@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import type { Question } from '../../api/types';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
@@ -10,6 +10,7 @@ import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
+import { modelSetupPath } from '../catalog/catalogRoute';
 import { NAMED_ACTION } from '../dashboards/cardTools';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { LockButton, LockLine } from '../dashboards/Lock';
@@ -91,14 +92,24 @@ interface ActionsProps extends Pick<HeaderProps, 'question' | 'result'> {
   onReview: () => void;
 }
 
-/** The "…" of rare actions: the assistant's edit and the trash. */
+/** Where the question becomes a model, for an admin; null while who asks is still being read. */
+function useModelSetup(question: Question): string | null {
+  const me = useMe();
+  const tree = useWorkspaceTree();
+  return me.isSuccess && !me.isFetching && tree.isSuccess && !tree.isFetching ? modelSetupPath(me.data, tree.data, question) : null;
+}
+
+/** The "…" of rare actions: making a model of it, the assistant's edit and the trash. */
 function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 'onReview' | 'onRemove'>) {
+  const navigate = useNavigate();
+  const setup = useModelSetup(question);
   return (
     // The menu's own trigger is sized for a row of a list; here it is one of the page's actions.
     <div className="flex justify-center [&>div>button]:size-10 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full">
       <RowMenu
         label={t('browse.actions_of').replace('{name}', question.title)}
         groups={[[
+          ...(setup === null ? [] : [{ label: t('catalogHome.setup'), icon: 'link' as const, run: () => void navigate(setup) }]),
           { label: t('edit_review.title'), icon: 'upload', run: onReview,
             lockedBy: question.lock === null ? undefined : lockReason(question) },
           { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },

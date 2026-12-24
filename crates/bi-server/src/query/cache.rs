@@ -1,9 +1,7 @@
 //! Widget results and filter value lists kept for a short while, so a
 //! dashboard opened by many people at once runs each query once. A widget's
-//! result is kept only when it is whole; a value list is kept whether it was
-//! cut at its row or byte limit or not, since a cut list is what the
-//! engine answers every time anyway. Any entry is up to 1 MB, and the whole
-//! cache is bounded at 8 MB counted in bytes, lists included.
+//! result and a linked list must be whole. Only independent filters may
+//! reuse a cut list. All share the 8 MiB cache and 1 MiB entry limit.
 //!
 //! Reading the cache comes after the folder check, so a user only ever gets
 //! a result they could have run.
@@ -20,6 +18,9 @@ use sqlx::SqlitePool;
 
 use crate::error::AppError;
 use crate::query::filters::FilterValues;
+
+mod linked;
+pub(crate) use linked::{LinkedHit, LinkedValues};
 
 pub(crate) async fn generation(pool: &SqlitePool) -> Result<i64, AppError> {
     // Delivery follows access changes only. An unrelated edit lock must not invalidate a link.
@@ -53,8 +54,11 @@ pub(crate) fn definition(
             .map(|sealed| sealed.as_bytes()),
         query,
     );
-    let bytes =
-        serde_json::to_vec(&identity).map_err(|_| AppError::Internal("cache definition"))?;
+    digest(&identity)
+}
+
+fn digest(value: &impl serde::Serialize) -> Result<[u8; 32], AppError> {
+    let bytes = serde_json::to_vec(value).map_err(|_| AppError::Internal("cache definition"))?;
     Ok(Sha256::digest(bytes).into())
 }
 
@@ -86,9 +90,9 @@ pub(crate) fn execution_values(
 const TTL: Duration = Duration::from_secs(60);
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ENTRY_BYTES: usize = 1024 * 1024;
+const LINKED_KEY_BYTES: usize = size_of::<Key>();
 
-/// What an entry answers. A list's key holds the dashboard, which no widget
-/// key does, so the two kinds never meet.
+/// A linked list cannot be answered by an independent list or a widget.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Key {
     /// A widget and the filter values it ran with.
@@ -103,6 +107,10 @@ enum Key {
         definition: [u8; 32],
         dashboard_id: i64,
         filter: String,
+    },
+    Linked {
+        digest: [u8; 32],
+        parent_expiry: Option<Instant>,
     },
 }
 
@@ -122,6 +130,16 @@ pub struct ValuesOwner {
     pub project_id: i64,
 }
 
+impl ValuesOwner {
+    fn scope(self) -> Scope {
+        Scope {
+            widget_id: None,
+            dashboard_id: self.dashboard_id,
+            project_id: self.project_id,
+        }
+    }
+}
+
 /// What a change is matched against: a widget's id is there for a widget
 /// result only, so dropping a widget leaves the lists alone.
 #[derive(Debug, Clone, Copy)]
@@ -135,6 +153,7 @@ struct Scope {
 struct Entry {
     scope: Scope,
     chunks: Arc<[Bytes]>,
+    expires_at: Instant,
 }
 
 #[derive(Clone)]
@@ -154,7 +173,7 @@ impl ResultCache {
             entries: Cache::builder()
                 .max_capacity(MAX_BYTES)
                 .weigher(|key: &Key, entry: &Entry| weight(key, entry))
-                .time_to_live(ttl)
+                .time_to_live(ttl.min(TTL))
                 .support_invalidation_closures()
                 .build(),
             last_expiry: Arc::default(),
@@ -229,7 +248,7 @@ impl ResultCache {
             dashboard_id: owner.dashboard_id,
             project_id: owner.project_id,
         };
-        self.keep_as(key, scope, output, false)
+        self.keep_as(key, scope, output)
     }
 
     /// `keep_at` for the value list of `filter`. A list cut at its limit is kept
@@ -248,20 +267,26 @@ impl ResultCache {
             dashboard_id: owner.dashboard_id,
             filter: filter.to_owned(),
         };
-        let scope = Scope {
-            widget_id: None,
-            dashboard_id: owner.dashboard_id,
-            project_id: owner.project_id,
-        };
-        self.keep_as(key, scope, output, true)
+        self.keep_as(key, owner.scope(), output)
     }
 
-    /// `keep_cut` says whether a cut output may be kept. A cut card result
-    /// is not: a card's rows are a partial answer, not the answer.
-    fn keep_as(&self, key: Key, scope: Scope, output: Output, keep_cut: bool) -> Vec<Bytes> {
-        let size: usize = output.chunks.iter().map(Vec::len).sum();
-        if (output.truncated && !keep_cut) || size > MAX_ENTRY_BYTES {
-            return output.chunks.into_iter().map(Bytes::from).collect();
+    fn keep_as(&self, key: Key, scope: Scope, output: Output) -> Vec<Bytes> {
+        match self.try_insert(key, scope, output) {
+            Ok(entry) => entry.chunks.to_vec(),
+            Err(output) => output.chunks.into_iter().map(Bytes::from).collect(),
+        }
+    }
+
+    // Return the original output for callers that may still deliver a cache miss.
+    fn try_insert(&self, key: Key, scope: Scope, output: Output) -> Result<Entry, Output> {
+        let limit = match key {
+            Key::Linked { .. } => MAX_ENTRY_BYTES - LINKED_KEY_BYTES,
+            _ => MAX_ENTRY_BYTES,
+        };
+        if (output.truncated && !matches!(key, Key::Values { .. }))
+            || output.chunks.iter().map(Vec::len).sum::<usize>() > limit
+        {
+            return Err(output);
         }
         // A chunk is allocated larger than what it ends up holding; a kept
         // copy is trimmed so its weight is the memory it really takes.
@@ -273,18 +298,19 @@ impl ResultCache {
                 Bytes::from(chunk)
             })
             .collect();
-        let body = chunks.to_vec();
-        self.entries.insert(key, Entry { scope, chunks });
+        let ttl = self.entries.policy().time_to_live().unwrap_or(TTL);
+        let entry = Entry {
+            scope,
+            chunks,
+            expires_at: Instant::now() + ttl,
+        };
+        self.entries.insert(key, entry.clone());
         let mut expiry = self
             .last_expiry
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        *expiry = self
-            .entries
-            .policy()
-            .time_to_live()
-            .map(|ttl| Instant::now() + ttl);
-        body
+        *expiry = Some(Instant::now() + ttl);
+        Ok(entry)
     }
 
     pub fn forget_widget(&self, widget_id: i64) {
@@ -326,7 +352,7 @@ impl ResultCache {
     }
 }
 
-/// The bytes an entry holds: the body and the names in its key.
+/// Count the body and the names or fixed-size identity retained in its key.
 fn weight(key: &Key, entry: &Entry) -> u32 {
     let body: usize = entry.chunks.iter().map(Bytes::len).sum();
     let named: usize = match key {
@@ -335,6 +361,7 @@ fn weight(key: &Key, entry: &Entry) -> u32 {
             .map(|(name, values)| name.len() + values.iter().map(String::len).sum::<usize>())
             .sum(),
         Key::Values { filter, .. } => filter.len(),
+        Key::Linked { .. } => LINKED_KEY_BYTES,
     };
     u32::try_from(body + named).unwrap_or(u32::MAX)
 }

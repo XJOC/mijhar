@@ -1,16 +1,21 @@
 //! Running a question, from its page and as a card of a dashboard.
 
+use std::sync::Arc;
+
 use axum::http::{Method, StatusCode};
+use bi_engine::limits::QueryLimiter;
 use bi_store::models::QuerySource;
+use bi_store::repos::trash;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::query::cache::Owner;
 use crate::query::filters::FilterValues;
+use crate::query::slot::Slots;
 use crate::routes::card::Card;
 use crate::routes::widgets::Target;
-use crate::test_support::api_request;
 use crate::test_support::counting::Counted;
+use crate::test_support::{api_request, queued};
 
 const NOT_CONFIGURED: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
 
@@ -132,6 +137,81 @@ async fn a_filters_values_are_read_from_the_question() {
         (logs.len(), logs[0].source.as_str(), logs[0].widget_id),
         (1, "question", None)
     );
+}
+
+/// Every way a question's page reads its database.
+const READS: [&str; 5] = [
+    "run",
+    "export.csv",
+    "export.xlsx",
+    "export.json",
+    "filters/city/values",
+];
+
+/// A question of "Boards", which `viewer` sees, asked for by `viewer`, and
+/// changed by the admin while the request holds its place for the permit
+/// `take` gives. Moved, it is in a folder the viewer does not see. Answers how
+/// many of the requests reached their database.
+async fn changed_while_waiting<T, E: std::fmt::Debug, F: Future<Output = Result<T, E>>>(
+    world: &World,
+    take: impl Fn() -> F,
+) -> usize {
+    let forbidden = (StatusCode::FORBIDDEN, "forbidden");
+    let missing = (StatusCode::NOT_FOUND, "not_found");
+    for read in READS {
+        for (moved, (status, code)) in [(true, forbidden), (false, missing)] {
+            let mut city = filter("city");
+            city["values_query"] = json!({ "project_id": world.sales, "sql": "SELECT 1" });
+            let mut body = world.body("Orders", "SELECT 1");
+            body["folder_id"] = json!(world.boards);
+            body["filters"] = json!([city]);
+            let id = world.make(body.clone()).await;
+            let uri = format!("/api/v1/questions/{id}/{read}");
+            let (method, asked) = if read.starts_with("filters") {
+                (Method::GET, None)
+            } else {
+                (Method::POST, Some(json!({ "filters": {} })))
+            };
+            let pending = world.send(&world.viewer, method, &uri, asked);
+            tokio::pin!(pending);
+            queued(&take, pending.as_mut()).await;
+
+            let before = trash::access_revision(&world.state.pool).await.unwrap();
+            if moved {
+                body["folder_id"] = json!(world.library);
+                world.change(id, body).await;
+            } else {
+                let uri = format!("/api/v1/admin/questions/{id}");
+                let sent = world.send(&world.admin, Method::DELETE, &uri, None).await;
+                assert_eq!(sent.status, StatusCode::NO_CONTENT, "{sent:?}");
+            }
+            let after = trash::access_revision(&world.state.pool).await.unwrap();
+            assert_eq!(after, before, "the session alone would refuse it");
+            assert_code(
+                &pending.await,
+                status,
+                code,
+                &format!("{read}, moved {moved}"),
+            );
+        }
+    }
+    fixtures::query_logs(&world.state.pool).await.len()
+}
+
+#[tokio::test]
+async fn a_question_moved_or_deleted_while_its_run_waits_is_not_read() {
+    let mut world = world().await;
+    world.state.slots = Slots::new(1);
+    let ran = changed_while_waiting(&world, || world.state.slots.take()).await;
+    assert_eq!(ran, 0);
+}
+
+#[tokio::test]
+async fn a_question_moved_or_deleted_during_its_query_is_not_answered() {
+    let mut world = world().await;
+    world.state.limiter = Arc::new(QueryLimiter::new(1));
+    let ran = changed_while_waiting(&world, || world.state.limiter.acquire()).await;
+    assert_eq!(ran, 2 * READS.len());
 }
 
 /// `POST` of a public link to dashboard `a` that runs with `filters`.

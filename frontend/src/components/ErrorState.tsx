@@ -7,7 +7,7 @@ import { Button, buttonClass } from './Button';
 import { ShowColumnButton } from './ShowColumnButton';
 
 export const RECOVERY_ACTION =
-  'h-auto! min-h-control max-w-full whitespace-normal! wrap-anywhere text-center max-phone:min-h-11 max-phone:min-w-11';
+  'h-auto! min-h-control max-w-full whitespace-normal! wrap-anywhere text-center max-phone:min-h-11 max-phone:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11';
 
 interface ErrorStateProps {
   error: unknown;

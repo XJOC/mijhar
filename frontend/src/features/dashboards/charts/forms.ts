@@ -11,6 +11,11 @@ const MOST_COLUMNS = 62;
  * since a sequence reads both ways. Nothing is saved, so whoever sees the answer may choose.
  */
 export function answerForms(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): readonly ChartType[] {
+  // Under these the rows are not the answer: single days under a comparison of periods, and every level's totals beside
+  // what they add up under a pivot in levels.
+  if (visual.period !== undefined || result?.period !== undefined || visual.pivot_levels !== undefined) {
+    return [];
+  }
   if (result === undefined || (type !== 'bar' && type !== 'line' && type !== 'area')) {
     return [type, 'table'];
   }

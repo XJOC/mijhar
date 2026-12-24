@@ -6,6 +6,7 @@ import { t, type MessageKey } from '../../i18n';
 import type { DeskControls } from '../builder/DeskLayout';
 import type { MoreEntry } from '../builder/DeskMore';
 import type { VisualReason } from '../builder/suggestVisual';
+import { hasPeriod } from '../dashboards/AnalyticCard';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { useSubjectText } from '../questions/words';
 import { useResultTools, type ResultEntry } from '../results/useResultTools';
@@ -58,8 +59,9 @@ export function BuilderDesk(props: BuilderDeskProps) {
   const { builder, form } = draft;
   const shape = useBoardLayout();
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
-  const tools = useResultTools({ result: draft.preview.result, files: draft.preview.files, title: draft.name, origin: moreButton });
-  const entries = useEntries(props, tools.entries);
+  const tools = useResultTools({ result: draft.preview.result, files: draft.preview.files, title: draft.name, visual: form.visual_config, origin: moreButton });
+  // The answer to a comparison of periods is worked out from the rows, which are single days.
+  const entries = useEntries(props, hasPeriod(form, draft.preview.result) ? [] : tools.entries);
   // Where the table's "التسميات والعرض" is drawn: under the display settings, wherever they are open.
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const def = builder.def;
@@ -132,7 +134,7 @@ export function SuggestionLine({ builder, form }: { builder: BuilderCard; form: 
   return (
     <div className="flex items-center justify-between gap-2 text-label text-muted">
       <span className="text-pretty">{t('builder.suggest_offer').replace('{type}', type).replace('{why}', why)}</span>
-      <Button onClick={builder.applySuggested} className="border-transparent text-ink-2">
+      <Button onClick={builder.applySuggested} className="shrink-0 border-transparent text-ink-2">
         {t('builder.suggest_use')}
       </Button>
     </div>

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import type { ChartType } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
-import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
+import { hasPeriod, useRetryFocus } from '../dashboards/AnalyticCard';
+import { CardRenderFailed, CardSkeleton, STATE_ACTION } from '../dashboards/CardStates';
 import { drawsBarList } from '../dashboards/charts/barLayout';
 import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
@@ -58,6 +59,7 @@ function EmptyStage({ children, onDropCondition }: { children: ReactNode; onDrop
 /** What stands in the previewed card: its drawing, or why there is none. */
 export function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, onDropCondition }: PreviewBodyProps) {
   const words = useSubjectText();
+  const focus = useRetryFocus();
   const kind = form.chart_type;
   if (builder === 'no_table') {
     return <Message>{words('builder.card_no_table')}</Message>;
@@ -69,23 +71,24 @@ export function PreviewBody({ form, preview, filtered, onRun, builder, writesSql
     return NEW_TYPES.includes(kind) ? <ChartSkeleton kind={kind} /> : <CardSkeleton kind={kind} bars={drawsBarList(kind, form.visual_config, undefined)} />;
   }
   if (preview.error !== null) {
-    if (stage && onRun) return <RunFailure error={preview.error} onRerun={onRun} />;
+    if (stage && onRun) return <RunFailure error={preview.error} onRerun={() => focus.retry(onRun)} />;
     return (
-      <Message action={onRun && <Button onClick={onRun}>{t('editor.rerun')}</Button>}>
+      <Message action={onRun && <Button className={STATE_ACTION} onClick={() => focus.retry(onRun)}>{t('editor.rerun')}</Button>}>
         {words(builder === undefined && writesSql ? 'editor.card_failed' : 'build.card_failed')}
       </Message>
     );
   }
   if (preview.result === null) {
+    if (form.visual_config.period) return <Message>{t('cardSafety.periodPreview')}</Message>;
     return <Message>{words(builder === undefined && writesSql ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
   }
-  if (preview.result.rows.length === 0) {
+  if (!hasPeriod(form, preview.result) && preview.result.rows.length === 0) {
     const empty = filtered ? t('editor.empty_values') : t(builder === undefined ? 'widget.empty' : 'builder.card_empty');
     return stage ? <EmptyStage onDropCondition={onDropCondition}>{empty}</EmptyStage> : <Message>{empty}</Message>;
   }
   return (
-    <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>
-      <WidgetBody widget={form} result={preview.result} />
+    <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={() => focus.retry(reset)} />}>
+      <WidgetBody widget={form} result={preview.result} onReady={focus.ready} />
     </ErrorBoundary>
   );
 }

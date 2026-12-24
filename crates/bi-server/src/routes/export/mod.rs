@@ -19,7 +19,7 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use bi_store::models::{Dashboard, Role, User};
-use bi_store::repos::{tabs, widgets};
+use bi_store::repos::{dashboards, tabs, widgets};
 use serde::Deserialize;
 use tokio::time::Instant;
 
@@ -33,8 +33,9 @@ use crate::query::filters::{self, FilterValues};
 use crate::rbac::FolderAccess;
 use crate::rbac::content::ContentAccess;
 use crate::routes::access::{grants_and_folders, open_dashboard};
+use crate::routes::filter_values::check_board;
 use crate::routes::input::{JsonBody, PathParams};
-use crate::routes::widgets::{RunBody, Target};
+use crate::routes::widgets::{RunBody, Target, analytics, linked_scope};
 use crate::state::AppState;
 
 pub async fn widget(
@@ -45,12 +46,15 @@ pub async fn widget(
 ) -> Result<Response, AppError> {
     let user = &browser.user;
     let target = Target::open(&state, user, id).await?;
-    let values = target.resolve(&state, &body.filters)?;
+    target.require_sql()?;
+    let values = target
+        .checked_values(&state, &browser, &body.filters)
+        .await?;
     let slot = state.slots.take().await?;
     browser.recheck(&state.pool).await?;
     let mut work = Work::new(&state)?;
     let mut sheet = work.book.sheet(&target.widget.title)?;
-    browser.recheck(&state.pool).await?;
+    target.check_filters(&state, &browser, &values).await?;
     let output = target
         .execute_sheet(&state, user, &values, &mut sheet)
         .await?;
@@ -59,8 +63,9 @@ pub async fn widget(
     let mut headers = HeaderMap::new();
     count_headers(&mut headers, &output);
     let disposition = format!("attachment; filename=\"widget-{id}.xlsx\"");
-    work.save()
-        .await?
+    let saved = work.save().await?;
+    target.check_filters(&state, &browser, &values).await?;
+    saved
         .deliver(&state, browser, slot, headers, &disposition, None)
         .await
 }
@@ -86,6 +91,7 @@ pub async fn dashboard(
     // Today is read once, so every card of the file counts from the same day.
     let values = filters::resolve_today(&state, &dashboard.filters, &body.filters)?;
     filters::variables(&dashboard.filters, &values)?;
+    access.check_filters(&state, &browser, &values).await?;
     let slot = state.slots.take().await?;
     browser.recheck(&state.pool).await?;
     let mut work = Work::new(&state)?;
@@ -115,7 +121,7 @@ pub async fn dashboard(
     let saved = tokio::time::timeout_at(began + state.exports.budget, work.save())
         .await
         .map_err(|_| AppError::ExportTimeout)??;
-    browser.recheck(&state.pool).await?;
+    access.check_filters(&state, &browser, &values).await?;
     let (headers, disposition) = dashboard_headers(&dashboard, id, &lines);
     saved
         .deliver(&state, browser, slot, headers, &disposition, Some(permit))
@@ -125,11 +131,27 @@ pub async fn dashboard(
 struct WorkbookAccess {
     role: Role,
     dashboard_id: i64,
+    linked: Option<[u8; 32]>,
     folders: FolderAccess,
     content: ContentAccess,
 }
 
 impl WorkbookAccess {
+    async fn check_filters(
+        &self,
+        state: &AppState,
+        browser: &BrowserAccess,
+        values: &FilterValues,
+    ) -> Result<(), AppError> {
+        browser.recheck(&state.pool).await?;
+        check_board(state, &browser.user, self.dashboard_id, values).await?;
+        let board = dashboards::get(&state.pool, self.dashboard_id).await?;
+        if linked_scope(state, &board).await? != self.linked {
+            return Err(AppError::Conflict);
+        }
+        browser.recheck(&state.pool).await
+    }
+
     async fn target(&self, state: &AppState, id: i64) -> Result<Target, AppError> {
         Target::open_with(
             state,
@@ -161,11 +183,18 @@ async fn open(
     let access = WorkbookAccess {
         role: user.role,
         dashboard_id: id,
+        linked: linked_scope(state, &dashboard).await?,
         folders,
         content,
     };
     let tabs = tabs::list(pool, id).await?;
-    let scope = cards::select(&tabs, widgets::list(pool, id).await?, tab_id)?;
+    let widgets = widgets::list(pool, id).await?;
+    for widget in &widgets {
+        if !widget.chart_type.is_text() && (tab_id.is_none() || widget.tab_id == tab_id) {
+            analytics::require_export(pool, widget).await?;
+        }
+    }
+    let scope = cards::select(&tabs, widgets, tab_id)?;
     Ok((dashboard, access, scope))
 }
 

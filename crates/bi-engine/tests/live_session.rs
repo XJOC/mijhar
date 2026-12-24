@@ -3,11 +3,14 @@
 //! the pool with everyone whose cards read the same database.
 #![cfg(feature = "live-db")]
 
+mod leaving;
+
 use std::time::Duration;
 
 use bi_engine::executor::{Format, Query, execute};
 use bi_engine::limits::{Limits, QueryLimiter};
 use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
+use leaving::left_after;
 
 fn project() -> ProjectSource {
     ProjectSource {
@@ -19,7 +22,7 @@ fn project() -> ProjectSource {
         max_connections: 1,
         limits: Limits {
             max_rows: 10,
-            max_bytes: 1 << 16,
+            max_bytes: 1 << 18,
         },
         query_timeout: Duration::from_secs(10),
     }
@@ -77,4 +80,37 @@ async fn an_abandoned_query_leaves_no_variable_either() {
     assert!(abandoned.is_err(), "finished first: {abandoned:?}");
     let read = run(&sources, "SELECT @mijhar_gone AS v").await;
     assert!(read.contains("[[null]]"), "{read}");
+}
+
+/// The next query comes at once, to a pool of one connection. Whatever the server
+/// still answers to the one that was left must not reach it. The server sends these
+/// rows in parts that mostly end in the middle of one, and works on every row
+/// for a while, so the run waits in the middle of rows too. The first is too
+/// short to be parted.
+#[tokio::test]
+async fn a_query_left_at_any_point_spoils_no_other() {
+    let sources = Sources::new();
+    run(&sources, "SELECT 1").await;
+    for waits in 0.. {
+        // Another text each time: the server is not asked twice to prepare one.
+        let sql = format!(
+            "SELECT n, REPEAT('x', IF(n = 1, 1, 10000)) AS wide, {waits} AS waits, \
+               (SELECT COUNT(*) FROM numbers a, numbers b \
+                WHERE a.n <= 200 AND a.n * b.n > numbers.n) AS slow \
+             FROM numbers WHERE n <= 10"
+        );
+        let ended = left_after(waits, run(&sources, &sql)).await;
+        // One that lost its place would be given up after 10 seconds.
+        let next = run(&sources, "SELECT 6 * 7 AS answer");
+        let next = tokio::time::timeout(Duration::from_secs(5), next).await;
+        assert!(
+            next.is_ok_and(|next| next.contains("[[42]]")),
+            "left after {waits} waits"
+        );
+        if let Some(rows) = ended {
+            assert!(rows.len() > 90_000, "{} bytes", rows.len());
+            assert!(waits > 5, "the rows came after {waits} waits");
+            break;
+        }
+    }
 }

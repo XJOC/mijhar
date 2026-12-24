@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import type { Layout } from '../../api/types';
 import { t } from '../../i18n';
+import { hasPeriod } from '../dashboards/AnalyticCard';
 import { drawsBarList } from '../dashboards/charts/barLayout';
 import { cellFrame, cellRoom, rowSpanClass, spanClass } from '../dashboards/grid';
 import { headerPeriod } from '../dashboards/headerPeriod';
@@ -41,10 +42,13 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
 export function PreviewCard({ layout, lead, stale, capped = false, ...body }: PreviewCardProps) {
   const headingId = useId();
   const words = useSubjectText();
-  const { form, preview } = body;
-  const result = preview.pending || preview.error !== null ? null : preview.result;
+  const { form, preview, builder } = body;
+  const compared = hasPeriod(form, preview.result);
+  const unverifiable = compared && (stale || !form.visual_config.period || !preview.result?.period ||
+    form.chart_type !== 'kpi' || form.visual_config.kpi_mode !== 'series');
+  const result = preview.pending || preview.error !== null || unverifiable || (builder && builder !== 'ready') ? null : preview.result;
   const compact = form.chart_type === 'kpi' || drawsBarList(form.chart_type, form.visual_config, result ?? undefined);
-  const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
+  const shownAt = result === null || (compared && result !== preview.lastGood?.result) ? null : (preview.lastGood?.at ?? null);
   const bleed = form.chart_type === 'table' && result !== null && result.rows.length > 0;
   return (
     <section
@@ -57,7 +61,7 @@ export function PreviewCard({ layout, lead, stale, capped = false, ...body }: Pr
         headingId={headingId}
         truncated={result?.truncated === true}
         compact={compact}
-        period={headerPeriod(form.chart_type, form.visual_config, result ?? undefined)}
+        period={compared ? null : headerPeriod(form.chart_type, form.visual_config, result ?? undefined)}
         lead={lead}
         stamp={shownAt === null ? null : <Stamp at={shownAt} stale={stale} capped={capped} />}
         // A preview's card does nothing, and tools that take the title's room would only push it to two lines.
@@ -65,7 +69,7 @@ export function PreviewCard({ layout, lead, stale, capped = false, ...body }: Pr
         inert
       />
       <div className={`flex min-h-0 flex-1 flex-col -mx-(--cell-x) -mb-(--cell-b) ${lead ? 'on-field' : ''} ${bleed ? 'mt-2.5' : 'overflow-auto px-(--cell-x) pt-1 pb-(--cell-b)'} ${stale && result !== null ? 'opacity-50' : ''}`}>
-        <PreviewBody {...body} />
+        <PreviewBody {...body} preview={{ ...preview, result }} />
       </div>
     </section>
   );

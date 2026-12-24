@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { errorMessage } from '../../api/errors';
+import { readErrorMessage } from '../../api/errors';
 import { Button, buttonClass } from '../../components/Button';
 import { RECOVERY_ACTION } from '../../components/ErrorState';
 import { Icon } from '../../components/icons';
@@ -90,7 +90,7 @@ export function FailedNote({ name, setupFor, error, hasValues, onRetry }: Failed
       <p>{t('valuelist.failed').replace('{name}', name)}</p>
       <p className={SUB}>{words(hasValues ? 'valuelist.failed_keep' : 'valuelist.failed_none')}</p>
       <p role="alert" className="mt-1.5 text-ink-2">
-        {errorMessage(error)}
+        {readErrorMessage(error)}
       </p>
       <div className="mt-2.5 flex max-w-full shrink-0 flex-wrap gap-2">
         <Button className={RECOVERY_ACTION} onClick={onRetry}>

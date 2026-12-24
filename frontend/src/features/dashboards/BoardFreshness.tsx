@@ -1,21 +1,17 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useSyncExternalStore } from 'react';
 
-import type { FilterValues } from '../../api/types';
 import { t } from '../../i18n';
 import { formatClock } from './runTime';
-import { widgetRunKey } from './useWidgetRun';
-
-interface BoardFreshnessProps {
-  /** The cards on show that run a query. */
-  widgets: readonly number[];
-  filters: FilterValues;
-}
 
 /** The arrival of the oldest answer on show; null while none has arrived. */
-function oldestAnswer(client: QueryClient, widgets: readonly number[], filters: FilterValues): number | null {
-  const times = widgets.map((id) => client.getQueryState(widgetRunKey(id, filters))?.dataUpdatedAt ?? 0).filter((time) => time > 0);
-  return times.length === 0 ? null : Math.min(...times);
+function oldestAnswer(client: QueryClient, widgets: readonly number[]): number | null {
+  // By what is mounted and not by key: a private card's run is kept under a longer one of its own.
+  const shown = client.getQueryCache().findAll({
+    type: 'active',
+    predicate: ({ queryKey: [kind, id, op], state }) => kind === 'widgets' && op === 'run' && widgets.some((one) => one === id) && state.status === 'success',
+  });
+  return shown.length === 0 ? null : Math.min(...shown.map(({ state }) => state.dataUpdatedAt));
 }
 
 /** When an answer arrived, to the minute. */
@@ -30,13 +26,13 @@ export function UpdatedAt({ at }: { at: number }) {
   );
 }
 
-/** When the board's answers arrived, said once for all of them: each card's menu has its own time. */
-export function BoardFreshness({ widgets, filters }: BoardFreshnessProps) {
+/** When the answers of the cards on show arrived, said once for all of them: each card's menu has its own time. */
+export function BoardFreshness({ widgets }: { widgets: readonly number[] }) {
   const client = useQueryClient();
   const subscribe = useCallback((notify: () => void) => client.getQueryCache().subscribe(notify), [client]);
   const oldest = useSyncExternalStore(
     subscribe,
-    () => oldestAnswer(client, widgets, filters),
+    () => oldestAnswer(client, widgets),
     () => null,
   );
   return oldest === null ? null : <UpdatedAt at={oldest} />;

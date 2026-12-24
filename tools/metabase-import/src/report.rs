@@ -33,7 +33,10 @@ impl Display for Report<'_> {
         } else {
             writeln!(
                 f,
-                "الوضع: تجربة بلا كتابة. لم يُكتب شيء؛ أعد التشغيل بخيار --apply للكتابة.\n"
+                "الوضع: تجربة بلا كتابة أي محتوى من Metabase في قاعدة مِجهَر. \
+                 لحفظه أعد التشغيل مع `--apply`.\n\
+                 قد يترقّى ملف قاعدة مِجهَر عند فتحه، إذ تُطبَّق الترحيلات المعلّقة حتى في المعاينة. \
+                 خذ نسخة احتياطية منه قبل المعاينة الأولى وقبل `--apply`.\n"
             )?;
         }
         self.totals(f)?;
@@ -321,7 +324,10 @@ mod tests {
         assert!(text.contains("* لوحات جديدة: 1"));
         assert!(text.contains("* لوحات موجودة من قبل (تُخطّيت): 1"));
         assert!(text.contains("* لوحات لم تُنقل: 0"));
-        assert!(text.contains("تجربة بلا كتابة"));
+        assert!(text.contains("تجربة بلا كتابة أي محتوى من Metabase"));
+        assert!(text.contains("الترحيلات المعلّقة حتى في المعاينة"));
+        assert!(text.contains("خذ نسخة احتياطية"));
+        assert!(text.contains("لحفظه أعد التشغيل مع `--apply`"));
     }
 
     #[test]

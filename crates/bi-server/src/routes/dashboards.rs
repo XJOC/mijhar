@@ -1,12 +1,15 @@
 //! `GET /dashboards/:id` requires both folder and source access.
 //! A builder also reads the questions of its cards and what is
-//! locked for them, and the SQL of the databases they use; everyone's SQL is
-//! the admin's to read.
+//! locked for them, and the SQL of the databases they use. Shared metrics
+//! expose only their display settings on the dashboard, even to admins.
+
+#[path = "admin/widgets/metric_view.rs"]
+mod metric_view;
 
 use axum::Json;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use bi_store::models::User;
+use bi_store::models::{User, Widget};
 use bi_store::repos::locks::DashboardLocks;
 use bi_store::repos::recent_views::Kind;
 use bi_store::repos::{alerts, locks, tabs, widgets};
@@ -22,6 +25,7 @@ use crate::routes::access::{grants_and_folders, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
+use crate::routes::board_links::Links;
 use crate::routes::input::{PathParams, QueryParams};
 use crate::routes::me;
 use crate::state::AppState;
@@ -63,8 +67,7 @@ pub async fn get(
     PathParams(id): PathParams<i64>,
     QueryParams(params): QueryParams<OpenParams>,
 ) -> Result<Response, AppError> {
-    let page = page(&state.pool, &browser.user, id).await?;
-    let response = Json(page).into_response();
+    let response = page(&state.pool, &browser.user, id).await?;
     if params.peek.is_some() {
         return browser.deliver(&state.pool, response).await;
     }
@@ -78,16 +81,12 @@ pub async fn get(
         .await
 }
 
-async fn page(pool: &SqlitePool, user: &User, id: i64) -> Result<DashboardView, AppError> {
-    let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
-    let dashboard = open_dashboard(pool, &access, id).await?;
-    let content = ContentAccess::load(pool, user.role, &perms).await?;
-    if !content.dashboard(id) {
-        return Err(AppError::Forbidden);
-    }
-    let reader = rbac::reader(user.role, &access, dashboard.folder_id);
-    let reads_sql = |database| rbac::reads_sql(user.role, &perms, reader, database);
-    let tabs = tabs::list(pool, id).await?;
+async fn authorized_widgets(
+    pool: &SqlitePool,
+    id: i64,
+    reader: Reader,
+    content: &ContentAccess,
+) -> Result<Vec<Widget>, AppError> {
     // The builder definitions are for whoever may edit the cards: for anyone
     // else the column is not read at all.
     let widgets = if reader == Reader::Viewer {
@@ -102,6 +101,21 @@ async fn page(pool: &SqlitePool, user: &User, id: i64) -> Result<DashboardView, 
     {
         return Err(AppError::Forbidden);
     }
+    Ok(widgets)
+}
+
+async fn page(pool: &SqlitePool, user: &User, id: i64) -> Result<Response, AppError> {
+    let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
+    let dashboard = open_dashboard(pool, &access, id).await?;
+    let content = ContentAccess::load(pool, user.role, &perms).await?;
+    if !content.dashboard(id) {
+        return Err(AppError::Forbidden);
+    }
+    let reader = rbac::reader(user.role, &access, dashboard.folder_id);
+    let reads_sql = |database| rbac::reads_sql(user.role, &perms, reader, database);
+    let tabs = tabs::list(pool, id).await?;
+    let widgets = authorized_widgets(pool, id, reader, &content).await?;
+    let metrics = metric_view::linked_cards(pool, id, &widgets).await?;
     // What locks a builder out is read for a builder alone.
     let set = if reader == Reader::Builder {
         locks::of_dashboard(pool, id).await?
@@ -114,31 +128,37 @@ async fn page(pool: &SqlitePool, user: &User, id: i64) -> Result<DashboardView, 
     } else {
         Vec::new()
     };
-    let widgets = widgets
-        .into_iter()
-        .map(|widget| {
+    let mut links = Links::new(pool, &access, &content);
+    links.watch(&dashboard);
+    let mut cards = Vec::with_capacity(widgets.len());
+    for mut widget in widgets {
+        let body = if metrics.contains(&widget.id) {
+            WidgetBody::shared_metric(widget)
+        } else {
             let sql = reads_sql(widget.project_id);
             let sees = |folder_id| access.sees(folder_id);
-            let body = WidgetBody::new(widget, reader, sql, sees);
-            match reader {
-                Reader::Admin => body.with_alerts(&counts),
-                Reader::Builder => {
-                    let locked = card_locked(user.role, &set, body.id());
-                    body.with_lock(locked)
-                }
-                Reader::Viewer => body,
+            let link = links.visible(&dashboard, &mut widget).await;
+            WidgetBody::new(widget, reader, sql, sees).with_board_link(link)
+        };
+        cards.push(match reader {
+            Reader::Admin => body.with_alerts(&counts),
+            Reader::Builder => {
+                let locked = card_locked(user.role, &set, body.id());
+                body.with_lock(locked)
             }
-        })
-        .collect();
-    Ok(DashboardView {
+            Reader::Viewer => body,
+        });
+    }
+    let view = DashboardView {
         dashboard: DashboardBody::new(dashboard, |id| reads_sql(Some(id))),
         can_build: reader != Reader::Viewer,
         lock: edit_lock(user.role, &set),
         delete_lock: delete_lock(user.role, &set),
         filters_locked: filters_locked(user.role, &perms, &set),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
-        widgets,
-    })
+        widgets: cards,
+    };
+    Ok(links.protect(Json(view).into_response()))
 }
 
 #[cfg(test)]

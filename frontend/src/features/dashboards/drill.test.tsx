@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
 import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types';
+import { boardLinkValues } from './boardLink';
 import { BarList } from './charts/BarList';
 import { toChartData } from './charts/chartData';
 import { actionsOf, canSendRows, columnTargets, drillTarget, fill, isChosen, isLit, pointOf, stepIndex, valuesAfterClick, type MarkTarget } from './drill';
@@ -98,6 +99,31 @@ describe('what a click writes', () => {
     expect(valuesAfterClick(target, { city: ['جدة', 'مكة'] })).toEqual({ city: ['جدة'] });
     expect(isLit(target, { city: ['جدة', 'مكة'] })).toBe(true);
     expect(isChosen(target, { city: ['جدة', 'مكة'] })).toBe(false);
+  });
+});
+
+describe('a mark shared by local filtering and a board link', () => {
+  const link = { column: 'city', target: 'delivery_city', filters: [] };
+  const destination = [filter('delivery_city')];
+
+  it('always passes the raw city while a second local click clears only the local selection', () => {
+    const mark = drillTarget('city', 'جدة', filters);
+    assert.isNotNull(mark);
+    const before = { city: [], tier: ['gold'] };
+    const local = valuesAfterClick(mark, before);
+    const sent = { delivery_city: ['جدة'] };
+    expect(boardLinkValues(link, mark, before, filters, destination)).toEqual(sent);
+    expect(boardLinkValues(link, mark, local, filters, destination)).toEqual(sent);
+    expect(local).toEqual({ city: ['جدة'], tier: ['gold'] });
+    expect(valuesAfterClick(mark, local)).toEqual(before);
+    expect(actionsOf(mark)).toEqual(['filter']);
+  });
+
+  it('needs no local filter and refuses a folded slice', () => {
+    const mark = drillTarget('city', 'جدة', [], true);
+    expect(boardLinkValues(link, mark, {}, [], destination)).toEqual({ delivery_city: ['جدة'] });
+    const folded = columnTargets(result, 'city', filters, 1);
+    expect(boardLinkValues(link, folded[1] ?? null, {}, filters, destination)).toBeNull();
   });
 });
 

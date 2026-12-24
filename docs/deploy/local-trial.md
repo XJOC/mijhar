@@ -125,7 +125,7 @@ cargo run -p bi-server --features dev-login
 
 ## 5. انقل اللوحات
 
-التصدير في `target/metabase-export` (`docs/deploy/metabase.md`). أوقف الخادم، ثم التجربة الجافة، ولا تكتب شيئاً:
+التصدير في `target/metabase-export` (`docs/deploy/metabase.md`). أوقف الخادم وخذ [نسخة احتياطية](backup.md) قبل أول معاينة. قد يترقّى ملف قاعدة مِجهَر عند فتحه لتطبيق الترحيلات المعلّقة. لا تحفظ الأداة محتوى النقل إلا مع `--apply`.
 
 ```sh
 cargo run -p metabase-import -- --export target/metabase-export --db target/trial.db

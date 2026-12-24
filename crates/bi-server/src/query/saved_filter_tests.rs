@@ -1,19 +1,19 @@
-//! A report or an alert that holds a value for a filter its dashboard no
-//! longer has. The project's database cannot be reached here, so a card that
-//! was read would fail as `source_unavailable` and ask for a retry: neither
-//! happens.
+//! Saved filters must keep their meaning outside an interactive dashboard.
 
 use axum::http::{Method, StatusCode};
-use bi_store::json_fields::{AlertValue, NoColumn, PublicFilters, VisualConfig};
+use bi_store::json_fields::{AlertValue, DashboardFilter, NoColumn, PublicFilters, VisualConfig};
 use bi_store::models::ChartType;
 use bi_store::repos::alerts::{self, Alert, AlertInput, EventKind, Frequency, Op, Repeat, State};
 use bi_store::repos::reports::{RunStatus, RunTrigger};
+use bi_store::repos::{dashboards, locks};
 use serde_json::{Value, json};
 
+use super::cache::Owner;
+use super::unattended::branch_filters;
 use crate::reports::{begin, execute};
 use crate::schedule::tick;
 use crate::test_support::reports::{Db, World, at, world};
-use crate::test_support::{Sent, call, fixtures};
+use crate::test_support::{Sent, call, fixtures, warm_widget};
 
 const DUE: &str = "2026-12-13 08:00:00";
 const CODE: &str = "saved_filter_missing";
@@ -21,7 +21,12 @@ const CODE: &str = "saved_filter_missing";
 /// A dashboard whose one filter is `city`, with a number card on it.
 async fn seed() -> (World, i64, i64) {
     let w = world(Db::Unreachable, 1).await;
-    let dashboard = w.dashboard(vec![fixtures::text_filter("city")]).await.id;
+    let (dashboard, card) = board(&w, vec![fixtures::text_filter("city")]).await;
+    (w, dashboard, card)
+}
+
+async fn board(w: &World, filters: Vec<DashboardFilter>) -> (i64, i64) {
+    let dashboard = w.dashboard(filters).await.id;
     let card = w
         .card(
             dashboard,
@@ -32,7 +37,7 @@ async fn seed() -> (World, i64, i64) {
         )
         .await
         .id;
-    (w, dashboard, card)
+    (dashboard, card)
 }
 
 fn held(name: &str, value: &str) -> PublicFilters {
@@ -91,6 +96,121 @@ fn alert_body(w: &World, card: i64) -> Value {
 async fn nothing_was_read_or_sent(w: &World) {
     assert!(w.mail().is_empty());
     assert!(fixtures::query_logs(&w.state.pool).await.is_empty());
+}
+
+#[tokio::test]
+async fn linked_lists_block_all_pins_even_when_empty_or_paused() {
+    let w = world(Db::Unconfigured, 1).await;
+    let (id, card) = board(&w, branch_filters(w.project.id, true)).await;
+    for values in [json!({}), json!({"region":["west"], "city":["khobar"]})] {
+        let uri = format!("/api/v1/admin/dashboards/{id}/public-links");
+        let link = post(&w, &uri, Some(json!({"filters": values}))).await;
+        assert_eq!(link.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(link.body, json!({"code":"invalid_input"}));
+        for (kind, mut body) in [
+            ("alerts", alert_body(&w, card)),
+            ("schedules", report_body(&w, id)),
+        ] {
+            body["filters"] = values.clone();
+            for path in ["", "/preview", "/test"] {
+                let uri = format!("/api/v1/admin/{kind}{path}");
+                for paused in [true, false] {
+                    body["paused"] = json!(paused);
+                    let sent = post(&w, &uri, Some(body.clone())).await;
+                    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+                    assert_eq!(sent.body, json!({"code":"invalid_input"}), "{uri}");
+                }
+            }
+        }
+    }
+    let locks = locks::of_dashboard(&w.state.pool, id).await.unwrap();
+    assert!(!locks.has_pins());
+    nothing_was_read_or_sent(&w).await;
+}
+
+#[tokio::test]
+async fn an_admin_cannot_link_a_pinned_board_or_move_its_pins_onto_a_linked_board() {
+    let w = world(Db::Unconfigured, 1).await;
+    let (linked, other_card) = board(&w, branch_filters(w.project.id, true)).await;
+    for kind in ["alerts", "schedules", "public-links"] {
+        let (id, card) = board(&w, branch_filters(w.project.id, false)).await;
+        let uri = format!("/api/v1/admin/dashboards/{id}");
+        let (path, mut body) = match kind {
+            "alerts" => ("/api/v1/admin/alerts".to_owned(), alert_body(&w, card)),
+            "schedules" => ("/api/v1/admin/schedules".to_owned(), report_body(&w, id)),
+            _ => (format!("{uri}/public-links"), json!({})),
+        };
+        body["filters"] = json!({"region":["west"], "city":["khobar"]});
+        if kind != "public-links" {
+            body["paused"] = json!(true);
+        }
+        let pin = post(&w, &path, Some(body.clone())).await;
+        assert_eq!(pin.status, StatusCode::CREATED, "{path} {}", pin.body);
+        assert_eq!(pin.body["filters"], body["filters"]);
+        let before = dashboards::get(&w.state.pool, id).await.unwrap();
+        let edit = json!({
+            "title": "Changed", "description": "", "folder_id": w.folder,
+            "filters": branch_filters(w.project.id, true)
+        });
+        let refused = put(&w, &uri, edit).await;
+        assert_eq!(refused.body, json!({"code":"board_shared"}), "{kind}");
+        let saved = dashboards::get(&w.state.pool, id).await.unwrap();
+        assert_eq!(saved, before);
+        if kind != "public-links" {
+            if kind == "alerts" {
+                body["widget_id"] = json!(other_card);
+            } else {
+                body["dashboard_id"] = json!(linked);
+            }
+            let update = format!("{path}/{}", pin.body["id"]);
+            let moved = put(&w, &update, body).await;
+            assert_eq!(moved.status, StatusCode::UNPROCESSABLE_ENTITY, "{kind}");
+        }
+        let locks = locks::of_dashboard(&w.state.pool, id).await.unwrap();
+        assert!(locks.has_pins());
+    }
+    nothing_was_read_or_sent(&w).await;
+}
+
+#[tokio::test]
+async fn inconsistent_saved_pins_cannot_run_or_replay_the_report() {
+    let w = world(Db::Unconfigured, 1).await;
+    let (id, card) = board(&w, branch_filters(w.project.id, false)).await;
+    let report = w.report(id, DUE, |_| {}).await;
+    let made = alert(&w, card, held("city", "khobar")).await;
+    // Simulate inconsistent storage without relying on a route to accept it.
+    sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
+        .bind(serde_json::to_string(&branch_filters(w.project.id, true)).unwrap())
+        .bind(id)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    let owner = Owner {
+        widget_id: card,
+        dashboard_id: id,
+        project_id: w.project.id,
+    };
+    let output = bi_engine::limits::Output {
+        chunks: vec![br#"{"columns":["n"],"rows":[[59]],"truncated":false}"#.to_vec()],
+        rows: 1,
+        truncated: false,
+    };
+    let (revision, key) = warm_widget(&w.state, owner, report.filters.0, output).await;
+    assert!(w.state.cache.get_at(revision, card, &key).is_some());
+    tick(&w.state, at("2026-12-13 08:00:30")).await;
+    let after = alerts::get(&w.state.pool, made.id).await.unwrap();
+    assert_eq!(after.last_error_code.as_deref(), Some("invalid_input"));
+    assert!(after.retry_at.is_none());
+    let run = &w.runs(report.id).await[0];
+    assert_eq!(run.error_code.as_deref(), Some("invalid_input"));
+    assert!(run.failed_widgets.is_empty());
+    assert!(w.get(report.id).await.retry_at.is_none());
+    let uri = format!("/api/v1/admin/schedules/{}/runs/{}/html", report.id, run.id);
+    let sent = call(&w.state, Method::GET, &uri, &w.admin_cookie, None)
+        .await
+        .unwrap();
+    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+    nothing_was_read_or_sent(&w).await;
 }
 
 #[tokio::test]

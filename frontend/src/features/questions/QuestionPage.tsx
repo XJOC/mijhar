@@ -81,9 +81,11 @@ function Loaded({ question }: { question: Question }) {
   const run = useQuery(questionRunQuery(question.id, applied));
   const tools = useResultTools({
     named: true,
-    result: run.data ?? null,
+    // A failed refresh keeps the older rows in the cache and draws the error in their place.
+    result: run.isSuccess ? run.data : null,
     files: filesOf(runPath(question.id), { filters: applied }),
     title: question.title,
+    visual: question.visual_config,
   });
   const shape = useBoardLayout();
   const view = useForm(question, run.data);

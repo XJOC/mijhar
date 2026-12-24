@@ -1,10 +1,12 @@
 import type { BuilderDef } from '../../api/builder';
-import type { ChartType, QueryResult, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
+import type { ChartType, DashboardFilter, QueryResult, NewWidget, VisualConfig, Widget, WidgetUpdate, WorkspaceDatabase } from '../../api/types';
 import type { ChartProblem } from '../dashboards/charts/problem';
 import { isBlank, type FieldErrors } from '../admin/validate';
 import { databaseOf, type QueryWidget } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
 import { HALF } from '../dashboards/units';
+import { authorable } from '../questions/access';
+import { usesBuilderSummary } from './previewInput';
 import { initialAxes, rareType, validAxes } from './rareAxes';
 import { configProblem, visualFor, visualOnType } from './typeConfig';
 import type { CardAccess } from './useBuilderCard';
@@ -71,6 +73,18 @@ export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean,
   };
 }
 
+export function summaryBuilder(form: WidgetForm, databases: readonly WorkspaceDatabase[], access: CardAccess): BuilderDef | null {
+  if (access === 'looks' || !form.builder) return null;
+  const db = databases.find(database => database.id === form.project_id);
+  return db?.is_active && db.kind === 'mysql' && authorable(db) ? form.builder : null;
+}
+
+/** Summary rows are aggregates. They cannot carry a drill query or a destination from the previous display. */
+export function withVisual(form: WidgetForm, visual_config: VisualConfig): WidgetForm {
+  if (!usesBuilderSummary(visual_config)) return { ...form, visual_config };
+  return { ...form, rows_sql: '', visual_config: visualFor(form.chart_type, visual_config) };
+}
+
 export function widgetToForm(widget: SavedContent): WidgetForm {
   return {
     title: widget.title,
@@ -99,6 +113,7 @@ export function validateWidget(form: WidgetForm): FieldErrors<'title' | 'sql_que
 
 /** What the server would refuse in the type's settings, and the Arabic sentence the card shows for it. */
 export function setupProblem(form: WidgetForm, result?: QueryResult | null): ChartProblem | null {
+  if (form.chart_type === 'pivot' && form.visual_config.pivot_levels) return null;
   if (result && rareType(form.chart_type) && !validAxes(form.chart_type, form.visual_config, result)) {
     return { kind: 'rare_axes' };
   }
@@ -111,12 +126,13 @@ export function setupProblem(form: WidgetForm, result?: QueryResult | null): Cha
  * dashboard with tabs refuses a save without it, so it goes with every one.
  */
 function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'position'> {
+  const visual_config = visualFor(form.chart_type, form.visual_config);
   return {
     title: form.title.trim(),
     chart_type: form.chart_type,
-    sql_query: form.sql_query,
-    visual_config: visualFor(form.chart_type, form.visual_config),
-    rows_sql: isBlank(form.rows_sql) ? null : form.rows_sql,
+    sql_query: usesBuilderSummary(visual_config) ? '' : form.sql_query,
+    visual_config,
+    rows_sql: usesBuilderSummary(visual_config) || isBlank(form.rows_sql) ? null : form.rows_sql,
     width: form.width,
     height: form.height,
     project_id: form.project_id,
@@ -126,16 +142,40 @@ function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'pos
   };
 }
 
+type CardPayload = Pick<WidgetUpdate, 'sql_query' | 'rows_sql' | 'builder'> & {
+  visual_config?: VisualConfig;
+  filters?: DashboardFilter[];
+};
+
+/** A question can be placed on several boards. It has no destination or filter pair of its own. */
+function forQuestion<T extends CardPayload>(body: T): T {
+  const visual_config = { ...body.visual_config };
+  delete visual_config.board_link;
+  delete visual_config.period;
+  const filters = body.filters?.map(filter => {
+    if (!filter.depends_on) return filter;
+    const copy = { ...filter };
+    delete copy.depends_on;
+    return copy;
+  });
+  return { ...body, visual_config, filters };
+}
+
 /**
  * The body as the person may send it, of a card or of a question. The server writes a question's SQL for everyone but the admin and takes none
  * from them; their rows source and SQL cards go back as they are, since a missing rows source deletes it. Of a card
  * on a database they do not use nothing a database would run is sent, which the server reads as "as saved".
  */
-export function sentCard<T extends Pick<WidgetUpdate, 'sql_query' | 'rows_sql' | 'builder'>>(body: T, access: CardAccess): T {
-  if (access === 'looks') {
-    return { ...body, sql_query: '', rows_sql: null };
+export function sentCard<T extends CardPayload>(body: T, access: CardAccess): T {
+  const sent = 'folder_id' in body ? forQuestion(body) : body;
+  // A resize bypasses the editor. Only the server writes the query for either summary.
+  if (sent.visual_config && usesBuilderSummary(sent.visual_config)) {
+    return { ...sent, sql_query: '', rows_sql: null, visual_config: { ...sent.visual_config, click: 'off' } };
   }
-  return access === 'uses' && body.builder !== null && body.builder !== undefined ? { ...body, sql_query: '' } : body;
+  if (access === 'looks') {
+    return { ...sent, sql_query: '', rows_sql: null };
+  }
+  return access === 'uses' && sent.builder ? { ...sent, sql_query: '' } : sent;
 }
 
 /** A new widget goes after the last one of its tab (of the dashboard, when it has no tabs). */

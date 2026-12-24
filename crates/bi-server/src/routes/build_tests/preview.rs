@@ -109,7 +109,7 @@ async fn restoring_sql_while_a_preview_waits_does_not_start_execution() {
     };
 
     let held = w.state.slots.take().await.unwrap();
-    let pending = crate::routes::preview::run(&w.state, access, &source, &query);
+    let pending = crate::routes::preview::run(&w.state, access, &source, &query, None);
     tokio::pin!(pending);
     tokio::select! {
         biased;

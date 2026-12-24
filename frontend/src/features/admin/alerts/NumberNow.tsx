@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type { AlertPreview } from '../../../api/alerts';
-import { canRetry, errorMessage } from '../../../api/errors';
+import { canRetry, readErrorMessage } from '../../../api/errors';
 import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
@@ -55,7 +55,7 @@ export function NumberNow({ query, idle, draft, firstCheck, now, offset }: Numbe
         <div role="alert" className="flex flex-col items-start gap-2 text-label text-ink-2">
           <p className="flex items-start gap-1.5 text-pretty">
             <Icon name="warn" size={16} className="mt-0.5 shrink-0 text-down" />
-            {errorMessage(query.error)}
+            {readErrorMessage(query.error)}
           </p>
           {canRetry(query.error) && <Button onClick={() => void query.refetch()}>{t('action.retry')}</Button>}
         </div>

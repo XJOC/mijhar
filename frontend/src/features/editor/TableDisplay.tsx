@@ -153,12 +153,13 @@ export function TableDisplay({ draft, children }: DisplayProps) {
   const edit = (name: string | null) => { select(name); showOriginal(false); setLimit(false); };
   const { cell, panel } = useCellMenu(draft, edit);
   const result = draft.preview.result;
-  if (result === null || !result.columns.length) return children(null);
+  const table = result !== null && result.columns.length > 0 ? result : null;
   const saved = draft.form.visual_config.table_columns ?? [];
-  const columns = availableColumns(result, saved);
+  const columns = table === null ? [] : availableColumns(table, saved);
   const item = columns.find((c) => c.name === selected);
   const apply = (next: TableColumn[]) => {
-    const entries = [...next, ...saved.filter((c) => !result.columns.includes(c.name))];
+    if (table === null) return;
+    const entries = [...next, ...saved.filter((c) => !table.columns.includes(c.name))];
     const exceeded = entries.length > 200 || entries.reduce((n,c) => n + Object.keys(c.values ?? {}).length, 0) > 200 ||
       new TextEncoder().encode(JSON.stringify(entries)).length > 65536;
     setLimit(exceeded);
@@ -180,17 +181,19 @@ export function TableDisplay({ draft, children }: DisplayProps) {
       <span className="sr-only">{t('builder.column_edit')}</span>
     </button>
   );
-  const controls = <div className="-mx-2.75 flex flex-wrap items-center gap-0.5">
+  const controls = table === null ? null : <div className="-mx-2.75 flex flex-wrap items-center gap-0.5">
     <button type="button" onClick={() => edit(item ? null : columns[0]?.name ?? null)} aria-expanded={!!item} className={`${LINE_ACTION} aria-expanded:bg-nav-on aria-expanded:text-ink`}>{t('builder.column_edit')}</button>
     {saved.length > 0 && <button type="button" aria-pressed={original} className={`${LINE_ACTION} aria-pressed:bg-nav-on aria-pressed:text-ink`} onClick={() => { select(null); showOriginal(!original); }}>{t('builder.column_original')}</button>}
   </div>;
-  return <TableEditing.Provider value={{ resize, header, original, cell }}>
+  // One tree with a result and without: another shape would mount the whole preview again, and it would lose
+  // its focus, its tab and a waiting retry.
+  return <TableEditing.Provider value={table === null ? null : { resize, header, original, cell }}>
     {children(controls)}
-    {panel}
-    {limit && <p role="alert" className="px-4 text-down">{t('builder.column_limit')}</p>}
-    {item && <div className="fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto rounded-md border border-seam-strong bg-panel p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto" onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
+    {table !== null && panel}
+    {table !== null && limit && <p role="alert" className="px-4 text-down">{t('builder.column_limit')}</p>}
+    {table !== null && item && <div className="fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto rounded-md border border-seam-strong bg-panel p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto" onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
       <NameSelect label={t('builder.columns_title')} names={columns.map((c) => c.name)} value={item.name} onChange={edit} />
-      <ColumnEditor result={result} columns={columns} item={item} apply={apply} close={() => edit(null)} />
+      <ColumnEditor result={table} columns={columns} item={item} apply={apply} close={() => edit(null)} />
     </div>}
   </TableEditing.Provider>;
 }

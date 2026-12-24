@@ -48,6 +48,11 @@ mem quiet="60":
 mem-linux quiet="60" cases="arena2":
     QUIET_SECONDS={{quiet}} MALLOC_CASES="{{cases}}" scripts/mem-linux.sh
 
+# فحص الترقية: خادم آخر إصدار منشور يصنع بيانات تجريبية، ثم يفتحها خادم هذا الفرع، ثم تُستعاد النسخة الاحتياطية على المنشور.
+# للترقية من إصدار أقدم: RELEASE=v2.10.0 just upgrade-linux
+upgrade-linux:
+    scripts/upgrade-linux.sh
+
 # اختبارات المحرك الحية على MySQL 8 وMariaDB 11 في Docker، ثم تُحذف الحاويتان
 test-db *args:
     scripts/test-db.sh {{args}}

@@ -6,6 +6,7 @@ pub mod cache;
 pub mod exports;
 pub mod filters;
 pub mod log;
+pub(crate) mod pivot;
 pub mod rate;
 #[cfg(test)]
 mod saved_filter_tests;

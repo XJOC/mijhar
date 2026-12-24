@@ -16,6 +16,8 @@ import { MenuRow } from '../browse/RowMenu';
 import { newCardAddress } from '../create/newChoices';
 import { useShell } from '../workspace/shell';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { isPrivateCard } from './AnalyticCard';
+import { isQueryCard } from './cardKind';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
 import { BoardFreshness } from './BoardFreshness';
 import { NAMED_ACTION } from './cardTools';
@@ -95,16 +97,18 @@ interface HeaderProps {
 }
 
 interface ActionsProps extends HeaderProps {
+  privateBoard: boolean;
   exporter: ReturnType<typeof useDashboardExport>;
   shareOpen: boolean;
   onShareOpen: (open: boolean) => void;
 }
 
 /** What is used monthly or less, behind "…". */
-function MoreMenu({ dashboard, admin, applied, onArrange, copy }: ActionsProps & { copy: ReturnType<typeof useCopyLink> }) {
+function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard }: ActionsProps & { copy: ReturnType<typeof useCopyLink> }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const matchLayouts = () => void navigate(`/settings/metabase-layouts?dashboard=${String(dashboard.id)}`);
+  const canReport = !privateBoard && dashboard.widgets.some(widget => isQueryCard(widget) && !widget.visual_config.pivot_levels);
   return (
     // The menu's own trigger is sized for a tile; here it is one of the row's actions.
     <div className="flex justify-center [&>div>button]:size-10 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full">
@@ -116,8 +120,8 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy }: ActionsProps &
             {admin && (
               <>
                 <MenuRow close={close} item={{ label: t('layouts.title'), icon: 'grid', run: matchLayouts }} />
-                <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
-                <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />
+                {canReport && <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />}
+                {!privateBoard && <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />}
               </>
             )}
           </>
@@ -130,7 +134,7 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy }: ActionsProps &
 
 /** Keep actions on the current board ahead of export and public sharing. */
 function HeaderActions(props: ActionsProps) {
-  const { dashboard, admin, tab, running, applied, saved, onArrange, exporter, shareOpen, onShareOpen } = props;
+  const { dashboard, admin, tab, running, applied, saved, onArrange, exporter, shareOpen, onShareOpen, privateBoard } = props;
   const queryClient = useQueryClient();
   const copy = useCopyLink(tab);
   return (
@@ -153,8 +157,8 @@ function HeaderActions(props: ActionsProps) {
             {t('board.copy_link')}
           </button>
         )}
-        <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />
-        {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
+        {!privateBoard && <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />}
+        {admin && !privateBoard && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
         {running.length > 0 && (
           // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
           // are marked old and run again when their tab is next opened.
@@ -177,7 +181,13 @@ function HeaderActions(props: ActionsProps) {
 
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader(props: HeaderProps) {
-  const { dashboard, admin, tab, applied, running } = props;
+  const privateBoard = props.dashboard.widgets.some(isPrivateCard);
+  // Changing eligibility unmounts any open share panel and cancels the previous export and its retry.
+  return <BoardHeader key={privateBoard ? 'private' : 'regular'} {...props} privateBoard={privateBoard} />;
+}
+
+function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
+  const { dashboard, admin, tab, applied, running, privateBoard } = props;
   const { columnShown } = useShell();
   const crumbs = useDashboardCrumbs(dashboard.id);
   const exporter = useDashboardExport(dashboard, applied, tab);
@@ -196,26 +206,28 @@ export function DashboardHeader(props: HeaderProps) {
               <h1 className="min-w-0 text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
               <DashboardStar dashboard={dashboard} />
             </div>
-            {admin && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
+            {admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
           <p className="mt-1 flex flex-wrap gap-x-4 text-label text-muted empty:hidden">
             {dashboard.description !== '' && <span className="text-pretty">{dashboard.description}</span>}
-            <BoardFreshness widgets={running} filters={applied} />
+            <BoardFreshness widgets={running} />
           </p>
         </div>
         <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
       </div>
       {dashboard.lock !== null && <LockLine className="mt-3">{t('lock.dashboard')}</LockLine>}
-      <ReceiptStrip
-        state={exporter.state}
-        format={exporter.format}
-        filters={filtersSummary(dashboard.filters, applied)}
-        tabbed={hasTabs(dashboard.tabs)}
-        tab={exporter.covered}
-        onCancel={exporter.cancel}
-        onRebuild={exporter.retry}
-        onClose={exporter.dismiss}
-      />
+      {!privateBoard && (
+        <ReceiptStrip
+          state={exporter.state}
+          format={exporter.format}
+          filters={filtersSummary(dashboard.filters, applied)}
+          tabbed={hasTabs(dashboard.tabs)}
+          tab={exporter.covered}
+          onCancel={exporter.cancel}
+          onRebuild={exporter.retry}
+          onClose={exporter.dismiss}
+        />
+      )}
     </>
   );
 }

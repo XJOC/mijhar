@@ -2,7 +2,7 @@ import { hashKey, type QueryClient } from '@tanstack/react-query';
 
 import { apiGet } from '../../../api/client';
 import { accessDenied, accessKey, currentAccessKey, handleDirectAccessError } from '../../../api/session';
-import { errorMessage, isForbidden, isUnauthenticated } from '../../../api/errors';
+import { isForbidden, isUnauthenticated, readErrorMessage } from '../../../api/errors';
 import type { DashboardView, FilterValues, Me, QueryResult, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { ME_QUERY_KEY } from '../../auth/useMe';
@@ -45,7 +45,7 @@ async function runCard(client: QueryClient, widget: Widget, filters: FilterValue
       throw error;
     }
     if (isForbidden(error) || isUnauthenticated(error)) throw error;
-    return { status: 'failed', cause: errorMessage(error) };
+    return { status: 'failed', cause: readErrorMessage(error) };
   }
 }
 

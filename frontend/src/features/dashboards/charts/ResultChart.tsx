@@ -14,6 +14,7 @@ import { toChartData, type ChartData, type PlotType, type Series } from './chart
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
+import { UnverifiedPeriod } from './KpiCard';
 import { plotColors } from './palette';
 import { plotFace, wordWidth } from './plotFace';
 import { PieNames } from './PieNames';
@@ -117,7 +118,12 @@ function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {
  * Bar list): a label, a bar and the exact value per row, which a canvas cannot
  * match for reading. Dates and long series stay columns (see barLayout).
  */
-export function ResultChart({ result, visual, type, label, cols, rows }: ResultChartProps) {
+export function ResultChart(props: ResultChartProps) {
+  if (props.visual.period !== undefined || props.result.period !== undefined) return <UnverifiedPeriod />;
+  return <Plot {...props} />;
+}
+
+function Plot({ result, visual, type, label, cols, rows }: ResultChartProps) {
   const checked = useMemo(() => toChartData(result, visual, type), [result, visual, type]);
   const marks = usePlotMarks(result, resolveAxes(result, type, visual).x, checked.ok ? checked.data.sliceRows : undefined);
   if (!checked.ok) {

@@ -4,6 +4,7 @@ mod role_common;
 use std::time::Duration;
 
 use bi_store::StoreError;
+use bi_store::models::Dashboard;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::folders::{self, FolderError, FolderInput};
 use bi_store::repos::{roles, trash::access_revision};
@@ -30,7 +31,7 @@ async fn revoke_during_moves(
     from: i64,
     to: i64,
     empty: i64,
-    id: i64,
+    saved: &Dashboard,
     revision: i64,
 ) -> common::TestResult<()> {
     let mut revoke = pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -47,7 +48,7 @@ async fn revoke_during_moves(
         let edit = board();
         let destination = child(to);
         tokio::join!(
-            dashboards::update_at(pool, id, to, &edit, revision),
+            edit.update_on(pool, saved, to, revision, |_| true),
             folders::update_at(pool, empty, &destination, revision)
         )
     };
@@ -78,7 +79,7 @@ async fn revoking_build_while_moves_wait_rejects_all_stale_writes() -> common::T
     roles::create(&pool, &role("Editors", vec![build(from), build(to)], &[])).await?;
     let revision = access_revision(&pool).await?;
 
-    revoke_during_moves(&pool, from, to, empty, id, revision).await?;
+    revoke_during_moves(&pool, from, to, empty, &before, revision).await?;
     assert!(matches!(
         dashboards::create_at(&pool, from, &board(), revision).await,
         Err(StoreError::Conflict)
@@ -109,8 +110,10 @@ async fn current_revision_allows_creating_moving_and_deleting() -> common::TestR
     let revision = async || access_revision(&pool).await;
     let folder = folders::create_at(&pool, &child(root), revision().await?).await?;
     let dashboard = dashboards::create_at(&pool, folder.id, &board(), revision().await?).await?;
-    let moved =
-        dashboards::update_at(&pool, dashboard.id, root, &board(), revision().await?).await?;
+    let moved = board()
+        .update_on(&pool, &dashboard, root, revision().await?, |_| true)
+        .await?
+        .ok_or("the move was refused")?;
     assert_eq!(moved.folder_id, root);
     let input = FolderInput {
         parent_id: None,

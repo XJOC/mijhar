@@ -1,8 +1,7 @@
 import { t } from '../../../i18n';
-import { CHIP, CHIP_VALUE } from '../filterChip';
+import { CHIP_VALUE, READ_ONLY_CHIP } from '../filterChip';
 import type { Condition } from '../rowsText';
 
-const READ_ONLY_CHIP = CHIP.replace('relative ', '');
 // The clicked condition's border is the accent one instead of the seam, never both.
 const CLICKED_CHIP = READ_ONLY_CHIP.replace('border-seam-strong', 'border-accent');
 

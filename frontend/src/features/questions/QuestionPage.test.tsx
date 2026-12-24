@@ -47,12 +47,14 @@ interface Seed {
   databases?: WorkspaceTree['databases'];
   /** The question's request failed with this. */
   failed?: ApiError;
+  /** The rows arrived, and refreshing them failed with this. */
+  refresh?: ApiError;
   waiting?: boolean;
   search?: string;
   shape?: Layout;
 }
 
-function render({ me = admin, question: asked = question, result = rows, databases = shop, failed, waiting = false, search = '', shape = 'seamed' }: Seed = {}): string {
+function render({ me = admin, question: asked = question, result = rows, databases = shop, failed, refresh, waiting = false, search = '', shape = 'seamed' }: Seed = {}): string {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false, staleTime: Infinity } } });
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(SETTINGS_KEY, { board_layout: shape });
@@ -62,7 +64,9 @@ function render({ me = admin, question: asked = question, result = rows, databas
   } else if (!waiting) {
     client.setQueryData(questionKeys.one(asked.id), asked);
     const applied: FilterValues = asked.filters.length === 0 ? {} : { status: search.includes('status=') ? ['مكتمل'] : [] };
-    client.setQueryData(questionKeys.run(asked.id, applied), result);
+    const queryKey = questionKeys.run(asked.id, applied);
+    client.setQueryData(queryKey, result);
+    if (refresh !== undefined) client.getQueryCache().find({ queryKey })?.setState({ status: 'error', error: refresh });
   }
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -201,6 +205,26 @@ describe('the actions on a phone', () => {
       expect(html).toContain(`>${t(shown)}</span>`);
     }
   });
+});
+
+it('offers a pivot in levels as a file only: its rows hold every total beside what it adds up', () => {
+  const pivot_levels = { children: ['town'], measures: [{ as: 'total', fn: 'sum' as const }] };
+  const visual_config = { x: 'city', col_col: 'channel', y: ['total'], money: [], click: 'off' as const, pivot_levels };
+  const html = render({ question: { ...question, chart_type: 'pivot', visual_config } });
+  expect(html).not.toContain(t('result.copy_hint'));
+  expect(html.match(/data-card-tool="(xlsx|csv|json)"/g)).toHaveLength(3);
+});
+
+it('neither copies nor downloads rows that a failed refresh took off the screen', () => {
+  // The copy button is found by its hint, the menu by its label.
+  const held = (html: string) => [t('result.copy_hint'), t('result.download_menu')].map((label) =>
+    html.match(/<button[^>]*>/g)?.find((tag) => tag.includes(`"${label}"`))?.includes('disabled=""'));
+  expect(held(render())).toEqual([false, false]);
+  for (const refresh of [new ApiError(404, 'not_found'), new ApiError(503, 'source_unavailable')]) {
+    const html = render({ refresh });
+    expect(html).not.toContain('جدة');
+    expect(held(html)).toEqual([true, true]);
+  }
 });
 
 describe('moving a question on a trashed dashboard', () => {

@@ -35,9 +35,12 @@ pub enum Command {
         /// never replaced.
         path: PathBuf,
     },
-    /// Move questions, dashboards, alerts and databases from Metabase, while
-    /// the server keeps running. Without --apply nothing is written. The API
-    /// key comes from METABASE_API_KEY or is asked for.
+    /// Import questions, dashboards, alerts and databases from Metabase.
+    /// Only --apply saves imported content. Even a preview applies pending migrations
+    /// to the Mijhar database. Back it up before the first preview.
+    ///
+    /// A server running the same version can stay online. Set METABASE_API_KEY
+    /// or enter the API key at the prompt.
     ImportMetabase(ImportArgs),
 }
 
@@ -135,6 +138,15 @@ mod tests {
 
     use super::*;
     use crate::test_support;
+
+    #[test]
+    fn import_help_distinguishes_imported_content_from_migrations() {
+        let help = Cli::try_parse_from(["mijhar", "import-metabase", "--help"]).unwrap_err();
+        assert_eq!(help.kind(), clap::error::ErrorKind::DisplayHelp);
+        let text = help.to_string();
+        assert!(text.contains("Only --apply saves imported content"));
+        assert!(text.contains("Even a preview applies pending migrations"));
+    }
 
     #[test]
     fn parses_create_admin() {

@@ -1,13 +1,19 @@
-import type { Better, ChartType, GaugeRange, KpiMode, VisualConfig } from '../../api/types';
+import type { Better, BoardLink, ChartType, GaugeRange, KpiMode, QueryResult, VisualConfig } from '../../api/types';
+import type { MessageKey } from '../../i18n';
 import { toNumber } from '../dashboards/charts/format';
 import { readRange } from '../dashboards/charts/gauge';
 import { problemMessage, type ChartProblem } from '../dashboards/charts/problem';
+import { linkFilterName, markColumn } from './boardLinkDraft';
 import type { EditorStatus } from './editorStatus';
+import { toggleY, usesBuilderSummary } from './previewInput';
 import { rareType, validAxes } from './rareAxes';
-import { toggleY } from './previewInput';
+import { hasMarks } from './rowsSource';
 
 // Horizontal bars and a combo take up to five value columns, the chart palette's slots.
 const MAX_SERIES = 5;
+
+// The store limits the explicit pairs in addition to the filter receiving the mark.
+const MAX_LINK_FILTERS = 24;
 
 /** A gauge starts on a 0 to 100 range with its boundaries at 60 and 80. */
 export const DEFAULT_RANGE: GaugeRange = { min: '0', max: '100', cuts: ['60', '80'] };
@@ -28,6 +34,7 @@ export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
   const better = type === 'kpi' || type === 'progress' || type === 'gauge' || type === 'waterfall';
   if (type === 'kpi' && present(visual.kpi_mode)) {
     out.kpi_mode = visual.kpi_mode;
+    if (visual.kpi_mode === 'series' && visual.period) out.period = visual.period;
   }
   if (better && present(visual.better)) {
     out.better = visual.better;
@@ -45,6 +52,7 @@ export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
     out.second_axis = visual.second_axis;
   }
   if (type === 'pivot') {
+    if (visual.pivot_levels) out.pivot_levels = visual.pivot_levels;
     if (present(visual.col_col)) out.col_col = visual.col_col;
     if (present(visual.totals)) out.totals = visual.totals;
   }
@@ -53,10 +61,38 @@ export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
     if (present(visual.first_is_total)) out.first_is_total = visual.first_is_total;
     if (present(visual.end_total)) out.end_total = visual.end_total;
   }
-  if (present(visual.click)) {
-    out.click = visual.click;
+  if (usesBuilderSummary(out)) {
+    out.click = 'off';
+  } else {
+    if (present(visual.click)) out.click = visual.click;
+    if (hasMarks(type) && visual.board_link) out.board_link = visual.board_link;
   }
   return out;
+}
+
+function validDestination(link: BoardLink): boolean {
+  if (!Number.isSafeInteger(link.dashboard_id) || link.dashboard_id <= 0 ||
+      !linkFilterName(link.target) || link.filters.length > MAX_LINK_FILTERS) return false;
+  const sources = new Set<string>();
+  const targets = new Set([link.target]);
+  for (const { source, target } of link.filters) {
+    if (!linkFilterName(source) || !linkFilterName(target) || sources.has(source) || targets.has(target)) return false;
+    sources.add(source);
+    targets.add(target);
+  }
+  return true;
+}
+
+/** Switching clicks off hides the controls, but the saved mapping must still be valid. */
+export function linkIssue(visual: VisualConfig, type: ChartType, result: QueryResult | null = null): MessageKey | null {
+  const link = visual.board_link;
+  if (!link) return null;
+  const hidden = type === 'table' && visual.table_columns?.some(column => column.name === link.column && column.hidden);
+  if (!hasMarks(type) || usesBuilderSummary(visual) || hidden || !validDestination(link) ||
+      markColumn(visual.x, result, visual.y) !== link.column) {
+    return 'linkDraft.review';
+  }
+  return null;
 }
 
 /** The value columns a type takes: one for most, up to five for series, all for the rest. */
@@ -182,8 +218,12 @@ export function configProblem(type: ChartType, visual: VisualConfig): ChartProbl
  * and the note beside the button says which, as it does for a blank title.
  */
 export function holdSave(status: EditorStatus, problem: ChartProblem | null): EditorStatus {
-  if (problem === null || status.saveDisabled) {
+  return holdForIssue(status, problem === null ? null : problemMessage(problem));
+}
+
+export function holdForIssue(status: EditorStatus, issue: MessageKey | null): EditorStatus {
+  if (issue === null || status.saveDisabled) {
     return status;
   }
-  return { ...status, primary: status.primary === 'save' ? null : status.primary, saveDisabled: true, note: problemMessage(problem), noteWarn: true };
+  return { ...status, primary: status.primary === 'save' ? null : status.primary, saveDisabled: true, note: issue, noteWarn: true };
 }
