@@ -7,7 +7,7 @@ interface SkeletonProps {
 
 /** One pulsing 12px bar; `className` sets its width and height to follow the content's shape. */
 export function SkeletonBar({ className = '' }: { className?: string }) {
-  return <span className={`block h-3 animate-pulse rounded-sm bg-skel ${className}`} />;
+  return <span className={`block h-3 animate-pulse rounded-xs bg-skel ${className}`} />;
 }
 
 const WIDTHS = ['w-1/2', 'w-4/5', 'w-2/3', 'w-3/4', 'w-3/5'] as const;

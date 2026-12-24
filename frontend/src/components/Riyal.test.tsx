@@ -13,7 +13,7 @@ test('an amount puts the symbol first in a left-to-right run, before the minus s
   expect(html.startsWith('<span dir="ltr"')).toBe(true);
   expect(html.indexOf(symbol)).toBeLessThan(html.indexOf('−1,500'));
   // Sized and coloured by the figure beside it.
-  expect(html).toContain('h-[0.73em]');
+  expect(html).toContain('h-[0.66em]');
   expect(html).toContain('fill-current');
 });
 

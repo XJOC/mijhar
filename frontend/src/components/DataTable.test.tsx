@@ -51,7 +51,7 @@ test('numbers are grouped, and an identifier column or a key column stays as sto
     truncated: false,
   };
   const html = renderToStaticMarkup(<DataTable result={result} keyColumns={new Set(['code'])} />);
-  const figures = [...html.matchAll(/<span dir="ltr" class="font-mono text-figure">([^<]*)<\/span>/g)].map(([, text]) => text);
+  const figures = [...html.matchAll(/<span dir="ltr" class="font-figure text-figure font-medium">([^<]*)<\/span>/g)].map(([, text]) => text);
   expect(figures).toEqual(['1234567', '7654321', '1234567', '1,234,567.50']);
   expect(html).toContain('a 1234567');
 });
@@ -103,13 +103,19 @@ test('date and date-time columns are as wide as their values, so each shows whol
   };
   const html = renderToStaticMarkup(<DataTable result={result} />);
   const widths = [...html.matchAll(/<th [^>]*class="h-field (w-\d+) /g)].map(([, width]) => width);
-  expect(widths).toEqual(['w-20', 'w-48', 'w-48']);
+  expect(widths).toEqual(['w-48', 'w-48', 'w-48']);
   // Each is as wide as its own longest value: nineteen characters of date-time, ten of date.
   expect(html).toContain('var(--text-control) * 9.5 +');
   expect(html).toContain('var(--text-control) * 5 +');
   // The table still fills its card, and grows past it rather than cut a date.
-  expect(html).toContain('max(100%, calc(var(--spacing) * 0 + 80px + calc(');
+  expect(html).toContain('max(100%, calc(var(--spacing) * 0 + 0px + max(80px, calc(');
   expect(html).toContain('select-all');
+});
+
+test('an identifier column fits its longest value, up to twenty characters', () => {
+  const width = (id: string) => renderToStaticMarkup(<DataTable result={{ columns: ['id', 'name'], rows: [[7, 'أحمد'], [id, 'سارة']], truncated: false }} />);
+  expect(width('12345678')).toContain('width:max(80px, calc(var(--text-control) * 4.48 +');
+  expect(width('3f2504e0-4f89-11d3-9a0c-0305e82c3301')).toContain('width:max(80px, calc(var(--text-control) * 11.2 +');
 });
 
 test('a table that starts at zero height draws its rows once it grows', () => {
@@ -192,4 +198,17 @@ test('table settings change text, order and widths while keeping the raw result'
   expect(html).toContain('Enabled');
   expect(html).not.toContain('internal');
   expect(result.rows[0]?.[1]).toBe('active');
+});
+
+test('an identifier column stands at the start, as names do, and a number column at the end', () => {
+  const result = { columns: ['رقم الطلب', 'total'], rows: [[1001, 25]], truncated: false };
+  const cells = [...renderToStaticMarkup(<DataTable result={result} />).matchAll(/<td class="([^"]*)"/g)].map(([, cls = '']) => cls.split(' '));
+  expect(cells[0]).toContain('text-start');
+  expect(cells[1]).toContain('text-end');
+});
+
+test('a reader’s card writes dates in words, and a builder’s table as stored', () => {
+  const result = { columns: ['day'], rows: [['2026-12-20']], truncated: false };
+  expect(renderToStaticMarkup(<DataTable result={result} variant="card" />)).toContain('20 ديسمبر 2026');
+  expect(renderToStaticMarkup(<DataTable result={result} />)).toContain('2026-12-20');
 });

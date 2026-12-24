@@ -2,13 +2,13 @@ import type { ButtonHTMLAttributes, Ref } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
-// DESIGN.md, Buttons: a seam-bordered label until it is the one primary action.
+// DESIGN.md, Buttons: a bordered label until it is the one primary action, which is ink: the brand's colour is the answers'.
 const BASE =
-  'inline-flex h-control items-center justify-center gap-1.75 whitespace-nowrap rounded-sm border px-2.75 text-control font-medium transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-sm border px-3.5 text-control font-medium transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:opacity-60';
 
 const VARIANT_CLASS: Record<Variant, string> = {
-  primary: 'border-accent bg-accent text-on-accent hover:bg-accent-hover',
-  secondary: 'border-seam-strong text-ink hover:bg-panel-2',
+  primary: 'border-ink bg-ink text-panel hover:border-ink-hover hover:bg-ink-hover',
+  secondary: 'border-seam-strong bg-panel text-ink hover:bg-panel-2',
   danger:
     'border-dashed border-down-line text-down hover:border-solid hover:bg-down-wash',
 };
