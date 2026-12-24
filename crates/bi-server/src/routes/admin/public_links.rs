@@ -19,7 +19,7 @@ use crate::auth::{AdminAccess, new_session_id, stored_id};
 use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
-use crate::query::unattended::require_independent;
+use crate::query::unattended::{require_independent, require_shareable};
 use crate::rbac::content::unprotected_dashboard;
 use crate::routes::input::{JsonBody, PathParams, QueryParams, require};
 use crate::state::AppState;
@@ -85,6 +85,7 @@ async fn linkable_dashboard(state: &AppState, id: i64) -> Result<Dashboard, AppE
     require_unprotected(state, id).await?;
     let dashboard = dashboards::get(&state.pool, id).await?;
     require_independent(&dashboard.filters)?;
+    require_shareable(&state.pool, id).await?;
     Ok(dashboard)
 }
 

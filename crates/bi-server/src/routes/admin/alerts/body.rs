@@ -13,7 +13,7 @@ use sqlx::types::chrono::NaiveDateTime;
 use crate::dates::{self, timestamp};
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
-use crate::query::unattended::require_independent;
+use crate::query::unattended::{require_independent, require_mail_card, require_shareable};
 use crate::routes::admin::recipients::{self, RecipientBody};
 use crate::routes::card::Card;
 use crate::routes::input::{not_blank, require};
@@ -177,6 +177,8 @@ impl AlertDraft {
     ) -> Result<Checked, AppError> {
         let card = Card::load(&state.pool, self.widget_id).await?;
         require_independent(&card.dashboard.filters)?;
+        require_shareable(&state.pool, card.dashboard.id).await?;
+        require_mail_card(&card.found.widget)?;
         let kind = card.found.widget.chart_type;
         require((1..=120).contains(&self.name.trim().chars().count()))?;
         require(!kind.is_text())?;

@@ -16,8 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
-use crate::query::filters;
-use crate::query::unattended::require_placement_filters;
+use crate::query::{filters, unattended::check_defaults};
 use crate::rbac::content::unprotected_dashboard;
 use crate::rbac::locks::{
     delete_lock, filter_change_locked, kept_query, move_locked, require_unlocked,
@@ -174,13 +173,17 @@ pub async fn update(
     let input = validate(body.title, body.description, body.filters)?;
     folder_must_exist(&state, body.folder_id).await?;
     check_sources(&state, &browser, &builder, &input.filters).await?;
-    require_placement_filters(&state.pool, &saved, &input.filters).await?;
-    // An ordinary edit can replace either query while the catalog is loading
-    // without advancing the access revision on an unprotected installation.
-    if linked && dashboards::get(&state.pool, id).await? != saved {
-        return Err(AppError::Conflict);
-    }
-    dashboards::update_at(&state.pool, id, body.folder_id, &input, builder.revision()).await?;
+    let valid = |period: &_| check_defaults(period, &input.filters).is_ok();
+    let updated = input
+        .update_on(
+            &state.pool,
+            &saved,
+            body.folder_id,
+            builder.revision(),
+            valid,
+        )
+        .await?;
+    require_unlocked(updated.is_none())?;
     state.cache.forget_dashboard(id);
     answer(&state, browser, &builder, id, StatusCode::OK).await
 }

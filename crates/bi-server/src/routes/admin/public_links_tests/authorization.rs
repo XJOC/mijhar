@@ -63,7 +63,12 @@ async fn a_pin_committed_after_the_edit_check_prevents_linking_the_board() {
             description: String::new(),
             filters: branch_filters(project, true),
         };
-        assert!(!locks::of_dashboard(pool, board.id).await.unwrap().has_pins());
+        assert!(
+            !locks::of_dashboard(pool, board.id)
+                .await
+                .unwrap()
+                .has_pins()
+        );
         match channel {
             "public" => test_support::locks::public_link(pool, board.id, maker.id).await,
             "alert" => test_support::locks::alert_on(pool, widget.id, maker.id).await,
@@ -72,7 +77,12 @@ async fn a_pin_committed_after_the_edit_check_prevents_linking_the_board() {
         let saved = dashboards::update_at(pool, board.id, folder, &edit, revision).await;
         assert!(matches!(saved, Err(StoreError::Conflict)), "{channel}");
         assert_eq!(dashboards::get(pool, board.id).await.unwrap(), board);
-        assert!(locks::of_dashboard(pool, board.id).await.unwrap().has_pins());
+        assert!(
+            locks::of_dashboard(pool, board.id)
+                .await
+                .unwrap()
+                .has_pins()
+        );
     }
 }
 

@@ -5,6 +5,11 @@
 //! limits, the cache owner and the log row all follow the database the widget
 //! reads from.
 
+pub(super) mod analytics;
+mod analytics_export;
+#[cfg(test)]
+mod analytics_tests;
+
 use axum::extract::State;
 use axum::response::Response;
 use bi_engine::EngineError;
@@ -15,10 +20,12 @@ use bi_engine::template::Variable;
 use bi_engine::xlsx::Sheet;
 use bi_store::StoreError;
 use bi_store::json_fields::DashboardFilter;
-use bi_store::models::{QuerySource, Role, User, Widget, WidgetInFolder};
+use bi_store::models::{Dashboard, QuerySource, Role, User, Widget, WidgetInFolder};
 use bi_store::repos::{dashboards, projects, widgets};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 
+use self::analytics::Mode;
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::cache::{self, Owner};
@@ -30,7 +37,9 @@ use crate::rbac::FolderAccess;
 use crate::rbac::content::ContentAccess;
 use crate::routes::access::grants_and_folders;
 use crate::routes::card::Card;
-use crate::routes::input::{JsonBody, PathParams};
+use crate::routes::filter_values::check_board;
+use crate::routes::input::{JsonBody, PathParams, require};
+use crate::routes::periods;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -47,22 +56,27 @@ pub async fn run(
 ) -> Result<Response, AppError> {
     let revision = cache::generation(&state.pool).await?;
     let target = Target::open(&state, &access.user, id).await?;
-    let values = target.resolve(&state, &body.filters)?;
-    let key = target.cache_values(&values)?;
-    access.recheck(&state.pool).await?;
-    if !target.protected
-        && let Some(chunks) = state.cache.get_at(revision, id, &key)
-    {
-        return access.deliver(&state.pool, json_response(chunks)).await;
+    if target.mode == Mode::Period {
+        return periods::run(&state, access, &target, &body.filters).await;
     }
-    let slot = checked_slot(&state, &access).await?;
+    let values = target
+        .checked_values(&state, &access, &body.filters)
+        .await?;
+    if target.mode == Mode::Metric {
+        return target.run_metric(&state, access, &values).await;
+    }
+    let key = target.signed_key(&access.user, &values)?;
+    if let Some(response) = target.cached(&state, revision, &key)? {
+        return access.deliver(&state.pool, response).await;
+    }
+    let slot = target.checked_slot(&state, &access, &values).await?;
     let output = target
         .execute(&state, &access.user, &values, Format::Json)
         .await?;
+    target.check_filters(&state, &access, &values).await?;
     let response = if target.protected {
         query::json_output(output)
     } else {
-        access.recheck(&state.pool).await?;
         json_response(state.cache.keep_at(revision, target.owner(), key, output))
     };
     access.deliver(&state.pool, hold(response, slot)).await
@@ -76,11 +90,15 @@ pub async fn export(
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &access.user, id).await?;
-    let values = target.resolve(&state, &body.filters)?;
-    let slot = checked_slot(&state, &access).await?;
+    target.require_sql()?;
+    let values = target
+        .checked_values(&state, &access, &body.filters)
+        .await?;
+    let slot = target.checked_slot(&state, &access, &values).await?;
     let output = target
         .execute(&state, &access.user, &values, Format::Csv)
         .await?;
+    target.check_filters(&state, &access, &values).await?;
     access
         .deliver(&state.pool, hold(csv_response(id, output)?, slot))
         .await
@@ -93,6 +111,27 @@ pub(super) async fn checked_slot(
     let slot = state.slots.take().await?;
     access.recheck(&state.pool).await?;
     Ok(slot)
+}
+
+// The lists can live on a different database from the card. Neither a change
+// there nor an edit to an unprotected board has to advance the access revision.
+pub(super) async fn linked_scope(
+    state: &AppState,
+    board: &Dashboard,
+) -> Result<Option<[u8; 32]>, AppError> {
+    let Some(child) = board.filters.iter().find(|f| f.depends_on.is_some()) else {
+        return Ok(None);
+    };
+    let query = child.values_query.as_ref().ok_or(AppError::InvalidInput)?;
+    let source = projects::get(&state.pool, query.project_id).await?;
+    let scope = (
+        board.id,
+        board.folder_id,
+        board.updated_at.to_string(),
+        &board.filters,
+        source.is_active,
+    );
+    cache::definition(&source, scope).map(Some)
 }
 
 /// A widget the user may run, with what running it needs. The rows routes
@@ -110,7 +149,9 @@ pub(crate) struct Target {
     unset: Vec<DashboardFilter>,
     protected: bool,
     definition: [u8; 32],
+    pub(super) linked: Option<[u8; 32]>,
     public: bool,
+    mode: Mode,
 }
 
 impl Target {
@@ -135,42 +176,61 @@ impl Target {
         let card = Card::load(&state.pool, id).await?;
         let dashboard_id = card.found.widget.dashboard_id;
         if expected_dashboard.is_some_and(|expected| expected != dashboard_id)
+            || card.found.folder_id != card.dashboard.folder_id
             || !content.dashboard(dashboard_id)
         {
             return Err(AppError::Forbidden);
         }
         card.check_run(role, access)?;
-        let mut target = Self::of(state, &card).await?;
+        let mut target = Self::from_card(state, &card).await?;
         target.protected = content.protected_dashboard(dashboard_id);
+        target.linked = linked_scope(state, &card.dashboard).await?;
+        Ok(target)
+    }
+
+    /// Alerts and reports have no signed viewer. Reports also probe the
+    /// shared cache before unattended execution, so reject here first.
+    pub(crate) async fn of(state: &AppState, card: &Card) -> Result<Self, AppError> {
+        query::unattended::require_mail_card(&card.found.widget)?;
+        // A report can hold a card loaded before an unprotected board edit.
+        if widgets::get(&state.pool, card.found.widget.id).await? != card.found {
+            return Err(AppError::Conflict);
+        }
+        let target = Self::from_card(state, card).await?;
+        target.require_sql()?;
         Ok(target)
     }
 
     /// The target of a card whose permission was settled by the caller.
     /// A text card has no query. This comes after the permission check so
     /// a stranger learns nothing about the card.
-    pub(crate) async fn of(state: &AppState, card: &Card) -> Result<Self, AppError> {
+    async fn from_card(state: &AppState, card: &Card) -> Result<Self, AppError> {
         if card.found.widget.chart_type.is_text() {
             return Err(AppError::InvalidInput);
         }
         let database = card.database()?;
         let source = query::runnable_source(state, database)?;
         let filters = card.dashboard.filters.clone();
-        Self::new(&card.found, database, source, filters)
+        Self::new(state, &card.found, database, source, filters).await
     }
 
-    fn new(
+    async fn new(
+        state: &AppState,
         found: &WidgetInFolder,
         project: &bi_store::models::Project,
-        source: ProjectSource,
+        mut source: ProjectSource,
         filters: Vec<DashboardFilter>,
     ) -> Result<Self, AppError> {
         let widget = &found.widget;
+        let mode = analytics::prepare_widget(&state.pool, widget, &mut source).await?;
+        let visual = &widget.visual_config;
         let definition = cache::definition(
             project,
             (
                 widget.dashboard_id,
                 widget.question.as_ref().map(|q| q.id),
                 &widget.sql_query,
+                visual.pivot_levels.as_ref().map(|_| visual),
                 &filters,
                 &found.question_filters,
             ),
@@ -189,12 +249,89 @@ impl Target {
             filters,
             unset,
             protected: false,
+            linked: None,
             public: false,
+            mode,
         })
     }
 
     pub(crate) fn cache_values(&self, values: &FilterValues) -> Result<FilterValues, AppError> {
+        self.require_sql()?;
         cache::widget_key(values, &self.definition)
+    }
+
+    pub(super) fn signed_key(
+        &self,
+        user: &User,
+        values: &FilterValues,
+    ) -> Result<FilterValues, AppError> {
+        let Some(scope) = self.linked else {
+            return self.cache_values(values);
+        };
+        self.require_sql()?;
+        let definition: [u8; 32] = Sha256::new()
+            .chain_update(self.definition)
+            .chain_update(scope)
+            .chain_update(user.id.to_be_bytes())
+            .chain_update(user.role_id.to_be_bytes())
+            .finalize()
+            .into();
+        cache::widget_key(values, &definition)
+    }
+
+    // Reject unsupported selections before a cache lookup or a wait for
+    // memory. Keep the same resolved dates through all subsequent checks.
+    pub(super) async fn checked_values(
+        &self,
+        state: &AppState,
+        access: &BrowserAccess,
+        values: &FilterValues,
+    ) -> Result<FilterValues, AppError> {
+        let values = self.resolve(state, values)?;
+        self.check_filters(state, access, &values).await?;
+        Ok(values)
+    }
+
+    pub(super) async fn check_filters(
+        &self,
+        state: &AppState,
+        access: &BrowserAccess,
+        values: &FilterValues,
+    ) -> Result<(), AppError> {
+        let id = self.widget.dashboard_id;
+        access.recheck(&state.pool).await?;
+        check_board(state, &access.user, id, values).await?;
+        // A check on a replacement board (including one just unlinked) cannot
+        // authorize the old placement, rows SQL or database.
+        let current = Card::load(&state.pool, self.widget.id).await?;
+        if current.dashboard.id != id
+            || linked_scope(state, &current.dashboard).await? != self.linked
+        {
+            return Err(AppError::Conflict);
+        }
+        if current.found.widget != self.widget
+            || current.found.folder_id != current.dashboard.folder_id
+        {
+            return Err(AppError::Conflict);
+        }
+        if self.linked.is_some() || self.mode != Mode::Sql {
+            let live = Self::from_card(state, &current).await?;
+            if live.mode != self.mode || live.definition != self.definition {
+                return Err(AppError::Conflict);
+            }
+        }
+        access.recheck(&state.pool).await
+    }
+
+    pub(super) async fn checked_slot(
+        &self,
+        state: &AppState,
+        access: &BrowserAccess,
+        values: &FilterValues,
+    ) -> Result<query::slot::Slot, AppError> {
+        let slot = state.slots.take().await?;
+        self.check_filters(state, access, values).await?;
+        Ok(slot)
     }
 
     /// The variables of the card's SQL: the one way every run of a card builds
@@ -237,7 +374,12 @@ impl Target {
             other => other?,
         };
         let dashboard = dashboards::get(pool, dashboard_id).await?;
-        let mut target = Self::new(&found, &project, source, dashboard.filters)?;
+        let mut target = Self::new(state, &found, &project, source, dashboard.filters)
+            .await
+            .map_err(|_| AppError::PublicLinkNotFound)?;
+        target
+            .require_sql()
+            .map_err(|_| AppError::PublicLinkNotFound)?;
         target.public = true;
         Ok(target)
     }
@@ -293,6 +435,18 @@ impl Target {
         values: &FilterValues,
         format: Format,
     ) -> Result<Output, AppError> {
+        self.require_sql()?;
+        let pivot = self.mode == Mode::Pivot;
+        if pivot {
+            match (self.public, user_id, source, format) {
+                (false, Some(id), QuerySource::Export, Format::Csv) => {
+                    return self.export_pivot(state, id, values, None).await;
+                }
+                (true, None, QuerySource::Public, Format::Json)
+                | (false, Some(_), QuerySource::Dashboard, Format::Json) => {}
+                _ => return Err(AppError::InvalidInput),
+            }
+        }
         let public_values;
         let values = if self.public {
             public_values = cache::execution_values(values, &self.definition)?;
@@ -306,13 +460,18 @@ impl Target {
             vars: &vars,
             format,
         };
-        query::run_logged(
+        let output = query::run_logged(
             state,
             &self.source,
             &query,
             self.run_context(user_id, source),
         )
-        .await
+        .await?;
+        if pivot {
+            require(!output.truncated)?;
+            query::pivot::check(&self.widget.visual_config, &output.chunks)?;
+        }
+        Ok(output)
     }
 
     /// `execute` for an Excel export: the rows go into `sheet`, and the log
@@ -324,6 +483,11 @@ impl Target {
         values: &FilterValues,
         sheet: &mut Sheet,
     ) -> Result<Output, AppError> {
+        self.require_sql()?;
+        require(!self.public)?;
+        if self.mode == Mode::Pivot {
+            return self.export_pivot(state, user.id, values, Some(sheet)).await;
+        }
         let vars = self.variables(values)?;
         // The sheet decides how cells are written; `format` is not read.
         let query = Query {
