@@ -110,5 +110,8 @@ fn links_of(token: &Token) -> usize {
 }
 
 #[cfg(test)]
+#[path = "copies_tests.rs"]
+mod copies_tests;
+#[cfg(test)]
 #[path = "nesting_tests.rs"]
 mod tests;
