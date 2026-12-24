@@ -10,6 +10,7 @@ import { Field, inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import { columnKind } from '../builder/columnKind';
+import { PAGE_END } from '../workspace/shell';
 import {
   createDraft, errorsFor, isReplacement, MAX_FIELDS, meaningsFor, newField, prepareDraft, previousField, textError,
   type Columns, type Draft, type EditField, type Source,
@@ -134,7 +135,7 @@ function ModelForm(props: FormProps) {
       <ModelFields model={model} draft={draft} columns={columns} attempted={!!attempt}
         change={fields => setDraft({ ...draft, fields })} />
       {invalid && <p role="alert" tabIndex={-1} className="text-down">{t('modelsUi.invalid')}</p>}
-      <div className={`${modelActions} sticky bottom-0 z-1 justify-end border-t border-seam bg-bg py-3 [@media(max-height:480px)]:static`}>
+      <div className={`${modelActions} ${PAGE_END} z-1 justify-end border-t border-seam bg-bg py-3 [@media(max-height:480px)]:static`}>
         <Button className={modelAction} onClick={onCancel}>{t('action.cancel')}</Button>
         <Button ref={reviewButton} className={modelAction} type="submit" variant="primary">
           {t('modelsUi.preview')}

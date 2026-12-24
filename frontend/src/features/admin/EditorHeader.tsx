@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { Button, buttonClass } from '../../components/Button';
 import { t } from '../../i18n';
+import { PAGE_END } from '../workspace/shell';
 import type { Part } from './alerts/alertSentence';
 import { SentenceView } from './alerts/SentenceView';
 
@@ -31,11 +32,12 @@ interface EditorHeaderProps extends EditorActions {
 
 /**
  * The frame of both mail editors. Its parts turn into tabs by its own width, not the screen's: the sidebar takes a tablet's
- * second column. Under a finger, on a phone or a tablet, every field and button in it is 44px tall.
+ * second column. Under a finger, on a phone or a tablet, every field and button in it is 44px tall. A field reached with Tab
+ * stops above the bottom bar, not behind it.
  */
 export function EditorShell({ children }: { children: ReactNode }) {
   return (
-    <div className="@container flex min-h-full flex-col pointer-coarse:[--spacing-control:44px] pointer-coarse:[--spacing-field:44px] pointer-coarse:[--spacing-option:44px]">
+    <div className="@container flex min-h-full flex-col [&_form_:is(input,select,textarea,button)]:scroll-mb-36 pointer-coarse:[--spacing-control:44px] pointer-coarse:[--spacing-field:44px] pointer-coarse:[--spacing-option:44px]">
       {children}
     </div>
   );
@@ -72,7 +74,7 @@ export function EditorHeader({ list, title, sentence, note, cancelTo, canSave, s
 /** A narrow editor's sticky bottom bar: the note, "إلغاء" and save stay in reach under the long form. */
 export function EditorBar({ note, cancelTo, canSave, saving, saveLabel, onSave }: EditorActions) {
   return (
-    <div className="sticky bottom-0 z-10 hidden flex-col gap-2 border-t border-seam bg-bg px-4 py-3 @max-2xl:flex">
+    <div className={`${PAGE_END} z-10 hidden flex-col gap-2 border-t border-seam bg-bg px-4 py-3 @max-2xl:flex`}>
       <span role="status" className={`text-label text-pretty ${NOTE_TONE[note.tone]}`}>
         {note.text}
       </span>
