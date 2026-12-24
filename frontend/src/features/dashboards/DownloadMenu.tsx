@@ -42,7 +42,7 @@ interface DownloadMenuProps {
   /** On a page of its own, a question's or the editor's, the button is a full one with its word. */
   page?: boolean;
   /** Replaces the full button's look, where it stands among other named actions. */
-  className?: string;
+  className?: string | undefined;
   /** A file is being prepared: the button does nothing but keeps the focus, which `disabled` would drop. */
   busy?: boolean;
   /** For the page to give the focus back when the receipt's own button leaves. */

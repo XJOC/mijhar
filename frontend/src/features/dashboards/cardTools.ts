@@ -92,12 +92,17 @@ export interface CardToolState {
   alert?: Omit<AlertTool, 'id' | 'label' | 'icon'> | undefined;
 }
 
+const ACTION =
+  'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm border border-transparent font-medium text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
+
 /**
- * A named action of the dashboard head and the enlarged card: icon and word, quiet until hover; on phones an
- * equal column with the icon over its word.
+ * A named action in a page's row of them (a dashboard's head, a question's, the enlarged card's): icon and word,
+ * quiet until hover; on phones an equal column with the icon over its word.
  */
-export const NAMED_ACTION =
-  'inline-flex h-10 shrink-0 items-center justify-center gap-1.75 whitespace-nowrap rounded-sm border border-transparent px-2.75 text-control font-medium text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-label';
+export const NAMED_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-label`;
+
+/** The same alone beside a title, or as one of a few choices: its icon and word stay on one line on phones too. */
+export const LINE_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control max-phone:h-11`;
 
 /** The card editor's address; the dashboard id tells the editor which board the card sits on. */
 export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): string {

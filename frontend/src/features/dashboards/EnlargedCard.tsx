@@ -2,20 +2,22 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import type { Layout, QueryResult } from '../../api/types';
+import type { ChartType, Layout, QueryResult } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { Segmented } from '../export/Segmented';
 import { filtersSummary } from '../export/summary';
 import { CardBody, type CardFace } from './CardBody';
+import { isLoneFigure } from './cardKind';
 import { CardMenu } from './CardMenu';
 import type { CardActions } from './CardStates';
 import { NAMED_ACTION, type CardTool } from './cardTools';
+import { answerForms } from './charts/forms';
 import { DownloadMenu } from './DownloadMenu';
 import { CardContext, DrillContext, type CardInfo } from './drillContext';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
 import { writeFilterValues } from './filters';
+import { FormSwitch } from './FormSwitch';
 import { MarkTable } from './MarkTable';
 import { Freshness } from './WidgetHeader';
 
@@ -32,13 +34,6 @@ interface EnlargedCardProps {
   /** How a download went. */
   receipt: ReactNode;
   onClose: () => void;
-}
-
-type View = 'chart' | 'table';
-
-/** One figure and its comparison: there is no table behind it worth a switch. */
-function isLoneFigure(widget: CardFace): boolean {
-  return widget.chart_type === 'kpi' && widget.visual_config.kpi_mode !== 'series';
 }
 
 /** A mark here filters the dashboard as on the board. Its menu must be inside the dialog to be reachable. */
@@ -96,10 +91,10 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
 }
 
 /** The answer itself, on the stage. A number stands on the brand's colour, in the middle when nothing is drawn under it. */
-function Stage({ widget, layout, run, actions, info, view }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { view: View }) {
+function Stage({ widget, layout, run, actions, info, form }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { form: ChartType }) {
   const answered = run.isSuccess && run.data.rows.length > 0;
-  const table = view === 'table' && answered;
-  const figure = widget.chart_type === 'kpi' && answered && !table;
+  const table = form === 'table' && answered;
+  const figure = form === 'kpi' && answered;
   return (
     <div
       data-shape={layout}
@@ -107,14 +102,14 @@ function Stage({ widget, layout, run, actions, info, view }: Pick<EnlargedCardPr
       className={`answer-stage flex min-h-0 flex-1 flex-col overflow-hidden ${figure ? '' : 'bg-panel'} ${layout === 'spaced' ? 'mx-6 mb-6 max-phone:mx-3 max-phone:mb-3' : 'border-t border-seam'}`}
     >
       {/* The container is the room inside the padding, which is what a figure has to fit. */}
-      <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${table || widget.chart_type === 'table' ? '' : 'px-(--cell-x) pt-5 pb-(--cell-b)'}`}>
+      <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${form === 'table' ? '' : 'px-(--cell-x) pt-5 pb-(--cell-b)'}`}>
         <CardContext value={info}>
           {/* The same drawing as on the board, given the room of the widest and tallest card. */}
           <div className={figure && isLoneFigure(widget) ? 'my-auto flex flex-col items-center [&_p]:justify-center [&>div]:items-center [&>div>span]:self-center' : 'flex min-h-0 flex-1 flex-col'}>
             {table ? (
               <MarkTable result={run.data} columns={widget.visual_config.table_columns} money={widget.visual_config.money} category={widget.visual_config.x} />
             ) : (
-              <CardBody widget={{ ...widget, width: 24, height: 3 }} run={run} actions={actions} />
+              <CardBody widget={{ ...widget, chart_type: form, width: 24, height: 3 }} run={run} actions={actions} />
             )}
           </div>
         </CardContext>
@@ -156,7 +151,8 @@ function useLeave(dialog: RefObject<HTMLDialogElement | null>, onClose: () => vo
 export default function EnlargedCard({ widget, layout, run, actions, info, tools, period, receipt, onClose }: EnlargedCardProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [view, setView] = useState<View>('chart');
+  const [form, setForm] = useState<ChartType>(widget.chart_type);
+  const forms = widget.chart_type === 'table' || isLoneFigure(widget) ? [] : answerForms(widget.chart_type, widget.visual_config, run.data);
   const { filters, applied } = useContext(DrillContext);
 
   const leave = useLeave(dialog, onClose);
@@ -187,25 +183,13 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
           </p>
         </div>
         <div className="flex flex-wrap items-end justify-end gap-x-4 gap-y-2 max-phone:w-full">
-          {widget.chart_type !== 'table' && !isLoneFigure(widget) && (
-            <div className="min-w-48 max-phone:w-full [&>div>span]:sr-only">
-              <Segmented<View>
-                label={t('board.view')}
-                value={view}
-                options={[
-                  { id: 'chart', label: t('question.tab_chart') },
-                  { id: 'table', label: t('board.table') },
-                ]}
-                onChange={setView}
-              />
-            </div>
-          )}
+          {forms.length > 0 && <FormSwitch form={form} forms={forms} onChange={setForm} />}
           <Actions tools={tools} onClose={leave} />
         </div>
       </header>
       <div className="px-6 empty:hidden max-phone:px-3.5">{receipt}</div>
       <StageDrill dashboardId={widget.dashboard_id}>
-        <Stage widget={widget} layout={layout} run={run} actions={actions} info={info} view={view} />
+        <Stage widget={widget} layout={layout} run={run} actions={actions} info={info} form={form} />
       </StageDrill>
     </dialog>
   );

@@ -56,6 +56,11 @@ export function isKpiLike(type: Widget['chart_type']): type is 'kpi' | 'progress
   return type === 'kpi' || type === 'progress' || type === 'gauge';
 }
 
+/** One figure and its comparison, with nothing drawn under it: no table behind it is worth a switch. */
+export function isLoneFigure({ chart_type: type, visual_config: visual }: { chart_type: ChartType; visual_config: VisualConfig }): boolean {
+  return isKpiLike(type) && visual.kpi_mode !== 'series';
+}
+
 /** Cards whose title steps back, because the figure or the bars under it lead. */
 export function isCompactCard(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): boolean {
   return isKpiLike(type) || type === 'hbar' || drawsBarList(type, visual, result);

@@ -18,6 +18,18 @@ function oldestAnswer(client: QueryClient, widgets: readonly number[], filters: 
   return times.length === 0 ? null : Math.min(...times);
 }
 
+/** When an answer arrived, to the minute. */
+export function UpdatedAt({ at }: { at: number }) {
+  return (
+    <span className="whitespace-nowrap">
+      {t('board.updated')}{' '}
+      <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-figure">
+        {formatClock(at)}
+      </time>
+    </span>
+  );
+}
+
 /** When the board's answers arrived, said once for all of them: each card's menu has its own time. */
 export function BoardFreshness({ widgets, filters }: BoardFreshnessProps) {
   const client = useQueryClient();
@@ -27,15 +39,5 @@ export function BoardFreshness({ widgets, filters }: BoardFreshnessProps) {
     () => oldestAnswer(client, widgets, filters),
     () => null,
   );
-  if (oldest === null) {
-    return null;
-  }
-  return (
-    <span className="whitespace-nowrap">
-      {t('board.updated')}{' '}
-      <time dateTime={new Date(oldest).toISOString()} dir="ltr" className="font-figure">
-        {formatClock(oldest)}
-      </time>
-    </span>
-  );
+  return oldest === null ? null : <UpdatedAt at={oldest} />;
 }

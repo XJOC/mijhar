@@ -1,0 +1,26 @@
+import type { ChartType, QueryResult, VisualConfig } from '../../../api/types';
+import { resolveAxes } from './axes';
+import { isTime } from './barLayout';
+import { axisLabels } from './chartData';
+
+// More columns than this are hairlines; a line still reads.
+const MOST_COLUMNS = 62;
+
+/**
+ * The drawings a reader can switch an answer between, the table last: its own, and over time columns beside a line,
+ * since a sequence reads both ways. Nothing is saved, so whoever sees the answer may choose.
+ */
+export function answerForms(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): readonly ChartType[] {
+  if (result === undefined || (type !== 'bar' && type !== 'line' && type !== 'area')) {
+    return [type, 'table'];
+  }
+  const { x, y } = resolveAxes(result, type, visual);
+  const labels = x === null || !result.columns.includes(x) ? [] : axisLabels(result, x);
+  const overTime = labels.length > 1 && labels.every(isTime);
+  if (!overTime || (type !== 'bar' && labels.length > MOST_COLUMNS)) {
+    return [type, 'table'];
+  }
+  // One series fills to its base; several would hide each other.
+  const flow = type === 'bar' ? (y.length === 1 ? 'area' : 'line') : type;
+  return ['bar', flow, 'table'];
+}

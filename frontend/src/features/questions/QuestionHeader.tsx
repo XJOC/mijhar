@@ -3,13 +3,14 @@ import { Link } from 'react-router';
 
 import type { Question } from '../../api/types';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
-import { Button, buttonClass } from '../../components/Button';
+import { buttonClass } from '../../components/Button';
 import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
 import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { LockButton, LockLine } from '../dashboards/Lock';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -36,35 +37,32 @@ function useMayAdd(question: Question): boolean {
 
 const lockReason = (question: Question) => t(question.lock === 'alerts' ? 'question.lock_alerts' : 'question.lock_public_link');
 
-/**
- * A phone writes the verb and its thing on two short lines under the icon. Narrow ones keep the verb alone
- * where the words are too long for that, as English ones are. The control's name stays whole either way.
- */
-function Words({ full, phone = full, one }: { full: string; phone?: string; one: string }) {
-  // Wording of its own is three words, which its column would otherwise squeeze onto three lines.
-  const wrapped = phone === full ? '' : 'ltr:min-w-[5.5ch]';
+/** A phone has room for one word under the icon. The control's name stays whole either way. */
+function Words({ full, short }: { full: string; short: string }) {
   return (
     <>
       <span className="max-phone:hidden">{full}</span>
-      <span className={`hidden max-phone:inline-block max-[340px]:hidden ltr:max-[374px]:hidden ${wrapped}`}>{phone}</span>
-      <span className="hidden max-[340px]:inline ltr:max-[374px]:inline">{one}</span>
+      <span className="phone:hidden">{short}</span>
     </>
   );
 }
+
+// The primary button in the shape the row's other actions take on phones: the icon over its word.
+const PRIMARY = `${buttonClass('primary')} me-1.5 no-underline max-phone:me-0 max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-label`;
 
 /** "تعديل السؤال", the page's one primary, or its lock when a public link or an alert holds the question. */
 function EditAction({ question }: { question: Question }) {
   if (question.lock !== null) {
     return (
-      <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted`}>
-        <Words full={t('question.edit')} one={t('question.short_edit')} />
+      <LockButton reason={lockReason(question)} className={`${NAMED_ACTION} text-muted`}>
+        <Words full={t('question.edit')} short={t('question.short_edit')} />
       </LockButton>
     );
   }
   return (
-    <Link to={`/questions/${String(question.id)}/edit`} aria-label={t('question.edit')} className={`${buttonClass('primary')} no-underline ${STACKED}`}>
+    <Link to={`/questions/${String(question.id)}/edit`} aria-label={t('question.edit')} className={PRIMARY}>
       <Icon name="build" />
-      <Words full={t('question.edit')} one={t('question.short_edit')} />
+      <Words full={t('question.edit')} short={t('question.short_edit')} />
     </Link>
   );
 }
@@ -79,31 +77,15 @@ async function copyLink() {
   }
 }
 
-// On phones the actions share one row of equal columns, up to two short lines under each icon.
-const STACKED = 'max-phone:text-center max-phone:flex-col max-phone:gap-1 max-phone:px-0.5 max-phone:py-0.5 max-phone:text-label-small max-phone:leading-tight max-phone:whitespace-normal';
-
-// The result's buttons and the menu's trigger come from their own components, so the row dresses them from here:
-// quiet until hover, and as large as the rest. Menu rows keep their own look.
-const ROW =
-  'flex flex-wrap items-center gap-1 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(min-content,1fr)] max-phone:grid-flow-col max-phone:items-stretch max-phone:gap-px ' +
-  // A link keeps `h-control` from its button class unless the row outranks it.
-  '[&>a]:h-10 max-phone:[&>a]:h-16 ' +
-  '[&_button:not([role=menuitem])]:h-10 [&_button:not([role=menuitem])]:border-transparent ' +
-  'max-phone:[&_button:not([role=menuitem])]:h-16 max-phone:[&_button:not([role=menuitem])]:w-full ' +
-  'max-phone:[&_button:not([role=menuitem])]:flex-col max-phone:[&_button:not([role=menuitem])]:gap-1 max-phone:[&_button:not([role=menuitem])]:px-0.5 ' +
-  'max-phone:[&_button:not([role=menuitem])]:py-0.5 max-phone:[&_button:not([role=menuitem])]:text-label-small max-phone:[&_button:not([role=menuitem])]:leading-tight ' +
-  'max-phone:[&_button:not([role=menuitem])]:whitespace-normal ' +
-  // The download button's chevron has no room under a word.
-  'max-phone:[&_button>svg:last-child:not(:first-child)]:hidden';
-
-interface ActionsProps {
+interface HeaderProps {
   question: Question;
-  /** The period its labels leave out, as a card's header has it. */
-  period: string | null;
-  onRefresh: () => void;
-  refreshing: boolean;
   /** Copying and downloading the result. */
   result: ReactNode;
+  /** What the answer holds and when it arrived. */
+  facts: ReactNode;
+}
+
+interface ActionsProps extends Pick<HeaderProps, 'question' | 'result'> {
   onAdd: () => void;
   onRemove: () => void;
   onReview: () => void;
@@ -112,67 +94,64 @@ interface ActionsProps {
 /** The "…" of rare actions: the assistant's edit and the trash. */
 function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 'onReview' | 'onRemove'>) {
   return (
-    <RowMenu
-      label={t('browse.actions_of').replace('{name}', question.title)}
-      groups={[[
-        { label: t('edit_review.title'), icon: 'upload', run: onReview,
-          lockedBy: question.lock === null ? undefined : lockReason(question) },
-        { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
-      ]]}
-      className="[&>button]:w-10 max-phone:min-w-10 max-phone:min-[360px]:min-w-11"
-    />
+    // The menu's own trigger is sized for a row of a list; here it is one of the page's actions.
+    <div className="flex justify-center [&>div>button]:size-10 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full">
+      <RowMenu
+        label={t('browse.actions_of').replace('{name}', question.title)}
+        groups={[[
+          { label: t('edit_review.title'), icon: 'upload', run: onReview,
+            lockedBy: question.lock === null ? undefined : lockReason(question) },
+          { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
+        ]]}
+      />
+    </div>
   );
 }
 
-function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onReview }: Omit<ActionsProps, 'period'>) {
+/** What can be done with the question: the named actions of a dashboard's head, in one quiet row beside the title. */
+function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
-    <div role="group" aria-label={t('question.actions')} className={ROW}>
+    <div
+      role="group"
+      aria-label={t('question.actions')}
+      className="flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col max-phone:items-stretch"
+    >
       {question.can_build && <EditAction question={question} />}
       {mayAdd && (
-        <Button aria-label={t('question.add_to_board')} onClick={onAdd}>
+        <button type="button" aria-label={t('question.add_to_board')} onClick={onAdd} className={NAMED_ACTION}>
           <Icon name="gridPlus" />
-          <Words full={t('question.add_to_board')} phone={t('question.phone_add')} one={t('question.short_add')} />
-        </Button>
+          <Words full={t('question.add_to_board')} short={t('question.short_add')} />
+        </button>
       )}
-      <span className="contents max-phone:[&>div]:contents">{result}</span>
-      <Button aria-label={t('question.copy_link')} onClick={() => void copyLink()}>
+      {result}
+      <button type="button" aria-label={t('question.copy_link')} onClick={() => void copyLink()} className={NAMED_ACTION}>
         <Icon name="link" />
-        <Words full={t('question.copy_link')} one={t('question.short_link')} />
-      </Button>
-      <Button aria-label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh}>
-        <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
-        <span className="max-phone:hidden">{t(refreshing ? 'widget.refreshing' : 'widget.refresh')}</span>
-        {/* The spinning icon says it is running; a longer word would change the row's height. */}
-        <span className="hidden max-phone:inline">{t('widget.refresh')}</span>
-      </Button>
+        <Words full={t('question.copy_link')} short={t('question.short_link')} />
+      </button>
       {question.can_build && <More question={question} onReview={onReview} onRemove={onRemove} />}
     </div>
   );
 }
 
 /** Where the question is, its name, and what can be done with it. */
-export function QuestionHeader({ question, period, onRefresh, refreshing, result }: Pick<ActionsProps, 'question' | 'period' | 'onRefresh' | 'refreshing' | 'result'>) {
+export function QuestionHeader({ question, result, facts }: HeaderProps) {
   const crumbs = useCrumbs(question);
   const [active, setActive] = useState<'add' | 'review' | null>(null);
   const dismiss = () => setActive(null);
   const [removing, setRemoving] = useState(false);
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Breadcrumbs items={crumbs} />
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-board-title font-bold text-balance max-phone:text-headline">{question.title}</h1>
-            {period !== null && <span className="text-title text-muted">{period}</span>}
-            <span className="inline-flex h-5.5 items-center gap-1.5 rounded-xs border border-seam-strong px-2 text-label-small text-muted">
-              <Icon name="bookmark" size={14} />
-              {t('question.saved')}
-            </span>
-          </div>
+      <div className="mb-1">
+        <Breadcrumbs items={crumbs} />
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+        {/* A long title takes a second line and the actions keep their place, until too little is left beside them. */}
+        <div className="min-w-0 grow basis-80">
+          <h1 className="text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">{question.title}</h1>
+          {facts}
         </div>
-        <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} result={result} onAdd={() => setActive('add')}
-          onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
+        <Actions question={question} result={result} onAdd={() => setActive('add')} onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
       </div>
       {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}
       {removing && <RemoveQuestion question={question} onDismiss={() => setRemoving(false)} />}

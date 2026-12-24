@@ -6,7 +6,7 @@ import { Icon } from '../../components/icons';
 import { showToast } from '../../components/toast';
 import { plural, t } from '../../i18n';
 import { CardReceipt } from '../dashboards/CardReceipt';
-import type { FormatChoice } from '../dashboards/cardTools';
+import { NAMED_ACTION, type FormatChoice } from '../dashboards/cardTools';
 import { formatNumber } from '../dashboards/charts/format';
 import { DownloadMenu } from '../dashboards/DownloadMenu';
 import { rowsOutcome, useReceipt } from '../export/receipt';
@@ -25,8 +25,8 @@ interface ResultToolsInput {
   result: QueryResult | null;
   files: ResultFiles | null;
   title: string;
-  /** The page whose phone actions are a row of their own has room for the two words. */
-  phoneWords?: boolean;
+  /** Among a page's named actions the buttons are two of them: quiet, and on phones an icon over one word. */
+  named?: boolean;
 }
 
 /** Whether the screen holds the first rows only, cut by the server or by the builder's preview. */
@@ -35,7 +35,7 @@ function isPartial(result: QueryResult, files: ResultFiles | null): boolean {
   return result.truncated || (cap !== null && result.rows.length >= cap);
 }
 
-function useCopy(result: QueryResult | null, partial: boolean, phoneWords: boolean) {
+function useCopy(result: QueryResult | null, partial: boolean, named: boolean) {
   // The result the browser would not copy; the line about it leaves with that result.
   const [refused, setRefused] = useState<QueryResult | null>(null);
   const count = result?.rows.length ?? 0;
@@ -50,20 +50,20 @@ function useCopy(result: QueryResult | null, partial: boolean, phoneWords: boole
     }
   }
   const label = partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy');
+  const press = { 'aria-label': label, title: t('result.copy_hint'), disabled: result === null, onClick: () => result !== null && void copy(result) };
   return {
-    button: (
-      // Short of room, fewer words show; the whole name is still read out.
-      <Button aria-label={label} title={t('result.copy_hint')} disabled={result === null} onClick={() => result !== null && void copy(result)} className="max-phone:h-11">
+    // Short of room, one word shows; the whole name, with the count of a cut result, is still read out.
+    button: named ? (
+      <button type="button" {...press} className={NAMED_ACTION}>
+        <Icon name="copy" />
+        <span className="max-phone:hidden">{label}</span>
+        <span className="phone:hidden">{t('question.short_copy')}</span>
+      </button>
+    ) : (
+      <Button {...press} className="max-phone:h-11">
         <Icon name="copy" />
         <span className="max-phone:hidden @max-[1200px]:hidden">{label}</span>
-        <span className={`hidden @max-[1200px]:inline ${phoneWords ? 'max-phone:hidden' : 'max-phone:inline'}`}>{t('question.short_copy')}</span>
-        {phoneWords && (
-          <>
-            {/* The count of a cut result stays in the name; under an icon there is no room for it. */}
-            <span className="hidden max-phone:inline max-[340px]:hidden ltr:max-[374px]:hidden">{t('result.copy')}</span>
-            <span className="hidden max-[340px]:inline ltr:max-[374px]:inline">{t('question.short_copy')}</span>
-          </>
-        )}
+        <span className="hidden @max-[1200px]:inline max-phone:inline">{t('question.short_copy')}</span>
       </Button>
     ),
     failure: refused !== null && refused === result && (
@@ -78,8 +78,8 @@ function useCopy(result: QueryResult | null, partial: boolean, phoneWords: boole
  * Taking a question's result away: "نسخ" puts what is on the screen on the clipboard without a query, and "تنزيل"
  * runs the same query once for a file. The page places the buttons, and the line that says how it went.
  */
-export function useResultTools({ result, files, title, phoneWords = false }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
-  const copy = useCopy(result, result !== null && isPartial(result, files), phoneWords);
+export function useResultTools({ result, files, title, named = false }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
+  const copy = useCopy(result, result !== null && isPartial(result, files), named);
   const job = useExportJob();
   const [format, setFormat] = useState<ResultFormat>('xlsx');
   const receipt = useReceipt(job, format);
@@ -102,11 +102,12 @@ export function useResultTools({ result, files, title, phoneWords = false }: Res
   const retry = () => (files === null ? job.retry() : start(files, format));
   return {
     buttons: (
-      // One group, so a row that wraps keeps them together; the narrowest phones need every gap filled instead.
-      <div className="flex flex-wrap items-center gap-2 max-phone:gap-1.5 max-[360px]:contents">
+      // One group, so a row that wraps keeps them together; among named actions each is one of the row's own.
+      <div className={named ? 'contents' : 'flex flex-wrap items-center gap-2 max-phone:gap-1.5 max-[360px]:contents'}>
         {copy.button}
         <DownloadMenu
           page
+          className={named ? `${NAMED_ACTION} aria-disabled:cursor-not-allowed aria-disabled:opacity-60` : undefined}
           busy={running}
           buttonRef={download}
           tool={{ id: 'download', icon: 'download', label: t(running ? 'widget.exporting' : 'result.download_menu'), disabled: !running && (result === null || files === null), formats }}

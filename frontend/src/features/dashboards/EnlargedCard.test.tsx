@@ -61,7 +61,8 @@ test.each<Layout>(['seamed', 'spaced'])('the %s stage draws the result it was ha
   vi.unstubAllGlobals();
 });
 
-test('a chart can be read as a table, and one figure alone offers no such switch', () => {
-  expect(draw('seamed', { chart_type: 'hbar' })).toContain(t('board.table'));
-  expect(draw('seamed')).not.toContain(t('board.table'));
+test('a chart is redrawn as its question’s page would, and one figure alone offers no such switch', () => {
+  const words = (html: string) => [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/button>/g)].map(([, pressed, word]) => `${word ?? ''}${pressed === 'true' ? '*' : ''}`);
+  expect(words(draw('seamed', { chart_type: 'hbar' }))).toEqual([`${t('widgets.type_hbar')}*`, t('widgets.type_table')]);
+  expect(words(draw('seamed'))).toEqual([]);
 });

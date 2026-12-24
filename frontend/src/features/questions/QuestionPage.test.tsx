@@ -90,7 +90,7 @@ describe('a question’s page', () => {
 
   it('draws the result with its filters, folder, and the dashboards that show it', () => {
     const html = render();
-    for (const part of ['مبيعات المدن', 'المبيعات', 'الحالة', 'جدة', 'متابعة المبيعات', t('question.saved')]) {
+    for (const part of ['مبيعات المدن', 'المبيعات', 'الحالة', 'جدة', 'متابعة المبيعات', plural('table.rows', 1, '1'), t('board.updated')]) {
       expect(html).toContain(part);
     }
     expect(text(html)).toContain(plural('question.hidden_boards', 2, '2'));
@@ -148,6 +148,9 @@ describe('a question’s page', () => {
 
 const number: Question = { ...question, chart_type: 'kpi', filters: [] };
 const figure: QueryResult = { columns: ['total'], rows: [['7744821.69']], truncated: false };
+/** The words of the drawings on offer, and of the one shown. */
+const offered = (html: string) => [...html.matchAll(/<button type="button" aria-pressed="[a-z]+"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/button>/g)].map((match) => match[1]);
+const pressed = (html: string) => [...html.matchAll(/<button type="button" aria-pressed="true"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/button>/g)].map((match) => match[1]);
 const stage = (html: string) => /<section[^>]*answer-stage[^>]*>|<section[^>]*class="answer-stage[^>]*>/.exec(html)?.[0] ?? '';
 
 describe('the answer stage', () => {
@@ -164,26 +167,36 @@ describe('the answer stage', () => {
     expect(stage(render({ question: number, result: { ...figure, rows: [] } }))).not.toContain('data-figure=');
   });
 
+  it('draws a month by month answer in the form the address asks for, and offers the others', () => {
+    const chart: Question = { ...question, chart_type: 'bar', filters: [] };
+    const months: QueryResult = { columns: ['month', 'total'], rows: [['2026-01-01', 4], ['2026-02-01', 7], ['2026-03-01', 5]], truncated: false };
+    const rowsShown = render({ question: chart, result: months, search: '?view=table' });
+    expect(rowsShown).toContain('<table');
+    expect(pressed(rowsShown)).toEqual([t('widgets.type_table')]);
+    expect(offered(rowsShown)).toEqual([t('widgets.type_bar'), t('widgets.type_area'), t('widgets.type_table')]);
+  });
+
   it('switches a drawing to its rows from the address', () => {
     const chart: Question = { ...number, visual_config: { ...number.visual_config, kpi_mode: 'series' } };
     const drawn = render({ question: chart, result: figure });
-    expect(drawn).toContain(t('question.tab_table'));
+    expect(offered(drawn)).toEqual([t('question.view_chart'), t('widgets.type_table')]);
+    expect(pressed(drawn)).toEqual([t('question.view_chart')]);
     expect(drawn).not.toContain('<table');
     expect(render({ question: chart, result: figure, search: '?view=table' })).toContain('<table');
   });
 
   it('offers no switch to a table or a lone figure, and ignores the address there', () => {
-    expect(render()).not.toContain('aria-pressed');
+    expect(offered(render())).toEqual([]);
     const alone = render({ question: number, result: figure, search: '?view=table' });
-    expect(alone).not.toContain('aria-pressed');
+    expect(offered(alone)).toEqual([]);
     expect(alone).not.toContain('<table');
   });
 });
 
 describe('the actions on a phone', () => {
-  it('write the verb and its thing, and keep the whole name for who hears it', () => {
+  it('write one word under each icon, and keep the whole name for who hears it', () => {
     const html = render();
-    for (const [name, shown] of [['question.edit', 'question.edit'], ['question.add_to_board', 'question.phone_add'], ['question.copy_link', 'question.copy_link'], ['result.copy', 'result.copy']] as const) {
+    for (const [name, shown] of [['question.edit', 'question.short_edit'], ['question.add_to_board', 'question.short_add'], ['question.copy_link', 'question.short_link'], ['result.copy', 'question.short_copy']] as const) {
       expect(html).toContain(`aria-label="${t(name)}"`);
       expect(html).toContain(`>${t(shown)}</span>`);
     }
