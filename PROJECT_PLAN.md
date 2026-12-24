@@ -847,6 +847,7 @@ dbg_macro = "deny"
 * `cargo test --workspace`
 * `npm run typecheck` و`npm run lint` و`npm run build`
 * الأمر `just check` يشغّلها كلها.
+* كل push إلى فرع `track/**` يشغّل الوصفات نفسها على أجهزة GitHub (`.github/workflows/check.yml`)، ومعها `just test-db` و`just mem-linux`. نجاحها هناك يكفي بدل تشغيلها على الجهاز، ويُذكر رابط التشغيل في التقرير.
 
 ### هـ. الذاكرة
 1. لا `fetch_all` على قواعد المشاريع. الصفوف تُقرأ واحداً واحداً (`fetch`) وتُكتب مباشرة في مخزن الإخراج. لا `serde_json::Value` لكل خلية، ولا `Vec` من الصفوف.
