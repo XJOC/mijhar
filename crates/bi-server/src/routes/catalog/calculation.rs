@@ -1,9 +1,9 @@
 //! A metric is executable only against the live, approved outputs of its model.
 //! Neither the generated SQL nor review columns go into a widget or the cache.
 
-#[cfg(test)]
-pub(super) mod preflight;
 mod result;
+#[cfg(test)]
+pub(super) mod revocation_tests;
 mod scope;
 #[cfg(test)]
 mod tests;

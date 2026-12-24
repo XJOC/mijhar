@@ -113,7 +113,7 @@ mod tests {
     use super::super::tests::{columns, draft};
     use super::super::{ModelDraft, definition};
     use super::{AppError, Source, run};
-    use crate::routes::catalog::calculation::preflight::{access, unconfigured};
+    use crate::routes::catalog::calculation::revocation_tests::{access, unconfigured};
     use crate::test_support::{self, fixtures};
 
     #[tokio::test]
