@@ -30,11 +30,11 @@ function Placeholder({ dashboard, chosen, preview, problem }: Pick<ReportPreview
   return <Skeleton lines={8} />;
 }
 
-/** The right side: the email as it would go now. On a phone it is the second tab. */
+/** The right side: the email as it would go now. In a narrow editor it is the second tab. */
 export function ReportPreviewColumn({ hidden, dashboard, chosen, preview, problem, updating, onTest, testing }: ReportPreviewColumnProps) {
   return (
     // Beside the long settings column the email stays in view and scrolls on its own.
-    <div className={`flex min-w-0 flex-col gap-4 p-5 phone:sticky phone:top-0 phone:max-h-[calc(100dvh-var(--spacing-topbar))] phone:self-start phone:overflow-auto max-phone:p-4 ${hidden ? 'max-phone:hidden' : ''}`}>
+    <div className={`flex min-w-0 flex-col gap-4 p-5 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100dvh-var(--spacing-topbar))] @2xl:self-start @2xl:overflow-auto max-phone:p-4 ${hidden ? '@max-2xl:hidden' : ''}`}>
       <EmailPreview
         // A message that no longer matches the draft gives way to the error.
         message={preview.isError || problem !== null ? undefined : preview.data}

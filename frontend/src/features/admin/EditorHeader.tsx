@@ -29,10 +29,13 @@ interface EditorHeaderProps extends EditorActions {
   sentence: readonly Part[];
 }
 
-/** The frame of both mail editors. Under a finger, on a phone or a tablet, every field and button in it is 44px tall. */
+/**
+ * The frame of both mail editors. Its parts turn into tabs by its own width, not the screen's: the sidebar takes a tablet's
+ * second column. Under a finger, on a phone or a tablet, every field and button in it is 44px tall.
+ */
 export function EditorShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-col pointer-coarse:[--spacing-control:44px] pointer-coarse:[--spacing-field:44px] pointer-coarse:[--spacing-option:44px]">
+    <div className="@container flex min-h-full flex-col pointer-coarse:[--spacing-control:44px] pointer-coarse:[--spacing-field:44px] pointer-coarse:[--spacing-option:44px]">
       {children}
     </div>
   );
@@ -50,7 +53,7 @@ export function EditorHeader({ list, title, sentence, note, cancelTo, canSave, s
           <h1 className="text-headline font-semibold text-pretty">{title}</h1>
           <SentenceView parts={sentence} live />
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 max-phone:hidden">
+        <div className="flex flex-wrap items-center gap-2.5 @max-2xl:hidden">
           <span role="status" className={`max-w-72 text-label text-pretty ${NOTE_TONE[note.tone]}`}>
             {note.text}
           </span>
@@ -66,10 +69,10 @@ export function EditorHeader({ list, title, sentence, note, cancelTo, canSave, s
   );
 }
 
-/** A phone's sticky bottom bar: the note, "إلغاء" and save stay in reach under the long form. */
+/** A narrow editor's sticky bottom bar: the note, "إلغاء" and save stay in reach under the long form. */
 export function EditorBar({ note, cancelTo, canSave, saving, saveLabel, onSave }: EditorActions) {
   return (
-    <div className="sticky bottom-0 z-10 hidden flex-col gap-2 border-t border-seam bg-bg px-4 py-3 max-phone:flex">
+    <div className="sticky bottom-0 z-10 hidden flex-col gap-2 border-t border-seam bg-bg px-4 py-3 @max-2xl:flex">
       <span role="status" className={`text-label text-pretty ${NOTE_TONE[note.tone]}`}>
         {note.text}
       </span>
@@ -87,10 +90,10 @@ export function EditorBar({ note, cancelTo, canSave, saving, saveLabel, onSave }
 
 export type EditorTab = 'settings' | 'preview';
 
-/** A phone's "الإعداد | المعاينة" under the header. */
+/** A narrow editor's "الإعداد | المعاينة" under the header. */
 export function EditorTabs({ label, tab, onTab }: { label: string; tab: EditorTab; onTab: (tab: EditorTab) => void }) {
   return (
-    <div role="tablist" aria-label={label} className="hidden gap-1 border-b border-seam px-4 py-2 max-phone:flex">
+    <div role="tablist" aria-label={label} className="hidden gap-1 border-b border-seam px-4 py-2 @max-2xl:flex">
       {(['settings', 'preview'] as const).map((id) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className="h-control flex-1 rounded-sm text-control text-muted aria-selected:bg-panel-2 aria-selected:font-medium aria-selected:text-ink">
           {t(id === 'settings' ? 'alert.tab_settings' : 'alert.tab_preview')}

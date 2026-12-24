@@ -49,8 +49,8 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
     <EditorShell>
       <EditorHeader {...header} list={{ label: t('admin.reports'), to: REPORTS_PATH }} title={editorTitle(saved, draft, view)} sentence={draftSentence(draft, view, saved)} />
       <EditorTabs label={t('admin.reports')} tab={tab} onTab={setTab} />
-      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] max-phone:block">
-        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : 'max-phone:hidden'}`}>
+      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] @max-2xl:block">
+        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : '@max-2xl:hidden'}`}>
           {view !== undefined && <GoneFiltersNotice filters={view.filters} values={draft.filters} />}
           <ReportGroup places={places} dashboardId={draft.dashboardId} fixed={fixedDashboard} name={nameOf(draft, view)} onDashboard={chooseDashboard} onName={(name) => patch({ name })} />
           <TimingGroup draft={draft} now={now} offset={offset} onChange={patch} />

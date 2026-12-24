@@ -102,7 +102,7 @@ export function PeriodField({ from, to, nextSend, onChange }: PeriodFieldProps) 
   const weekLabel = t(rolling?.excludeSendDay === false ? 'period.last_7' : 'report.period.week');
   return (
     <div className="flex flex-col gap-2">
-      <label className={`${CHIP} w-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
+      <label className={`${CHIP} max-phone:flex-none! w-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
         <span className="text-muted">{t('period.label')}</span>
         <select value={optionOf(choice)} onChange={(event) => set(choiceOf(event.target.value as OptionId, choice, today))} className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pe-5 text-ink outline-none">
           {OPTIONS.map((id) => (
