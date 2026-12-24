@@ -302,7 +302,7 @@ export function MetricImpact({ uses, proposed, unit, stopped = false }: {
       {uses.map(use => (
         <li key={use.widget_id} className="min-w-0 p-4 max-phone:p-3">
           <h3 className="text-title-card font-semibold"><bdi>{use.dashboard}</bdi></h3>
-          <p className="mb-3 text-control text-ink-2"><bdi>{use.scope.replace(/^\*(?= · |$)/, t('metricsUi.allBranches'))}</bdi></p>
+          <Scope text={use.scope} />
           <dl className="flex flex-wrap gap-4">
             {stopped ? (
               <div className="min-w-0 flex-1 basis-48">
@@ -316,6 +316,17 @@ export function MetricImpact({ uses, proposed, unit, stopped = false }: {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The server's `branch · from – to`. The dates are read off its end and stand apart, so an Arabic branch does not swap them. */
+function Scope({ text }: { text: string }) {
+  const [, name = text, from, to] = /^(.*) · (…|[\d-]{10}) – (…|[\d-]{10})$/s.exec(text) ?? [];
+  return (
+    <p className="mb-3 text-control text-ink-2">
+      <bdi>{name === '*' ? t('metricsUi.allBranches') : name}</bdi>
+      {from !== undefined && <> · <bdi dir="ltr">{from}</bdi> – <bdi dir="ltr">{to}</bdi></>}
+    </p>
   );
 }
 

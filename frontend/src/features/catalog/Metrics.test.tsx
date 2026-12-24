@@ -259,6 +259,17 @@ function impact(items: Impact[], proposed: boolean) {
   return renderToStaticMarkup(<MetricImpact uses={items} proposed={proposed} unit="riyal" />);
 }
 
+test('a branch and the two ends of its period each keep their own direction', () => {
+  const scoped = (scope: string) => impact([{ widget_id: 1, dashboard: 'A', scope }], false).match(/<\/h3><p[^>]*>(.*?)<\/p>/)?.[1];
+  const dates = ' · <bdi dir="ltr">2026-12-01</bdi> – <bdi dir="ltr">2026-12-05</bdi>';
+  expect(scoped('الرياض · 2026-12-01 – 2026-12-05')).toBe(`<bdi>الرياض</bdi>${dates}`);
+  expect(scoped('* · 2026-12-01 – 2026-12-05')).toBe(`<bdi>${t('metricsUi.allBranches')}</bdi>${dates}`);
+  expect(scoped('* · … – 2026-12-05')).toContain('<bdi dir="ltr">…</bdi> – ');
+  // The server quotes a name that holds its separator, with a period after it or without.
+  expect(scoped('“A · B – C” · 2026-12-01 – 2026-12-05')).toBe(`<bdi>“A · B – C”</bdi>${dates}`);
+  expect(scoped('“A · B – C”')).toBe('<bdi>“A · B – C”</bdi>');
+});
+
 test('an unavailable previous amount is distinct from zero and a scope without rows', () => {
   const use = { widget_id: 7, dashboard: 'Sales', scope: '*' };
   const render = (item: Impact) => renderToStaticMarkup(<MetricImpact uses={[item]} proposed stopped unit="riyal" />);
