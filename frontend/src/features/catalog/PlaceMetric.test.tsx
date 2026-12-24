@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import type { Metric, Model } from '../../api/catalogTypes';
+import { ApiError } from '../../api/client';
 import { accessKey, trackAccess } from '../../api/session';
 import type { DashboardFilter, DashboardView, WorkspaceFolder, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
@@ -11,7 +12,9 @@ import { ME_QUERY_KEY } from '../auth/useMe';
 import { dashboardQueryKey, peekQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { PlaceFields, PlaceImpact, PlaceMetric } from './PlaceMetric';
-import { placementBoards, placementPath, placementQuery, placementTarget, preparePlacement, refreshPlacement, submitPlacement } from './placeDraft';
+import {
+  placementBoards, placementFailure, placementPath, placementQuery, placementTarget, preparePlacement, refreshPlacement, submitPlacement,
+} from './placeDraft';
 
 const model: Model = {
   id: 7, question_id: 6, project_id: 2, active: true, revision: 1,
@@ -87,16 +90,38 @@ const draft = { tabId: 2, title: ' صافي الرياض ', dateKey: 'd', branch
 
 function target(overrides: Partial<DashboardView> = {}) {
   const board = placementTarget(choice, { ...view, ...overrides });
-  if (!board) throw new Error('Expected an eligible dashboard');
+  if (!board || board === 'shared') throw new Error('Expected an eligible dashboard');
   return board;
 }
 
-test('rejects a late reply for another dashboard, a moved dashboard, lost access or a channel lock', () => {
-  const changes: Partial<DashboardView>[] = [
-    { id: 13 }, { folder_id: 6 }, { can_build: false }, { lock: 'public_link' }, { delete_lock: 'alerts' }, { delete_lock: 'schedules' },
-  ];
-  for (const change of changes) expect(placementTarget(choice, { ...view, ...change })).toBeNull();
+test('rejects a late reply for another dashboard, a moved dashboard or lost access', () => {
+  const changes: Partial<DashboardView>[] = [{ id: 13 }, { folder_id: 6 }, { can_build: false }];
+  for (const change of changes) {
+    expect(placementTarget(choice, { ...view, ...change })).toBeNull();
+    // A board that is no longer theirs is not described, even by what stands on it.
+    expect(placementTarget(choice, { ...view, ...change, lock: 'public_link' })).toBeNull();
+  }
   expect(JSON.stringify(target())).not.toContain('hidden-note');
+});
+
+test('a board with a link, an alert or a report is refused by name and never described', () => {
+  const changes: Partial<DashboardView>[] = [{ lock: 'public_link' }, { delete_lock: 'alerts' }, { delete_lock: 'schedules' }];
+  for (const change of changes) expect(placementTarget(choice, { ...view, ...change })).toBe('shared');
+});
+
+test('only a refusal another board or another attempt can pass keeps the form open', () => {
+  const failure = (status: number, code: string) => placementFailure(new ApiError(status, code));
+  expect(placementFailure(null)).toBeNull();
+  expect(failure(409, 'board_shared')).toEqual({ stay: true, message: 'errors.board_shared' });
+  for (const lost of [new TypeError('Failed to fetch'), new ApiError(503, 'server_busy')]) {
+    expect(placementFailure(lost)).toEqual({ stay: true, message: 'placementUi.saveError' });
+  }
+  for (const [status, code] of [[409, 'conflict'], [422, 'invalid_input']] as const) {
+    expect(failure(status, code)).toEqual({ stay: false, message: 'placementUi.changed' });
+  }
+  for (const [status, code] of [[401, 'unauthenticated'], [403, 'forbidden'], [403, 'edit_locked'], [404, 'not_found'], [410, 'gone']] as const) {
+    expect(failure(status, code)).toEqual({ stay: false, message: 'placementUi.unavailable' });
+  }
 });
 
 test('sends the approved reference, selected tab and exact scope shown before adding the card', () => {
@@ -153,8 +178,8 @@ test('date and branch restrictions are independent and exact integer values stay
 });
 
 test('only valid controls appear, with a visible scope and no second submission while saving', () => {
-  const fields = (board: ReturnType<typeof target>, busy = false) => renderToStaticMarkup(
-    <PlaceFields model={model} metric={metric} board={board} busy={busy} failed={false}
+  const fields = (board: ReturnType<typeof target>, busy = false, failure?: 'errors.board_shared') => renderToStaticMarkup(
+    <PlaceFields model={model} metric={metric} board={board} busy={busy} failure={failure}
       onCancel={() => undefined} submit={() => undefined} />,
   );
   const html = fields(target());
@@ -172,6 +197,12 @@ test('only valid controls appear, with a visible scope and no second submission 
   const pending = fields(target(), true);
   expect(pending).toMatch(/<fieldset[^>]*disabled=""/);
   expect(pending).toMatch(/<button type="submit"[^>]*disabled=""/);
+  // The reason stands beside the button that was pressed, and what was chosen stays.
+  const refused = fields(target(), false, 'errors.board_shared');
+  expect(refused).toContain(`<p role="alert" class="text-down">${t('errors.board_shared')}</p>`);
+  expect(refused).toContain('يوم البيع');
+  expect(refused).toContain(t('action.retry'));
+  expect(html).not.toContain('role="alert"');
 });
 
 test('does not reveal a protected source through a linked filter', () => {
@@ -295,7 +326,7 @@ test('the fresh destination and the creation response supply the return path wit
   vi.stubGlobal('fetch', fetch);
   try {
     const board = await client.fetchQuery(placementQuery(choice, accessKey(me)));
-    if (!board) throw new Error('Missing dashboard');
+    if (!board || board === 'shared') throw new Error('Missing dashboard');
     const body = preparePlacement(board, model, metric, draft);
     if (!body) throw new Error('Missing placement');
     const result = await submitPlacement(client, accessKey(me), body);

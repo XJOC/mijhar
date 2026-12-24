@@ -9,7 +9,7 @@ import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/toast';
-import { t } from '../../i18n';
+import { t, type MessageKey } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { useMe } from '../auth/useMe';
 import { columnKind } from '../builder/columnKind';
@@ -18,7 +18,8 @@ import { hasTabs } from '../dashboards/tabs';
 import { useWorkspaceTree, WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { metricAction, unitLabel } from './MetricEditor';
 import {
-  placementBoards, placementPath, placementQuery, preparePlacement, refreshPlacement, scopeFields, submitPlacement, validBranch, validTitle,
+  placementBoards, placementFailure, placementPath, placementQuery, preparePlacement, refreshPlacement, scopeFields, submitPlacement, validBranch,
+  validTitle,
   type Board, type BoardChoice, type PlaceDraft,
 } from './placeDraft';
 
@@ -101,18 +102,16 @@ function Picker({ model, metric, choices, identity, retry, onDone, onCancel }: P
   const choice = choices.find(item => item.id === id);
   const query = useQuery(placementQuery(choice, identity));
   const loading = choice && (query.isPending || query.fetchStatus !== 'idle');
-  const board = choice && query.isSuccess && !loading ? query.data : null;
+  const found = choice && query.isSuccess && !loading ? query.data : null;
+  const board = found === 'shared' ? null : found;
   const { save, busy, submit } = usePlacement(board, identity, onDone);
+  const failure = placementFailure(save.error);
 
-  if (save.error instanceof ApiError && [401, 403, 404, 409, 410, 422].includes(save.error.status)) {
-    const changed = save.error.status === 409 || save.error.status === 422;
-    return <Notice message={t(changed ? 'placementUi.changed' : 'placementUi.unavailable')} onCancel={onCancel}
-      retry={retry} />;
-  }
+  if (failure && !failure.stay) return <Notice message={t(failure.message)} retry={retry} onCancel={onCancel} />;
   if (choice && !loading && query.isError && !(query.error instanceof ApiError && [401, 403, 404, 410].includes(query.error.status))) {
     return <Notice message={t('placementUi.loadError')} retry={() => void query.refetch()} onCancel={onCancel} />;
   }
-  if (id !== null && !loading && !board) {
+  if (id !== null && !loading && !found) {
     return <Notice message={t('placementUi.unavailable')} retry={retry} onCancel={onCancel} />;
   }
   return (
@@ -133,8 +132,9 @@ function Picker({ model, metric, choices, identity, retry, onDone, onCancel }: P
         )}
       </Field>
       {loading && <Skeleton />}
+      {found === 'shared' && <p role="alert" className="text-down">{t('errors.board_shared')}</p>}
       {board ? <PlaceFields key={board.id} board={board} model={model} metric={metric} onCancel={onCancel}
-        busy={busy} failed={save.isError} submit={submit} /> :
+        busy={busy} failure={failure?.message} submit={submit} /> :
         <Button className={metricAction + ' self-start'} disabled={busy} onClick={onCancel}>{t('action.cancel')}</Button>}
     </section>
   );
@@ -143,11 +143,12 @@ function Picker({ model, metric, choices, identity, retry, onDone, onCancel }: P
 type FieldsProps = Pick<Props, 'metric' | 'model' | 'onCancel'> & {
   board: Board;
   busy: boolean;
-  failed: boolean;
+  /** Why the last attempt did not add the card. */
+  failure?: MessageKey | undefined;
   submit: (body: NewPlacement) => void;
 };
 
-export function PlaceFields({ model, metric, board, busy, failed, submit, onCancel }: FieldsProps) {
+export function PlaceFields({ model, metric, board, busy, failure, submit, onCancel }: FieldsProps) {
   const [draft, setDraft] = useState<PlaceDraft>({
     title: metric.name, tabId: hasTabs(board.tabs) ? board.tabs[0]?.id : undefined, dateKey: '', branchKey: '', branch: '',
   });
@@ -174,11 +175,11 @@ export function PlaceFields({ model, metric, board, busy, failed, submit, onCanc
         <ScopeFields model={model} board={board} draft={draft} update={update} />
       </fieldset>
       {body && <PlaceImpact board={board} model={model} body={body} />}
-      {failed && <p role="alert" className="text-down">{t('placementUi.saveError')}</p>}
+      {failure && <p role="alert" className="text-down">{t(failure)}</p>}
       <div className="flex flex-wrap items-center gap-3 max-phone:flex-col max-phone:items-stretch">
         <Button className={metricAction} disabled={busy} onClick={onCancel}>{t('action.cancel')}</Button>
         <Button type="submit" variant="primary" className={metricAction} disabled={busy || !body}>
-          {busy ? t('form.saving') : t(failed ? 'action.retry' : 'placementUi.submit')}
+          {busy ? t('form.saving') : t(failure ? 'action.retry' : 'placementUi.submit')}
         </Button>
       </div>
     </form>

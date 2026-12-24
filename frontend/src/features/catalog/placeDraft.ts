@@ -5,6 +5,7 @@ import type { Metric, Model, ModelField, NewPlacement } from '../../api/catalogT
 import { ApiError } from '../../api/client';
 import { accessDenied, currentAccessKey } from '../../api/session';
 import type { DashboardFilter, DashboardView, Me, WorkspaceTree } from '../../api/types';
+import type { MessageKey } from '../../i18n';
 import { columnKind } from '../builder/columnKind';
 import { LIMITS, textLength } from '../builder/validateText';
 import { forgetBoard, forgetBoardNames, watchBoardLink } from '../dashboards/boardJumpAccess';
@@ -43,17 +44,18 @@ function pairedDates(filters: DashboardFilter[]) {
 }
 
 // Keep only the placement controls. An editor's dashboard response can also include SQL.
+// 'shared' is a reason worth naming: its link, alert or report can go, or another board can do.
 export function placementTarget(choice: BoardChoice, view: DashboardView) {
   if (view.id !== choice.id || view.folder_id !== choice.folderId || !view.can_build ||
-      view.lock !== null || view.delete_lock !== null || view.widgets.some(card => card.alerts?.count || card.locked) ||
       (choice.protectedSource && view.filters.some(filter => filter.depends_on))) return null;
+  if (view.lock !== null || view.delete_lock !== null || view.widgets.some(card => card.alerts?.count || card.locked)) return 'shared';
   return {
     id: view.id, title: view.title, tabs: view.tabs, period: pairedDates(view.filters),
     cardFilter: view.filters.some(filter => filter.name === 'card'),
   };
 }
 
-export type Board = NonNullable<ReturnType<typeof placementTarget>>;
+export type Board = Exclude<ReturnType<typeof placementTarget>, 'shared' | null>;
 
 function forgetMissingTarget(client: QueryClient, id: number, error: unknown) {
   if (!(error instanceof ApiError) || (error.status !== 404 && error.status !== 410)) return false;
@@ -153,6 +155,17 @@ export async function submitPlacement(client: QueryClient, identity: string, bod
   } finally {
     watch.close();
   }
+}
+
+/** A failed save. `stay` keeps the form, where another board or another attempt can still succeed. */
+export function placementFailure(error: Error | null): { stay: boolean; message: MessageKey } | null {
+  if (!error) return null;
+  const { status, code } = error instanceof ApiError ? error : { status: 0, code: null };
+  // The board as read does not tell an admin of its links and reports. Only the save does.
+  if (code === 'board_shared') return { stay: true, message: 'errors.board_shared' };
+  if (status === 409 || status === 422) return { stay: false, message: 'placementUi.changed' };
+  if ([401, 403, 404, 410].includes(status)) return { stay: false, message: 'placementUi.unavailable' };
+  return { stay: true, message: 'placementUi.saveError' };
 }
 
 export function refreshPlacement(client: QueryClient, id: number) {

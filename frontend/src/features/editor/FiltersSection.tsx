@@ -1,4 +1,3 @@
-import { ApiError } from '../../api/client';
 import type { DashboardView } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/form';
@@ -23,8 +22,6 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
   const { drafts, selected, preview, update, writesSql, link } = work;
   const current = drafts[selected];
   const previewPrimary = !link.member && !work.unlinked && previewLeads(current, preview.ranSql, preview.error !== null);
-  // An admin learns about a pinned dashboard from the save response.
-  const pinned = admin && update.error instanceof ApiError && update.error.code === 'edit_locked' && drafts.some((draft) => draft.dependsOn !== undefined);
   const note = update.isPending || work.saved || !work.dirty ? null : t('editor.note_dirty');
   const actions = (
     <>
@@ -43,7 +40,7 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
           onSubmit={work.submit}
           submitLabel={t('filters.save')}
           pending={update.isPending}
-          error={pinned ? null : update.error}
+          error={update.error}
           actions={actions}
           primary={!previewPrimary && work.dirty}
         >
@@ -64,8 +61,8 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
               onRemove={() => work.remove(selected)}
             />
           </div>
-          {(pinned || (link.problem !== undefined && !link.member)) && (
-            <p role="alert" className="text-control text-down">{t(pinned || link.blocked ? 'filterEditor.pinned' : 'filterEditor.invalid')}</p>
+          {link.problem !== undefined && !link.member && (
+            <p role="alert" className="text-control text-down">{t(link.blocked ? 'filterEditor.pinned' : 'filterEditor.invalid')}</p>
           )}
         </Form>
       </div>

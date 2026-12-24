@@ -646,6 +646,7 @@ import-note يملك docs/deploy/{install,local-trial}.md وtools/metabase-impor
 | D `repos/dashboards.rs` و`repos/dashboards/analytics.rs` و`repos/public_links.rs` و`repos/questions/{place,write}.rs` و`tests/dashboard_analytics.rs` | رفض تغيير فلتر يكسر بطاقة فترة أو مقياساً مشتركاً، داخل معاملة الحفظ نفسها |
 | `tools/metabase-import/src/mailings/{mod,protected,store,alerts,reports}.rs` و`src/report.rs` و`src/report/mailings.rs` و`tests/mailings_pins.rs` | المعاينة قبل الاستيراد كانت تَعِد بتنبيهات يرفضها الحفظ |
 | F `admin/alerts/{cardIndex,useEditorData}.ts` و`AlertEditorPage.tsx` و`CardGroup.tsx` واختباراتها | رابط قديم إلى بطاقة لا تقبل تنبيهاً يذكر السبب بدل «البطاقة محذوفة» |
+| S `error.rs` و`rbac/locks.rs` و`routes/catalog/placement.rs` و`routes/periods/calendar/segments.rs` وF `api/{errors,queryClient}` و`catalog/{PlaceMetric.tsx,placeDraft.ts}` و`editor/FiltersSection.tsx` واختباراتها | رفض متوقع كان يغلق التطبيق كله للمدير أو يقول «بعض الحقول غير صحيحة». صار لكل سبب رمز ونص، ولا يغلق الصفحةَ إلا فقد الحق |
 | `docs/deploy/{install,backup}.md` و`docs/releases/{features.json,v2.12.0.md}` و`docs/{progress.md,roadmap.html,metabase-progress.html}` | خطوات الترقية والرجوع، وسجل الميزات السبع |
 
 مراجعتان مستقلتان بالقراءة: `target/pm/review-permissions.md` للصلاحيات في كل القنوات، و`target/pm/review-contracts.md` لتطابق الخادم والواجهة ومحاكاة الشاشات. نتيجتاهما في التقرير.
