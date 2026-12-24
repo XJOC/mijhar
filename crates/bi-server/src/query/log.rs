@@ -102,6 +102,7 @@ mod tests {
     use std::time::Duration;
 
     use bi_store::models::Project;
+    use futures_util::FutureExt;
 
     use super::*;
     use crate::test_support::{self, fixtures};
@@ -149,11 +150,8 @@ mod tests {
         let (_dir, state) = test_support::state().await.unwrap();
         let project = fixtures::project(&state.pool, "sales", true).await;
         let (run, left) = (run(&project, None), finished(1));
-        let leaving = state.logs.write(run, &left);
-        assert!(
-            tokio::time::timeout(Duration::ZERO, leaving).await.is_err(),
-            "the write ended before the visitor left"
-        );
+        // One poll hands the row over; dropping the rest is the visitor leaving.
+        assert_eq!(state.logs.write(run, &left).now_or_never(), None);
         state.logs.write(run, &finished(2)).await;
         assert_eq!(row_counts(&state.pool).await, [1, 2]);
     }
@@ -170,5 +168,6 @@ mod tests {
                 .await
                 .unwrap();
         }
+        assert!(!state.logs.0.is_closed(), "the writer stopped");
     }
 }
