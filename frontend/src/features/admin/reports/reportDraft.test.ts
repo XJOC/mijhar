@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { DashboardView, ReportSchedule, Widget } from '../../../api/types';
-import { blankDraft, bodyFromReport, bodyOf, canPreview, copiedFilters, daysFor, queryCards, saveProblem } from './reportDraft';
+import { blankDraft, bodyFromReport, bodyOf, copiedFilters, daysFor, previewProblem, queryCards, saveProblem } from './reportDraft';
 
 const widget = (id: number, chart_type: Widget['chart_type'], position: number, tab_id: number | null = null): Widget => ({
   id, dashboard_id: 11, tab_id, title: `w${String(id)}`, chart_type, body: null, visual_config: {} as Widget['visual_config'], position, width: 1, height: 1, col: null, row: null, project_id: 1,
@@ -57,10 +57,10 @@ test('saving says what is missing, one thing at a time', () => {
 });
 
 test('the preview needs a dashboard, a card and a day, and not a name or a recipient', () => {
-  expect(canPreview({ ...DRAFT, name: '', recipients: [] }, VIEW)).toBe(true);
-  expect(canPreview({ ...DRAFT, hidden: [1, 3, 4] }, VIEW)).toBe(false);
-  expect(canPreview({ ...DRAFT, weekdays: [] }, VIEW)).toBe(false);
-  expect(canPreview(DRAFT, undefined)).toBe(false);
+  expect(previewProblem({ ...DRAFT, name: '', recipients: [] }, VIEW)).toBeNull();
+  expect(previewProblem({ ...DRAFT, hidden: [1, 3, 4] }, VIEW)).toBe('report.preview_idle');
+  expect(previewProblem({ ...DRAFT, weekdays: [] }, VIEW)).toBe('report.preview_idle');
+  expect(previewProblem(DRAFT, undefined)).toBe('report.preview_choose');
 });
 
 const metric: Widget = {
@@ -83,7 +83,7 @@ test.each([metric, comparison])('a private card $id on another tab blocks the re
   for (const hidden of [[], [card.id]]) {
     for (const paused of [true, false]) {
       const draft = { ...DRAFT, hidden, paused };
-      expect(canPreview(draft, view)).toBe(false);
+      expect(previewProblem(draft, view)).toBe('report.preview_blocked');
       expect(saveProblem(draft, view)).toBe('editorLock.reportPrivate');
     }
   }
@@ -94,12 +94,12 @@ test('a linked filter blocks the report with no selection and also if its parent
   const city = { ...filter('city', 'text'), values_query: { project_id: 1 }, depends_on: 'region' };
   for (const filters of [[region, city], [city]]) {
     const view = { ...VIEW, filters };
-    expect(canPreview(DRAFT, view)).toBe(false);
+    expect(previewProblem(DRAFT, view)).toBe('report.preview_blocked');
     expect(saveProblem(DRAFT, view)).toBe('editorLock.reportLinked');
     expect(saveProblem({ ...DRAFT, paused: true, filters: { region: ['north'], city: ['a'] } }, view)).toBe('editorLock.reportLinked');
   }
   const independent = { ...VIEW, filters: [region, filter('city', 'text')] };
-  expect(canPreview(DRAFT, independent)).toBe(true);
+  expect(previewProblem(DRAFT, independent)).toBeNull();
   expect(saveProblem(DRAFT, independent)).toBeNull();
 });
 
@@ -111,15 +111,15 @@ test('a multi-level pivot must be explicitly excluded and a flat pivot can stay 
     visual_config: { ...visual, click: 'off', pivot_levels: { children: ['city'], measures: [{ as: 'buyers', fn: 'distinct' }] } },
   };
   const view = { ...VIEW, widgets: [flat, levels] };
-  expect(canPreview(DRAFT, view)).toBe(false);
+  expect(previewProblem(DRAFT, view)).toBe('report.preview_blocked');
   expect(saveProblem(DRAFT, view)).toBe('editorLock.reportPivot');
   expect(saveProblem({ ...DRAFT, paused: true }, view)).toBe('editorLock.reportPivot');
   const allowed = { ...DRAFT, hidden: [levels.id] };
-  expect(canPreview(allowed, view)).toBe(true);
+  expect(previewProblem(allowed, view)).toBeNull();
   expect(saveProblem(allowed, view)).toBeNull();
   expect(bodyOf(allowed, view).hidden_widgets).toEqual([levels.id]);
   const empty = { ...DRAFT, hidden: [levels.id, flat.id] };
-  expect(canPreview(empty, view)).toBe(false);
+  expect(previewProblem(empty, view)).toBe('report.preview_idle');
   expect(saveProblem(empty, view)).toBe('report.problem_cards');
 });
 
@@ -127,7 +127,7 @@ test('an ordinary series with a dashboard date range can still be scheduled', ()
   const series: Widget = { ...widget(1, 'kpi', 1), visual_config: { x: 'day', y: ['amount'], money: [], kpi_mode: 'series' } };
   const view = { ...VIEW, widgets: [series] };
   const draft = { ...DRAFT, filters: { from: ['@day:7'], to: ['@day:1'] } };
-  expect(canPreview(draft, view)).toBe(true);
+  expect(previewProblem(draft, view)).toBeNull();
   expect(saveProblem(draft, view)).toBeNull();
 });
 

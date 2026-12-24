@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Breadcrumbs } from '../../components/Breadcrumbs';
@@ -26,6 +27,15 @@ interface EditorHeaderProps extends EditorActions {
   list: { label: string; to: string };
   title: string;
   sentence: readonly Part[];
+}
+
+/** The frame of both mail editors. On a phone every field and button in it is 44px tall, enough for a finger. */
+export function EditorShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-full flex-col max-phone:[--spacing-control:44px] max-phone:[--spacing-field:44px] max-phone:[--spacing-option:44px]">
+      {children}
+    </div>
+  );
 }
 
 const NOTE_TONE = { ok: 'text-up', problem: 'text-ink-2', plain: 'text-muted' } as const;

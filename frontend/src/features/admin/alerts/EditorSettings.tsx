@@ -1,5 +1,6 @@
 import type { DashboardFilter, DashboardView, FilterValues, Me, User } from '../../../api/types';
 import type { Reach } from '../../mail/recipients';
+import { todayIn } from '../../mail/relativeDates';
 import type { AlertDraft, CardRef } from './alertDraft';
 import { CardGroup } from './CardGroup';
 import type { DashboardPlace } from './cardIndex';
@@ -12,6 +13,7 @@ interface EditorSettingsProps {
   draft: AlertDraft;
   card: CardRef | null;
   dashboards: readonly DashboardPlace[];
+  views: ReadonlyMap<number, DashboardView>;
   dashboardId: number | null;
   view: DashboardView | undefined;
   defs: readonly DashboardFilter[];
@@ -19,7 +21,6 @@ interface EditorSettingsProps {
   users: readonly User[];
   me: Me;
   reach: Reach | null;
-  today: string;
   now: Date;
   offset: string;
   onDashboard: (id: number) => void;
@@ -36,6 +37,7 @@ export function EditorSettings(props: EditorSettingsProps) {
     <>
       <CardGroup
         dashboards={props.dashboards}
+        views={props.views}
         dashboardId={props.dashboardId}
         view={props.view}
         cardId={card?.id ?? null}
@@ -46,7 +48,7 @@ export function EditorSettings(props: EditorSettingsProps) {
         onName={props.onName}
       />
       <ConditionGroup card={card} draft={draft} onChange={onPatch} />
-      <FiltersGroup filters={props.defs} draft={draft} today={props.today} onChange={props.onFilters} />
+      <FiltersGroup filters={props.defs} draft={draft} today={todayIn(props.offset, props.now)} onChange={props.onFilters} />
       <ScheduleGroup draft={draft} now={props.now} offset={props.offset} onChange={onPatch} />
       <RecipientsGroup users={props.users} me={props.me} reach={props.reach} selected={draft.recipients} onChange={(recipients) => onPatch({ recipients })} />
     </>

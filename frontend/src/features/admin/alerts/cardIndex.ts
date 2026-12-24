@@ -59,6 +59,12 @@ export function alertChoices(view: DashboardView | undefined): { cards: CardRef[
   return { cards, notice };
 }
 
+/** A dashboard the picker leaves out for what it holds, and not merely for having no card to watch. */
+export function takesNoAlert(view: DashboardView): boolean {
+  const { cards, notice } = alertChoices(view);
+  return cards.length === 0 && notice !== undefined;
+}
+
 /** Why no alert can watch a card that is there. A card in none of the dashboards read has no reason to give. */
 export function blockedReason(views: Iterable<DashboardView>, cardId: number): MessageKey | undefined {
   for (const view of views) {

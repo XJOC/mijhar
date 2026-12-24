@@ -52,7 +52,7 @@ function tree(views: DashboardView[]): WorkspaceTree {
 
 function group(view: DashboardView, cardId: number) {
   return renderToStaticMarkup(
-    <CardGroup dashboards={dashboardsOf(tree([view]))} dashboardId={view.id} view={view} cardId={cardId}
+    <CardGroup dashboards={dashboardsOf(tree([view]))} views={new Map([[view.id, view]])} dashboardId={view.id} view={view} cardId={cardId}
       fixed={false} name="" onDashboard={() => undefined} onCard={() => undefined} onName={() => undefined} />,
   );
 }
@@ -102,6 +102,19 @@ test('the dashboard picker excludes boards that cannot take alerts', () => {
   expect(html).not.toContain(blocked.title);
   expect(html).toContain(allowed.title);
   expect(editor([blocked])).toContain(t('editorLock.noDashboard'));
+});
+
+test('the dashboard picker says which boards it leaves out, and only when it leaves one out', () => {
+  const allowed = board([{ ...flat, id: 51, dashboard_id: 11 }], 11);
+  const linked = board([flat]);
+  linked.filters = [{ name: 'city', label: 'City', kind: 'text', multiple: false, allowed_values: [], depends_on: 'region' }];
+  for (const blocked of [board([flat, metric]), board([flat, comparison]), linked, board([levels])]) {
+    expect(editor([blocked, allowed])).toContain(t('editorLock.leftOut'));
+    expect(editor([blocked])).toContain(`${t('editorLock.noDashboard')} ${t('editorLock.leftOut')}`);
+  }
+  // An empty board is missing too, and has nothing to explain.
+  expect(editor([board([]), allowed])).not.toContain(t('editorLock.leftOut'));
+  expect(editor([board([levels, flat])], flat)).not.toContain(t('editorLock.leftOut'));
 });
 
 test.each([metric, comparison])('a newly private dashboard with card $id clears the old card and explains the lock', (privateCard) => {

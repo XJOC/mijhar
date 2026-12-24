@@ -1,12 +1,14 @@
 import { Field, inputClass } from '../../../components/form';
-import { t } from '../../../i18n';
+import { t, type MessageKey } from '../../../i18n';
 import { pathName } from '../../workspace/treeModel';
-import { alertChoices, type DashboardPlace } from './cardIndex';
+import { alertChoices, takesNoAlert, type DashboardPlace } from './cardIndex';
 import { Group } from './GroupShell';
 import type { DashboardView } from '../../../api/types';
 
 interface CardGroupProps {
   dashboards: readonly DashboardPlace[];
+  /** Every dashboard read, with those that take no alert and so are not in `dashboards`. */
+  views: ReadonlyMap<number, DashboardView>;
   dashboardId: number | null;
   /** The chosen dashboard's cards, once it has loaded. */
   view: DashboardView | undefined;
@@ -20,15 +22,18 @@ interface CardGroupProps {
 }
 
 /** "البطاقة": the dashboard and the card, fixed when they are known, and the name the alert is written down under. */
-export function CardGroup({ dashboards, dashboardId, view, cardId, fixed, name, onDashboard, onCard, onName }: CardGroupProps) {
+export function CardGroup({ dashboards, views, dashboardId, view, cardId, fixed, name, onDashboard, onCard, onName }: CardGroupProps) {
   const { cards, notice } = alertChoices(view);
   // A refetch can remove the selection. Never let the browser silently pick the next option.
   const place = dashboards.find((item) => item.dashboard.id === dashboardId);
   const selected = cards.find((card) => card.id === cardId);
   const empty = dashboards.length === 0;
+  const hints: MessageKey[] = [];
+  if (empty && !notice) hints.push('editorLock.noDashboard');
+  if (!fixed && [...views.values()].some(takesNoAlert)) hints.push('editorLock.leftOut');
   return (
     <Group title={t('alert.group_card')}>
-      <Field label={t('alert.dashboard')} hint={empty && !notice ? t('editorLock.noDashboard') : undefined}>
+      <Field label={t('alert.dashboard')} hint={hints.length > 0 ? hints.map((key) => t(key)).join(' ') : undefined}>
         {(props) => (
           <select {...props} value={place?.dashboard.id ?? ''} disabled={fixed || empty} onChange={(event) => onDashboard(Number(event.target.value))} className={inputClass}>
             {!place && <option value="">{t('alert.choose_dashboard')}</option>}

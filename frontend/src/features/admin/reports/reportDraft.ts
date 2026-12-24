@@ -143,9 +143,15 @@ export function saveProblem(draft: ReportDraft, view: DashboardView | undefined)
   return draft.recipients.length === 0 ? 'report.problem_recipients' : null;
 }
 
-/** A preview runs the cards, so it needs some, and a day to word the message's last line. */
-export function canPreview(draft: ReportDraft, view: DashboardView | undefined): boolean {
-  return view !== undefined && hasDays(draft) && cardProblem(view, draft.hidden) === null;
+/**
+ * Why there is no message to draw, or null. A preview runs the cards, so it needs some, and a day to word the
+ * message's last line. A dashboard that takes no report waits for neither, and the line beside Save says why.
+ */
+export function previewProblem(draft: ReportDraft, view: DashboardView | undefined): MessageKey | null {
+  if (view === undefined) return 'report.preview_choose';
+  const problem = cardProblem(view, draft.hidden);
+  if (problem !== null && problem !== 'report.problem_cards') return 'report.preview_blocked';
+  return problem === null && hasDays(draft) ? null : 'report.preview_idle';
 }
 
 /** The board's filters as a new report takes them: its own filters only, and a rolling period without the send day. */
