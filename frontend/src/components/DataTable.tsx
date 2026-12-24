@@ -12,7 +12,7 @@ import {
   isNumericCell,
 } from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
-import { rowWindow, type Viewport } from './DataTableWindow';
+import { rowWindow, scrolledTo, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
 import { Icon } from './icons';
 import { Amount } from './Riyal';
@@ -289,6 +289,10 @@ export function measureView(view: Pick<HTMLElement, 'scrollTop' | 'clientHeight'
   return { offset: view.scrollTop - headHeight, height: view.clientHeight, rowHeight };
 }
 
+function follow(view: HTMLElement, head: Box | null, row: Box | null, count: number) {
+  return scrolledTo(measureView(view, head, row), count, OVERSCAN_ROWS);
+}
+
 /**
  * Calls `measure` now and again whenever `view` changes size. A table laid out
  * in a hidden tab measures zero and draws no rows; when the tab opens, the
@@ -335,7 +339,7 @@ export function DataTable({
     if (view === null) {
       return undefined;
     }
-    return watchSize(view, () => setViewport(measureView(view, headRef.current, rowRef.current)));
+    return watchSize(view, () => setViewport(follow(view, headRef.current, rowRef.current, result.rows.length)));
   }, [result]);
 
   if (result.rows.length === 0) {
@@ -348,7 +352,7 @@ export function DataTable({
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div
         ref={viewRef}
-        onScroll={(event) => setViewport(measureView(event.currentTarget, headRef.current, rowRef.current))}
+        onScroll={(event) => setViewport(follow(event.currentTarget, headRef.current, rowRef.current, result.rows.length))}
         className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
       >
         <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>

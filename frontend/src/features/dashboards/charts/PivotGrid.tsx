@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { rowWindow } from '../../../components/DataTableWindow';
+import { rowWindow, scrolledTo } from '../../../components/DataTableWindow';
 import { RiyalSymbol } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import { useMarks, type Marks } from '../drillContext';
@@ -16,6 +16,8 @@ interface Props {
   money: boolean;
 }
 
+// Rows drawn beyond each edge of the view in a long table.
+const OVERSCAN_ROWS = 8;
 const CELL = 'h-11 whitespace-nowrap border-b border-seam bg-panel px-2.5 text-end';
 const FIRST = 'sticky start-0 z-1 border-b border-seam bg-panel px-2.5 text-start font-medium';
 const LAST = 'sticky end-0 border-s border-seam-strong font-semibold max-phone:static';
@@ -84,7 +86,7 @@ export function PivotGrid(props: Props) {
   const virtual = pivot.rows.length > 100;
   const limit = Math.max(0, pivot.rows.length * view.rowHeight - view.height);
   const offset = virtual ? Math.min(view.offset, limit) : 0;
-  const range = rowWindow({ ...view, offset }, pivot.rows.length, virtual ? 8 : 100);
+  const range = rowWindow({ ...view, offset }, pivot.rows.length, virtual ? OVERSCAN_ROWS : 100);
   const cols = pivot.cols.length + 1 + Number(totals.rows);
   return (
     <div
@@ -96,7 +98,8 @@ export function PivotGrid(props: Props) {
         if (!virtual) return;
         const el = event.currentTarget;
         const height = el.querySelector('tbody tr[aria-rowindex]')?.getBoundingClientRect().height || 44;
-        setView({ offset: Math.max(0, el.scrollTop - (el.querySelector('thead')?.offsetHeight ?? 0)), height: el.clientHeight, rowHeight: height });
+        const top = Math.max(0, el.scrollTop - (el.querySelector('thead')?.offsetHeight ?? 0));
+        setView(scrolledTo({ offset: top, height: el.clientHeight, rowHeight: height }, pivot.rows.length, OVERSCAN_ROWS));
       }}
     >
       <table className="min-w-full border-separate border-spacing-0 whitespace-nowrap text-control" aria-rowcount={2 + pivot.rows.length + Number(totals.cols)}>

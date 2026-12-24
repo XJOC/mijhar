@@ -31,3 +31,18 @@ export function rowWindow(viewport: Viewport, count: number, overscan: number): 
   const last = Math.min(count, Math.ceil((top + height) / rowHeight) + overscan);
   return { first, last, before: first * rowHeight, after: (count - last) * rowHeight };
 }
+
+/**
+ * A state update to `next` that keeps the old view when both draw the same
+ * rows. React then skips the render, so a sideways scroll, or a short one
+ * inside the rows already drawn, redraws nothing.
+ */
+export function scrolledTo(next: Viewport, count: number, overscan: number): (prev: Viewport) => Viewport {
+  const to = rowWindow(next, count, overscan);
+  return (prev) => {
+    const from = rowWindow(prev, count, overscan);
+    const same =
+      prev.height === next.height && prev.rowHeight === next.rowHeight && from.first === to.first && from.last === to.last;
+    return same ? prev : next;
+  };
+}
