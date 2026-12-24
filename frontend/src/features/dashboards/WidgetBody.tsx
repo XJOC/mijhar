@@ -24,13 +24,13 @@ const SankeyChart = lazy(() => import('./charts/SankeyChart').then((module) => (
 const RegionChart = lazy(() => import('./charts/RegionChart').then((module) => ({ default: module.RegionChart })));
 const WaterfallChart = lazy(() => import('./charts/WaterfallChart').then((module) => ({ default: module.WaterfallChart })));
 
-const CHARTS = { combo: ComboChart, gauge: GaugeCard, pivot: PivotChart, sankey: SankeyChart, map: RegionChart, waterfall: WaterfallChart };
+const CHARTS = { combo: ComboChart, gauge: GaugeCard, sankey: SankeyChart, map: RegionChart, waterfall: WaterfallChart };
 
 interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
   widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'width' | 'height' | 'shared_metric'>;
   result: QueryResult;
-  onReady?: (element: HTMLDivElement | null) => void;
+  onReady?: (element: HTMLElement | null) => void;
   /** When the result arrived, for a bar list's footer. */
   stamp?: ReactNode;
 }
@@ -73,7 +73,6 @@ export function WidgetBody(props: WidgetBodyProps) {
       return <Kpi {...props} />;
     case 'combo':
     case 'gauge':
-    case 'pivot':
     case 'sankey':
     case 'map':
     case 'waterfall': {
@@ -84,6 +83,12 @@ export function WidgetBody(props: WidgetBodyProps) {
         </Loaded>
       );
     }
+    case 'pivot':
+      return (
+        <Loaded kind={type}>
+          <PivotChart result={result} visual={visual} title={title} rows={rows} onReady={props.onReady} />
+        </Loaded>
+      );
     case 'table':
       return <MarkTable result={result} columns={visual.table_columns} money={visual.money} category={visual.x} />;
     case 'progress':

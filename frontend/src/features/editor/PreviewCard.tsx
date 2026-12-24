@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { hasPeriod, useRetryFocus } from '../dashboards/AnalyticCard';
 import { drawsBarList } from '../dashboards/charts/barLayout';
 import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
-import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
+import { CardRenderFailed, CardSkeleton, STATE_ACTION } from '../dashboards/CardStates';
 import { cardTools } from '../dashboards/cardTools';
 import { useSubjectText } from '../questions/words';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
@@ -78,7 +78,7 @@ function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true
   }
   if (preview.error !== null) {
     return (
-      <Message action={<Button onClick={() => focus.retry(onRun)}>{t('editor.rerun')}</Button>}>
+      <Message action={<Button className={STATE_ACTION} onClick={() => focus.retry(onRun)}>{t('editor.rerun')}</Button>}>
         {words(writesSql ? 'editor.card_failed' : 'build.card_failed')}
       </Message>
     );

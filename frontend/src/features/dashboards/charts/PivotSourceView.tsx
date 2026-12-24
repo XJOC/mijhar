@@ -10,17 +10,20 @@ type Props = {
   result: QueryResult;
   visual: VisualConfig;
   title: string;
+  onReady?: ((element: HTMLElement | null) => void) | undefined;
 };
 
 type Source = Extract<ReturnType<typeof computePivotSource>, { ok: true }>;
 
-function Measure({ source, select }: { source: Source; select: (name: string) => void }) {
+type MeasureProps = Pick<Props, 'onReady'> & { source: Source; select: (name: string) => void };
+
+function Measure({ source, select, onReady }: MeasureProps) {
   const description = useId();
   const { measure, measures, money, column } = source;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-1">
       <div className="min-w-0 flex-1 basis-60 wrap-anywhere" aria-live="polite" aria-atomic="true">
-        <h3 className="text-title-card font-semibold text-ink">
+        <h3 ref={onReady} tabIndex={-1} className="max-phone:scroll-mt-16 max-[320px]:scroll-mt-28 text-title-card font-semibold text-ink">
           <bdi>{measure.as}</bdi> {t('pivotScreen.by')} <bdi>{column}</bdi>
           {money && <span className="font-normal text-ink-2"> · {t('money.riyal')}</span>}
         </h3>
@@ -55,7 +58,7 @@ function problem(reason: string): MessageKey {
   }
 }
 
-function Snapshot({ result, visual, title }: Props) {
+function Snapshot({ result, visual, title, onReady }: Props) {
   const [metric, select] = useState(visual.y[0]);
   const source = useMemo(() => computePivotSource(result, visual, metric), [result, visual, metric]);
   if (!source.ok) {
@@ -67,7 +70,7 @@ function Snapshot({ result, visual, title }: Props) {
   }
   return (
     <div className="@container flex min-w-0 shrink-0 flex-col gap-2">
-      <Measure source={source} select={select} />
+      <Measure source={source} select={select} onReady={onReady} />
       <PivotLevelsGrid tree={source.tree} title={title} levels={source.levels} money={source.money} totals={visual.totals} />
     </div>
   );

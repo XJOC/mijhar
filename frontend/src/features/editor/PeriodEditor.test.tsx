@@ -4,6 +4,8 @@ import { expect, test } from 'vitest';
 import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter, PeriodConfig, QueryResult, Schema, VisualConfig } from '../../api/types';
 import { t } from '../../i18n';
+import ar from '../../i18n/ar.json';
+import en from '../../i18n/en.json';
 import { emptyDef } from '../builder/defOps';
 import { KpiColumns } from './KpiColumns';
 import { changeComparison, periodBinding, periodCalendar, periodIssue, withPeriod, type PeriodSource } from './periodEditor';
@@ -55,6 +57,15 @@ const february: QueryResult = {
     timeZone: 'UTC', coverage: { start: '2023-01-01', endExclusive: '2024-03-01' }, comparison: 'previous',
   },
 };
+
+test('the notice says the whole dashboard is affected, in both languages', () => {
+  for (const word of ['اللوحة كلها', 'رابطًا عامًا', 'تنبيهًا', 'تقريرًا مجدولًا']) {
+    expect(ar['timeEditor.private']).toContain(word);
+  }
+  for (const word of ['whole dashboard', 'public link', 'alert', 'scheduled report']) {
+    expect(en['timeEditor.private']).toContain(word);
+  }
+});
 
 test('opting in pins only the builder aliases and filter names and never guesses coverage', () => {
   const automatic = { ...series, x: null, y: [], money: ['total'] };

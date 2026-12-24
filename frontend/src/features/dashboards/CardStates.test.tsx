@@ -159,6 +159,12 @@ test('a failed card says why in Arabic and never shows the machine code', () => 
   expect(html).not.toContain('query_timeout');
 });
 
+test('a card that changed while it ran says so and offers a retry', () => {
+  const html = render(<CardError kind="line" error={new ApiError(409, 'conflict')} onRetry={() => undefined} actions={{}} />);
+  expect(html).toContain(t('state.changed'));
+  expect(html).toContain(t('action.retry'));
+});
+
 test('an admin can open a failed card in the editor; a viewer cannot', () => {
   const error = new ApiError(422, 'sql_syntax');
   const admin = render(<CardError kind="line" error={error} onRetry={() => undefined} actions={{ editTo: EDITOR }} />);

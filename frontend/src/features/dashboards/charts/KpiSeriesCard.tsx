@@ -133,7 +133,7 @@ function PeriodCaption({ periods, options }: { periods: KpiPeriods; options: Kpi
   // A closed Feb 29 can also shorten an annual comparison without today being in progress.
   const clipped = end < options.endExclusive && !(periods.excluded.includes(end) && sameEnd(end, options.endExclusive));
   return (
-    <p className="mb-1 wrap-anywhere text-label text-ink-2">
+    <p className="wrap-anywhere text-label text-ink-2">
       {t(`timeView.${options.comparison}`).replace('{zone}', zone)}
       {clipped && <span className="block">{t('timeView.clipped')}</span>}
     </p>
@@ -152,10 +152,8 @@ function PeriodResult({ result, visual }: Pick<KpiSeriesCardProps, 'result' | 'v
   if (!computed.ok) return <ChartProblemView problem={computed.problem} />;
   const { periods, money, decimals } = computed;
   return (
-    <>
-      <PeriodCaption periods={periods} options={options} />
-      <PeriodComparison periods={periods} money={money} decimals={decimals} />
-    </>
+    <PeriodComparison periods={periods} money={money} decimals={decimals}
+      caption={<PeriodCaption periods={periods} options={options} />} />
   );
 }
 

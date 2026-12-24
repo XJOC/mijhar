@@ -75,7 +75,7 @@ function RowHeading({ node, expanded, toggle }: { node: PivotNode; expanded: boo
             aria-label={path.join(' / ')}
             aria-expanded={expanded}
             onClick={toggle}
-            className="flex min-h-11 w-full min-w-11 cursor-pointer items-center gap-1.5 rounded-sm text-start font-medium hover:bg-panel-2"
+            className="max-phone:scroll-mt-16 max-[320px]:scroll-mt-28 flex min-h-11 w-full min-w-11 cursor-pointer items-center gap-1.5 rounded-sm text-start font-medium hover:bg-panel-2"
           >
             <Icon
               name={expanded ? 'chevronDown' : 'chevronForward'}

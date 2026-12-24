@@ -145,7 +145,7 @@
   "timeEditor.limits": "Choose a dashboard period of up to 800 days. The card waits for the first day to end.",
   "timeEditor.gaps": "Missing days never count as zero. Incomplete current data hides the total. Incomplete comparison data leaves only the current total.",
   "timeEditor.zeroBase": "A comparison total of zero shows the difference without a percentage.",
-  "timeEditor.private": "For private dashboards only. To save, the dashboard must have no public links or schedules and the card must have no alerts.",
+  "timeEditor.private": "For private dashboards only. While this card is on the dashboard, the whole dashboard takes no public link, alert or scheduled report. Remove any existing ones before you save.",
   "timeEditor.onRun": "The card calculates both date ranges when you run the dashboard with a start and end date.",
   "timeEditor.waiting": "The comparison starts after the first full day in the dashboard time zone.",
   "timeEditor.noMatch": "February 29 alone has no match. Extend the period or change the comparison.",

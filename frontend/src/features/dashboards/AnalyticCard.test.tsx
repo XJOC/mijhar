@@ -210,3 +210,30 @@ test('a successful retry focuses the calculation after the lazy comparison mount
     lookup.mockRestore();
   }
 });
+
+test('a successful retry focuses the heading of a multi-level table', async () => {
+  const levels: QueryResult = {
+    columns: ['__level', '__all', 'region', 'city', 'channel', 'buyers'],
+    rows: [[0, 1, null, null, null, 4], [0, 0, null, null, 'web', 4], [1, 1, 'east', null, null, 4],
+      [1, 0, 'east', null, 'web', 4], [2, 1, 'east', 'khobar', null, 4], [2, 0, 'east', 'khobar', 'web', 4]],
+    truncated: false,
+  };
+  const page = await mount('', { independent: true }, () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 'query_timeout' }, { status: 504 }))
+      .mockResolvedValueOnce(Response.json(levels)));
+    return sample(pivot, {});
+  });
+  const focused: string[] = [];
+  const stub = HTMLElement.prototype as unknown as { focus: (this: { tagName: string }) => void };
+  const focus = vi.spyOn(stub, 'focus').mockImplementation(function (this: { tagName: string }) {
+    focused.push(this.tagName);
+  });
+  try {
+    await page.press(t('action.retry'));
+    await settle();
+    expect(focused).toEqual(['H3']);
+  } finally {
+    focus.mockRestore();
+  }
+});

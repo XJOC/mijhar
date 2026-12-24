@@ -113,5 +113,6 @@ test('loading and errors outrank a previous period preview', async () => {
   const failed = await previewCard(verified, false, series, { error: timedOut.error });
   expect(pending).toContain('aria-busy="true"');
   expect(failed).toContain(t('editor.rerun'));
+  expect(failed).toMatch(/<button[^>]*min-h-11! min-w-11/);
   for (const html of [pending, failed]) expect(html).not.toMatch(/12,345|98,765|<summary|<time /);
 });

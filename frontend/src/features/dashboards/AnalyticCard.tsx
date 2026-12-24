@@ -48,14 +48,14 @@ export function matchesMetric(widget: Face, result: QueryResult) {
   return result.rows.length === 1 && row?.length === 1 && typeof row[0] === 'string' && isDecimalText(row[0]);
 }
 
-/** A ref inside Suspense runs when the comparison and its summary have actually mounted. */
+/** A ref inside Suspense runs when what it marks has actually mounted: a comparison's card, or a table's heading. */
 export function useRetryFocus() {
   const requested = useRef(false);
   function retry(run: () => void) {
     requested.current = true;
     run();
   }
-  const ready = useCallback((element: HTMLDivElement | null) => {
+  const ready = useCallback((element: HTMLElement | null) => {
     if (!element || !requested.current) return;
     requested.current = false;
     const active = document.activeElement;

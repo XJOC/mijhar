@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Amount } from '../../../components/Riyal';
 import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
 import { formatFixed } from './format';
@@ -39,8 +41,9 @@ function FormattedValue({ text, money }: { text: string; money: boolean }) {
   return money ? <Amount><span className="whitespace-normal">{text}</span></Amount> : text;
 }
 
-function Change({ periods, difference, ratio, money }: {
-  periods: Compared; difference: string; ratio: string | null; money: boolean;
+/** One wrapping line, so in a narrow card the judgement and the baseline it is measured against share a row. */
+function Change({ periods, difference, ratio, base, money }: {
+  periods: Compared; difference: string; ratio: string | null; base: string; money: boolean;
 }) {
   const { tone } = periods;
   const up = periods.difference > 0;
@@ -49,7 +52,8 @@ function Change({ periods, difference, ratio, money }: {
       {periods.difference !== 0 && (
         <span className="inline-flex items-center gap-1">
           <Triangle up={up} />
-          {t(up ? 'kpi.up' : 'kpi.down')}
+          {/* In a narrow card the triangle and the sign say it, and the word would push the baseline out of sight. */}
+          <span className="@max-[280px]:sr-only">{t(up ? 'kpi.up' : 'kpi.down')}</span>
         </span>
       )}
       <bdi dir="ltr" className="font-mono text-figure">
@@ -57,6 +61,12 @@ function Change({ periods, difference, ratio, money }: {
       </bdi>
       {ratio !== null && <bdi dir="ltr" className="font-mono text-figure">{ratio}</bdi>}
       <span>{t(VERDICT[tone])}</span>
+      <span className="text-label font-normal text-muted">
+        {t('kpi.versus')}{' '}
+        <bdi dir="ltr" className="font-mono text-figure text-ink-2">
+          <FormattedValue text={base} money={money} />
+        </bdi>
+      </span>
     </p>
   );
 }
@@ -113,7 +123,7 @@ function Calculation({ current, base, difference, ratio }: {
       event.currentTarget.open = false;
       event.currentTarget.querySelector('summary')?.focus();
     }}>
-      <summary className="min-h-11 cursor-pointer rounded-sm py-2.5 text-control font-medium text-accent-text hover:bg-panel-2 focus-visible:-outline-offset-2">
+      <summary className="scroll-my-2 max-phone:scroll-mt-16 max-[320px]:scroll-mt-28 min-h-11 cursor-pointer rounded-sm py-2.5 text-control font-medium text-accent-text hover:bg-panel-2 focus-visible:-outline-offset-2">
         {t('timeCard.details')}
       </summary>
       <p>{t('timeCard.difference')}</p>
@@ -132,8 +142,9 @@ function Calculation({ current, base, difference, ratio }: {
   );
 }
 
-export function PeriodComparison({ periods, money, decimals }: {
-  periods: KpiPeriods; money: boolean; decimals: number;
+/** What changed, the judgement and what it is measured against lead, so a one-row card shows them unscrolled. */
+export function PeriodComparison({ periods, money, decimals, caption = null }: {
+  periods: KpiPeriods; money: boolean; decimals: number; caption?: ReactNode;
 }) {
   if (!('current' in periods) || periods.current === null) {
     return <p role="status" className="wrap-anywhere text-body text-ink-2">{t(REASONS[periods.status])}</p>;
@@ -152,22 +163,13 @@ export function PeriodComparison({ periods, money, decimals }: {
   };
   return (
     <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere text-body tabular-nums">
-      <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <bdi dir="ltr" className="font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone">
-          <FormattedValue text={current} money={money} />
-        </bdi>
-        {comparison && (
-          <span className="text-label text-muted">
-            {t('kpi.versus')}{' '}
-            <bdi dir="ltr" className="font-mono text-figure text-ink-2">
-              <FormattedValue text={comparison.base} money={money} />
-            </bdi>
-          </span>
-        )}
-      </p>
+      <bdi dir="ltr" className="self-start font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone">
+        <FormattedValue text={current} money={money} />
+      </bdi>
       {comparison ? <Change {...comparison} money={money} /> : <p>{t('timeCard.missingBase')}</p>}
       {periods.status === 'zero_base' && <p>{t('timeCard.zeroBase')}</p>}
       <p className="text-label text-muted">{t('timeCard.total').replace('{days}', duration.format(periods.days))}</p>
+      {caption}
       <Bars periods={periods} />
       {comparison && <Calculation current={current} {...comparison} />}
     </div>

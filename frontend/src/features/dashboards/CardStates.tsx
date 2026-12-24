@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { canRetry, errorMessage, isForbidden } from '../../api/errors';
+import { canRetry, isForbidden, readErrorMessage } from '../../api/errors';
 import type { ChartType } from '../../api/types';
 import { Button, buttonClass } from '../../components/Button';
 import { RECOVERY_ACTION } from '../../components/ErrorState';
@@ -73,7 +73,7 @@ export function CardSkeleton({ kind, bars, rows = 3 }: { kind: ChartType; bars: 
   );
 }
 
-const STATE_ACTION = `${RECOVERY_ACTION} min-h-11! min-w-11 focus-visible:-outline-offset-2`;
+export const STATE_ACTION = `${RECOVERY_ACTION} min-h-11! min-w-11 focus-visible:-outline-offset-2`;
 
 /** The way to fix the card's query, in the editor or on its question's page; a one-row figure cell is too small. */
 function OpenInEditor({ kind, rows, actions }: { kind: ChartType; rows: number; actions: CardActions }) {
@@ -148,7 +148,7 @@ export function CardError({
         </>
       }
     >
-      <span role="alert">{isForbidden(error) ? words('widget.forbidden') : (actions.describeError ?? errorMessage)(error)}</span>
+      <span role="alert">{isForbidden(error) ? words('widget.forbidden') : (actions.describeError ?? readErrorMessage)(error)}</span>
     </StateMessage>
   );
 }

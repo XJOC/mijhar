@@ -39,6 +39,8 @@ test('a saved comparison uses both closed ranges, the board clock, precision, cu
   expect(html).toContain(t('money.riyal'));
   expect(html).toContain('UTC');
   expect(html).toContain('<summary');
+  // A one-row card shows its top only: the judgement is there, and the basis follows it.
+  expect(html.indexOf(t('timeCard.good'))).toBeLessThan(html.indexOf(t('timeView.previous').replace('{zone}', t('timeView.utc'))));
   expect(html).not.toContain('810.25');
   expect(html).not.toContain('789.75');
 });

@@ -12,7 +12,6 @@ import { GaugeColumns } from './GaugeColumns';
 import { HBarColumns } from './HBarColumns';
 import { KpiColumns } from './KpiColumns';
 import type { PeriodSource } from './periodEditor';
-import { PivotEditor } from './PivotEditor';
 import { clearAxes, keepSaved, needsAxes, shownAxes, toggleY, usesBuilderSummary, valueColumns, xColumns, type ShownAxes } from './previewInput';
 import { RareColumns } from './RareColumns';
 import { ProgressColumns } from './ProgressColumns';
@@ -69,16 +68,40 @@ function PlainColumns({ type, visual, result, label, onVisual }: TypeColumnsProp
   );
 }
 
-function ColumnsOf({ type, builder, periodSource, ...props }: TypeColumnsProps & ColumnSources & { type: ChartType }) {
+type ColumnsOfProps = Omit<TypeColumnsProps, 'result'> & ColumnSources & { type: ChartType; result: QueryResult | null };
+
+function NeedsRun() {
+  return (
+    <>
+      <h2 className={HEADING}>{t('editor.columns')}</h2>
+      <p className={HINT}>{t('editor.columns_need_run')}</p>
+    </>
+  );
+}
+
+/**
+ * The same component holds the settings with a result and without one: a setting that hides the preview must not
+ * mount its own control again, which would drop the keyboard focus.
+ */
+function ColumnsOf({ type, builder, periodSource, result, ...props }: ColumnsOfProps) {
+  if (type === 'kpi' && (result !== null || periodSource !== undefined || props.visual.period !== undefined)) {
+    return <KpiColumns {...props} result={result} periodSource={periodSource} />;
+  }
+  if (type === 'pivot') {
+    return <RareColumns {...props} result={result} type={type} builder={builder} pending={<NeedsRun />} />;
+  }
+  if (result === null) return <NeedsRun />;
+  return <ResultColumns {...props} result={result} type={type} />;
+}
+
+function ResultColumns({ type, ...props }: TypeColumnsProps & { type: Exclude<ChartType, 'pivot'> }) {
   switch (type) {
-    case 'pivot':
-      return <RareColumns {...props} type={type} builder={builder} />;
     case 'sankey':
     case 'map':
     case 'waterfall':
       return <RareColumns {...props} type={type} />;
     case 'kpi':
-      return <KpiColumns {...props} periodSource={periodSource} />;
+      return <KpiColumns {...props} />;
     case 'progress':
       return <ProgressColumns {...props} />;
     case 'gauge':
@@ -110,37 +133,18 @@ function withAutoMark(label: (column: string) => string, shown: ShownAxes): (col
  */
 export function ColumnsGroup({ type, visual, result, onVisual, builder, periodSource }: ColumnsGroupProps) {
   const shown = useMemo(() => shownAxes(result, type, visual), [result, type, visual]);
-  if (result === null) {
-    if (type === 'kpi' && (periodSource || visual.period)) {
-      return (
-        <Group>
-          <KpiColumns visual={visual} result={null} label={name => name} onVisual={onVisual} periodSource={periodSource} />
-        </Group>
-      );
-    }
-    const hint = (
-      <>
-        <h2 className={HEADING}>{t('editor.columns')}</h2>
-        <p className={HINT}>{t('editor.columns_need_run')}</p>
-      </>
-    );
-    return (
-      <Group>
-        {type === 'pivot' ? <PivotEditor builder={builder} visual={visual} onVisual={onVisual}>{hint}</PivotEditor> : hint}
-      </Group>
-    );
-  }
-  const savedAxes = !usesBuilderSummary(visual) && readsAxes(type, visual) && (visual.x !== null || visual.y.length > 0);
+  const savedAxes =
+    result !== null && !usesBuilderSummary(visual) && readsAxes(type, visual) && (visual.x !== null || visual.y.length > 0);
   return (
     <Group>
       <ColumnsOf
         type={type}
         builder={builder}
         periodSource={periodSource}
-        visual={shown.visual}
+        visual={result === null ? visual : shown.visual}
         result={result}
-        label={withAutoMark(columnLabeller(result), shown)}
-        onVisual={(next) => onVisual(keepSaved(visual, shown.visual, next))}
+        label={result === null ? (name) => name : withAutoMark(columnLabeller(result), shown)}
+        onVisual={result === null ? onVisual : (next) => onVisual(keepSaved(visual, shown.visual, next))}
       />
       {savedAxes && (
         <Button className="self-start" onClick={() => onVisual(clearAxes(visual))}>

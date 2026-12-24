@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react';
+
 import type { BuilderDef } from '../../api/builder';
+import type { QueryResult } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { Amounts, AxisSelect, ColumnChecks, HINT } from './columnControls';
 import { BetterField } from './fieldControls';
@@ -20,10 +23,16 @@ function Check({ name, checked, onChange }: { name: MessageKey; checked: boolean
   );
 }
 
-type RareColumnsProps = TypeColumnsProps & { type: RareType; builder?: BuilderDef | null };
+type RareColumnsProps = Omit<TypeColumnsProps, 'result'> & {
+  type: RareType;
+  builder?: BuilderDef | null;
+  /** null before a preview ran, when `pending` stands where the column choices go. */
+  result: QueryResult | null;
+  pending?: ReactNode;
+};
 
-export function RareColumns({ builder, ...props }: RareColumnsProps) {
-  const flat = <FlatColumns {...props} />;
+export function RareColumns({ builder, result, pending, ...props }: RareColumnsProps) {
+  const flat = result === null ? pending : <FlatColumns {...props} result={result} />;
   if (props.type !== 'pivot') return flat;
   return (
     <PivotEditor builder={builder} visual={props.visual} onVisual={props.onVisual}>

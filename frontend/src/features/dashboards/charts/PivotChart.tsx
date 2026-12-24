@@ -11,6 +11,8 @@ interface Props {
   visual: VisualConfig;
   title: string;
   rows: number;
+  /** The multi-level table's heading, where focus returns after a retry. */
+  onReady?: ((element: HTMLElement | null) => void) | undefined;
 }
 
 function problem(reason: string): MessageKey {

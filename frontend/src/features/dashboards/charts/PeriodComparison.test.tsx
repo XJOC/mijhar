@@ -28,7 +28,8 @@ test('closed days lead with the total, then the signed fall and a verdict indepe
   const down = render(computeKpiPeriods(shipping, february, 'down'));
   expect(down).toMatch(/22,400.*انخفاض.*−5,600.*−20\.0%.*تحسّن/s);
   expect(down).toContain('text-up');
-  expect(down).toMatch(/22,400.*مقابل.*28,000.*انخفاض/s);
+  // The judgement comes before what it is measured against, so a short card shows it unscrolled.
+  expect(down).toMatch(/22,400.*انخفاض.*تحسّن.*مقابل.*28,000.*مجموع الأيام/s);
   expect(down).toContain('28 يوم');
   expect(down).toContain('1–28 فبراير 2024');
   expect(down).toContain('4–31 يناير 2024');
