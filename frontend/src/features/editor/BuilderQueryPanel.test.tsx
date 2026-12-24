@@ -18,6 +18,7 @@ const idle: Preview = {
   pending: false,
   error: null,
   result: null,
+  files: null,
   lastGood: null,
   ranSql: null,
 };

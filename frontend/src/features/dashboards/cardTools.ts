@@ -1,6 +1,7 @@
 import type { CardAlerts, Widget } from '../../api/types';
 import type { IconName } from '../../components/icons';
 import { t } from '../../i18n';
+import type { FileFormat } from '../export/receipt';
 
 /** What every card action shows, as an icon button in the header or as a row in the phone menu. */
 interface ToolFace {
@@ -29,9 +30,9 @@ export interface ActionTool extends ToolFace {
   spinning: boolean;
 }
 
-/** One file format the card can be downloaded as. */
+/** One file format a card or a question can be downloaded as. */
 export interface FormatChoice {
-  id: 'csv' | 'xlsx' | 'pdf';
+  id: FileFormat;
   /** The format's own name, set in Latin, and its extension (docs/design/share.md, "Card tools"). */
   name: string;
   extension: string;

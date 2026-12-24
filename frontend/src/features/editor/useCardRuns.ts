@@ -23,7 +23,7 @@ function currentPreview(input: CardRunsInput, currentSavedRun: boolean): Preview
   const { form, access, preview, blocked } = input;
   const visual = form.visual_config;
   const { result, lastGood, ranSql } = preview;
-  const hidden = { ...preview, result: null, lastGood: null, pending: false, error: null, ranSql: null };
+  const hidden = { ...preview, result: null, files: null, lastGood: null, pending: false, error: null, ranSql: null };
   if (blocked) return hidden;
   if (visual.period || (visual.pivot_levels && access === 'looks')) {
     if (!currentSavedRun || ranSql !== '') return hidden;

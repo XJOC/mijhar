@@ -10,6 +10,7 @@ mod file;
 #[cfg(feature = "live-db")]
 mod live_tests;
 mod report;
+pub(super) mod result;
 #[cfg(test)]
 mod tests;
 mod words;

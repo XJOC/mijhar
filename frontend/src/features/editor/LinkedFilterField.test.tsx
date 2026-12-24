@@ -33,7 +33,7 @@ const dashboard: DashboardView = {
 const idle = () => undefined;
 const preview: Preview = {
   run: idle, runAsync: async () => true, runSaved: idle, reset: idle, pending: false, error: null,
-  result: null, lastGood: null, ranSql: null,
+  result: null, files: null, lastGood: null, ranSql: null,
 };
 
 function render(drafts: FilterDraft[], link?: LinkEditor) {

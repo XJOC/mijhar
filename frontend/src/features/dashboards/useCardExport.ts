@@ -2,41 +2,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useState } from 'react';
 
 import type { FilterValues, QueryResult, Widget } from '../../api/types';
-import { plural, t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { loadPdf } from '../export/loadPdf';
-import { useExportJob, type ExportOutcome, type Job } from '../export/useExportJob';
+import { rowsOutcome, useReceipt, type FileFormat } from '../export/receipt';
+import { useExportJob, type Job } from '../export/useExportJob';
 import { isPrivateCard } from './AnalyticCard';
-import { formatNumber } from './charts/format';
 import { DrillContext } from './drillContext';
-import { csvFileName, exportWidgetCsv, type ExportSummary } from './exportCsv';
+import { csvFileName, exportWidgetCsv } from './exportCsv';
 import { exportWidgetXlsx } from './exportXlsx';
 import { cardXlsxName } from '../export/fileName';
-
-/** How long the "downloaded" line stays before it leaves (docs/design/share.md, "Card tools"). */
-const DONE_MS = 4000;
-
-export type CardFormat = 'csv' | 'xlsx' | 'pdf';
-
-/** What the receipt under the card header says. */
-export type Receipt =
-  | { kind: 'running'; format: CardFormat }
-  | { kind: 'done'; name: string }
-  | { kind: 'cut'; text: string }
-  | { kind: 'failed'; text: string };
-
-/** A file of the card's rows as a finished job: its name, and the cut notice when the server stopped at its row limit. */
-function rowsOutcome(widget: Widget, summary: ExportSummary, fileName: string, sheets: number): ExportOutcome {
-  const cut = summary.rowCount === null ? t('export.truncated') : plural('export.truncated_rows', summary.rowCount, formatNumber(summary.rowCount));
-  return {
-    fileName,
-    pages: 0,
-    sheets,
-    cards: 1,
-    tabs: 1,
-    lost: summary.truncated ? [{ id: widget.id, title: widget.title, cause: `${cut}. ${t('receipt.cut_tail')}` }] : [],
-  };
-}
 
 function csvOutcome(widget: Widget, filters: FilterValues): Job {
   return async (signal) => rowsOutcome(widget, await exportWidgetCsv(widget, filters, signal), csvFileName(widget.title, widget.id), 0);
@@ -56,7 +30,7 @@ export function useCardExport(widget: Widget, filters: FilterValues, result?: Qu
   const client = useQueryClient();
   const me = useMe();
   const dashboardFilters = useContext(DrillContext).filters;
-  const [format, setFormat] = useState<CardFormat>('csv');
+  const [format, setFormat] = useState<FileFormat>('csv');
 
   const startCsv = useCallback(() => {
     setFormat('csv');
@@ -76,30 +50,13 @@ export function useCardExport(widget: Widget, filters: FilterValues, result?: Qu
     });
   }, [job, client, widget, filters, dashboardFilters, me.data?.name]);
 
+  const receipt = useReceipt(job, format);
   const { state, dismiss } = job;
+  // A card can become private while its file is still on the way.
   useEffect(() => {
-    if (restricted && state.phase !== 'idle') {
-      dismiss();
-      return;
-    }
-    if (state.phase !== 'ready') {
-      return undefined;
-    }
-    const timer = window.setTimeout(dismiss, DONE_MS);
-    return () => window.clearTimeout(timer);
+    if (restricted && state.phase !== 'idle') dismiss();
   }, [state, dismiss, restricted]);
-
   if (restricted) return null;
-  let receipt: Receipt | null = null;
-  if (state.phase === 'running') {
-    receipt = { kind: 'running', format };
-  } else if (state.phase === 'ready') {
-    receipt = { kind: 'done', name: state.outcome.fileName };
-  } else if (state.phase === 'partial') {
-    receipt = { kind: 'cut', text: state.outcome.lost[0]?.cause ?? '' };
-  } else if (state.phase === 'failed') {
-    receipt = { kind: 'failed', text: state.cause };
-  }
   return { receipt, startCsv, startXlsx, startPdf, cancel: job.cancel, retry: job.retry, close: job.dismiss };
 }
 

@@ -12,6 +12,8 @@ interface PreviewTabsProps {
   card: ReactNode;
   rows: ReactNode;
   runButton: ReactNode;
+  /** The line under the tabs: how a download of the result went. */
+  notice: ReactNode;
 }
 
 const TAB =
@@ -19,7 +21,7 @@ const TAB =
 const PANE = 'flex flex-col gap-2.5 px-6 pt-3 pb-6 max-sheet:px-4.5 max-phone:order-2 max-phone:px-3.5 max-phone:pb-4';
 
 /** "البطاقة" and "الصفوف": the card in its row, or the result as a table (ARIA tabs, arrow keys move). */
-export function PreviewTabs({ rowCount, card, rows, runButton }: PreviewTabsProps) {
+export function PreviewTabs({ rowCount, card, rows, runButton, notice }: PreviewTabsProps) {
   const words = useSubjectText();
   const [tab, setTab] = useState<TabId>('card');
   const id = useId();
@@ -68,6 +70,7 @@ export function PreviewTabs({ rowCount, card, rows, runButton }: PreviewTabsProp
         </div>
         {runButton}
       </div>
+      {notice !== false && notice !== null && <div className="px-6 pt-2 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">{notice}</div>}
       <section role="tabpanel" id={`${id}-card`} aria-labelledby={`${id}-card-tab`} hidden={tab !== 'card'} className={PANE}>
         {card}
       </section>

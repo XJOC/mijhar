@@ -37,7 +37,7 @@ impl Target {
     }
 }
 
-pub(super) fn write(
+pub(in crate::routes) fn write(
     visual: &VisualConfig,
     mut limits: Limits,
     mut json: Output,

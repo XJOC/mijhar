@@ -211,11 +211,14 @@ async fn preview_refuses_handwritten_and_non_pivot_sources_before_execution() {
     let mut bad = body;
     bad["builder"]["computed"] = json!([{"name":"x","expr":"1","type":"number"}]);
     for invalid in [raw, both, no_levels, bad, wrong_kind] {
-        let sent = call(&state, Method::POST, &uri, &cookie, Some(invalid))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(sent.body, json!({"code":"invalid_input"}));
+        for file in ["", "/export.csv", "/export.xlsx", "/export.json"] {
+            let uri = format!("{uri}{file}");
+            let sent = call(&state, Method::POST, &uri, &cookie, Some(invalid.clone()))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+            assert_eq!(sent.body, json!({"code":"invalid_input"}));
+        }
     }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
@@ -251,10 +254,13 @@ async fn save_and_preview_do_not_fall_back_when_the_catalog_cannot_be_read() {
         "filters": [fixtures::text_filter("cities")], "values": {},
         "pivot_visual": visual(), "builder": orders()
     });
-    let sent = call(&state, Method::POST, &uri, &cookie, Some(body))
-        .await
-        .unwrap();
-    assert_eq!(sent.body, json!({"code":"source_not_configured"}));
+    for file in ["", "/export.csv", "/export.xlsx", "/export.json"] {
+        let uri = format!("{uri}{file}");
+        let sent = call(&state, Method::POST, &uri, &cookie, Some(body.clone()))
+            .await
+            .unwrap();
+        assert_eq!(sent.body, json!({"code":"source_not_configured"}), "{uri}");
+    }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
     let err = written(&state, &project, &orders(), &visual())
         .await

@@ -42,6 +42,14 @@ export function questionToPreview(def: BuilderDef): PreviewSource {
   return { builder: previewQuestion(def) };
 }
 
+/** The question itself when its preview is capped: what the files of the result hold. */
+function wholeQuestion(def: BuilderDef | null, capped: boolean, access: CardAccess): PreviewSource | null {
+  if (def === null || !capped) {
+    return null;
+  }
+  return access === 'uses' ? { builder: def } : { sql: builderSql(def) };
+}
+
 /** The form with the suggested type and the columns it reads: x the first breakdown, the values the first measure. */
 export function applySuggestion(form: WidgetForm, suggestion: VisualSuggestion, isNew: boolean): WidgetForm {
   const typed = withType(form, suggestion.type, isNew);
@@ -175,6 +183,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   const { runNow } = useBuilderPreview({
     sql: text?.sql ?? null,
     question: asked,
+    whole: wholeQuestion(def, text?.capped === true, access),
     projectId: form.project_id,
     filters,
     values,

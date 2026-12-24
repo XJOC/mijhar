@@ -46,7 +46,7 @@ function header(change: Partial<Question> = {}) {
     chart_type: 'table', visual_config: { x: null, y: [], money: [] }, can_build: true, lock: null,
     filters: [], dashboards: [], hidden_dashboards: 0, trashed_dashboards: 0, ...change,
   };
-  return <QuestionHeader question={question} onRefresh={() => undefined} refreshing={false} />;
+  return <QuestionHeader question={question} onRefresh={() => undefined} refreshing={false} result={null} />;
 }
 
 test('only an admin editing an eligible saved question can start a review', () => {

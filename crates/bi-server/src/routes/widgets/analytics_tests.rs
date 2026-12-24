@@ -319,9 +319,11 @@ async fn saved_questions_cannot_run_a_private_period_as_an_ordinary_query() {
         ..board.question()
     };
     let question = questions::create(&state.pool, &input).await.unwrap();
-    let path = format!("questions/{}/run", question.id);
-    let sent = board.post(&state, &path, json!({"filters":{}})).await;
-    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+    for route in ["run", "export.csv", "export.xlsx", "export.json"] {
+        let path = format!("questions/{}/{route}", question.id);
+        let sent = board.post(&state, &path, json!({"filters":{}})).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{route}");
+    }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
 

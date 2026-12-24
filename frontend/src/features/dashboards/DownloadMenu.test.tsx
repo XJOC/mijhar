@@ -43,3 +43,18 @@ test('while a download runs the button is disabled and says so', () => {
   expect(html).toContain(`aria-label="${t('widget.exporting')}"`);
   expect(html).toMatch(/<button[^>]*disabled/);
 });
+
+test('on a page the button says what it does, and the menu says how much it takes', () => {
+  const html = renderToStaticMarkup(<DownloadMenu page tool={{ ...download(false), label: t('result.download_menu') }} />);
+  expect(html.replace(/<[^>]+>/g, ' ')).toContain(t('result.download'));
+  expect(html).toContain(t('result.download_note'));
+  expect(html).not.toContain(t('download.menu'));
+});
+
+test('on a page a running download keeps the button focusable, and it opens nothing', () => {
+  const html = renderToStaticMarkup(<DownloadMenu page busy tool={download(false)} />);
+  const button = /<button[^>]*aria-haspopup="menu"[^>]*>/.exec(html)?.[0] ?? '';
+  expect(button).toContain('aria-disabled="true"');
+  expect(button).not.toContain(' disabled=""');
+  expect(button).not.toMatch(/popovertarget/i);
+});

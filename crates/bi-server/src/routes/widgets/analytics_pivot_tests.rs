@@ -120,6 +120,9 @@ async fn substituted_sql_cannot_supply_rows_to_a_saved_pivot_or_its_exports() {
     let id = widget.id;
     for path in [
         format!("questions/{question}/run"),
+        format!("questions/{question}/export.csv"),
+        format!("questions/{question}/export.xlsx"),
+        format!("questions/{question}/export.json"),
         format!("widgets/{id}/run"),
         format!("widgets/{id}/export.csv"),
         format!("widgets/{id}/export.xlsx"),
@@ -137,21 +140,23 @@ async fn a_saved_pivot_changed_in_the_queue_cannot_run_its_old_scope() {
     state.slots = crate::query::slot::Slots::new(1);
     let board = Board::new(&state).await;
     let input = pivot_input(&board);
-    let question = questions::create(&state.pool, &input).await.unwrap();
-    let held = state.slots.take().await.unwrap();
-    let path = format!("questions/{}/run", question.id);
-    let waiting = board.post(&state, &path, json!({"filters":{}}));
-    tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
+    for route in ["run", "export.csv", "export.xlsx", "export.json"] {
+        let question = questions::create(&state.pool, &input).await.unwrap();
+        let held = state.slots.take().await.unwrap();
+        let path = format!("questions/{}/{route}", question.id);
+        let waiting = board.post(&state, &path, json!({"filters":{}}));
+        tokio::pin!(waiting);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut waiting)
+                .await
+                .is_err()
+        );
+        questions::update(&state.pool, question.id, &board.question())
             .await
-            .is_err()
-    );
-    questions::update(&state.pool, question.id, &board.question())
-        .await
-        .unwrap();
-    drop(held);
-    assert_eq!(waiting.await.status, StatusCode::CONFLICT);
+            .unwrap();
+        drop(held);
+        assert_eq!(waiting.await.status, StatusCode::CONFLICT, "{route}");
+    }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
 

@@ -6,7 +6,7 @@
 //! reads from.
 
 pub(super) mod analytics;
-mod analytics_export;
+pub(super) mod analytics_export;
 #[cfg(test)]
 mod analytics_tests;
 
