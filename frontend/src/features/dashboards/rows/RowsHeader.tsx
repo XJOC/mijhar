@@ -88,7 +88,7 @@ export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refres
       <Breadcrumbs items={[...crumbs, { label: dashboard.title, to: board }, { label: t('rows.crumb') }]} />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-headline font-semibold text-balance">
+          <h1 className="page-title">
             {fill(t('rows.title'), { value: by.value })}
           </h1>
           {source !== '' && <p className="mt-0.5 text-control text-muted text-pretty">{source}</p>}

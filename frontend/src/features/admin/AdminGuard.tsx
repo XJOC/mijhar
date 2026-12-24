@@ -13,7 +13,7 @@ export function NotBuilder() {
   return (
     // The editors have no page padding of their own, so this brings it, and the way out.
     <section className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-16 text-center max-phone:px-3.5 max-phone:py-10">
-      <h1 className="text-headline font-semibold">{t('admin.forbidden_title')}</h1>
+      <h1 className="page-title">{t('admin.forbidden_title')}</h1>
       <p className="text-control text-pretty text-muted">{t('build.forbidden')}</p>
       <Link to="/" className={`${buttonClass()} ${RECOVERY_ACTION} no-underline`}>
         {t('build.back_home')}

@@ -52,7 +52,7 @@ export const FolderSheet = memo(function FolderSheet({ index, draft, actions, on
   }
 
   return (
-    <section aria-label={t('permissions.folders')} className="@container/editor wrap-anywhere rounded-md border border-seam bg-panel">
+    <section aria-label={t('permissions.folders')} className="@container/editor wrap-anywhere rounded-sheet bg-panel">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-seam px-3 py-2">
         <h2 className="me-auto text-control font-semibold">{t('permissions.folders')}</h2>
         <ViewSwitch view={draft.view} onView={show} />

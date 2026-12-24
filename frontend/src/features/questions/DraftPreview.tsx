@@ -114,7 +114,7 @@ function Source({ input }: { input: DraftInput }) {
         {(props) => (
           <textarea
             {...props} dir="ltr" rows={7} spellCheck={false} maxLength={MAX_DRAFT_BYTES + 1}
-            className={`${inputClass} bg-bg font-mono text-mono-small`}
+            className={`${inputClass} font-mono text-mono-small`}
             value={input.raw} disabled={input.busy}
             onChange={(event) => input.changeRaw(event.target.value)}
           />

@@ -55,7 +55,7 @@ export function NumberField({ label, value, onChange }: NumberFieldProps) {
         inputMode="decimal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-field w-full rounded-md border border-seam bg-bg px-2.5 text-end font-figure text-figure text-ink transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none"
+        className="h-field w-full rounded-md border border-seam-strong bg-panel px-2.5 text-end font-figure text-figure text-ink transition-colors duration-150 ease-standard hover:border-muted focus:border-accent focus:outline-none"
       />
     </div>
   );

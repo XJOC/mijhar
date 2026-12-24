@@ -56,7 +56,7 @@ function UsersTable({ data, sentences }: { data: RoleData; sentences: ReadonlyMa
   return (
     // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
     // `relative` holds the header's sr-only text inside the scrolling box; outside it, it would widen the page on a phone.
-    <div role="region" aria-label={t('users.list')} tabIndex={0} className="relative -mx-4 -mb-4 overflow-x-auto">
+    <div role="region" aria-label={t('users.list')} tabIndex={0} className="relative -mx-5 -mb-5 overflow-x-auto max-phone:-mx-4 max-phone:-mb-4">
       <table className="w-full border-separate border-spacing-0 text-control max-phone:block">
         <thead className="max-phone:hidden">
           <tr>

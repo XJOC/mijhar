@@ -15,7 +15,7 @@ import { shortCadence } from './schedule';
 
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
 const COLUMNS = ['w-[34%]', 'w-[28%]', 'w-[22%]', 'w-[16%]'] as const;
-const CELL = 'px-4 py-3 align-top text-start';
+const CELL = 'px-4 py-3 align-top text-start first:ps-5 last:pe-5';
 
 interface Clock {
   now: Date;
@@ -127,12 +127,12 @@ const HEADINGS = ['report.col_report', 'report.col_when', 'report.col_last', 're
 export function ReportTable({ reports, places, selectedId, now, offset }: ReportTableProps) {
   const clock = { now, offset };
   return (
-    <div className="overflow-hidden rounded-md border border-seam bg-panel">
+    <div className="overflow-hidden rounded-sheet bg-panel">
       <table aria-label={t('report.table_label')} className="w-full table-fixed border-collapse max-phone:hidden">
         <thead>
           <tr className="border-b border-seam text-label text-muted">
             {HEADINGS.map((key, index) => (
-              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-4 py-2.5 text-start font-normal`}>
+              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-4 py-2.5 text-start font-normal first:ps-5 last:pe-5`}>
                 {t(key)}
               </th>
             ))}
@@ -156,7 +156,7 @@ export function ReportTable({ reports, places, selectedId, now, offset }: Report
 /** Five rows in the table's own grid. */
 export function ReportTableSkeleton() {
   return (
-    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="overflow-hidden rounded-md border border-seam bg-panel">
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="overflow-hidden rounded-sheet bg-panel">
       {Array.from({ length: 5 }, (_, row) => (
         <div key={row} className="flex border-b border-grid last:border-b-0 max-phone:flex-col max-phone:gap-2">
           {COLUMNS.map((width, column) => (

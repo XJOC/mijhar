@@ -203,7 +203,7 @@ function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* A name on two lines keeps its star beside it. */}
             <div className="flex min-w-0 items-center gap-x-3">
-              <h1 className="min-w-0 text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
+              <h1 className="page-title min-w-0 wrap-anywhere">{dashboard.title}</h1>
               <DashboardStar dashboard={dashboard} />
             </div>
             {admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}

@@ -53,7 +53,7 @@ function RenameInput({ tab, onRename, onCancel }: { tab: Tab; onRename: EditorTa
         }
       }}
       onBlur={(event) => commit(event.currentTarget.value, true)}
-      className="h-7.5 w-[22ch] rounded-sm border border-accent bg-bg px-2 text-control text-ink outline-none"
+      className="h-7.5 w-[22ch] rounded-sm border border-accent bg-panel px-2 text-control text-ink outline-none"
     />
   );
 }

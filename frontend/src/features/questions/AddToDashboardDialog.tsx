@@ -41,7 +41,7 @@ function TabPick({ view, value, onChange }: { view: DashboardView; value: number
       <label htmlFor={id} className="text-label text-muted">
         {t('tabs.card_tab')}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={`${inputClass} bg-bg`}>
+      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={inputClass}>
         {view.tabs.map((tab) => (
           <option key={tab.id} value={tab.id}>
             {tab.name}

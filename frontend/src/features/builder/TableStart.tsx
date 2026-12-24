@@ -225,7 +225,7 @@ export function TableStart({ onSql, head, database = null }: TableStartProps): R
   return (
     <section data-shape={shape} className="mx-auto w-full max-w-7xl px-6 pt-5 pb-15 max-phone:px-4 max-phone:pt-4">
       <div className="flex items-start justify-between gap-x-4">
-        <h2 className="min-w-0 text-board-title font-bold text-pretty max-phone:text-headline">{t('shelf.start_title')}</h2>
+        <h2 className="page-title min-w-0">{t('shelf.start_title')}</h2>
         {head}
       </div>
       {schema.tables.length === 0 ? (

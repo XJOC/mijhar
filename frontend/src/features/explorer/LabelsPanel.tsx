@@ -27,7 +27,7 @@ function PanelShell({ title, onClose, children }: PanelShellProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="flex max-h-[min(26rem,55vh)] shrink-0 flex-col rounded-md border border-seam bg-panel max-phone:max-h-[60vh]"
+      className="flex max-h-[min(26rem,55vh)] shrink-0 flex-col rounded-sheet bg-panel max-phone:max-h-[60vh]"
     >
       <header className="flex items-start justify-between gap-3 border-b border-seam px-3.5 py-2.5">
         <div className="flex flex-col">

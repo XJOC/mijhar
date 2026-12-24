@@ -56,13 +56,13 @@ function LiveConnection({ id, onReview }: { id: number | null; onReview: (items:
 function Connection({ id, onReview }: { id: number | null; onReview: (items: Review[]) => void }) {
   const [reading, setReading] = useState(false);
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-seam pb-3">
         <h2 className="flex items-center gap-2 font-semibold"><Icon name="grid" />{t(id === null ? 'layouts.all' : 'layouts.single')}</h2>
         {id !== null && !reading && <Link className="text-control text-accent-text hover:underline" to={PAGE}>{t('layouts.switch')}</Link>}
       </div>
       <LayoutFile id={id} onReview={onReview} onBusy={setReading} />
-      <p className="text-label text-muted">{t('layouts.rules')}</p>
+      <p className="max-w-2xl text-label text-muted">{t('layouts.rules')}</p>
       {!reading && (
         <details className="border-t border-seam pt-3">
           <summary className="cursor-pointer text-control font-medium text-accent-text">{t('layouts.live')}</summary>
@@ -101,7 +101,7 @@ function Match({ id }: { id: number | null }) {
   if (items === undefined) return <Connection id={id} onReview={setItems} />;
   if (error || saved !== undefined) {
     return (
-      <div className="flex flex-col items-start gap-4 border-t border-seam pt-4">
+      <div className="flex flex-col items-start gap-4">
         {error ? <p role="alert" className="text-down">{t(error)}</p> : (
           <p role="status" className="text-up">{t('layouts.done').replace('{count}', number(saved ?? 0))}</p>
         )}
@@ -121,12 +121,12 @@ export default function MetabaseLayoutsPage() {
   return (
     <section className="flex min-w-0 max-w-4xl flex-col gap-6">
       <div>
-        <h1 className="text-headline font-semibold">{t('layouts.title')}</h1>
+        <h1 className="page-title">{t('layouts.title')}</h1>
         <p className="mt-1 max-w-2xl text-control text-pretty text-muted">{t('layouts.desc')}</p>
       </div>
       {id !== null && (!Number.isSafeInteger(id) || id < 1)
         ? <Link className="text-accent-text" to={PAGE}>{t('layouts.switch')}</Link>
-        : <Match key={id ?? 'all'} id={id} />}
+        : <div className="rounded-sheet bg-panel p-5 max-phone:p-4"><Match key={id ?? 'all'} id={id} /></div>}
     </section>
   );
 }

@@ -26,7 +26,7 @@ export function checkDates(from: string, to: string): MessageKey | null {
 const ROW =
   'flex w-full flex-col items-start rounded-sm px-2.5 py-1.75 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-checked:bg-accent-wash aria-checked:font-medium aria-checked:text-ink max-phone:min-h-12 max-phone:justify-center';
 const DATE_INPUT =
-  'h-field w-full rounded-md border border-seam bg-bg px-2.5 font-figure text-figure text-ink focus:border-accent focus:outline-none';
+  'h-field w-full rounded-md border border-seam-strong bg-panel px-2.5 font-figure text-figure text-ink focus:border-accent focus:outline-none';
 
 function PresetRows({ state, today, onPick }: { state: PeriodState; today: Date; onPick: (index: number) => void }) {
   const rows = useRef<(HTMLButtonElement | null)[]>([]);

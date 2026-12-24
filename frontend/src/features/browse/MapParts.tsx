@@ -10,7 +10,7 @@ import { MAP_COLUMNS } from './spans';
 /** The page's own filter field, at inline-end of the headline row; 260px, the full width on phones. */
 export function PageFilter({ label, value, onChange, ref }: { label: string; value: string; onChange: (value: string) => void; ref?: Ref<HTMLInputElement> }) {
   return (
-    <label className="flex h-control w-65 items-center gap-2 rounded-sm border border-seam bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-11 max-phone:w-full">
+    <label className="flex h-control w-65 items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-11 max-phone:w-full">
       <Icon name="search" />
       <input
         ref={ref}
@@ -43,7 +43,7 @@ export function MapHead({ lead, title, tag, line, titleRef, children }: MapHeadP
         {lead}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="min-w-0 text-board-title font-bold text-balance wrap-anywhere outline-none max-phone:text-headline">{title}</h1>
+            <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="page-title min-w-0 wrap-anywhere outline-none">{title}</h1>
             {tag}
           </div>
           {line !== undefined && <p className="text-control text-muted">{line}</p>}

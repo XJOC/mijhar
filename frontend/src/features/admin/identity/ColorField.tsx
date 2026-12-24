@@ -44,7 +44,7 @@ export function ColorField({ label, pickLabel, text, shown, placeholder, invalid
         aria-invalid={invalid}
         onChange={(event) => onType(event.target.value)}
         onBlur={onLeave}
-        className="h-field w-33 rounded-md border border-seam bg-bg px-2.5 text-start font-mono text-code uppercase transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
+        className="h-field w-33 rounded-md border border-seam-strong bg-panel px-2.5 text-start font-mono text-code uppercase transition-colors duration-150 ease-standard placeholder:text-muted hover:border-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
       />
       {children}
     </div>

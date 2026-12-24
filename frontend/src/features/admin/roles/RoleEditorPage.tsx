@@ -17,7 +17,7 @@ function Loading() {
       <RoleTrail />
       <div role="status" aria-busy="true" aria-label={t('roles.editor_loading')} className="mt-3">
         <SkeletonBar className="h-6 w-60 max-w-full" />
-        <div className="mt-3.5 grid grid-cols-3 gap-px rounded-md border border-seam bg-seam max-phone:grid-cols-1">
+        <div className="mt-3.5 grid grid-cols-3 gap-px overflow-hidden rounded-sheet bg-seam max-phone:grid-cols-1">
           {['w-7/10', 'w-1/2', 'w-3/5'].map((width) => (
             <div key={width} className="bg-panel px-3.5 py-4">
               <SkeletonBar className={width} />
@@ -25,14 +25,14 @@ function Loading() {
           ))}
         </div>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_288px] items-start gap-4 max-sheet:grid-cols-1">
-          <div className="rounded-md border border-seam bg-panel">
+          <div className="rounded-sheet bg-panel">
             {['w-2/5', 'w-3/5', 'w-1/2', 'w-7/10', 'w-1/2', 'w-3/5', 'w-2/5'].map((width, row) => (
               <div key={row} className="border-b border-grid px-4 py-4 last:border-b-0">
                 <SkeletonBar className={width} />
               </div>
             ))}
           </div>
-          <div className="rounded-md border border-seam bg-panel px-3.5 py-4">
+          <div className="rounded-sheet bg-panel px-3.5 py-4">
             <SkeletonBar className="w-3/5" />
             <SkeletonBar className="mt-3.5 w-4/5" />
           </div>
@@ -47,7 +47,7 @@ function AdminRole({ name }: { name: string }) {
   return (
     <div className="max-w-290">
       <RoleTrail name={name} />
-      <div className="mt-4 flex flex-col gap-2 rounded-md border border-seam bg-panel px-5 py-7">
+      <div className="mt-4 flex flex-col gap-2 rounded-sheet bg-panel px-5 py-7">
         <h1 className="flex items-center gap-2 text-title font-semibold">
           <Icon name="lock" className="text-muted" />
           {t('roles.admin_title')}

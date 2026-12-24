@@ -51,7 +51,7 @@ function Header({ mail, count }: { mail: UseQueryResult<MailStatus>; count: numb
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex flex-col gap-1.5">
-        <h1 id="reports-title" className="text-headline font-semibold">
+        <h1 id="reports-title" className="page-title">
           {t('admin.reports')}
         </h1>
         {mail.isSuccess && mail.data.configured && <p className="text-label text-muted">{fillLtr(t('report.mail_line'), { from: mail.data.from, offset: mail.data.utc_offset })}</p>}
@@ -134,7 +134,7 @@ export function ReportsPage() {
         />
       </section>
       {!reports.isError && !empty && !sheet && (
-        <aside aria-label={t('report.inspector')} className="sticky top-0 max-h-[calc(100dvh-var(--spacing-topbar)-1rem)] self-start overflow-auto rounded-md border border-seam bg-panel">
+        <aside aria-label={t('report.inspector')} className="sticky top-0 max-h-[calc(100dvh-var(--spacing-topbar)-1rem)] self-start overflow-auto rounded-sheet bg-panel">
           {reports.isPending ? <InspectorSkeleton /> : inspector}
         </aside>
       )}

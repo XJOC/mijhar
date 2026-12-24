@@ -19,7 +19,7 @@ interface TableHeaderProps {
 export function TableHeader({ projectId, table, labels, children }: TableHeaderProps) {
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <h1 className="break-all text-headline font-semibold">
+      <h1 className="page-title break-all">
         <NamePair name={displayName(tableLabel(labels, table.name), table.name)} />
       </h1>
       {table.approx_rows !== null && (

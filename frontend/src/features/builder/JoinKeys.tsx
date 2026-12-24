@@ -45,7 +45,7 @@ export function JoinKeys({ join, change }: { join: BuilderJoin; change: (join: B
         <div key={index} className="grid gap-x-1.5 px-3 phone:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] phone:[direction:ltr] [&>div]:px-0 phone:[&>div]:row-span-2 phone:[&>div]:grid phone:[&>div]:grid-rows-subgrid">
           <NameSelect names={left} value={column} label={join.from} onChange={(next) => update(index, { column: next })} />
           <span dir="ltr" className="relative self-center justify-self-center phone:col-start-2 phone:row-start-2 phone:mb-1.5">
-            <select className="h-field w-15 cursor-pointer appearance-none rounded-md border border-seam bg-bg ps-2 pe-6 text-center font-medium text-ink max-phone:h-11"
+            <select className="h-field w-15 cursor-pointer appearance-none rounded-md border border-seam-strong bg-panel ps-2 pe-6 text-center font-medium text-ink max-phone:h-11"
               aria-label={t('builder.compare')} value={comparison ?? 'eq'}
               onChange={(event) => update(index, { comparison: event.target.value as Comparison })}>
               {Object.entries(signs).map(([key, op]) => <option key={key} value={key}>{op}</option>)}

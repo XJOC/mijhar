@@ -92,7 +92,7 @@ export function AssistantPage() {
     <section className="flex max-w-4xl flex-col gap-4">
       <header className="flex items-center gap-2">
         <ShowColumnButton />
-        <h1 className="text-headline font-semibold">{t('assistant.link')}</h1>
+        <h1 className="page-title">{t('assistant.link')}</h1>
       </header>
       <div className="min-w-0 rounded-sheet bg-panel p-4 max-phone:p-3">
         <Assistant>

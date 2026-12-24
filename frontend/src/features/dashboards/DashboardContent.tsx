@@ -120,7 +120,7 @@ function ViewHead({ dashboard, shown, tab, missing, applied, linked, onApply, ad
       {applied ? (
         <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} running={runningCards(shown)} applied={applied} saved={saved} onArrange={onArrange} />
       ) : (
-        <h1 className="mt-2 text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
+        <h1 className="page-title mt-2 wrap-anywhere">{dashboard.title}</h1>
       )}
       <BoardBar title={dashboard.title}>
         {dashboard.filters.length > 0 && (

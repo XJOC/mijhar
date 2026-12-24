@@ -14,7 +14,7 @@ interface FailedBoxProps {
 /** A screen that could not be read: what failed, why, and a way to ask again. */
 export function FailedBox({ title, text, error, onRetry }: FailedBoxProps) {
   return (
-    <div role="alert" className="mt-4 flex flex-col items-start gap-2 rounded-md border border-seam bg-panel px-5 py-7">
+    <div role="alert" className="mt-4 flex flex-col items-start gap-2 rounded-sheet bg-panel px-5 py-7">
       <h2 className="flex items-center gap-2 text-title font-semibold">
         <Icon name="warn" className="text-down" />
         {title}

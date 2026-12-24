@@ -12,7 +12,7 @@ export function LogHeader({ updatedAt, busy, onRefresh }: { updatedAt: number; b
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <ShowColumnButton />
-          <h1 id="querylog-title" className="text-headline font-semibold text-balance">
+          <h1 id="querylog-title" className="page-title">
             {t('admin.query_log')}
           </h1>
         </div>

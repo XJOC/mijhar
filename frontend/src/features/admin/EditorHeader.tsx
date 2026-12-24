@@ -52,7 +52,7 @@ export function EditorHeader({ list, title, sentence, note, cancelTo, canSave, s
       <Breadcrumbs items={[list, { label: title }]} />
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 max-w-[70ch] flex-col gap-1.5">
-          <h1 className="text-headline font-semibold text-pretty">{title}</h1>
+          <h1 className="page-title">{title}</h1>
           <SentenceView parts={sentence} live />
         </div>
         <div className="flex flex-wrap items-center gap-2.5 @max-2xl:hidden">

@@ -25,8 +25,8 @@ const CREATE_SIZE = 'max-phone:h-auto max-phone:min-h-11 max-phone:max-w-full ma
 
 function Group({ title, note, label, children }: { title: string; note: ReactNode; label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="mt-4 rounded-md border border-seam bg-panel">
-      <div className="flex min-h-field flex-wrap items-center gap-x-2 rounded-t-md border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
+    <section aria-label={label} className="mt-4 rounded-sheet bg-panel">
+      <div className="flex min-h-field flex-wrap items-center gap-x-2 rounded-t-sheet border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
         <b className="font-semibold text-ink">{title}</b>
         <span className="ms-auto">{note}</span>
       </div>
@@ -162,7 +162,7 @@ function Header({ count }: { count: number | null }) {
 
 function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label={t('roles.loading')} className="mt-4 overflow-hidden rounded-md border border-seam bg-panel">
+    <div role="status" aria-busy="true" aria-label={t('roles.loading')} className="mt-4 overflow-hidden rounded-sheet bg-panel">
       {['w-2/5', 'w-3/5', 'w-1/2', 'w-4/6', 'w-1/2', 'w-3/6'].map((width, row) => (
         <div key={row} className="border-b border-grid px-4 py-4 last:border-b-0">
           <SkeletonBar className={width} />

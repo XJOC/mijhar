@@ -16,7 +16,7 @@ import { LinksSkeleton, LinksTable } from './LinksTable';
 /** A seamed sheet with a sentence and a way on: the list's empty, filtered-empty and error states. */
 function StateNote({ title, glyph, children, actions }: { title: string; glyph: ReactNode; children: ReactNode; actions: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2.5 rounded-md border border-seam bg-panel px-7 py-6">
+    <div className="flex flex-col items-start gap-2.5 rounded-sheet bg-panel px-7 py-6">
       <h2 className="flex items-center gap-2 text-title font-semibold">
         {glyph}
         {title}
@@ -123,7 +123,7 @@ export function PublicLinksPage() {
     <section className="flex max-w-6xl flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
         <div>
-          <h1 className="text-headline font-semibold">{t('admin.public_links')}</h1>
+          <h1 className="page-title">{t('admin.public_links')}</h1>
           <p className="mt-0.5 text-control text-muted text-pretty">{t('links.desc')}</p>
         </div>
         <div className="flex items-center gap-2">

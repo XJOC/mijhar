@@ -136,7 +136,7 @@ function WhatBuildingAllows() {
 /** Beside the tree, never inside it: the databases the role uses, its holders, and what building does and does not allow. */
 export const SideColumn = memo(function SideColumn({ holders, ...databases }: DatabasesProps & { holders: readonly User[] }) {
   return (
-    <aside aria-label={t('roles.side_label')} className="grid gap-px overflow-hidden rounded-md border border-seam bg-seam max-sheet:grid-cols-2 max-phone:grid-cols-1">
+    <aside aria-label={t('roles.side_label')} className="grid gap-px overflow-hidden rounded-sheet bg-seam max-sheet:grid-cols-2 max-phone:grid-cols-1">
       <Databases {...databases} />
       <Holders holders={holders} />
       <WhatBuildingAllows />

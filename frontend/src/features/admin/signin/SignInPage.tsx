@@ -22,7 +22,7 @@ function methodHint(settings: SignInSettings) {
 
 function SignInStatus({ settings }: { settings: SignInSettings }) {
   return (
-    <div role="note" className="flex flex-col gap-1 rounded-md border border-seam bg-panel-2 px-3 py-2.5">
+    <div role="note" className="flex flex-col gap-1 rounded-sheet bg-panel px-5 py-4 max-phone:px-4">
       <p className="text-control font-semibold text-ink">{currentMethod(settings)}</p>
       <p className="max-w-[68ch] text-control text-ink-2 text-pretty">{methodHint(settings)}</p>
       {settings.oidc_google && settings.domains.length === 0 && (
@@ -38,7 +38,7 @@ export function SignInPage() {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <div>
-        <h1 className="text-headline font-semibold">{t('signin.title')}</h1>
+        <h1 className="page-title">{t('signin.title')}</h1>
         <p className="mt-0.5 text-control text-muted text-pretty">{t('signin.desc')}</p>
       </div>
       <QueryView query={settings} loading={<Skeleton lines={6} />}>

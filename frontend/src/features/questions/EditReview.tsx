@@ -175,7 +175,7 @@ function Source({ input }: { input: ReturnType<typeof useProposal> }) {
       </div>
       <Field label={t('draft.text')} error={input.error}>
         {(attrs) => <textarea {...attrs} dir="ltr" rows={6} spellCheck={false} maxLength={MAX_EDIT_BYTES + 1}
-          className={`${inputClass} bg-bg font-mono text-mono-small`} disabled={input.busy}
+          className={`${inputClass} font-mono text-mono-small`} disabled={input.busy}
           value={input.raw} onChange={(event) => input.change(event.target.value)} />}
       </Field>
     </>

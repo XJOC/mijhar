@@ -44,10 +44,10 @@ function Folders({ index, roles }: { index: FolderIndex; roles: readonly Written
   const choose = (id: number) => setParams(id === chosen ? {} : { folder: String(id) }, { replace: true });
 
   if (index.roots.length === 0) {
-    return <p className="rounded-md border border-seam bg-panel px-4 py-7 text-control text-ink-2">{t('access.no_folders')}</p>;
+    return <p className="rounded-sheet bg-panel px-4 py-7 text-control text-ink-2">{t('access.no_folders')}</p>;
   }
   return (
-    <section aria-label={t('access.folders')} className="@container overflow-hidden rounded-md border border-seam bg-panel">
+    <section aria-label={t('access.folders')} className="@container overflow-hidden rounded-sheet bg-panel">
       <div className="flex border-b border-seam px-3 py-2">
         <SearchField label={t('roles.find_folder')} placeholder={t('roles.find_folder')} value={search} onChange={setSearch} className="w-full max-w-80 @max-[480px]:max-w-none" />
       </div>
@@ -66,7 +66,7 @@ function Folders({ index, roles }: { index: FolderIndex; roles: readonly Written
 
 function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label={t('access.loading')} className="overflow-hidden rounded-md border border-seam bg-panel">
+    <div role="status" aria-busy="true" aria-label={t('access.loading')} className="overflow-hidden rounded-sheet bg-panel">
       {['w-2/5', 'w-3/5', 'w-1/2', 'w-4/6', 'w-1/2', 'w-3/6'].map((width, row) => (
         <div key={row} className="border-b border-grid px-4 py-4 last:border-b-0">
           <SkeletonBar className={width} />

@@ -44,7 +44,7 @@ const INDENT = 18;
 function FilterBox({ text, onChange }: { text: string; onChange: (text: string) => void }) {
   return (
     <div className="px-4.5">
-      <label className="flex h-control items-center gap-2 rounded-sm border border-seam bg-bg ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-10">
+      <label className="flex h-control items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-10">
         <Icon name="search" />
         <input
           type="search"

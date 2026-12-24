@@ -159,7 +159,7 @@ export function QuestionHeader({ question, result, facts }: HeaderProps) {
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         {/* A long title takes a second line and the actions keep their place, until too little is left beside them. */}
         <div className="min-w-0 grow basis-80">
-          <h1 className="text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">{question.title}</h1>
+          <h1 className="page-title wrap-anywhere">{question.title}</h1>
           {facts}
         </div>
         <Actions question={question} result={result} onAdd={() => setActive('add')} onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />

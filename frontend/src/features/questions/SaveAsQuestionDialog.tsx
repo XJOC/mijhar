@@ -87,7 +87,7 @@ export function SaveAsQuestionDialog({ widget, onClose }: SaveAsQuestionProps) {
         value={saving.folderId ?? ''}
         onChange={(event) => saving.pick(Number(event.target.value))}
         disabled={saving.pending}
-        className={`${inputClass} bg-bg`}
+        className={inputClass}
       >
         {saving.folders.map((path) => (
           <option key={folderOf(path).id} value={folderOf(path).id}>

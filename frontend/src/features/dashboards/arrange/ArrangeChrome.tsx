@@ -49,7 +49,7 @@ export function ArrangeTitle({ dashboard, tab, ...chrome }: ChromeProps & { dash
     <>
       <Breadcrumbs items={crumbs} />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-        <h1 className="text-board-title font-bold text-balance max-phone:text-headline">
+        <h1 className="page-title">
           {/* A real space: without one the title's last letter joins the mode's first. */}
           {dashboard.title}{' '}
           <span className="ms-1.5 text-label font-normal text-muted">{tab === null ? t('arrange.menu') : t('arrange.mode_tab').replace('{name}', tab.name)}</span>

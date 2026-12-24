@@ -23,7 +23,7 @@ function StatusLine({ status }: { status: { kind: 'ok' | 'bad'; text: string } |
 /** A dashboard without tabs: one board, and the way to split it into tabs. */
 function Untabbed({ busy, onSplit }: { busy: boolean; onSplit: () => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-md border border-seam bg-panel px-3.5 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-sheet bg-panel px-3.5 py-3">
       <div>
         <p className="text-control text-ink-2">{t('tabs.untabbed')}</p>
         <p className="text-label text-muted">{t('tabs.untabbed_hint')}</p>

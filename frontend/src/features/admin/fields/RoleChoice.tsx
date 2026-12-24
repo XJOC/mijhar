@@ -15,7 +15,7 @@ type Props = {
 };
 
 const option = 'flex min-h-11 cursor-pointer items-center gap-2 py-2';
-const action = 'min-h-11 min-w-11 max-w-full rounded-sm border border-seam-strong px-3 py-2 font-medium hover:bg-panel-2';
+const action = 'min-h-11 min-w-11 max-w-full rounded-md border border-seam-strong px-3 py-2 font-medium hover:bg-panel-2';
 
 function ColumnEditor({ projectId, settings, role, decision, onChange }: Props) {
   const current = decision?.tables;
@@ -88,7 +88,7 @@ export function RoleChoice(props: Props) {
   const name = useId();
   const all: Decision = { role_id: role.id, mode: 'all' };
   return (
-    <fieldset className="min-w-0 px-3 pb-4">
+    <fieldset className="min-w-0 px-5 pb-5 max-phone:px-4 max-phone:pb-4">
       <legend className="font-semibold">{t('fieldRoles.task')} <bdi>{role.name}</bdi></legend>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {(['none', 'selected', 'all'] as const).map(mode => (

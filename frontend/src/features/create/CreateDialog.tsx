@@ -13,7 +13,7 @@ export type CreateKind = 'dashboard' | 'folder';
 const DIALOG =
   'm-auto w-full max-w-105 rounded-md border border-seam-strong bg-panel p-0 text-ink backdrop:backdrop-brightness-50 max-phone:mt-auto max-phone:mb-0 max-phone:max-w-none max-phone:rounded-t-sheet max-phone:rounded-b-none';
 
-const FIELD = `${inputClass} bg-bg`;
+const FIELD = inputClass;
 
 /** The folders to choose from and the one picked at first; none when the new folder is a project. */
 function placesOf(kind: CreateKind, choices: NewChoices): { places: FolderPath[]; preset: FolderPath | undefined } {

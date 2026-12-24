@@ -47,7 +47,7 @@ export function RadioTile({ name, checked, onChoose, title, hint, children }: Ra
   return (
     <label
       className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 transition-colors duration-150 ease-standard has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
-        checked ? 'border-accent bg-accent-wash shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'border-seam bg-bg hover:border-seam-strong'
+        checked ? 'border-accent bg-accent-wash shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'border-seam-strong bg-panel hover:border-muted'
       }`}
     >
       <input type="radio" name={name} checked={checked} onChange={onChoose} className="sr-only" />

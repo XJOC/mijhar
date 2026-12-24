@@ -82,7 +82,7 @@ export function SearchBox({ value, linked, onChange, onKeyDown, placeholder, lis
   // Let the linked input set the touch target so the label's border sits outside it.
   const frame = linked ? '' : 'h-9.5 max-phone:h-11';
   return (
-    <label className={`mx-2 mt-2 mb-1.5 flex shrink-0 items-center gap-2 rounded-md border border-seam bg-bg ps-2.5 pe-2 text-muted transition-colors duration-150 ease-standard focus-within:border-accent max-phone:mx-3 ${frame}`}>
+    <label className={`mx-2 mt-2 mb-1.5 flex shrink-0 items-center gap-2 rounded-md border border-seam-strong bg-panel ps-2.5 pe-2 text-muted transition-colors duration-150 ease-standard focus-within:border-accent max-phone:mx-3 ${frame}`}>
       <Icon name="search" />
       <input
         ref={inputRef}

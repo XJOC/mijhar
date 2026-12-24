@@ -73,7 +73,7 @@ export function TrashPage() {
       <header>
         <div className="flex items-center gap-2">
           <ShowColumnButton />
-          <h1 ref={heading} tabIndex={-1} className="text-headline font-semibold">
+          <h1 ref={heading} tabIndex={-1} className="page-title">
             {t('trash.title')}
           </h1>
         </div>

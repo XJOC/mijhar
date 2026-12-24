@@ -16,7 +16,7 @@ import type { DashboardPlace } from './cardIndex';
 
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
 const COLUMNS = ['w-[27%]', 'w-[29%]', 'w-[19%]', 'w-[25%]'] as const;
-const CELL = 'px-4 py-3 align-top text-start';
+const CELL = 'px-4 py-3 align-top text-start first:ps-5 last:pe-5';
 const FIGURE = 'font-figure text-figure-lg font-medium';
 
 interface Clock {
@@ -168,12 +168,12 @@ interface AlertTableProps {
 export function AlertTable({ alerts, places, selectedId, now, offset }: AlertTableProps) {
   const clock = { now, offset };
   return (
-    <div className="@container overflow-hidden rounded-md border border-seam bg-panel">
+    <div className="@container overflow-hidden rounded-sheet bg-panel">
       <table aria-label={t('alert.table_label')} className="w-full table-fixed border-collapse max-phone:hidden">
         <thead>
           <tr className="border-b border-seam text-label text-muted">
             {(['alert.col_alert', 'alert.col_number', 'alert.col_state', 'alert.col_check'] as const).map((key, index) => (
-              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-4 py-2.5 text-start font-normal ${index === 3 ? '@max-[700px]:hidden' : ''}`}>
+              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-4 py-2.5 text-start font-normal first:ps-5 last:pe-5 ${index === 3 ? '@max-[700px]:hidden' : ''}`}>
                 {t(key)}
               </th>
             ))}
@@ -197,7 +197,7 @@ export function AlertTable({ alerts, places, selectedId, now, offset }: AlertTab
 /** Five rows in the table's own grid, with a bar where the track goes. */
 export function AlertTableSkeleton() {
   return (
-    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="overflow-hidden rounded-md border border-seam bg-panel">
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="overflow-hidden rounded-sheet bg-panel">
       {Array.from({ length: 5 }, (_, row) => (
         <div key={row} className="flex border-b border-grid last:border-b-0 max-phone:flex-col max-phone:gap-2">
           {COLUMNS.map((width, column) => (

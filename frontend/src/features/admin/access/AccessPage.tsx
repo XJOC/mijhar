@@ -17,7 +17,7 @@ export function AccessPage() {
     // One width for the head and every view, so the seam under the tabs ends where the content does.
     <div className="flex max-w-5xl flex-col gap-4">
       <div>
-        <h1 className="text-headline font-semibold">{t('settings.group_people')}</h1>
+        <h1 className="page-title">{t('settings.group_people')}</h1>
         <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('access.lede')}</p>
         <nav aria-label={t('access.views')} className="mt-2.5 flex flex-wrap gap-x-5 border-b border-seam">
           {VIEWS.map((view) => (

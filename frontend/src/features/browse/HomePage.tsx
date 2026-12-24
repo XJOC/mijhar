@@ -56,7 +56,7 @@ function Home() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <ShowColumnButton />
-        <h1 className="text-board-title font-bold max-phone:text-headline">{t('nav.home')}</h1>
+        <h1 className="page-title">{t('nav.home')}</h1>
         {tree.isSuccess && tree.data.projects.length > 0 && <NewProjectButton className={`${LINE_ACTION} ms-auto`} />}
       </div>
       {editing.kind === 'new-folder' && (

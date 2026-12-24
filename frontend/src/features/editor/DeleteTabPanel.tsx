@@ -45,7 +45,7 @@ export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, er
                 aria-label={t('tabs.delete_move_to')}
                 onFocus={() => setMoves(true)}
                 onChange={(event) => setTarget(Number(event.target.value))}
-                className="h-field rounded-md border border-seam bg-bg px-2.5 text-control text-ink focus:border-accent focus:outline-none"
+                className="h-field rounded-md border border-seam-strong bg-panel px-2.5 text-control text-ink focus:border-accent focus:outline-none"
               >
                 {others.map((other) => (
                   <option key={other.id} value={other.id}>

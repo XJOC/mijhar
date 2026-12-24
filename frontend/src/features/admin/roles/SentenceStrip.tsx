@@ -30,7 +30,7 @@ export const SentenceStrip = memo(function SentenceStrip({ index, databases, gra
   const blind = builds !== '' && browses === '';
   return (
     <div className="@container mt-3.5">
-      <div aria-live="polite" className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-seam bg-seam @max-3xl:grid-cols-1">
+      <div aria-live="polite" className="grid grid-cols-3 gap-px overflow-hidden rounded-sheet bg-seam @max-3xl:grid-cols-1">
         <Cell icon="eye">{views === '' ? nothing(t('roles.say.no_view')) : views}</Cell>
         <Cell icon="build" tone={builds === '' ? 'text-muted' : 'text-accent-text'}>
           {builds === '' ? nothing(t('roles.say.no_build')) : builds}

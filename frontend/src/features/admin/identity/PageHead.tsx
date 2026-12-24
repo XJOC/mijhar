@@ -63,7 +63,7 @@ export function PageHead(props: PageHeadProps) {
       <div className="flex min-w-0 items-start gap-2">
         <ShowColumnButton />
         <div className="min-w-0">
-          <h1 className="text-headline font-semibold text-balance">{t('identity.title')}</h1>
+          <h1 className="page-title">{t('identity.title')}</h1>
           <p className="mt-0.5 text-control text-muted text-pretty">{t('identity.desc')}</p>
         </div>
       </div>

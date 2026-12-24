@@ -40,7 +40,7 @@ function RoleList(props: Props) {
   return (
     <section className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">
       <h2 className="mb-2 font-semibold">{t(`fieldRoles.${state}`)}</h2>
-      <ul className="divide-y divide-grid rounded-lg border border-grid bg-panel">
+      <ul className="divide-y divide-grid rounded-sheet bg-panel">
         {roles.map(role => {
           const decision = changes.get(role.id);
           const locked = fixed(state, role);
@@ -54,18 +54,19 @@ function RoleList(props: Props) {
               </span>
               <span className="text-ink-2">{t('fieldRoles.saved')} {summary(role)}</span>
               {!locked && (
-                <span className="font-medium text-accent-text">
+                <span className="font-medium text-accent-text phone:text-end">
                   {pending ? t('fieldRoles.required') : decision ? `${t('fieldRoles.draft')} ${summary(decision)}`
                     : t('fieldRoles.edit')}
                 </span>
               )}
             </>
           );
-          const row = 'flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-3 text-start';
+          // One set of columns for every row, so what is saved for each role reads down one line.
+          const row = 'grid min-h-11 w-full items-baseline gap-x-6 gap-y-1 px-5 py-3 text-start max-phone:px-4 phone:grid-cols-[2fr_3fr_--spacing(32)]';
           return (
-            <li key={role.id}>
+            <li key={role.id} className="group/role">
               {locked ? <div className={row}>{label}</div> : (
-                <button type="button" aria-expanded={expanded} className={`${row} hover:bg-panel-2`}
+                <button type="button" aria-expanded={expanded} className={`${row} group-first/role:rounded-t-sheet hover:bg-panel-2 ${expanded ? '' : 'group-last/role:rounded-b-sheet'}`}
                   onClick={() => setOpen(expanded ? undefined : role.id)}>
                   {label}
                 </button>
