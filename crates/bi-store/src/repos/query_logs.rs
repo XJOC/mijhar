@@ -9,7 +9,7 @@ mod plan_tests;
 mod row;
 mod runs;
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::models::{QuerySource, QueryStatus};
@@ -52,7 +52,10 @@ pub async fn overview(pool: &SqlitePool, filter: &LogFilter) -> Result<Overview,
 }
 
 /// A missing project, user or widget is `NotFound`.
-pub async fn insert(pool: &SqlitePool, log: &NewQueryLog) -> Result<(), StoreError> {
+pub async fn insert<'e>(
+    pool: impl SqliteExecutor<'e>,
+    log: &NewQueryLog,
+) -> Result<(), StoreError> {
     sqlx::query(
         "INSERT INTO query_logs (user_id, project_id, widget_id, source, duration_ms, \
          row_count, status, error_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

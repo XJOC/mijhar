@@ -12,6 +12,7 @@ use crate::config::Config;
 use crate::mail::Turn;
 use crate::query::cache::ResultCache;
 use crate::query::exports::Exports;
+use crate::query::log::QueryLog;
 use crate::query::rate::LinkRates;
 use crate::query::slot::Slots;
 
@@ -28,6 +29,8 @@ pub struct AppState {
     pub limiter: Arc<QueryLimiter>,
     /// Caps run results in memory: held until a response body is sent.
     pub slots: Slots,
+    /// Writes the log row of every finished run.
+    pub logs: QueryLog,
     /// Recent widget results; shared, since the cache is a handle.
     pub cache: ResultCache,
     /// Dashboard workbooks, one at a time, and where they are made.
@@ -52,16 +55,17 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Starts the memory sweep on the current runtime, so it must be called
-    /// from within one.
+    /// Starts the memory sweep and the log writer on the current runtime, so it
+    /// must be called from within one.
     pub fn new(pool: SqlitePool, config: Config) -> Self {
         let cache = ResultCache::new();
         let sources = Arc::new(Sources::new());
         cleanup::spawn_memory_sweep(cache.clone(), Arc::clone(&sources));
         Self {
-            pool,
             limiter: Arc::new(QueryLimiter::new(config.max_concurrent_queries)),
             slots: Slots::new(config.max_concurrent_queries),
+            logs: QueryLog::new(pool.clone()),
+            pool,
             sources,
             cache,
             exports: Exports::new(std::env::temp_dir()),

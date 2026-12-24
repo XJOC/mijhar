@@ -4,7 +4,7 @@
 
 ## ما يتغيّر
 
-1. **زمن الرد:** إلغاء تأخير الكتابة في مقابس الخادم (`TCP_NODELAY`)، وترك سؤال قاعدة المشروع «هل ما زلت متصلة؟» قبل كل استعلام حين استُعمل الاتصال قبل أقل من ثانية.
+1. **زمن الرد:** إلغاء تأخير الكتابة في مقابس الخادم (`TCP_NODELAY`)، وترك سؤال قاعدة المشروع «هل ما زلت متصلة؟» قبل الاستعلام حين عاد الاتصال قبل أقل من عُشر ثانية، وكتابة أسطر سجل الاستعلامات التي تنتهي معاً في معاملة واحدة بدل معاملة لكل بطاقة. الرد ما زال ينتظر سطره.
 2. **الذاكرة بعد الهدوء:** مهمة الكنس القائمة تعيد إلى النظام صفحات الذاكرة المحرّرة، وتحذف قوائم الجداول المنتهية. وعدّاد محاولات الدخول يحفظ بصمة ثابتة الطول بدل نص البريد المُرسَل.
 3. **أول فتح للواجهة:** فحص الجلسة يبدأ مع الصفحة بدل انتظار ملف اللغة، وهوية الجهة لا تُطلب مرتين، واللغات الثماني الجزئية تصل في ملف واحد.
 4. **الجداول الكبيرة:** لا يُعاد رسم الجدول عند تمرير لا يغيّر صفوفه الظاهرة، ومخطط الأشرطة يقيس بمئتي صف بدل كل الصفوف.
@@ -12,10 +12,10 @@
 
 ## الملفات
 
-- `docs/tracks/perf-light.md` و`docs/reports/perf-light.md`، و`PROJECT_PLAN.md` (جملة `unsafe` في القسم 3 وسطر الذاكرة في القسم 7، البند 12)، و`docs/deploy/https.md` (ضغط ردود الـAPI في أمثلة الخادم الوسيط).
-- `crates/bi-server/src/`: `main.rs` و`heap.rs` (جديد) و`cleanup.rs` و`state.rs` و`auth/attempts.rs`.
+- `docs/tracks/perf-light.md` و`docs/reports/perf-light.md`، و`PROJECT_PLAN.md` (جملة `unsafe` في القسم 3، وسطر السجل في القسم 7 البند 4، وسطر الذاكرة في البند 12)، و`docs/deploy/https.md` (ضغط ردود الـAPI في أمثلة الخادم الوسيط).
+- `crates/bi-server/src/`: `main.rs` و`heap.rs` (جديد) و`cleanup.rs` و`state.rs` و`auth/attempts.rs` و`query/log.rs` و`query/mod.rs` (سطر واحد في `logged`).
 - `crates/bi-engine/src/`: `source.rs` و`mysql/session.rs` و`postgres/session.rs` و`postgres/read.rs` و`postgres/types.rs` و`sqlite/session.rs` و`sqlite/types.rs` و`sqlite/authorizer.rs` (سطر في تعليقه).
-- `crates/bi-store/src/db.rs`.
+- `crates/bi-store/src/`: `db.rs` و`repos/query_logs.rs`.
 - `Cargo.toml` (قسم `[profile.release]` وحده) و`Dockerfile`، إن أثبتت تجارب الحجم نفعها.
 - `frontend/vite.config.ts` و`frontend/tsconfig.json`، و`frontend/src/startup.ts`، و`frontend/src/api/session.ts`، و`frontend/src/i18n/` (`index.ts` و`index.test.ts` و`languages.ts`).
 - `frontend/src/features/auth/`: `useMe.ts` و`useMe.test.ts` (جديد) و`AuthGuard.test.tsx`.
