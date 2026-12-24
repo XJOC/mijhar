@@ -59,8 +59,11 @@ function compare({ change, better, previous, money, period, size }: Comparison, 
         span(`display:flex;white-space:pre;font-weight:600;color:${colors[TONE[changeTone(change, better)]]}`, [span('', txt(before)), isolate(txt(formatChange(change))), span('', txt(after))]);
   return div(`display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;font-size:${size.toFixed(1)}px;color:${colors.muted}`, [
     moved,
-    change === 0 ? null : span('', txt(t('kpi.than'))),
-    figure(formatCell(previous), money && isNumericCell(previous), colors.muted, size, 500),
+    // "من" and its amount move to the next line together, as on screen.
+    div('display:flex;align-items:center;gap:4px', [
+      change === 0 ? null : span('', txt(t('kpi.than'))),
+      figure(formatCell(previous), money && isNumericCell(previous), colors.muted, size, 500),
+    ]),
     period === undefined ? null : span('', txt(`${t('kpi.in')} ${period}`)),
   ]);
 }
@@ -81,9 +84,7 @@ export function kpiBody(result: QueryResult, visual: VisualConfig, room: FigureR
   const text = formatCell(value);
   const size = figureSize(text, amount, room.width, room.rows);
   const line = change === null ? null : compare({ change, better: visual.better ?? 'up', previous, money, size: compareSize(room) }, colors);
-  const number = block(bigFigure(text, amount, value === null ? colors.muted : colors.ink, size), line);
-  // In a row of figures each stands at the foot of its card, so they share one line.
-  return room.rows > 1 ? number : div('display:flex;flex-direction:column;justify-content:flex-end;flex:1', number);
+  return block(bigFigure(text, amount, value === null ? colors.muted : colors.ink, size), line);
 }
 
 /** The last period's figure and its change, with the whole series as a body where the card has room for it. */

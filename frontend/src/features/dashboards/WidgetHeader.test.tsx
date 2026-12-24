@@ -6,13 +6,13 @@ import { t } from '../../i18n';
 import type { CardTool } from './cardTools';
 import { CardHeader } from './WidgetHeader';
 
-function header(databaseName: string | null, period: string | null = null): string {
+function header(databaseName: string | null, period: string | null = null, compact = true): string {
   return renderToStaticMarkup(
     <CardHeader
       title="Visits"
       headingId="h"
       truncated={false}
-      compact={false}
+      compact={compact}
       stamp={null}
       tools={[]}
       databaseName={databaseName}
@@ -40,6 +40,12 @@ test('a KPI series names its period in muted text after the title', () => {
 
 test('the period gives way when the cell is narrower than 240px, because the comparison line names it', () => {
   expect(header(null, 'ديسمبر 2026')).toContain('@max-[240px]:hidden');
+});
+
+test("a chart's period, which may carry its unit, stays whole at any width", () => {
+  const html = header(null, '2026، بالريال', false);
+  expect(html).toContain('2026، بالريال');
+  expect(html).not.toContain('@max-[240px]:hidden');
 });
 
 test('a card with no period shows none', () => {
@@ -82,4 +88,17 @@ test.each([0, 2])('the bell stands before the two buttons only when the card has
   if (count > 0) {
     expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('data-card-enlarge'));
   }
+});
+
+test('a two-up phone cell keeps "…" alone on the title\'s row, and its menu opens the card large', () => {
+  const html = toolsHeader([REFRESH], () => undefined);
+  expect(html).toMatch(/data-card-enlarge=""[^>]*max-phone:@max-\[200px\]:hidden/);
+  expect(html).toMatch(/data-card-tool="enlarge"[^>]*max-phone:@max-\[200px\]:flex/);
+  expect(html.indexOf('data-card-tool="enlarge"')).toBeLessThan(html.indexOf('data-card-tool="refresh"'));
+});
+
+test('a card with no menu keeps its enlarge button at every width', () => {
+  const html = toolsHeader([], () => undefined);
+  expect(html).toContain('data-card-enlarge');
+  expect(html).not.toContain('max-phone:@max-[200px]:hidden');
 });

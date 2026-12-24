@@ -41,12 +41,12 @@ export function BarValue({ text, money }: { text: string | null; money: boolean 
   return money ? <Amount>{text}</Amount> : <>{text}</>;
 }
 
-// The rows share the list's height (`--rows` of them), so a short list fills its card instead of leaving its foot
-// empty. On the answer stage their words grow too, and with many rows everything falls back to a board's sizes and scrolls.
-export const ROWS_LIST = 'flex-1 content-evenly [container-type:size] max-phone:content-start max-phone:gap-y-2.5 in-[.answer-stage]:content-evenly in-[.answer-stage]:gap-y-1';
+// On a board a row has a tallest height, so a few rows stand together at the top as many do and what is left stays
+// under them. On the answer stage the rows share the list's height (`--rows` of them) and their words grow too.
+export const ROWS_LIST = 'flex-1 content-start [container-type:size] max-phone:auto-rows-auto max-phone:gap-y-2.5 in-[.answer-stage]:auto-rows-auto in-[.answer-stage]:content-evenly in-[.answer-stage]:gap-y-1';
 export const STAGE_NAME = 'in-[.answer-stage]:text-[length:clamp(var(--text-control),min(48cqb/var(--rows),4cqi),20px)]';
 export const STAGE_FIGURE = 'in-[.answer-stage]:text-[length:clamp(var(--text-figure),min(48cqb/var(--rows),4cqi),20px)]';
-export const ROW_BAR = 'h-[clamp(22px,50cqb/var(--rows),34px)] in-[.answer-stage]:h-[clamp(22px,62cqb/var(--rows),48px)]';
+export const ROW_BAR = 'h-[clamp(22px,50cqb/var(--rows),26px)] in-[.answer-stage]:h-[clamp(22px,62cqb/var(--rows),48px)]';
 
 /** The list's foot: the total of every row, and how many of them the cell had no room for. */
 export function ListFoot({ total, money, more = '' }: { total: number | string; money: boolean; more?: string }) {
@@ -88,7 +88,7 @@ export function BarList({ result, data, marks }: BarListProps) {
       <ul
         onKeyDown={(event) => moveMarkFocus(event, 'y')}
         style={{ '--rows': data.labels.length } as CSSProperties}
-        className={`${ROWS_LIST} grid min-h-0 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] items-center gap-x-4 gap-y-2 overflow-y-auto text-control @max-[292px]:grid-cols-1`}
+        className={`${ROWS_LIST} grid min-h-0 auto-rows-[minmax(auto,40px)] grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] items-center gap-x-4 gap-y-2 overflow-y-auto text-control @max-[292px]:grid-cols-1`}
       >
         {data.labels.map((label, index) => {
           const value = values[index] ?? null;

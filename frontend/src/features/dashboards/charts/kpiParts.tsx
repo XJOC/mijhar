@@ -95,23 +95,24 @@ interface CompareProps {
 export function KpiCompare({ change, better = 'up', previous, money, period }: CompareProps) {
   const [before = '', after = ''] = t(change < 0 ? 'kpi.lower' : 'kpi.higher').split('{change}');
   return (
-    <p className={`mt-2 text-muted text-pretty [text-align:var(--figure-text,start)] ${COMPARE_TEXT}`}>
+    <p className={`mt-2 text-muted text-balance [text-align:var(--figure-text,start)] ${COMPARE_TEXT}`}>
       {change === 0 ? (
         t('kpi.unchanged')
       ) : (
-        <>
-          <span className={`font-semibold ${TONE_CLASS[changeTone(change, better)]}`}>
-            {before}
-            <span dir="ltr" className="inline-block">
-              {formatChange(change)}
-            </span>
-            {after}
-          </span>{' '}
-          {t('kpi.than')}
-        </>
+        <span className={`font-semibold whitespace-nowrap ${TONE_CLASS[changeTone(change, better)]}`}>
+          {before}
+          <span dir="ltr" className="inline-block">
+            {formatChange(change)}
+          </span>
+          {after}
+        </span>
       )}{' '}
-      <span dir="ltr" className="inline-block">
-        <Figure cell={previous} money={money} />
+      {/* "من" and its amount move to the next line together, so an amount never stands alone on one. */}
+      <span className="whitespace-nowrap">
+        {change !== 0 && `${t('kpi.than')} `}
+        <span dir="ltr" className="inline-block">
+          <Figure cell={previous} money={money} />
+        </span>
       </span>
       {period !== undefined && ` ${t('kpi.in')} ${period}`}
     </p>

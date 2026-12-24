@@ -111,12 +111,20 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
   );
 }
 
+interface CardMenuProps {
+  tools: CardTool[];
+  /** When the card's result arrived, said at the menu's foot. */
+  ranAt?: number | undefined;
+  /** Opens the card large: the first row of a two-up phone cell's menu, which has no button for it. */
+  onEnlarge?: (() => void) | undefined;
+}
+
 /**
  * The card's actions by name behind its "⋯" button (DESIGN.md, Header). The menu is a native popover: it sits in the top
  * layer, so the cell's clipping cannot cut it, and the browser closes it on
  * Escape and on a click outside. Focus goes back to the button when it closes.
  */
-export function CardMenu({ tools, ranAt }: { tools: CardTool[]; /** When the card's result arrived, said at the menu's foot. */ ranAt?: number | undefined }) {
+export function CardMenu({ tools, ranAt, onEnlarge }: CardMenuProps) {
   const menuId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -128,16 +136,11 @@ export function CardMenu({ tools, ranAt }: { tools: CardTool[]; /** When the car
     return null;
   }
 
-  function choose(tool: ActionTool) {
+  /** A row's action: the menu closes first, and the focus goes back to its button. */
+  function choose(action: () => void) {
     menu.current?.hidePopover();
     button.current?.focus();
-    tool.onSelect();
-  }
-
-  function chooseFormat(format: FormatChoice) {
-    menu.current?.hidePopover();
-    button.current?.focus();
-    format.onSelect();
+    action();
   }
 
   return (
@@ -160,8 +163,14 @@ export function CardMenu({ tools, ranAt }: { tools: CardTool[]; /** When the car
         popover="auto"
         className="fixed inset-auto m-0 min-w-48 rounded-md border border-seam-strong bg-panel-2 p-1 text-ink-2"
       >
+        {onEnlarge !== undefined && (
+          <button type="button" data-card-tool="enlarge" onClick={() => choose(onEnlarge)} className={`${ROW} hidden max-phone:@max-[200px]:flex`}>
+            <Icon name="enlarge" size={16} />
+            <span>{t('board.enlarge')}</span>
+          </button>
+        )}
         {tools.map((tool) => (
-          <ToolRow key={tool.id} tool={tool} onChoose={choose} onChooseFormat={chooseFormat} />
+          <ToolRow key={tool.id} tool={tool} onChoose={(chosen) => choose(chosen.onSelect)} onChooseFormat={(format) => choose(format.onSelect)} />
         ))}
         {ranAt !== undefined && (
           <p className="mt-1 border-t border-seam px-3 pt-2 pb-1.5 text-label text-muted">

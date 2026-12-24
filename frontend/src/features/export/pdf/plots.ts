@@ -5,7 +5,7 @@ import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../
 import { computeCombo, type Combo } from '../../dashboards/charts/combo';
 import { comboConfig, NARROW_PLOT } from '../../dashboards/charts/comboConfig';
 import { plotColors } from '../../dashboards/charts/palette';
-import { needsUnit, plotFace, wordWidth } from '../../dashboards/charts/plotFace';
+import { plotFace, wordWidth } from '../../dashboards/charts/plotFace';
 import { Chart } from '../../dashboards/charts/register';
 import { problemBody, type Box, type Paint } from './bodies';
 import type { CardContext } from './cards';
@@ -45,7 +45,7 @@ function swatch(color: string, line: boolean): Html {
   return div(`display:flex;width:${line ? '10' : '8'}px;height:${line ? '3' : '8'}px;background:${color};border-radius:1px`);
 }
 
-/** The series' names, and the unit when no value on the plot carries it. */
+/** The series' names, and the unit a combo's amounts are in. */
 function legendRow(items: readonly { name: string; color: string; line?: boolean }[], unit: boolean, paint: Paint): Html {
   return div(`display:flex;align-items:center;justify-content:space-between;height:${String(LEGEND_HEIGHT)}px;font-size:11px;color:${paint.colors.ink2}`, [
     div(
@@ -56,26 +56,20 @@ function legendRow(items: readonly { name: string; color: string; line?: boolean
   ]);
 }
 
-/** The face the plot's pixels allow, as the screen asks it: the legend's row is taken off first, then the unit's when one is needed. */
+/** The face the plot's pixels allow, as the screen asks it: the legend's row is taken off first. */
 export function printedFace(data: ChartData, type: PlotType, box: Box, legendShown: boolean, theme: ChartTheme) {
-  const measure = wordWidth(theme);
-  const sized = (taken: boolean): Box => ({ width: box.width, height: Math.max(box.height - (taken ? LEGEND_HEIGHT + 4 : 0), 60) });
   const named = legendShown && data.series.length >= 2;
-  let size = sized(named);
-  let face = plotFace(data, type, size, measure);
-  if (!named && needsUnit(data, type, face)) {
-    size = sized(true);
-    face = plotFace(data, type, size, measure);
-  }
-  return { face, size, named, unit: needsUnit(data, type, face) };
+  const size: Box = { width: box.width, height: Math.max(box.height - (named ? LEGEND_HEIGHT + 4 : 0), 60) };
+  return { face: plotFace(data, type, size, wordWidth(theme)), size, named };
 }
 
 function axisPlot(data: ChartData, type: PlotType, box: Box, rows: number, paint: Paint, theme: ChartTheme): Html {
-  const { face, size, named, unit } = printedFace(data, type, box, chartRoom(rows).legend, theme);
+  const { face, size, named } = printedFace(data, type, box, chartRoom(rows).legend, theme);
   const config = chartConfig(data, type, theme, () => undefined, rows, undefined, face);
   const colors = plotColors(theme, data, type);
-  const series = named ? data.series.map((one, index) => ({ name: one.name, color: colors[index] ?? theme.accent })) : [];
-  const legend = named || unit ? legendRow(series, unit, paint) : null;
+  const series = data.series.map((one, index) => ({ name: one.name, color: colors[index] ?? theme.accent }));
+  // The unit is in the card's header, as on screen.
+  const legend = named ? legendRow(series, false, paint) : null;
   return div('display:flex;flex-direction:column;gap:4px', [legend, img(drawChart(config, size), size.width, size.height)]);
 }
 

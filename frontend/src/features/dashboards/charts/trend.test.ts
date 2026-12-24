@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { kpiLineMode, markedPair, namedPoints, tipPlacement, trendFrame, trendMass, trendPath, trendPoints } from './trend';
+import { kpiLineMode, markedPair, namedPoints, peakOf, tipPlacement, trendFrame, trendMass, trendPath, trendPoints } from './trend';
 
 test('the line sits beside the figure in a wide one-row cell, under it when the cell is taller', () => {
   expect(kpiLineMode({ rows: 1, width: 400, height: 150 })).toBe('side');
@@ -16,8 +16,22 @@ test('a narrower one-row cell takes a band under the figure once it is 120px tal
 });
 
 test('the periods are named inside the trend from 70px tall', () => {
-  expect(trendFrame(300, 69)).toEqual({ width: 300, height: 69, named: false });
-  expect(trendFrame(300, 70)).toEqual({ width: 300, height: 70, named: true });
+  expect(trendFrame(300, 69)).toEqual({ width: 300, height: 69, named: false, tagged: false });
+  expect(trendFrame(300, 70)).toEqual({ width: 300, height: 70, named: true, tagged: false });
+});
+
+test('only a tall trend on the answer stage names its highest point, and keeps the room above it', () => {
+  expect(trendFrame(900, 150, true).tagged).toBe(true);
+  expect(trendFrame(900, 149, true).tagged).toBe(false);
+  expect(trendFrame(900, 300).tagged).toBe(false);
+  expect(trendPoints([10, 30, 20], trendFrame(900, 250, true)).map((point) => point?.y)).toEqual([170.8, 52, 111.4]);
+});
+
+test('the highest point is the first of equals, and a flat series has none', () => {
+  expect(peakOf([3, null, 9, 9, 1])).toBe(2);
+  expect(peakOf([4, 4, 4])).toBeNull();
+  expect(peakOf([null, 4])).toBeNull();
+  expect(peakOf([null, null])).toBeNull();
 });
 
 test('points run from edge to edge, the highest near the top and the lowest at 40% of the height, so a body stays under it', () => {

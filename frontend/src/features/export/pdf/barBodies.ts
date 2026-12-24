@@ -116,7 +116,8 @@ export function barsBody(result: QueryResult, visual: VisualConfig, box: Box, pa
   const pitch = Math.max(least, Math.min(MAX_PITCH * data.series.length, Math.floor(room / shown)));
   return div(`display:flex;flex-direction:column;height:${String(box.height)}px`, [
     legend,
-    div('display:flex;flex-direction:column;flex:1;justify-content:space-evenly', Array.from({ length: shown }, (_, row) => barRow(hbar, row, pitch, layout, colors))),
+    // As on screen: the rows stand together at the top and what is left stays under them.
+    div('display:flex;flex-direction:column;flex:1', Array.from({ length: shown }, (_, row) => barRow(hbar, row, pitch, layout, colors))),
     barFoot(hbar.total, data.series[0]?.money === true, data.labels.length - shown, colors),
   ]);
 }

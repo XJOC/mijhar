@@ -6,9 +6,9 @@ import type { ChartData, PlotType, Series } from './chartData';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
 import { pieConfig } from './pieConfig';
-import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_GAP, WORD_LINE, wordWidth, type PlotFace, type PlotWords } from './plotFace';
+import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_LINE, type PlotFace, type PlotWords } from './plotFace';
 import { crosshair, DIMMED_ALPHA, dimOthers, litPoint } from './plotMarks';
-import { columnWords, endRoom, footNames, pointWords, writeOn } from './plotWords';
+import { columnWords, footNames, pointWords, writeOn } from './plotWords';
 import { htmlTooltip, type OnTip } from './tooltip';
 
 /** Colors and fonts, which the component reads from tokens.css. */
@@ -242,23 +242,19 @@ function datasetsFor(data: ChartData, type: PlotType, theme: ChartTheme, face: P
   });
 }
 
-/** From this width the last point's period is written under its value. */
-const END_NAMED_FROM = 420;
+// What the peak's dot needs before the plot's start to be drawn whole.
+const DOT_ROOM = 7;
 
-/** What the words of a plot take around it: the values over flat columns, the peak above a line and the last value beside it. */
-function wordRoom(type: PlotType, theme: ChartTheme, face: PlotFace, words: PlotWords | null) {
-  const bottom = face === 'flat-under' || face === 'body-under' ? WORD_LINE : 0;
+/** What the words of a plot take around it: the values over flat columns, and above a line the values of its points. */
+function wordRoom(type: PlotType, face: PlotFace, words: PlotWords | null) {
+  // A lone line with an axis has its periods named under it by the card, not by the axis.
+  const named = face === 'axes' && type !== 'bar' && words !== null;
+  const bottom = face === 'flat-under' || face === 'body-under' || named ? WORD_LINE : 0;
   if (words === null || type === 'bar') {
     return { top: face === 'flat' || face === 'flat-under' ? WORD_LINE : 0, bottom };
   }
-  const measure = wordWidth(theme);
-  return ({ chart }: { chart: { width: number } }) => ({
-    top: WORD_LINE + 4,
-    bottom,
-    // The dot of a peak at the very start stays whole.
-    left: words.leading === 0 ? WORD_GAP : 0,
-    right: endRoom(words, measure, theme, chart.width >= END_NAMED_FROM),
-  });
+  // The last point has no dot, so the plot runs to its end.
+  return { top: WORD_LINE + 4, bottom, left: words.leading === 0 ? DOT_ROOM : 0 };
 }
 
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom, face: PlotFace, drill?: ChartDrill): ChartConfiguration<AxisType> {
@@ -272,14 +268,15 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
-      layout: { padding: wordRoom(type, theme, face, words) },
+      layout: { padding: wordRoom(type, face, words) },
       // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),
       // The legend is drawn above the plot by the card, in the page's own text.
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
-        x: { display: !written, ticks: xTicks(theme, data), grid: { display: false }, border: { color: theme.baseline } },
+        // The axis would skip the last period; a lone line names both its ends (`footNames`).
+        x: { display: !written, ticks: { ...xTicks(theme, data), display: type === 'bar' || words === null }, grid: { display: false }, border: { color: theme.baseline } },
         // Bars and filled areas are read against zero; a line with an axis is read by its shape.
         y: {
           display: !written,
@@ -309,8 +306,8 @@ function axisPlugins(type: PlotType, theme: ChartTheme, face: PlotFace, alone: b
     const dimmed = drill === undefined ? [] : [dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), face === 'axes' ? drill.lit : null)];
     return face === 'axes' ? dimmed : [...dimmed, columnWords(theme, face)];
   }
-  const names = face === 'axes' ? [] : [footNames(theme, face, type === 'area' ? theme.onAccent : theme.ink)];
-  const points = alone ? [pointWords(theme, END_NAMED_FROM)] : [];
+  const names = alone ? [footNames(theme, face, type === 'area' ? theme.onAccent : theme.ink)] : [];
+  const points = alone ? [pointWords(theme, face, type === 'area')] : [];
   return [...names, crosshair(theme.baseline), ...points, ...(drill === undefined ? [] : [litPoint(theme.accent, theme.panel, drill.lit)])];
 }
 

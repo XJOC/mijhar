@@ -1,6 +1,8 @@
 import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
+import { t } from '../../i18n';
 import { resolveAxes } from './charts/axes';
-import { axisLabels } from './charts/chartData';
+import { drawsBarList } from './charts/barLayout';
+import { axisLabels, toChartData } from './charts/chartData';
 import { omittedYear } from './charts/format';
 import { computeKpiSeries } from './charts/kpiSeries';
 
@@ -8,13 +10,28 @@ import { computeKpiSeries } from './charts/kpiSeries';
 const OVER_TIME: readonly ChartType[] = ['line', 'area', 'bar', 'combo', 'hbar', 'pie', 'waterfall'];
 
 /**
- * What a card's header adds after its title, in muted text: the period of a KPI series' last point ("ديسمبر 2026"),
- * or the year of a chart whose dates all share one, which its own labels leave out. Null for anything else.
+ * The unit the card's header says: amounts drawn on a plot with no riyal symbol of their own, which are upright
+ * columns, an axis, or several series. A bar list and one line or area write the symbol beside their figures.
  */
-export function headerPeriod(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): string | null {
-  if (result === undefined) {
+function headerUnit(type: ChartType, visual: VisualConfig, result: QueryResult): string | null {
+  if (type !== 'line' && type !== 'area' && type !== 'bar') {
     return null;
   }
+  const checked = toChartData(result, visual, type);
+  if (!checked.ok) {
+    return null;
+  }
+  const { series } = checked.data;
+  const money = series.length > 0 && series.every((one) => one.money);
+  const carried = series.length === 1 && (type !== 'bar' || drawsBarList(type, visual, result));
+  return money && !carried ? t('chart.in_riyals') : null;
+}
+
+/**
+ * The period of a KPI series' last point ("ديسمبر 2026"), or the year of a chart whose dates all share one, which its
+ * own labels leave out. Null for anything else.
+ */
+function periodOfResult(type: ChartType, visual: VisualConfig, result: QueryResult): string | null {
   if (type === 'kpi' && visual.kpi_mode === 'series') {
     const computed = computeKpiSeries(result, visual);
     if (!computed.ok) {
@@ -26,4 +43,17 @@ export function headerPeriod(type: ChartType, visual: VisualConfig, result: Quer
   }
   const x = OVER_TIME.includes(type) ? resolveAxes(result, type, visual).x : null;
   return x === null || !result.columns.includes(x) ? null : omittedYear(axisLabels(result, x));
+}
+
+/** What a card's header adds after its title, in muted text: the period, then the unit ("2026، بالريال"). */
+export function headerPeriod(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): string | null {
+  if (result === undefined) {
+    return null;
+  }
+  const period = periodOfResult(type, visual, result);
+  const unit = headerUnit(type, visual, result);
+  if (period === null || unit === null) {
+    return period ?? unit;
+  }
+  return t('widget.period_unit').replace('{period}', period).replace('{unit}', unit);
 }

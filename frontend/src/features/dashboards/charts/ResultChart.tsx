@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
-import { t } from '../../../i18n';
 import { useMarks, type Marks } from '../drillContext';
 import { BarList } from './BarList';
 import { drawsBarList } from './barLayout';
@@ -16,7 +15,7 @@ import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
 import { plotColors } from './palette';
-import { needsUnit, plotFace, wordWidth } from './plotFace';
+import { plotFace, wordWidth } from './plotFace';
 import { PieNames } from './PieNames';
 import { PieTotal } from './PieTotal';
 import { pieShares, pieSum } from './pieSum';
@@ -42,19 +41,6 @@ function usePlotMarks(result: QueryResult, column: string | null, sliceRows: num
     ...result, rows: sliceRows.map((index) => result.rows[index] ?? []),
   }, [result, sliceRows]);
   return useMarks(source, column, sliceRows?.length);
-}
-
-/** The series' names above the plot, and the unit when no value on the plot carries it. */
-function PlotKey({ data, colors, legend, unit }: { data: ChartData; colors: string[]; legend: boolean; unit: boolean }) {
-  if (!unit && (!legend || data.series.length < 2)) {
-    return null;
-  }
-  return (
-    <div className="flex items-end justify-between gap-3">
-      {legend && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} />}
-      {unit && <span className="ms-auto text-label-small text-muted">{t('chart.in_riyals')}</span>}
-    </div>
-  );
 }
 
 /** What the plot reads of the marks: which rows filter, which is lit, and the click. */
@@ -94,19 +80,24 @@ function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {
   const { legend } = chartRoom(rows);
   const names = pieNames(cols, rows);
   const reading = pie !== null && names !== 'none' && inspected !== null && inspected < data.shown.length ? inspected : null;
+  // A line's or an area's body with its words on it runs to the cell's edges and foot, as a number's trend does.
+  const bleed = (type === 'line' || type === 'area') && face !== 'axes';
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {pie === null && <PlotKey data={data} colors={colors} legend={legend} unit={needsUnit(data, type, face)} />}
+      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} />}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
           one row tall gives it what is left, so nothing is cut. Keyed by the reading
           of the tokens and the face, because its plugins keep what they were made with. A pie's names sit beside that
           parent, never inside it, so the ring stays centred in it, under its total. */}
       <div dir="ltr" className={pie !== null ? `flex min-h-0 flex-1 gap-4 ${names === 'side' ? 'max-phone:flex-col @max-[420px]:flex-col' : 'flex-col'}` : 'contents'}>
-        <div ref={ref} className={`relative min-w-0 flex-1 ${legend ? 'min-h-30' : 'min-h-0'} ${pie !== null ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
-          <ChartCanvas key={`${look.key}-${face}`} config={config} label={label} activeIndex={pie !== null ? reading ?? active : marks.active ? active : undefined} />
-          {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
-          {pie !== null && pie.total !== null && <PieTotal total={pie.total} money={first?.money === true} decimals={first?.decimals ?? null} />}
-          {tip !== null && reading === null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie !== null} shares={pie?.shares ?? []} dir={look.theme.dir} hint={marks.hint(tip.points[0]?.index ?? -1)} />}
+        {/* The face is chosen from this box, which the bleed leaves alone, so the choice cannot undo itself. */}
+        <div ref={ref} className={`flex min-w-0 flex-1 flex-col ${legend ? 'min-h-30' : 'min-h-0'} ${pie !== null ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
+          <div className={`relative min-h-0 flex-1 ${bleed ? '-mx-(--cell-x,0px) -mb-(--cell-b,0px)' : ''}`}>
+            <ChartCanvas key={`${look.key}-${face}`} config={config} label={label} activeIndex={pie !== null ? reading ?? active : marks.active ? active : undefined} />
+            {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
+            {pie !== null && pie.total !== null && <PieTotal total={pie.total} money={first?.money === true} decimals={first?.decimals ?? null} />}
+            {tip !== null && reading === null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie !== null} shares={pie?.shares ?? []} dir={look.theme.dir} hint={marks.hint(tip.points[0]?.index ?? -1)} />}
+          </div>
         </div>
         {pie !== null && names !== 'none' && (
           <PieNames

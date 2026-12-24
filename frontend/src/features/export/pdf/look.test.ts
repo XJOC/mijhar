@@ -5,7 +5,7 @@ import { t } from '../../../i18n';
 import type { ChartTheme } from '../../dashboards/charts/chartConfig';
 import { toChartData, type PlotType } from '../../dashboards/charts/chartData';
 import { buildCardDocument } from './cardDocument';
-import { cardInside, type CardContext, type PdfCard } from './cards';
+import { cardInside, type CardContext, type PdfCard, periodOf } from './cards';
 import { buildDocument } from './document';
 import type { PdfColors } from './palette';
 import { printedFace } from './plots';
@@ -46,19 +46,17 @@ function face(type: PlotType, rows: (string | number)[][], box: { width: number;
 
 const months = [['2026-01-01', 300000], ['2026-02-01', 400000], ['2026-03-01', 350000]];
 
-test('a print asks the plot for its face: one series writes its own values and needs no unit', () => {
-  const columns = face('bar', months, { width: 500, height: 280 });
-  expect(columns).toMatchObject({ face: 'flat', unit: false, named: false, size: { height: 280 } });
-  expect(face('area', months, { width: 500, height: 280 })).toMatchObject({ face: 'body', unit: false });
+test('a print asks the plot for its face, which takes the whole box', () => {
+  expect(face('bar', months, { width: 500, height: 280 })).toMatchObject({ face: 'flat', named: false, size: { height: 280 } });
+  expect(face('area', months, { width: 500, height: 280 })).toMatchObject({ face: 'body' });
+  const two = face('line', [['2026-01-01', 5, 6], ['2026-02-01', 7, 8]], { width: 500, height: 280 }, ['month', 'a', 'b']);
+  expect(two).toMatchObject({ face: 'axes', named: true });
 });
 
-test('the unit takes a row of the plot where no value can carry the riyal symbol', () => {
-  const narrow = Array.from({ length: 12 }, (_, i) => [`2026-${String(i + 1).padStart(2, '0')}-01`, 300000]);
-  const upright = face('bar', narrow, { width: 320, height: 280 });
-  expect(upright).toMatchObject({ face: 'upright', unit: true });
-  expect(upright.size.height).toBeLessThan(280);
-  const two = face('line', [['2026-01-01', 5, 6], ['2026-02-01', 7, 8]], { width: 500, height: 280 }, ['month', 'a', 'b']);
-  expect(two).toMatchObject({ face: 'axes', unit: true, named: true });
+test('the unit of upright columns is printed in the header, after the period', () => {
+  const rows = Array.from({ length: 24 }, (_, i) => [`2026-${String((i % 12) + 1).padStart(2, '0')}-${i < 12 ? '01' : '15'}`, 300000]);
+  const columns = card({ chart_type: 'bar', visual_config: { x: 'day', y: ['total'], money: ['total'] } }, ['day', 'total'], rows);
+  expect(periodOf(columns)).toBe(`2026، ${t('chart.in_riyals')}`);
 });
 
 const byDay = card({ chart_type: 'hbar', visual_config: { x: 'day', y: ['total'], money: [] } }, ['day', 'total'], [['2026-01-05', 4], ['2026-02-06', 9]]);

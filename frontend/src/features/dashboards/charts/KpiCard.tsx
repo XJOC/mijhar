@@ -20,9 +20,8 @@ export function KpiCard({ result, money, better = 'up' }: KpiCardProps) {
   }
   const { value, previous, change } = computed.kpi;
   return (
-    // On a board the figure stands at the foot of its card, so the figures of a row share one line. On phones the
-    // comparison of a two-up card may wrap, so there they share the line under the title.
-    <div className="mt-auto flex flex-col max-phone:mt-0 in-[.answer-stage]:mt-0">
+    // The figure follows its title, so the figures of a row share one line; what a card has left stays under them.
+    <div className="flex flex-col">
       <KpiFigure cell={value} money={amount} />
       {change !== null && <KpiCompare change={change} better={better} previous={previous} money={amount} />}
     </div>

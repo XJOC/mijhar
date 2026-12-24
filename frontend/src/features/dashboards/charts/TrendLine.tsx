@@ -2,12 +2,15 @@ import { useState, type PointerEvent } from 'react';
 
 import type { Better } from '../../../api/types';
 import { t } from '../../../i18n';
+import { BarValue, useOnStage } from './BarList';
+import { formatCell } from './format';
+import { shortFigure } from './hbar';
 import { changeRatio } from './kpi';
 import type { KpiSeries } from './kpiSeries';
 import { Figure, KpiChange } from './kpiParts';
 import { wordWidth } from './plotFace';
 import { useChartLook } from './theme';
-import { markedPair, namedPoints, tipPlacement, trendFrame, trendMass, trendPath, trendPoints, type TrendFrame, type TrendPoint } from './trend';
+import { markedPair, namedPoints, peakOf, tipPlacement, trendFrame, trendMass, trendPath, trendPoints, type TrendFrame, type TrendPoint } from './trend';
 import { useSize } from './useSize';
 
 interface DrawingProps {
@@ -32,7 +35,8 @@ function Pair({ points, marked }: { points: DrawingProps['points']; marked: numb
 }
 
 function TrendDrawing({ series, frame, points, marked }: DrawingProps) {
-  const measure = wordWidth(useChartLook().theme);
+  const { theme } = useChartLook();
+  const measure = wordWidth(theme);
   const widest = frame.named ? Math.max(...series.points.map((point) => measure(point.shown, false))) : 0;
   return (
     <svg width={frame.width} height={frame.height} aria-hidden="true" className="absolute inset-0 overflow-visible">
@@ -40,7 +44,8 @@ function TrendDrawing({ series, frame, points, marked }: DrawingProps) {
       {/* On the brand's field the body is enough; on a plain card its edge is the series' colour. */}
       <path d={trendPath(points)} fill="none" className="stroke-series-1 in-[[data-lead],[data-figure]]:hidden" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {namedPoints(points.length, frame, widest).map((index) => (
-        <text key={index} x={(index * frame.width) / Math.max(points.length - 1, 1)} y={frame.height - 14} textAnchor="middle" className="fill-ink-2 text-label-small">
+        // The box is LTR for its time axis; "8 نوفمبر" still reads from its own side.
+        <text key={index} direction={theme.dir} x={(index * frame.width) / Math.max(points.length - 1, 1)} y={frame.height - 14} textAnchor="middle" className="fill-ink-2 text-label-small">
           {series.points[index]?.shown}
         </text>
       ))}
@@ -90,6 +95,38 @@ function TrendTip({ series, better, frame, points, marked }: TipProps) {
   );
 }
 
+/** Which period was the highest and how much, above its point. It slides along its own width, so it never leaves the plot. */
+function PeakTag({ series, frame, points, peak }: { series: KpiSeries; frame: TrendFrame; points: (TrendPoint | null)[]; peak: number }) {
+  const { dir } = useChartLook().theme;
+  const highest = series.points[peak];
+  const at = points[peak];
+  if (highest === undefined || at === undefined || at === null) {
+    return null;
+  }
+  const share = at.x / frame.width;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        style={{ insetInlineStart: at.x, top: at.y }}
+        className="absolute size-2.5 -translate-1/2 rounded-full border-2 border-panel bg-series-1"
+      />
+      <div
+        aria-hidden="true"
+        style={{ insetInlineStart: `calc(0.75rem + ${share.toFixed(4)} * (100% - 1.5rem))`, bottom: frame.height - at.y + 12, transform: `translateX(${(-100 * share).toFixed(2)}%)` }}
+        className="pointer-events-none absolute rounded-md bg-ink px-3 py-1.5 text-label whitespace-nowrap text-panel"
+      >
+        <p dir={dir}>
+          {t('kpi.highest').replace('{period}', highest.shown)}{' '}
+          <span dir="ltr" className="inline-block font-figure font-semibold">
+            <BarValue text={shortFigure(formatCell(highest.cell), highest.value, highest.value ?? 0)} money={series.money} />
+          </span>
+        </p>
+      </div>
+    </>
+  );
+}
+
 interface TrendLineProps {
   series: KpiSeries;
   better: Better;
@@ -99,15 +136,19 @@ interface TrendLineProps {
 
 /**
  * The whole series as a body with no axes, in an LTR box so time runs left to
- * right. It is context for the figure, so it carries no marks at rest;
- * hovering marks a point and the one before it (charts.md, "KPI over a time series").
+ * right. It is context for the figure, so on a board it carries no marks at rest, and on
+ * the answer stage only its highest point is named; hovering marks a point and the one
+ * before it (charts.md, "KPI over a time series").
  */
 export function TrendLine({ series, better, label }: TrendLineProps) {
   const { ref, size } = useSize<HTMLDivElement>();
   const [hovered, setHovered] = useState<number | null>(null);
+  const onStage = useOnStage(ref);
   const count = series.points.length;
-  const frame = size === null ? null : trendFrame(size.width, size.height);
-  const points = frame === null ? [] : trendPoints(series.points.map((point) => point.value), frame);
+  const values = series.points.map((point) => point.value);
+  const peak = peakOf(values);
+  const frame = size === null ? null : trendFrame(size.width, size.height, onStage && peak !== null);
+  const points = frame === null ? [] : trendPoints(values, frame);
   function onMove(event: PointerEvent<HTMLDivElement>) {
     if (frame !== null) {
       setHovered(markedPair(event.clientX - event.currentTarget.getBoundingClientRect().left, frame, count));
@@ -124,6 +165,7 @@ export function TrendLine({ series, better, label }: TrendLineProps) {
       className="relative min-h-6 min-w-0 flex-1"
     >
       {frame !== null && <TrendDrawing series={series} frame={frame} points={points} marked={hovered} />}
+      {frame?.tagged === true && peak !== null && hovered === null && <PeakTag series={series} frame={frame} points={points} peak={peak} />}
       {frame !== null && hovered !== null && <TrendTip series={series} better={better} frame={frame} points={points} marked={hovered} />}
     </div>
   );

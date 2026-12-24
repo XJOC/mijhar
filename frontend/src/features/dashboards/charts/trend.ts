@@ -30,16 +30,20 @@ export interface TrendFrame {
   height: number;
   /** From 70px tall the periods are named inside the trend, at its foot. */
   named: boolean;
+  /** On the answer stage, from 150px tall, the highest point is named above itself. */
+  tagged: boolean;
 }
 
 const NAMED_FROM = 70;
-// Pixels kept above the highest point, for its dot; and the share of the height the lowest point stands at, so the
-// trend always has a body. It has no axis: it shows the shape, and the figures say how much.
+const TAGGED_FROM = 150;
+// Pixels kept above the highest point, for its dot or for the words that name it; and the share of the height the
+// lowest point stands at, so the trend always has a body. It has no axis: it shows the shape, and the figures say how much.
 const HEADROOM = 7;
+const TAG_HEADROOM = 52;
 const LOWEST = 0.4;
 
-export function trendFrame(width: number, height: number): TrendFrame {
-  return { width, height, named: height >= NAMED_FROM };
+export function trendFrame(width: number, height: number, stage = false): TrendFrame {
+  return { width, height, named: height >= NAMED_FROM, tagged: stage && height >= TAGGED_FROM };
 }
 
 export interface TrendPoint {
@@ -56,14 +60,22 @@ export function trendPoints(values: readonly (number | null)[], frame: TrendFram
   const known = values.filter((value) => value !== null);
   const low = Math.min(...known);
   const high = Math.max(...known);
-  const inner = frame.height - HEADROOM;
+  const top = frame.tagged ? TAG_HEADROOM : HEADROOM;
+  const inner = frame.height - top;
   return values.map((value, index) => {
     if (value === null) {
       return null;
     }
     const share = high === low ? 0.5 : (value - low) / (high - low);
-    return { x: xAt(frame, index, values.length), y: HEADROOM + inner * (1 - LOWEST) * (1 - share) };
+    return { x: xAt(frame, index, values.length), y: top + inner * (1 - LOWEST) * (1 - share) };
   });
+}
+
+/** The highest point's index, the first of equals; null where a series is flat and none stands out. */
+export function peakOf(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value) => value !== null);
+  const high = Math.max(...known);
+  return known.length < 2 || high === Math.min(...known) ? null : values.indexOf(high);
 }
 
 function round(value: number): string {

@@ -109,10 +109,3 @@ export function plotFace(data: ChartData, type: PlotType, room: PlotRoom | null,
   }
   return (room.height - WORD_LINE) * lowest >= WORD_LINE + WORD_GAP ? 'body' : 'body-under';
 }
-
-/** Whether the unit still has to be written beside the plot: on its axis, or for upright columns, where no value carries the riyal symbol. */
-export function needsUnit(data: ChartData, type: PlotType, face: PlotFace): boolean {
-  const money = data.series.length > 0 && data.series.every((series) => series.money);
-  const carried = data.series.length === 1 && (type !== 'bar' || face === 'flat' || face === 'flat-under');
-  return money && !carried;
-}

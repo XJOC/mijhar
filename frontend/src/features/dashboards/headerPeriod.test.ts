@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { QueryResult, VisualConfig } from '../../api/types';
+import { t } from '../../i18n';
 import { headerPeriod } from './headerPeriod';
 
 const SERIES: VisualConfig = { x: 'month', y: ['revenue'], money: [], kpi_mode: 'series' };
@@ -42,4 +43,23 @@ it('adds the year a chart over months of one year leaves out of its labels, and 
   const visual: VisualConfig = { x: 'month', y: ['revenue'], money: [] };
   expect(headerPeriod('bar', visual, months(['2026-11', 1], ['2026-12', 2]))).toBe('2026');
   expect(headerPeriod('bar', visual, months(['2025-12', 1], ['2026-01', 2]))).toBeNull();
+});
+
+it('says the unit of amounts no riyal symbol is drawn beside: upright columns and several series', () => {
+  const columns: VisualConfig = { x: 'month', y: ['revenue'], money: ['revenue'] };
+  const result = months(['2026-11', 1], ['2026-12', 2]);
+  expect(headerPeriod('bar', columns, result)).toBe(`2026، ${t('chart.in_riyals')}`);
+  expect(headerPeriod('bar', columns, months(['2025-12', 1], ['2026-01', 2]))).toBe(t('chart.in_riyals'));
+  const two: QueryResult = { columns: ['month', 'revenue', 'refunds'], rows: [['2026-11', 3, 1], ['2026-12', 4, 2]], truncated: false };
+  expect(headerPeriod('line', { x: 'month', y: ['revenue', 'refunds'], money: ['revenue', 'refunds'] }, two)).toBe(`2026، ${t('chart.in_riyals')}`);
+});
+
+it('says no unit where the figures carry the symbol, as one line and a bar list do, or where they are not amounts', () => {
+  const visual: VisualConfig = { x: 'month', y: ['revenue'], money: ['revenue'] };
+  const result = months(['2026-11', 1], ['2026-12', 2]);
+  expect(headerPeriod('line', visual, result)).toBe('2026');
+  expect(headerPeriod('area', visual, result)).toBe('2026');
+  expect(headerPeriod('bar', { ...visual, money: [] }, result)).toBe('2026');
+  const cities: QueryResult = { columns: ['month', 'revenue'], rows: [['Riyadh', 5]], truncated: false };
+  expect(headerPeriod('bar', visual, cities)).toBeNull();
 });

@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
-import { needsUnit, plotFace } from './plotFace';
+import { plotFace } from './plotFace';
 
 // Ten pixels a character, so widths are easy to read.
 const width = (text: string) => text.length * 10;
 const room = { width: 400, height: 200 };
 
-function data(values: (number | null)[], names = ['a', 'b'], money = false): ChartData {
-  return { labels: names, shown: names, series: [{ name: 'x', values, money, decimals: null }], other: false };
+function data(values: (number | null)[], names = ['a', 'b']): ChartData {
+  return { labels: names, shown: names, series: [{ name: 'x', values, money: false, decimals: null }], other: false };
 }
 
 const LONG = ['abcdefghij', 'klmnopqrst'];
@@ -50,14 +50,4 @@ test('several series, a negative value, a small box, an unmeasured one and a pie
   expect(plotFace(data([40, 100]), 'area', { width: 200, height: 200 }, width)).toBe('axes');
   expect(plotFace(data([40, 100]), 'area', null, width)).toBe('axes');
   expect(plotFace(data([40, 100]), 'pie', room, width)).toBe('axes');
-});
-
-test('money needs its unit beside the plot only where no written value carries the symbol', () => {
-  const money = data([80, 100], ['a', 'b'], true);
-  expect(needsUnit(money, 'bar', 'upright')).toBe(true);
-  expect(needsUnit(money, 'bar', 'axes')).toBe(true);
-  expect(needsUnit(money, 'bar', 'flat')).toBe(false);
-  expect(needsUnit(money, 'line', 'axes')).toBe(false);
-  expect(needsUnit({ ...money, series: [...money.series, ...money.series] }, 'line', 'axes')).toBe(true);
-  expect(needsUnit(data([80, 100]), 'bar', 'upright')).toBe(false);
 });

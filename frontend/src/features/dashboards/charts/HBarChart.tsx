@@ -112,7 +112,7 @@ function Body({ hbar, title, rows, marks }: { hbar: HBar; title: string; rows: n
         onKeyDown={(event) => moveMarkFocus(event, 'y')}
         // Every series of a row takes a share of the height of its own.
         style={{ '--rows': shown * data.series.length } as CSSProperties}
-        className={`${ROWS_LIST} grid min-h-0 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] gap-x-4 overflow-hidden text-control in-[.answer-stage]:overflow-y-auto @max-[292px]:grid-cols-1`}
+        className={`${ROWS_LIST} grid min-h-0 auto-rows-[minmax(auto,48px)] grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] gap-x-4 overflow-hidden text-control in-[.answer-stage]:overflow-y-auto @max-[292px]:grid-cols-1`}
       >
         {data.labels.slice(0, shown).map((label, index) => (
           <Row key={`${String(index)}-${label}`} hbar={hbar} index={index} colors={colors} marks={marks} figure={figure} leading={leading} />
