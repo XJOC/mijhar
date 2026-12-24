@@ -3,7 +3,7 @@ use std::ops::Range;
 use bi_store::json_fields::{PeriodComparison, PeriodConfig};
 use sqlx::types::chrono::{NaiveDate, NaiveTime};
 
-use super::{Segment, day};
+use super::{PeriodError, Segment, day};
 use crate::dates::{self, UtcOffset};
 use crate::error::AppError;
 use crate::routes::input::require;
@@ -33,7 +33,9 @@ pub(super) fn union(
             let end = start
                 .checked_add_signed(duration)
                 .ok_or(AppError::InvalidInput)?;
-            require(end <= current.start)?;
+            if current.start < end {
+                return Err(PeriodError::Overlap.into());
+            }
             start..end
         }
         PeriodComparison::Year => {
@@ -43,7 +45,9 @@ pub(super) fn union(
             base
         }
     };
-    require(coverage.start <= base.start && current.end <= coverage.end)?;
+    if base.start < coverage.start || coverage.end < current.end {
+        return Err(PeriodError::Coverage.into());
+    }
 
     // Annual windows may overlap. Merge first so a skipped day stays a gap
     // even when it is inside both windows.

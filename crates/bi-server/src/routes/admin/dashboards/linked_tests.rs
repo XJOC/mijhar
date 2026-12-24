@@ -143,8 +143,8 @@ async fn even_an_admin_cannot_link_a_pinned_dashboard() {
     locks::alert_on(pool, card.id, admin.id).await;
     for id in [public, report, watched] {
         let sent = put(&state, &cookie, id, body(folder, &pair(project))).await;
-        assert_eq!(sent.status, StatusCode::FORBIDDEN);
-        assert_eq!(sent.body, json!({"code": "edit_locked"}));
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        assert_eq!(sent.body, json!({"code": "board_shared"}));
         assert!(dashboards::get(pool, id).await.unwrap().filters.is_empty());
     }
 }

@@ -19,7 +19,7 @@ use crate::error::AppError;
 use crate::query::{filters, unattended::check_defaults};
 use crate::rbac::content::unprotected_dashboard;
 use crate::rbac::locks::{
-    delete_lock, filter_change_locked, kept_query, move_locked, require_unlocked,
+    delete_lock, filter_change_locked, kept_query, move_locked, require_unlocked, require_unshared,
 };
 use crate::routes::admin::widgets::project_must_exist;
 use crate::routes::build::{BuildUser, require_no_sql};
@@ -152,7 +152,7 @@ pub async fn update(
         } else {
             set.has_pins()
         };
-        require_unlocked(pinned)?;
+        require_unshared(pinned)?;
         if !unprotected_dashboard(&state.pool, id).await? {
             return Err(AppError::Forbidden);
         }
@@ -183,7 +183,9 @@ pub async fn update(
             valid,
         )
         .await?;
-    require_unlocked(updated.is_none())?;
+    if updated.is_none() {
+        return Err(AppError::FilterInUse);
+    }
     state.cache.forget_dashboard(id);
     answer(&state, browser, &builder, id, StatusCode::OK).await
 }

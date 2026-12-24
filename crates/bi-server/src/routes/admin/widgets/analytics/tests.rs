@@ -171,12 +171,16 @@ async fn scheduled_boards_refuse_generated_cards_before_source_discovery() {
     let (admin, cookie, project, folder) = setup(pool).await;
     let board = fixtures::dashboard(pool, folder.id, "Daily").await;
     locks::schedule_on(pool, board.id, admin.id).await;
-    for mut body in [period(project.id), pivot(project.id)] {
+    for (mut body, code) in [
+        (period(project.id), "board_shared"),
+        (pivot(project.id), "pivot_mailed"),
+    ] {
         body["dashboard_id"] = json!(board.id);
         let sent = call(&state, Method::POST, WIDGETS, &cookie, Some(body))
             .await
             .unwrap();
-        assert_eq!(sent.body, json!({"code":"edit_locked"}));
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        assert_eq!(sent.body, json!({"code":code}));
     }
     assert!(widgets::list(pool, board.id).await.unwrap().is_empty());
 }
@@ -339,7 +343,7 @@ async fn a_shared_question_cannot_become_a_pivot_under_a_paused_report_or_alert(
         let denied = call(&state, Method::PUT, &path, &cookie, Some(body))
             .await
             .unwrap();
-        assert_eq!(denied.body, json!({"code":"edit_locked"}));
+        assert_eq!(denied.body, json!({"code":"pivot_mailed"}));
         assert_eq!(
             questions::get(pool, id).await.unwrap().sql_query,
             "SELECT 1"

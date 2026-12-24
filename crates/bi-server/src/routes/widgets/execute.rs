@@ -74,7 +74,6 @@ impl Target {
         )
         .await?;
         if pivot {
-            require(!output.truncated)?;
             query::pivot::check(&self.widget.visual_config, &output.chunks)?;
         }
         Ok(output)

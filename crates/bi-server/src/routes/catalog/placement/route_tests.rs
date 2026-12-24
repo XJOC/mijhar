@@ -62,8 +62,8 @@ async fn public_links_and_even_paused_jobs_block_placement_for_admins() {
             _ => pins::alert_on(pool, widget.id, admin.id).await,
         }
         let denied = post(&state, &cookie, request(board.id)).await;
-        assert_eq!(denied.status, StatusCode::FORBIDDEN);
-        assert_eq!(denied.body, json!({"code":"edit_locked"}));
+        assert_eq!(denied.status, StatusCode::CONFLICT);
+        assert_eq!(denied.body, json!({"code":"board_shared"}));
         assert_eq!(widgets::list(pool, board.id).await.unwrap(), [widget]);
     }
 }

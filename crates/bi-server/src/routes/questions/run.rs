@@ -52,7 +52,6 @@ pub async fn run(
     ready.recheck(&state, &browser).await?;
     let output = output?;
     if let Some(visual) = ready.pivot() {
-        require(!output.truncated)?;
         query::pivot::check(visual, &output.chunks)?;
     }
     browser

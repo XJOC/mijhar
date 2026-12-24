@@ -60,11 +60,11 @@ async fn cached_intersections_are_validated_on_signed_and_public_reads_of_a_save
     duplicate["rows"][1] = json!([0, 1, null, null, null, 9]);
     let mut cut = result();
     cut["truncated"] = json!(true);
-    for data in [duplicate, cut] {
+    for (data, code) in [(duplicate, "invalid_input"), (cut, "pivot_too_large")] {
         warm(&state, &target, data).await;
         for sent in [read().await, public_run(&state, &token, id).await] {
             assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
-            assert_eq!(sent.body, json!({"code":"invalid_input"}));
+            assert_eq!(sent.body, json!({"code":code}));
         }
     }
     warm(&state, &target, result()).await;
@@ -296,11 +296,15 @@ fn excel_checks_the_last_intersection_before_writing_even_the_header() {
     let mut flagged = result();
     flagged["columns"][5] = json!("amount");
     flagged["truncated"] = json!(true);
-    for json in [cut, invalid(duplicate), invalid(flagged)] {
+    for (json, code) in [
+        (cut, "invalid_input"),
+        (invalid(duplicate), "invalid_input"),
+        (invalid(flagged), "pivot_too_large"),
+    ] {
         let mut sheet = book.sheet("Invalid").unwrap();
         let result =
             super::super::analytics_export::write(&amount_visual(), limits, json, Some(&mut sheet));
-        assert!(matches!(result, Err(crate::error::AppError::InvalidInput)));
+        assert_eq!(result.unwrap_err().code(), code);
         assert_eq!(sheet.bytes(), 0);
     }
 }

@@ -177,8 +177,10 @@ mod tests {
         };
         let city = json!([2, 0, "A", "B", "web", 9]);
         assert!(file(city.clone(), false).unwrap());
-        assert!(file(city, true).is_err(), "rows are missing");
+        let cut = file(city, true).unwrap_err();
+        assert_eq!(cut.code(), "pivot_too_large", "rows are missing");
         let again = json!([0, 1, null, null, null, 9]);
-        assert!(file(again, false).is_err(), "a total came twice");
+        let broken = file(again, false).unwrap_err();
+        assert_eq!(broken.code(), "invalid_input", "a total came twice");
     }
 }

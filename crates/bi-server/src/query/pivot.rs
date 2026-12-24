@@ -37,6 +37,7 @@ pub(crate) fn check<B: AsRef<[u8]>>(visual: &VisualConfig, chunks: &[B]) -> Resu
         nodes: HashMap::new(),
         channels: HashMap::new(),
         seen: [0; MAX_NODES + 1],
+        full: false,
     };
     let truncated = scan(
         chunks,
@@ -57,6 +58,11 @@ pub(crate) fn check<B: AsRef<[u8]>>(visual: &VisualConfig, chunks: &[B]) -> Resu
             on_row: |cells| index.insert(cells, levels),
         },
     );
+    // A reader can narrow the filters of a result that is only too large.
+    // Any other mismatch is a broken result, which no reader can put right.
+    if index.full || truncated == Some(true) {
+        return Err(AppError::PivotTooLarge);
+    }
     require(header && truncated == Some(false))
 }
 
@@ -77,6 +83,8 @@ struct Index {
     channels: HashMap<Member, usize>,
     // One bit per channel per path suffices: each row carries every measure.
     seen: [u32; MAX_NODES + 1],
+    /// The scan stopped at a member past one of the two limits.
+    full: bool,
 }
 
 impl Index {
@@ -98,14 +106,16 @@ impl Index {
         // own subtotals are absent or arrive after their children.
         let mut node = 0;
         for cell in cells.by_ref().take(level) {
-            node = intern(&mut self.nodes, (node, member(cell)), MAX_NODES)?;
+            node = intern(&mut self.nodes, (node, member(cell)), MAX_NODES)
+                .map_err(|()| self.full = true)?;
         }
         if cells.by_ref().take(depth - level).any(|c| c != Cell::Null) {
             return Err(());
         }
         let channel = match (all.as_str(), cells.next()) {
             ("1", Some(Cell::Null)) => 0,
-            ("0", Some(cell)) => intern(&mut self.channels, member(cell), MAX_CHANNELS)?,
+            ("0", Some(cell)) => intern(&mut self.channels, member(cell), MAX_CHANNELS)
+                .map_err(|()| self.full = true)?,
             _ => return Err(()),
         };
         let mask = 1_u32 << channel;
@@ -155,6 +165,7 @@ mod tests {
     use serde_json::json;
 
     use super::{VisualConfig, check};
+    use crate::error::AppError;
 
     const COLUMNS: [&str; 9] = [
         "__level", "__all", "region", "city", "shop", "channel", "sales", "orders", "buyers",
@@ -242,7 +253,7 @@ mod tests {
         }
     }
 
-    fn grid(cities: u64, channels: u64, limits: Limits) -> bool {
+    fn grid(cities: u64, channels: u64, limits: Limits) -> Result<(), AppError> {
         let mut out = JsonWriter::new(limits, COLUMNS).unwrap();
         for city in 0..cities {
             for channel in 0..channels {
@@ -267,21 +278,36 @@ mod tests {
                 }
             }
         }
-        check(&visual(), &out.finish().chunks).is_ok()
+        check(&visual(), &out.finish().chunks)
     }
 
     #[test]
-    fn implicit_ancestors_count_and_tighter_project_cuts_fail_closed() {
+    fn implicit_ancestors_count_and_tighter_project_cuts_are_named_too_large() {
+        let too_large = |result| matches!(result, Err(AppError::PivotTooLarge));
         let mut limits = Limits {
             max_rows: 20_000,
             max_bytes: 1_000_000,
         };
-        assert!(grid(499, 24, limits));
-        assert!(!grid(500, 1, limits));
-        assert!(!grid(1, 25, limits));
+        assert!(grid(499, 24, limits).is_ok());
+        assert!(too_large(grid(500, 1, limits)));
+        assert!(too_large(grid(1, 25, limits)));
         limits.max_rows = 1;
-        assert!(!grid(1, 2, limits));
+        assert!(too_large(grid(1, 2, limits)));
         limits.max_bytes = 128;
-        assert!(!grid(1, 1, limits));
+        assert!(too_large(grid(1, 1, limits)));
+    }
+
+    #[test]
+    fn a_broken_result_is_never_called_too_large() {
+        let columns = serde_json::to_string(&COLUMNS).unwrap();
+        for rows in [
+            r#"[0,1,null,null,null,null,1,1,1],[0,1,null,null,null,null,1,1,1]"#,
+            r#"[4,0,"A","R","S","web",1,1,1]"#,
+        ] {
+            // A cut does not hide it: the scan stops at the row itself.
+            let json = format!(r#"{{"columns":{columns},"rows":[{rows}],"truncated":true}}"#);
+            let refused = check(&visual(), &[json.as_bytes()]);
+            assert!(matches!(refused, Err(AppError::InvalidInput)), "{rows}");
+        }
     }
 }

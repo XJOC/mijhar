@@ -153,7 +153,7 @@ async fn an_admin_cannot_link_a_pinned_board_or_move_its_pins_onto_a_linked_boar
             "filters": branch_filters(w.project.id, true)
         });
         let refused = put(&w, &uri, edit).await;
-        assert_eq!(refused.body, json!({"code":"edit_locked"}), "{kind}");
+        assert_eq!(refused.body, json!({"code":"board_shared"}), "{kind}");
         let saved = dashboards::get(&w.state.pool, id).await.unwrap();
         assert_eq!(saved, before);
         if kind != "public-links" {

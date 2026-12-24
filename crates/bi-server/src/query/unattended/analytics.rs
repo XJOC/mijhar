@@ -10,7 +10,6 @@ use sqlx::SqlitePool;
 use crate::dates;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
-use crate::rbac::locks::require_unlocked;
 use crate::routes::input::require;
 use crate::routes::periods::calendar;
 
@@ -45,7 +44,11 @@ pub(crate) async fn require_placement_filters(
     })
     .await?;
     tx.commit().await.map_err(StoreError::from)?;
-    require_unlocked(!kept)
+    if kept {
+        Ok(())
+    } else {
+        Err(AppError::FilterInUse)
+    }
 }
 
 pub(crate) fn check_defaults(
@@ -127,7 +130,7 @@ mod tests {
             proposed[2] = filter;
             assert!(matches!(
                 require_placement_filters(pool, &board, &proposed).await,
-                Err(AppError::EditLocked)
+                Err(AppError::FilterInUse)
             ));
         }
     }

@@ -294,8 +294,8 @@ async fn a_sibling_alert_remains_editable_after_period_creation_and_conversion_a
             let denied = call(&state, method, path, &cookie, Some(input.clone()))
                 .await
                 .unwrap();
-            assert_eq!(denied.status, StatusCode::FORBIDDEN, "{denied:?}");
-            assert_eq!(denied.body, json!({"code":"edit_locked"}));
+            assert_eq!(denied.status, StatusCode::CONFLICT, "{denied:?}");
+            assert_eq!(denied.body, json!({"code":"board_shared"}));
         }
         assert_eq!(cards().await.unwrap(), before);
         assert_eq!(alerts::get(pool, saved.id).await.unwrap(), saved);

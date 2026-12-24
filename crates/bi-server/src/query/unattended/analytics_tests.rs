@@ -191,7 +191,7 @@ async fn dashboard_edits_preserve_each_bound_pair_but_allow_unrelated_changes() 
         renamed[0].name = "another".into();
         for broken in [vec![], detached, renamed] {
             let refused = edit(broken).await.unwrap();
-            assert_eq!(refused.body, json!({"code":"edit_locked"}));
+            assert_eq!(refused.body, json!({"code":"filter_in_use"}));
             assert_eq!(dashboards::get(pool, board.id).await.unwrap(), board);
         }
         if !metric {

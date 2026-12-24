@@ -19,7 +19,7 @@ use crate::dates;
 use crate::error::AppError;
 use crate::query;
 use crate::query::filters::{self, FilterValues};
-use crate::rbac::locks::require_unlocked;
+use crate::rbac::locks::require_unshared;
 use crate::routes::build::BuildUser;
 use crate::routes::input::require;
 use crate::state::AppState;
@@ -66,7 +66,7 @@ pub(crate) async fn validate(
 // Even resuming a paused alert on another card requires a shareable dashboard.
 async fn private(state: &AppState, dashboard_id: i64) -> Result<(), AppError> {
     let held = locks::of_dashboard(&state.pool, dashboard_id).await?;
-    require_unlocked(held.has_pins())
+    require_unshared(held.has_pins())
 }
 
 fn check_defaults(period: &PeriodConfig, defined: &[DashboardFilter]) -> Result<(), AppError> {

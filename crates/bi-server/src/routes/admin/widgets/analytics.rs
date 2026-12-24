@@ -122,11 +122,19 @@ pub(super) async fn check_board(
 ) -> Result<(), AppError> {
     if visual.pivot_levels.is_some() {
         let held = locks::of_dashboard(pool, dashboard).await?;
-        require_unlocked(
+        require_unmailed(
             held.schedule || held.alert_cards.iter().any(|a| Some(a.widget_id) == widget),
         )?;
     }
     Ok(())
+}
+
+fn require_unmailed(mailed: bool) -> Result<(), AppError> {
+    if mailed {
+        Err(AppError::PivotMailed)
+    } else {
+        Ok(())
+    }
 }
 
 pub(in crate::routes::admin) async fn review_placements(
@@ -160,7 +168,7 @@ async fn placement_stamp(
     .fetch(conn);
     let mut hash = Sha256::new();
     while let Some((row, mailed)) = rows.try_next().await.map_err(StoreError::from)? {
-        require_unlocked(visual.pivot_levels.is_some() && mailed)?;
+        require_unmailed(visual.pivot_levels.is_some() && mailed)?;
         hash.update(row.as_bytes());
     }
     Ok(hash.finalize().into())

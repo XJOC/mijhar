@@ -123,7 +123,10 @@ fn custom_adjacency_in_utc_becomes_an_overlap_in_riyadh() {
         [("2024-01-04", "2024-02-29")]
     );
     custom.time_zone = RIYADH.into();
-    assert!(matches!(february(&custom), Err(AppError::InvalidInput)));
+    assert!(matches!(
+        february(&custom),
+        Err(AppError::Period(PeriodError::Overlap))
+    ));
 }
 
 #[test]
@@ -208,19 +211,23 @@ fn annual_splits_the_gap_on_either_side_and_unions_overlapping_years() {
 
 #[test]
 fn only_the_retained_days_must_be_covered_on_both_sides() {
+    let uncovered = |config: &PeriodConfig| {
+        let refused = february(config);
+        matches!(refused, Err(AppError::Period(PeriodError::Coverage)))
+    };
     let mut covered = config("UTC", Previous);
     covered.coverage_start = "2024-01-04".into();
     covered.coverage_end = "2024-02-28".into();
     assert!(february(&covered).is_ok());
     covered.coverage_start = "2024-01-05".into();
-    assert!(february(&covered).is_err());
+    assert!(uncovered(&covered));
     covered.coverage_start = "2023-02-01".into();
     covered.time_zone = RIYADH.into();
-    assert!(february(&covered).is_err());
+    assert!(uncovered(&covered));
     covered.comparison = Year;
     assert!(february(&covered).is_ok());
     covered.coverage_start = "2023-02-02".into();
-    assert!(february(&covered).is_err());
+    assert!(uncovered(&covered));
 }
 
 #[test]
@@ -229,7 +236,7 @@ fn malformed_dates_and_missing_or_repeated_filters_cannot_expand_the_window() {
     let check = |input: &FilterValues| {
         assert!(matches!(
             plan(&config, input, at(EXECUTION)),
-            Err(AppError::InvalidInput)
+            Err(AppError::Period(PeriodError::Dates))
         ));
     };
     for invalid in [
@@ -291,6 +298,10 @@ fn eight_hundred_days_per_side_are_allowed_but_an_extra_day_is_rejected() {
     assert_eq!(bounds(&full), [("2020-10-23", "2025-03-11")]);
     config.coverage_start = "2020-01-01".into();
     let long = values("2023-01-01", "2025-03-11");
-    assert!(plan(&config, &long, now).is_err());
-    assert!(plan(&config, &long, at(EXECUTION)).is_err());
+    for now in [now, at(EXECUTION)] {
+        assert!(matches!(
+            plan(&config, &long, now),
+            Err(AppError::Period(PeriodError::Dates))
+        ));
+    }
 }

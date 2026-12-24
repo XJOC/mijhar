@@ -213,6 +213,17 @@ pub fn require_unlocked(locked: bool) -> Result<(), AppError> {
     }
 }
 
+/// Linked filters, metrics and period comparisons check their reader on every
+/// run, and a public link or mail has none. This is no edit lock: it holds
+/// for an admin too, who can delete what stands in the way.
+pub fn require_unshared(shared: bool) -> Result<(), AppError> {
+    if shared {
+        Err(AppError::BoardShared)
+    } else {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bi_store::json_fields::FilterKind;

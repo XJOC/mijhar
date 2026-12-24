@@ -16,6 +16,28 @@ use crate::routes::input::{not_blank, require};
 
 const MAX_DAYS: i64 = 800;
 
+/// What a reader puts right by choosing other dates. Anything else wrong with
+/// a period is in its saved settings and stays `InvalidInput`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PeriodError {
+    #[error("not one ordered pair of dates within the limit")]
+    Dates,
+    #[error("the data does not cover both periods")]
+    Coverage,
+    #[error("the chosen period overlaps its baseline")]
+    Overlap,
+}
+
+impl PeriodError {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Dates => "period_dates",
+            Self::Coverage => "period_coverage",
+            Self::Overlap => "period_overlap",
+        }
+    }
+}
+
 pub(crate) struct Plan {
     pub(crate) options: KpiPeriodOptions,
     /// Empty for a wait or an unmatched leap day. Never run an unbounded query.
@@ -68,8 +90,7 @@ pub(crate) fn plan(
     let zone = offset(&config.time_zone)?;
     let today = day(&Relative::Day(0).resolve(now, zone))?;
     require(not_blank(&config.from) && not_blank(&config.to) && config.from != config.to)?;
-    let selected = inclusive(one(values, &config.from)?, one(values, &config.to)?)?;
-    require((selected.end - selected.start).num_days() <= MAX_DAYS)?;
+    let selected = selection(config, values).ok_or(PeriodError::Dates)?;
     let coverage = inclusive(&config.coverage_start, &config.coverage_end)?;
     let closed = selected.start..selected.end.min(today);
     let segments = segments::union(closed, &coverage, config)?;
@@ -85,11 +106,13 @@ pub(crate) fn plan(
     Ok(Plan { options, segments })
 }
 
-fn one<'a>(values: &'a FilterValues, name: &str) -> Result<&'a str, AppError> {
-    match values.get(name).map(Vec::as_slice) {
-        Some([value]) => Ok(value),
-        _ => Err(AppError::InvalidInput),
-    }
+fn selection(config: &PeriodConfig, values: &FilterValues) -> Option<Range<NaiveDate>> {
+    let one = |name: &str| match values.get(name).map(Vec::as_slice) {
+        Some([value]) => Some(value.as_str()),
+        _ => None,
+    };
+    let selected = inclusive(one(&config.from)?, one(&config.to)?).ok()?;
+    ((selected.end - selected.start).num_days() <= MAX_DAYS).then_some(selected)
 }
 
 fn day(value: &str) -> Result<NaiveDate, AppError> {

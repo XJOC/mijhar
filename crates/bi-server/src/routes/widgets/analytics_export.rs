@@ -44,8 +44,8 @@ pub(in crate::routes) fn write(
     sheet: Option<&mut Sheet>,
 ) -> Result<Output, AppError> {
     let levels = visual.pivot_levels.as_ref().ok_or(AppError::InvalidInput)?;
-    require(!json.truncated && json.rows <= limits.max_rows)?;
     pivot::check(visual, &json.chunks)?;
+    require(!json.truncated && json.rows <= limits.max_rows)?;
     // The slot must cover both buffers. Return unused space in the final
     // chunk first, even for projects smaller than the engine chunk size.
     if let Some(last) = json.chunks.last_mut() {

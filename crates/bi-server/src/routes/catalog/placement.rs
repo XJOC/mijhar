@@ -28,7 +28,7 @@ pub(crate) use self::run::{is_metric, run};
 use super::{NewPlacement, Placed, calculation, source};
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
-use crate::rbac::locks::require_unlocked;
+use crate::rbac::locks::require_unshared;
 use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, require};
 use crate::state::AppState;
@@ -52,7 +52,7 @@ impl Publication {
 
 // Pinning is a restriction on the delivery channel, even for an administrator.
 async fn require_private(conn: &mut SqliteConnection, id: i64) -> Result<(), AppError> {
-    require_unlocked(locks::of_dashboard_in(conn, id).await?.has_pins())
+    require_unshared(locks::of_dashboard_in(conn, id).await?.has_pins())
 }
 
 pub(crate) async fn place(

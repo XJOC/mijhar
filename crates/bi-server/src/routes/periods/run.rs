@@ -328,7 +328,7 @@ mod tests {
 
         // Simulate conflicting stored data without passing through the save guard.
         for (id, status) in [
-            (pinned.id, StatusCode::FORBIDDEN),
+            (pinned.id, StatusCode::CONFLICT),
             (free.id, StatusCode::OK),
         ] {
             let period = widgets::create(pool, id, &input).await.unwrap();
@@ -339,7 +339,7 @@ mod tests {
                 .unwrap();
             assert_eq!(sent.status, status, "{sent:?}");
             if id == pinned.id {
-                assert_eq!(sent.body, json!({"code":"edit_locked"}));
+                assert_eq!(sent.body, json!({"code":"board_shared"}));
             }
         }
         assert!(fixtures::query_logs(pool).await.is_empty());
