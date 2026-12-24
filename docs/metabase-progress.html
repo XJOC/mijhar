@@ -49,7 +49,17 @@ li a::after{content:"←";grid-area:1/2/3/3;font-size:24px}
 li a:hover strong,li a:focus-visible strong{text-decoration:underline}
 .compare{padding:14px 24px;background:var(--paper);border-block-start:1px solid var(--rule)}
 footer{flex-wrap:wrap;padding-block:22px 32px;font-size:15px}
+.inventory{margin-block-start:22px}
+.inventory ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0}
+.inventory li{padding:16px 12px;text-align:center;display:grid;align-content:start;gap:8px}
+.inventory li+li{border-block-start:0;border-inline-start:1px solid var(--rule)}
+.inventory .count{font-size:36px}
+.inventory li p{font-size:16px}
 @media(max-width:800px){
+  .inventory ul{grid-template-columns:1fr;padding-inline:16px}
+  .inventory li{grid-template-columns:52px 1fr;align-items:center;text-align:start;padding:10px 0;column-gap:12px}
+  .inventory li+li{border-inline-start:0;border-block-start:1px solid var(--rule)}
+  .inventory .count{font-size:30px}
  .columns{grid-template-columns:1fr}
  .brand small{display:none}
  .intro{padding-block:20px}
@@ -73,6 +83,7 @@ footer{flex-wrap:wrap;padding-block:22px 32px;font-size:15px}
  .summary,ul,h3,.compare{padding-inline:12px}
  .summary{padding-block:10px}
  .summary p,li p,li a span,footer{font-size:13px}
+  .inventory{margin-block-start:13px;break-inside:avoid}.inventory .count{font-size:26px}
  strong,h3{font-size:15px}
 }
 </style>
@@ -85,7 +96,7 @@ footer{flex-wrap:wrap;padding-block:22px 32px;font-size:15px}
 <main>
 <div class="intro">
 <h1>مزايا <bdi>Metabase</bdi> في مِجهَر</h1>
-<p>أضاف إصدار ٢٫١١ المنشور صلاحيات الجداول والأعمدة. التفعيل اختياري لكل اتصال مؤهل من MySQL 8 أو MariaDB 11 بعد مراجعة الأثر. تبقى كل الصفوف مرئية في الأعمدة المختارة. <a href="design/field-preview-comp.html">نموذج المعاينة</a></p>
+<p>صدر ٢٫١٢ بسبع مزايا جديدة. وأضاف ٢٫١١ قبله صلاحيات الجداول والأعمدة، وتفعيلها اختياري لكل اتصال مؤهل من MySQL 8 أو MariaDB 11 بعد مراجعة الأثر. تبقى كل الصفوف مرئية في الأعمدة المختارة. <a href="design/field-preview-comp.html">نموذج المعاينة</a></p>
 </div>
 <div class="columns">
 <section class="done" aria-labelledby="ready">
@@ -105,7 +116,7 @@ footer{flex-wrap:wrap;padding-block:22px 32px;font-size:15px}
 </section>
 <section id="models" aria-labelledby="try">
 <div class="summary"><span class="count" aria-hidden="true">٧</span>
-<div><h2 id="try">مزايا مقرّرة في ٢٫١٢</h2><p>الحزمة قيد التجهيز. تفتح الروابط نماذج تصميم ببيانات مولّدة، أو تقرير العمل المنجز.</p></div></div>
+<div><h2 id="try">مزايا أضافها ٢٫١٢</h2><p>متاحة في مِجهَر ٢٫١٢. تفتح الروابط نماذج تصميم ببيانات مولّدة، أو تقرير العمل.</p></div></div>
 <h3>٤ إضافات</h3>
 <ul>
 <li><a href="design/linked-filters-comp.html"><strong>الفلاتر المترابطة</strong><span>زوج واحد من قائمتين نصيّتين من الجدول نفسه باختيار مفرد في لوحة خاصة.</span></a></li>
@@ -122,7 +133,18 @@ footer{flex-wrap:wrap;padding-block:22px 32px;font-size:15px}
 <div class="compare"><a href="reports/pivot-samples.html">نتائج نقل خمس بطاقات محورية ببيانات مولّدة</a></div>
 </section>
 </div>
+<section class="inventory" aria-labelledby="inventory">
+<div class="summary"><div><h2 id="inventory">جرد ١٣٠ ميزة من <bdi>Metabase</bdi></h2><p>قراءة لتوثيق Metabase في ٢٤ ديسمبر ٢٠٢٦، لا مقارنة حيّة.</p></div></div>
+<ul>
+<li><span class="count">٢٨</span><p>مكتملة</p></li>
+<li><span class="count">٢٧</span><p>مكتملة ضمن نطاق محدد</p></li>
+<li><span class="count">٢١</span><p>جزئية</p></li>
+<li><span class="count">٤٧</span><p>غير منفذة</p></li>
+<li><span class="count">٧</span><p>غير مستهدفة</p></li>
+</ul>
+<div class="compare"><a href="metabase-inventory.md">الجرد كاملًا ميزةً ميزة</a></div>
+</section>
 </main>
-<footer>تقتصر النماذج والمقاييس ومقارنة الفترات والمستويات المحورية على منشئ MySQL أو MariaDB. لا تُنقل إعدادات التحليلات الستة تلقائيًا. هذا جرد لمزايا مختارة دون مقارنة حيّة أو نسبة تغطية.</footer>
+<footer>تقتصر النماذج والمقاييس ومقارنة الفترات والمستويات المحورية على منشئ MySQL أو MariaDB. لا تُنقل إعدادات التحليلات الستة تلقائيًا. القوائم أعلاه مزايا مختارة، لا كل ما في Metabase.</footer>
 </body>
 </html>
