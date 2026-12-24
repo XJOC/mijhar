@@ -341,7 +341,7 @@
   "errors.unavailable": "Le serveur redémarre. Réessayez dans un instant",
   "errors.sql_empty": "La requête est vide. Écrivez une requête",
   "errors.sql_unsupported": "La requête n'a pas pu être comprise. Vérifiez sa syntaxe",
-  "errors.sql_too_long": "La requête est trop longue. Raccourcissez-la ou divisez-la",
+  "errors.sql_too_long": "La requête est trop longue ou trop complexe. Raccourcissez-la ou divisez-la",
   "errors.sql_multiple_statements": "N'écrivez qu'une seule requête",
   "errors.sql_not_select": "Seules les requêtes de lecture sont autorisées. Les données ne peuvent pas être modifiées",
   "errors.sql_foreign_database": "La requête lit depuis une autre base de données que celle de cette carte. Ne lisez que depuis ses tables",

@@ -327,7 +327,7 @@
   "errors.unavailable": "Sunucu yeniden başlatılıyor. Bir süre sonra tekrar deneyin",
   "errors.sql_empty": "Sorgu boş. Bir sorgu yazın",
   "errors.sql_unsupported": "Sorgu anlaşılamadı. Sözdizimini kontrol edin",
-  "errors.sql_too_long": "Sorgu çok uzun. Kısaltın veya bölün",
+  "errors.sql_too_long": "Sorgu çok uzun veya çok karmaşık. Kısaltın veya bölün",
   "errors.sql_multiple_statements": "Yalnızca tek bir sorgu yazın",
   "errors.sql_not_select": "Yalnızca okuma sorgularına izin verilir. Veri değiştirilemez",
   "errors.sql_foreign_database": "Sorgu, bu kartın veritabanından farklı bir veritabanından okuma yapıyor. Yalnızca bu kartın tablolarından okuyun",

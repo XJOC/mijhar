@@ -845,7 +845,7 @@
   "errors.unavailable": "The server is restarting. Try again in a moment",
   "errors.sql_empty": "The query is empty. Write a query",
   "errors.sql_unsupported": "The query could not be understood. Check its syntax",
-  "errors.sql_too_long": "The query is too long. Shorten it or split it",
+  "errors.sql_too_long": "The query is too long or too complex. Shorten it or split it",
   "errors.sql_multiple_statements": "Write only one query",
   "errors.sql_not_select": "Only read queries are allowed. Data cannot be changed",
   "errors.sql_foreign_database": "The query reads from a database other than this card's. Read only from its tables",
