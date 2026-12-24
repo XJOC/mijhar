@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
+
 /// Attempts allowed per email inside the window; the next one is refused.
 const MAX_ATTEMPTS: u32 = 5;
 const WINDOW: Duration = Duration::from_secs(15 * 60);
@@ -20,8 +22,17 @@ struct Count {
     since: Instant,
 }
 
+/// One email, whatever its case and the spaces around it. A digest, because
+/// the address is whatever the visitor sent: kept as text, a thousand of them
+/// could hold as much memory as a thousand request bodies.
+type Key = [u8; 32];
+
+fn key(email: &str) -> Key {
+    Sha256::digest(email.trim().to_lowercase().as_bytes()).into()
+}
+
 #[derive(Clone)]
-pub struct Attempts(Arc<Mutex<HashMap<String, Count>>>);
+pub struct Attempts(Arc<Mutex<HashMap<Key, Count>>>);
 
 impl Attempts {
     pub fn new() -> Self {
@@ -34,7 +45,7 @@ impl Attempts {
     /// cannot track it; a refused request does not count again.
     pub fn begin(&self, email: &str) -> Result<(), u64> {
         let now = Instant::now();
-        let key = email.trim().to_lowercase();
+        let key = key(email);
         // The map holds plain counters, so a poisoned lock is still usable.
         let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
 
@@ -74,7 +85,7 @@ impl Attempts {
     /// A successful sign-in clears the email's count.
     pub fn succeeded(&self, email: &str) {
         let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        map.remove(&email.trim().to_lowercase());
+        map.remove(&key(email));
     }
 }
 
@@ -137,7 +148,7 @@ mod tests {
             let mut map = attempts.0.lock().unwrap();
             for n in 0..MAX_EMAILS {
                 map.insert(
-                    format!("user{n}@x.com"),
+                    key(&format!("user{n}@x.com")),
                     Count {
                         attempts: 1,
                         since: old,
