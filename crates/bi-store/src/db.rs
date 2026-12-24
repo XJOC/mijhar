@@ -24,6 +24,9 @@ pub async fn open(path: &Path) -> Result<SqlitePool, StoreError> {
         .pragma("cache_size", CACHE_SIZE_KIB);
     let pool = SqlitePoolOptions::new()
         .max_connections(MAX_CONNECTIONS)
+        // A file on this machine does not hang up between two queries, and
+        // asking first would cost each one a trip to the connection's thread.
+        .test_before_acquire(false)
         .connect_with(options)
         .await?;
     migrate(&pool).await?;
