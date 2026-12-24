@@ -1,7 +1,8 @@
 //! Evidence shared by authoring and signed-in runs. The stored SQL can only
 //! witness the saved builder. The period query is built from the latter.
 
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod live;
 
 use bi_engine::EngineError;

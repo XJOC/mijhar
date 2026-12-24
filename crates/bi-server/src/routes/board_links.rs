@@ -2,7 +2,8 @@
 //! must still fit both live boards when a card is shown and when it is used.
 
 mod access;
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod live;
 mod open;
 #[cfg(test)]
