@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Amount } from '../../../components/Riyal';
 import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
 import { formatFixed } from './format';
-import { Triangle } from './kpiParts';
+import { fitToCell, Triangle } from './kpiParts';
 import type { KpiPeriods } from './kpiPeriods';
 
 type WithTotal = Extract<KpiPeriods, { current: number }>;
@@ -164,7 +164,10 @@ export function PeriodComparison({ periods, money, decimals, caption = null }: {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere text-body tabular-nums">
       <bdi dir="ltr" className="self-start font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone">
-        <FormattedValue text={current} money={money} />
+        {/* It shrinks to stay on one line, but never below the text around it: a figure longer than that wraps. */}
+        <span style={{ fontSize: `max(1rem, ${fitToCell(current, money)})` }}>
+          <FormattedValue text={current} money={money} />
+        </span>
       </bdi>
       {comparison ? <Change {...comparison} money={money} /> : <p>{t('timeCard.missingBase')}</p>}
       {periods.status === 'zero_base' && <p>{t('timeCard.zeroBase')}</p>}

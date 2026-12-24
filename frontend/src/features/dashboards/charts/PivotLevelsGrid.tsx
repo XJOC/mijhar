@@ -15,7 +15,8 @@ type Props = {
   totals?: VisualConfig['totals'];
 };
 
-const FIRST = 'min-w-32 text-start @lg:sticky @lg:start-0';
+// The names stay beside the figures, except where they would leave no room for one.
+const FIRST = 'min-w-32 text-start @3xs:sticky @3xs:start-0';
 const TOTAL = 'border-s border-seam-strong font-semibold text-ink';
 const NUMBER = 'whitespace-nowrap px-3.5 py-2.5 text-end font-mono text-figure tabular-nums @max-sm:px-2';
 
@@ -26,7 +27,7 @@ function memberLabel(member: PivotMember) {
 
 function Header({ tree, levels, money, combined }: Pick<Props, 'tree' | 'levels' | 'money'> & { combined: boolean }) {
   return (
-    <thead className="bg-panel-2 text-label text-muted">
+    <thead className="sticky top-0 z-1 bg-panel-2 text-label text-muted">
       <tr className="[&>th]:border-b [&>th]:border-seam [&>th]:px-3.5 [&>th]:py-2 @max-sm:[&>th]:px-2">
         <th scope="col" className={`${FIRST} bg-panel-2 font-medium`}>
           <span className="inline-block max-w-64 wrap-anywhere">
@@ -124,7 +125,8 @@ export function PivotLevelsGrid({ tree, title, levels, money, totals }: Props) {
         role="region"
         aria-label={label}
         tabIndex={0}
-        className="max-h-96 overflow-auto rounded-md border border-seam focus-visible:-outline-offset-2"
+        // A row the keyboard reaches stops under the header, not behind it.
+        className="max-h-96 scroll-pt-24 overflow-auto rounded-md border border-seam focus-visible:-outline-offset-2"
       >
         <table
           className="w-full border-separate border-spacing-0 text-control"

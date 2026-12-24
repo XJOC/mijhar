@@ -44,6 +44,14 @@ test('closed days lead with the total, then the signed fall and a verdict indepe
   expect(up).toContain(arrow);
 });
 
+test('the total stays on one line of a narrow card, no smaller than the text under it', () => {
+  const size = (periods: KpiPeriods, money: boolean) => /<bdi[^>]*><span style="font-size:([^"]*)">/.exec(render(periods, money, 2))?.[1];
+  const periods = computeKpiPeriods(shipping, february, 'up');
+  // Nine figures at 0.6em each, and an amount leaves room for the riyal symbol.
+  expect(size(periods, false)).toMatch(/^max\(1rem, min\(1em, calc\(.*100cqi.* \/ 5\.40\)\)\)$/);
+  expect(size(periods, true)).toContain('/ 6.30)');
+});
+
 function single(current: number, base: number) {
   return computeKpiPeriods(
     [{ label: '2024-02-01', value: current }, { label: '2024-01-31', value: base }],

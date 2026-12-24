@@ -40,6 +40,13 @@ test('displays independent source counts for a folded region and the full scope'
   expect(html).toContain(t('pivotGrid.fullScope'));
 });
 
+test('the column names and the row names stay in view while the figures scroll', () => {
+  const html = renderToStaticMarkup(<PivotLevelsGrid tree={accepted(buyers)} />);
+  expect(html).toMatch(/<thead class="sticky top-0 /);
+  const names = html.match(/<th scope="(row|col)" class="[^"]*sticky[^"]*start-0[^"]*bg-panel/g);
+  expect(names).toHaveLength(3);
+});
+
 test('one missing combined count hides the whole column, including the footer', () => {
   const partial = buyers.filter(r => r.level !== 2 || r.channel !== 'all');
   const html = renderToStaticMarkup(<PivotLevelsGrid tree={accepted(partial)} />);
