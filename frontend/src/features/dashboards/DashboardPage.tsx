@@ -3,6 +3,8 @@ import { useParams } from 'react-router';
 
 import { t } from '../../i18n';
 import { loadDashboardScreen } from '../../startup';
+import { BoardReturn } from './BoardReturnGate';
+import type { BoardEntry } from './boardReturn';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { PagePadding } from './PagePadding';
@@ -10,7 +12,7 @@ import { useDashboard } from './useDashboard';
 
 // Keep the route's loading feedback independent of React's Suspense reveal
 // delay. The browser already caches the module after its first import.
-function DashboardRoute() {
+function DashboardRoute({ entry }: { entry?: BoardEntry }) {
   const id = Number(useParams().id);
   const valid = Number.isSafeInteger(id) && id > 0;
   // Start the definition alongside the screen. Keep a single observer so a
@@ -25,7 +27,7 @@ function DashboardRoute() {
     throw screen.error;
   }
   const Screen = screen.data;
-  return Screen ? <Screen dashboard={valid ? dashboard : null} /> : <DashboardSkeleton />;
+  return Screen ? <Screen dashboard={valid ? dashboard : null} entry={entry} /> : <DashboardSkeleton />;
 }
 
 export function DashboardPage() {
@@ -39,7 +41,7 @@ export function DashboardPage() {
         </PagePadding>
       )}
     >
-      <DashboardRoute />
+      <BoardReturn id={Number(id)}>{(entry) => <DashboardRoute entry={entry} />}</BoardReturn>
     </ErrorBoundary>
   );
 }

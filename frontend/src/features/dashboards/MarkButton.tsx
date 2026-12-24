@@ -11,12 +11,11 @@ interface MarkButtonProps {
 
 /** A row that dims beside the lit one; the row holding the button is its positioning box. */
 export function markRowClass(marks: Marks, index: number): string {
-  const target = marks.target(index);
-  if (!marks.active || target === null) {
+  if (!marks.active || marks.target(index) === null) {
     return '';
   }
-  const hitArea = target.link ? 'min-h-11 ' : '';
-  return `relative ${hitArea}${marks.dimming && !marks.lit(index) ? 'opacity-55' : ''}`;
+  // Reserve space on the row itself, including compact legends. The waterfall grid uses 22px tracks.
+  return `relative min-h-11! min-w-11! [ol.grid>&]:row-span-2 ${marks.dimming && !marks.lit(index) ? 'opacity-55' : ''}`;
 }
 
 /**
@@ -44,7 +43,7 @@ export function MarkButton({ marks, index, name, figure }: MarkButtonProps) {
       tabIndex={marks.tabIndex(index)}
       onFocus={() => marks.focused(index)}
       onClick={(event) => marks.pick(index, event.nativeEvent, event.currentTarget, figure)}
-      className="absolute inset-0 z-1 cursor-pointer rounded-sm bg-transparent transition-colors duration-150 ease-standard hover:bg-panel-2/60"
+      className="absolute inset-0 z-1 min-h-11 min-w-11 cursor-pointer rounded-sm bg-transparent transition-colors duration-150 ease-standard hover:bg-panel-2/60 focus-visible:-outline-offset-2"
     />
   );
 }
