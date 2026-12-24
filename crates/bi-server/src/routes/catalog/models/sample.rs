@@ -113,7 +113,7 @@ mod tests {
     use super::super::tests::{columns, draft};
     use super::super::{ModelDraft, definition};
     use super::{AppError, Source, run};
-    use crate::routes::catalog::calculation::preflight::{access, queued, unconfigured};
+    use crate::routes::catalog::calculation::preflight::{access, unconfigured};
     use crate::test_support::{self, fixtures};
 
     #[tokio::test]
@@ -139,7 +139,7 @@ mod tests {
         let browser = access(&state, &cookie).await;
         let pending = run(&state, &browser, &source, &model.fields);
         tokio::pin!(pending);
-        queued(&state.limiter, pending.as_mut()).await;
+        test_support::queued(|| state.limiter.acquire(), pending.as_mut()).await;
         sessions::delete(pool, &browser.review_owner().unwrap())
             .await
             .unwrap();

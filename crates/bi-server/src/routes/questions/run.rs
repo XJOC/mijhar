@@ -48,11 +48,12 @@ pub async fn run(
     };
     let slot = state.slots.take().await?;
     ready.recheck(&state, &browser).await?;
-    let output = query::run_logged(&state, &ready.source, &query, run).await?;
+    let output = query::run_logged(&state, &ready.source, &query, run).await;
+    ready.recheck(&state, &browser).await?;
+    let output = output?;
     if let Some(visual) = ready.pivot() {
         require(!output.truncated)?;
         query::pivot::check(visual, &output.chunks)?;
-        ready.recheck(&state, &browser).await?;
     }
     browser
         .deliver(&state.pool, hold(json_output(output), slot))
@@ -79,9 +80,9 @@ pub async fn export(
     };
     let slot = state.slots.take().await?;
     ready.recheck(&state, &browser).await?;
-    let file = result::file(&state, &browser, slot, &ready.source, asked, (name, format)).await?;
+    let file = result::file(&state, &browser, slot, &ready.source, asked, (name, format)).await;
     ready.recheck(&state, &browser).await?;
-    browser.deliver(&state.pool, file).await
+    browser.deliver(&state.pool, file?).await
 }
 
 /// A question this user may run, with its database and its filter values.
@@ -118,16 +119,16 @@ impl Ready {
         visual.pivot_levels.is_some().then_some(visual)
     }
 
-    // A change of grouping or source can leave the session revision unchanged.
+    // A pivot's rows are checked against the grouping they were read with.
     async fn recheck(&self, state: &AppState, browser: &BrowserAccess) -> Result<(), AppError> {
+        let current = reopen(state, browser, self.question.id).await?;
         if self.pivot().is_some() {
-            let (current, _) = open_for_run(state, &browser.user, self.question.id).await?;
             let database = projects::get(&state.pool, self.database.id).await?;
             if current != self.question || database != self.database {
                 return Err(AppError::Conflict);
             }
         }
-        browser.recheck(&state.pool).await
+        Ok(())
     }
 }
 
@@ -156,11 +157,20 @@ pub async fn values(
         source: QuerySource::Question,
     };
     let slot = state.slots.take().await?;
-    browser.recheck(&state.pool).await?;
-    let output = read_list(&state, &source, &list.sql, run).await?;
+    reopen(&state, &browser, id).await?;
+    let output = read_list(&state, &source, &list.sql, run).await;
+    reopen(&state, &browser, id).await?;
     browser
-        .deliver(&state.pool, hold(json_output(output), slot))
+        .deliver(&state.pool, hold(json_output(output?), slot))
         .await
+}
+
+/// The question as it is after a wait. Moving or deleting it does not end the
+/// session's access, so the question is opened again beside the session.
+async fn reopen(state: &AppState, browser: &BrowserAccess, id: i64) -> Result<Question, AppError> {
+    let (question, _) = open_for_run(state, &browser.user, id).await?;
+    browser.recheck(&state.pool).await?;
+    Ok(question)
 }
 
 // Preserve 404 for a card's private question, and authorize the whole saved

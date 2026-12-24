@@ -1,12 +1,9 @@
-use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::extract::FromRequestParts;
 use axum::http::Method;
 use bi_engine::limits::QueryLimiter;
 use bi_store::models::{Project, Role};
-use futures_util::FutureExt;
 use sqlx::SqlitePool;
 
 use super::{Bound, MetricBindings, run, scope};
@@ -32,28 +29,6 @@ pub(in crate::routes::catalog) async fn access(state: &AppState, cookie: &str) -
         .unwrap()
 }
 
-pub(in crate::routes::catalog) async fn queued(
-    limiter: &QueryLimiter,
-    mut pending: Pin<&mut impl Future>,
-) {
-    let mut held = limiter.acquire().await.unwrap();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
-            assert!(pending.as_mut().now_or_never().is_none());
-            // FIFO hands the permit to the queued read. Leave it unpolled
-            // until the test has revoked access to the underlying data.
-            drop(held);
-            match tokio::task::unconstrained(limiter.acquire()).now_or_never() {
-                None => return,
-                Some(next) => held = next.unwrap(),
-            }
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
-}
-
 #[tokio::test]
 async fn revoking_the_folder_while_a_metric_waits_stops_the_read_before_logging() {
     let (_dir, mut state) = test_support::state().await.unwrap();
@@ -77,7 +52,7 @@ async fn revoking_the_folder_while_a_metric_waits_stops_the_read_before_logging(
     let values = FilterValues::new();
     let pending = run(&state, &browser, &bound, card.id, &values);
     tokio::pin!(pending);
-    queued(&state.limiter, pending.as_mut()).await;
+    test_support::queued(|| state.limiter.acquire(), pending.as_mut()).await;
     fixtures::revoke_folder(pool, user.id, folder.id).await;
     assert!(matches!(pending.await, Err(AppError::Forbidden)));
     assert!(fixtures::query_logs(pool).await.is_empty());

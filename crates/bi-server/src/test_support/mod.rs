@@ -5,6 +5,8 @@ pub use cards::{SECRET_KEY, state_with_key};
 pub mod counting;
 pub mod fixtures;
 pub mod locks;
+mod queue;
+pub use queue::queued;
 pub mod reports;
 pub mod roles;
 pub mod smtp;
