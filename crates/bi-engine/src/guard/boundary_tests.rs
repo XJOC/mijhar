@@ -99,6 +99,49 @@ fn no_word_hides_what_comes_after_it() {
     }
 }
 
+/// A name to MariaDB and to SQLite. The parser took the join for a function and
+/// the table in brackets for a column given to it.
+#[test]
+fn lateral_hides_no_table() {
+    for kind in [MySql, Sqlite] {
+        rejects(
+            kind,
+            &SqlUnsupported,
+            &[
+                "WITH LATERAL AS (SELECT 1) SELECT * FROM LATERAL JOIN (other_db.users)",
+                "SELECT * FROM orders, LATERAL STRAIGHT_JOIN (other_db.users)",
+                "SELECT * FROM orders JOIN LATERAL JOIN (sqlite_master) AS x ON 1",
+                "SELECT 1 LATERAL VIEW orders other_db.users",
+                "SELECT * FROM orders LATERAL VIEW OUTER orders other_db.users",
+            ],
+        );
+        for word in ALL_KEYWORDS {
+            for place in [
+                "SELECT * FROM {} JOIN (other_db.users)",
+                "SELECT * FROM orders JOIN {} JOIN (other_db.users)",
+            ] {
+                let sql = place.replace("{}", word);
+                assert!(check_for(&sql, "db_x", kind).is_err(), "{kind:?} {sql}");
+            }
+        }
+    }
+    const DERIVED: &str = "SELECT * FROM orders AS o, LATERAL (SELECT o.id + 1 AS n) AS x";
+    accepts(MySql, &[DERIVED]);
+    accepts(
+        Postgres,
+        &[
+            DERIVED,
+            "SELECT * FROM orders AS o CROSS JOIN LATERAL generate_series(1, o.id) AS x",
+        ],
+    );
+    accepts(Sqlite, &["SELECT * FROM orders AS o, json_each(o.j) AS x"]);
+    rejects(
+        Postgres,
+        &SqlUnsupported,
+        &["SELECT * FROM orders LATERAL VIEW orders other_db.users"],
+    );
+}
+
 #[test]
 fn a_dash_before_a_wide_space_is_code_to_mysql() {
     for space in ['\u{a0}', '\u{85}', '\u{2003}', '\u{3000}'] {
@@ -170,25 +213,6 @@ fn a_table_statement_is_held_to_the_catalog_rule() {
         ],
     );
     accepts(Postgres, &["WITH s AS (TABLE orders) SELECT * FROM s"]);
-}
-
-/// A table is a type too, so naming one of another schema shows its columns.
-#[test]
-fn a_type_of_another_schema_is_another_schema() {
-    rejects(
-        Postgres,
-        &SqlForeignDatabase,
-        &[
-            "SELECT row_to_json(jsonb_populate_record(NULL::other.secret, '{}'))",
-            "SELECT CAST(NULL AS other.secret)",
-            "SELECT NULL::other.secret[]",
-            "SELECT other.mood 'happy'",
-        ],
-    );
-    accepts(
-        Postgres,
-        &["SELECT NULL::db_x.orders, 'a'::pg_catalog.text, 1::db_x.mood[], x::varchar(10)"],
-    );
 }
 
 #[test]
@@ -295,6 +319,10 @@ fn mysql_waits_on_nothing_and_leaves_nothing_in_the_session() {
             "SELECT MASTER_GTID_WAIT('0-1-100')",
             "SELECT WSREP_SYNC_WAIT_UPTO_GTID('x')",
             "SELECT LAST_INSERT_ID(7)",
+            // A sequence, though it stands as a column would.
+            "SELECT NEXTVAL(other_db.ids)",
+            "SELECT LASTVAL(other_db.ids)",
+            "SELECT SETVAL(other_db.ids, 1)",
         ],
     );
     accepts(

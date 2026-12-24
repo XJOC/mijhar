@@ -6,9 +6,9 @@ use std::fmt::Display;
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
-    ArrayElemTypeDef, DataType, Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments,
-    Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, TableFactor, Value,
-    Visit, Visitor,
+    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, InTarget, ObjectName,
+    ObjectNamePart, OrderByExpr, OrderBySort, Query, Select, SetExpr, Statement, TableFactor,
+    Value, Visit, Visitor,
 };
 use sqlparser::dialect::Dialect;
 use sqlparser::parser::{Parser, ParserError};
@@ -21,6 +21,7 @@ use crate::{mysql, postgres, sqlite};
 mod lexical;
 mod linked;
 mod nesting;
+mod schema;
 
 pub use linked::{LinkedFilters, linked_filters};
 
@@ -148,6 +149,10 @@ impl Visitor for Guard<'_> {
         if !select.optimizer_hints.is_empty() {
             return ControlFlow::Break(EngineError::SqlExecutableComment);
         }
+        // `LATERAL VIEW` is Hive's, and the walk passes the name in it by.
+        if !select.lateral_views.is_empty() {
+            return ControlFlow::Break(EngineError::SqlUnsupported);
+        }
         ControlFlow::Continue(())
     }
 
@@ -164,14 +169,30 @@ impl Visitor for Guard<'_> {
     }
 
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<EngineError> {
-        // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
-        match factor {
-            TableFactor::Table {
-                name,
-                args: Some(_),
-                ..
-            }
-            | TableFactor::Function { name, .. } => self.check_function(name),
+        self.check_column_types(factor)?;
+        match (self.kind, factor) {
+            // `LATERAL` is a name to MariaDB and SQLite: `FROM LATERAL JOIN (t1)`
+            // reads `t1` there, and the parser takes it for a call. No function
+            // of MySQL makes a table, and SQLite has no `LATERAL` of its own.
+            (
+                SourceKind::MySql,
+                TableFactor::Table { args: Some(_), .. } | TableFactor::Function { .. },
+            )
+            | (
+                SourceKind::Sqlite,
+                TableFactor::Derived { lateral: true, .. }
+                | TableFactor::Function { lateral: true, .. },
+            ) => ControlFlow::Break(EngineError::SqlUnsupported),
+            // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
+            (
+                _,
+                TableFactor::Table {
+                    name,
+                    args: Some(_),
+                    ..
+                }
+                | TableFactor::Function { name, .. },
+            ) => self.check_function(name),
             _ => ControlFlow::Continue(()),
         }
     }
@@ -179,17 +200,38 @@ impl Visitor for Guard<'_> {
     fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<EngineError> {
         match expr {
             Expr::Function(function) if self.reads_time_zone(function) => ControlFlow::Continue(()),
-            Expr::Function(function) => self.check_function(&function.name),
+            Expr::Function(function) => {
+                self.check_returned_type(function)?;
+                self.check_function(&function.name)
+            }
+            // SQLite reads the table that `x IN f(1)` makes.
+            Expr::In {
+                target:
+                    InTarget::Table {
+                        name,
+                        args: Some(_),
+                    },
+                ..
+            } => self.check_function(name),
             // `current_user` and its like need no parentheses.
             Expr::Identifier(name) => self.check_keyword(name),
             Expr::Cast { data_type, .. } => self.check_type(data_type),
             Expr::TypedString(typed) => self.check_type(&typed.data_type),
+            Expr::Collate { collation, .. } => self.check_schema_of(collation),
+            Expr::BinaryOp { op, .. } => self.check_operator(op),
             // `db.table.column`; two parts are `table.column`.
             Expr::CompoundIdentifier(parts) => match parts.as_slice() {
                 [_] | [_, _] => ControlFlow::Continue(()),
                 [db, _, _] => self.check_database(db),
                 _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
             },
+            _ => ControlFlow::Continue(()),
+        }
+    }
+
+    fn pre_visit_order_by_expr(&mut self, order: &OrderByExpr) -> ControlFlow<EngineError> {
+        match &order.options.sort {
+            Some(OrderBySort::Using(operator)) => self.check_schema_of(operator),
             _ => ControlFlow::Continue(()),
         }
     }
@@ -234,26 +276,6 @@ impl Guard<'_> {
                 .is_some_and(|name| name.value.eq_ignore_ascii_case("current_setting"))
             && matches!(&argument.value, Value::SingleQuotedString(setting)
                 if setting.eq_ignore_ascii_case("timezone"))
-    }
-
-    /// A table is a PostgreSQL type too, so naming one of another schema
-    /// shows what that schema holds. The types of the system stay.
-    fn check_type(&self, data_type: &DataType) -> ControlFlow<EngineError> {
-        if self.kind != SourceKind::Postgres {
-            return ControlFlow::Continue(());
-        }
-        match data_type {
-            DataType::Array(ArrayElemTypeDef::SquareBracket(inner, _)) => self.check_type(inner),
-            DataType::Custom(name, _) => {
-                let schema = name.0.first().and_then(ObjectNamePart::as_ident);
-                if schema.is_some_and(|s| postgres::dialect::folded(s) == "pg_catalog") {
-                    return ControlFlow::Continue(());
-                }
-                self.check_qualified(name)?;
-                ControlFlow::Continue(())
-            }
-            _ => ControlFlow::Continue(()),
-        }
     }
 
     /// A relation named without a schema: PostgreSQL searches its catalog

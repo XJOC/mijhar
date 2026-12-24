@@ -225,6 +225,7 @@ fn functions_that_leak_or_reach_out_are_refused_in_any_case_and_place() {
             "SELECT writefile('/tmp/x', 'y')",
             "SELECT edit('x')",
             "SELECT * FROM fsdir('/')",
+            "SELECT * FROM t WHERE x IN fsdir('/')",
             "SELECT zipfile('x')",
             "SELECT randomblob(1000000000)",
             "SELECT RandomBlob(1)",
