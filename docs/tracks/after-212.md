@@ -10,6 +10,7 @@
 - `docs/progress.md` و`docs/roadmap.html` و`docs/metabase-progress.html`
 - `docs/tracks/after-212.md` و`docs/reports/after-212.md`
 - محليًا وغير متتبّع: `target/qa-roadmap/visual.py` لتوقّع عدد البنود الجديد
+- `crates/bi-server/src/routes/{board_links,periods/source,catalog/metrics,catalog/derived}.rs`: سطر إعلان وحدة الاختبار الحي وحده
 
 لا يُعدَّل `docs/releases/v2.12.0.md` ولا `history.json` ولا `features.json`.
 
@@ -21,4 +22,6 @@
 - مسارات الأدلة في الجرد موجودة، وأعداد الحالات تطابق الصفوف.
 - `python3 -B target/pm/screens.py roadmap` يرسم الصفحتين على أجهزة GitHub، ثم تُفحص الصور.
 
-لا بناء Rust ولا الاختبارات الكاملة، لأن التغيير وثائق.
+- `cargo clippy -p bi-server --all-targets --features live-db -- -D warnings` على أجهزة GitHub.
+
+الفحص الكامل يعمل على GitHub عند رفع الفرع.
