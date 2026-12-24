@@ -89,6 +89,15 @@ test.each([metric, comparison])('a private card $id on another tab blocks the re
   }
 });
 
+test('a dashboard that takes no report says so before the draft is asked for anything', () => {
+  const view = { ...VIEW, widgets: [...VIEW.widgets, metric] };
+  const reversed = { from: ['2026-12-09'], to: ['2026-12-01'] };
+  for (const lacking of [{ name: ' ' }, { weekdays: [] }, { filters: reversed }, { recipients: [] }]) {
+    expect(saveProblem({ ...DRAFT, ...lacking }, view)).toBe('editorLock.reportPrivate');
+    expect(previewProblem({ ...DRAFT, ...lacking }, view)).toBe('report.preview_blocked');
+  }
+});
+
 test('a linked filter blocks the report with no selection and also if its parent has disappeared', () => {
   const region = { ...filter('region', 'text'), values_query: { project_id: 1 } };
   const city = { ...filter('city', 'text'), values_query: { project_id: 1 }, depends_on: 'region' };

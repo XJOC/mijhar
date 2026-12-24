@@ -100,18 +100,23 @@ export function useCardIndex(only: readonly number[] | null) {
     })),
   });
   const loaded = places.flatMap((place, index) => {
-    const query = views[index];
-    return query?.isSuccess && !query.isPlaceholderData ? [{ place, view: query.data }] : [];
+    // A refresh that fails keeps what it had, so a draft outlives a dropped connection.
+    const view = views[index]?.data;
+    return view === undefined ? [] : [{ place, view }];
   });
   const index = indexCards(loaded);
+  const read = new Map(loaded.map(({ place, view }) => [place.dashboard.id, view]));
   const available = new Set<number>();
   for (const { dashboard } of index.values()) available.add(dashboard.id);
   return {
     index,
-    places: places.filter(({ dashboard }) => available.has(dashboard.id)),
-    views: new Map(loaded.map(({ place, view }) => [place.dashboard.id, view])),
+    /** Those with a card to watch, and those that did not load: nothing is known against them. */
+    places: places.filter(({ dashboard }) => available.has(dashboard.id) || !read.has(dashboard.id)),
+    views: read,
     /** True while the tree or any wanted dashboard is still on its way, so a missing card may yet appear. */
     pending: tree.isPending || views.some((view) => view.isPending),
-    failed: tree.isError,
+    tree,
+    /** A dashboard that did not load, which may hold the card that is looked for. */
+    unread: views.find((view) => view.isError && view.data === undefined),
   };
 }

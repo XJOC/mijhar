@@ -31,6 +31,7 @@ export function CardGroup({ dashboards, views, dashboardId, view, cardId, fixed,
   const hints: MessageKey[] = [];
   if (empty && !notice) hints.push('editorLock.noDashboard');
   if (!fixed && [...views.values()].some(takesNoAlert)) hints.push('editorLock.leftOut');
+  const cardHint = place && !view ? 'alert.board_unread' : notice;
   return (
     <Group title={t('alert.group_card')}>
       <Field label={t('alert.dashboard')} hint={hints.length > 0 ? hints.map((key) => t(key)).join(' ') : undefined}>
@@ -45,7 +46,7 @@ export function CardGroup({ dashboards, views, dashboardId, view, cardId, fixed,
           </select>
         )}
       </Field>
-      <Field label={t('alert.card')} hint={notice && !fixed ? t(notice) : undefined}>
+      <Field label={t('alert.card')} hint={cardHint && !fixed ? t(cardHint) : undefined}>
         {(props) => (
           <select {...props} value={selected?.id ?? ''} disabled={fixed || !place || cards.length === 0} onChange={(event) => onCard(Number(event.target.value))} className={inputClass}>
             {!selected && <option value="">{t('alert.choose_card')}</option>}

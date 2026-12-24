@@ -114,20 +114,23 @@ function hasDays(draft: ReportDraft): boolean {
   return draft.cadence === 'monthly' || draft.weekdays.length > 0;
 }
 
-/** Only a multi-level pivot can be left out to make an otherwise eligible dashboard usable. */
-function cardProblem(view: DashboardView, hidden: readonly number[]): MessageKey | null {
+/** What keeps the dashboard out of the mail, or null. Only a multi-level pivot can be left out to let the rest through. */
+function blockedBy(view: DashboardView, hidden: readonly number[]): MessageKey | null {
   const restriction = mailRestriction(view);
   if (restriction === 'private') return 'editorLock.reportPrivate';
   if (restriction === 'linked') return 'editorLock.reportLinked';
-  const cards = includedCards(view, hidden);
-  if (cards.some((card) => card.visual_config.pivot_levels !== undefined)) return 'editorLock.reportPivot';
-  return cards.length === 0 ? 'report.problem_cards' : null;
+  const pivot = includedCards(view, hidden).some((card) => card.visual_config.pivot_levels !== undefined);
+  return pivot ? 'editorLock.reportPivot' : null;
 }
 
-/** Why saving is off, or null. */
+/** Why saving is off, or null. A dashboard that takes no report says so before asking for a name or a day. */
 export function saveProblem(draft: ReportDraft, view: DashboardView | undefined): MessageKey | null {
   if (view === undefined) {
     return 'report.problem_dashboard';
+  }
+  const blocked = blockedBy(view, draft.hidden);
+  if (blocked !== null) {
+    return blocked;
   }
   if (nameOf(draft, view).trim() === '') {
     return 'report.problem_name';
@@ -138,8 +141,9 @@ export function saveProblem(draft: ReportDraft, view: DashboardView | undefined)
   if (!hasDays(draft)) {
     return 'report.problem_days';
   }
-  const problem = cardProblem(view, draft.hidden);
-  if (problem !== null) return problem;
+  if (includedCards(view, draft.hidden).length === 0) {
+    return 'report.problem_cards';
+  }
   return draft.recipients.length === 0 ? 'report.problem_recipients' : null;
 }
 
@@ -149,9 +153,8 @@ export function saveProblem(draft: ReportDraft, view: DashboardView | undefined)
  */
 export function previewProblem(draft: ReportDraft, view: DashboardView | undefined): MessageKey | null {
   if (view === undefined) return 'report.preview_choose';
-  const problem = cardProblem(view, draft.hidden);
-  if (problem !== null && problem !== 'report.problem_cards') return 'report.preview_blocked';
-  return problem === null && hasDays(draft) ? null : 'report.preview_idle';
+  if (blockedBy(view, draft.hidden) !== null) return 'report.preview_blocked';
+  return includedCards(view, draft.hidden).length > 0 && hasDays(draft) ? null : 'report.preview_idle';
 }
 
 /** The board's filters as a new report takes them: its own filters only, and a rolling period without the send day. */

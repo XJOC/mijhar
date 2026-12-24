@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
 import { MAIL_KEY } from '../../../api/alerts';
+import { ApiError } from '../../../api/client';
 import type { DashboardView, Widget, WorkspaceTree } from '../../../api/types';
 import { t } from '../../../i18n';
 import { ME_QUERY_KEY } from '../../auth/useMe';
@@ -57,13 +58,15 @@ function group(view: DashboardView, cardId: number) {
   );
 }
 
-function editor(views: DashboardView[], target?: Widget) {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+/** The editor over the dashboards read. A key in `failed` had its last request fail, whether or not one before it brought data. */
+function editor(views: DashboardView[], target?: Widget, { listed = views, failed = [] as readonly (readonly unknown[])[] } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retryOnMount: false } } });
   client.setQueryData(ME_QUERY_KEY, { id: 1, name: '', email: 'admin@example.com', role: 'admin' });
   client.setQueryData(adminKeys.users, []);
   client.setQueryData(MAIL_KEY, { configured: true, utc_offset: '+03:00' });
-  client.setQueryData(WORKSPACE_TREE_KEY, tree(views));
+  client.setQueryData(WORKSPACE_TREE_KEY, tree(listed));
   for (const view of views) client.setQueryData(dashboardQueryKey(view.id), view);
+  for (const queryKey of failed) client.getQueryCache().build(client, { queryKey }).setState({ status: 'error', error: new ApiError(503, 'network') });
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[target ? newAlertPath(target, {}) : '/settings/alerts/new']}>
@@ -95,6 +98,35 @@ test('a direct alert link to a card its dashboard no longer holds gives no other
   expect(html).not.toContain('<form');
 });
 
+test('a dashboard that did not load stays in the picker, and says so once it is chosen', () => {
+  const [read, unread] = [board([flat]), board([{ ...flat, id: 51, dashboard_id: 11 }], 11)];
+  const html = editor([read], undefined, { listed: [read, unread], failed: [dashboardQueryKey(unread.id)] });
+  expect(html).toContain(read.title);
+  expect(html).toContain(unread.title);
+  expect(html).not.toContain(t('alert.board_unread'));
+  const chosen = renderToStaticMarkup(
+    <CardGroup dashboards={dashboardsOf(tree([unread]))} views={new Map()} dashboardId={unread.id} view={undefined} cardId={null}
+      fixed={false} name="" onDashboard={() => undefined} onCard={() => undefined} onName={() => undefined} />,
+  );
+  expect(chosen).toContain(t('alert.board_unread'));
+});
+
+test('a card is not called gone while its dashboard, or the list of them, did not load', () => {
+  const view = board([flat]);
+  for (const failed of [dashboardQueryKey(view.id), WORKSPACE_TREE_KEY]) {
+    const html = editor([], flat, { listed: [view], failed: [failed] });
+    expect(html).toContain(t('action.retry'));
+    expect(html).not.toContain(t('alert.card_gone'));
+  }
+});
+
+test('a draft outlives a refresh of its dashboard that fails', () => {
+  const view = board([flat]);
+  const html = editor([view], flat, { failed: [dashboardQueryKey(view.id)] });
+  expect(html).toContain('<form');
+  expect(html).toContain(flat.title);
+});
+
 test('the dashboard picker excludes boards that cannot take alerts', () => {
   const blocked = board([flat, metric]);
   const allowed = board([{ ...flat, id: 51, dashboard_id: 11 }], 11);
@@ -115,6 +147,12 @@ test('the dashboard picker says which boards it leaves out, and only when it lea
   // An empty board is missing too, and has nothing to explain.
   expect(editor([board([]), allowed])).not.toContain(t('editorLock.leftOut'));
   expect(editor([board([levels, flat])], flat)).not.toContain(t('editorLock.leftOut'));
+  // An alert already on its card has no list to explain, whatever the other dashboards hold.
+  const saved = renderToStaticMarkup(
+    <CardGroup dashboards={dashboardsOf(tree([allowed]))} views={new Map([[linked.id, linked], [allowed.id, allowed]])} dashboardId={allowed.id}
+      view={allowed} cardId={51} fixed name="" onDashboard={() => undefined} onCard={() => undefined} onName={() => undefined} />,
+  );
+  expect(saved).not.toContain(t('editorLock.leftOut'));
 });
 
 test.each([metric, comparison])('a newly private dashboard with card $id clears the old card and explains the lock', (privateCard) => {

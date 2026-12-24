@@ -47,7 +47,7 @@ export function useEditorData(meId: number): EditorData {
   const existing = useQuery({ queryKey: alertKey(editingId ?? 0), queryFn: ({ signal }) => fetchAlert(editingId ?? 0, signal), enabled: editingId !== null });
   const cards = useCardIndex(editingId !== null || link.dashboard === null ? null : [link.dashboard]);
 
-  const failed = [users, mail, existing].find((query) => query.isError);
+  const failed = [users, mail, existing, cards.tree].find((query) => query.isError);
   if (failed !== undefined) {
     return { status: 'error', query: failed };
   }
@@ -60,7 +60,11 @@ export function useEditorData(meId: number): EditorData {
   const wantedCard = existing.data?.widget_id ?? link.card;
   const place = wantedCard === null ? undefined : cards.index.get(wantedCard);
   if (wantedCard !== null && place === undefined) {
-    return { status: 'missing', reason: blockedReason(cards.views.values(), wantedCard) ?? 'alert.card_gone' };
+    const reason = blockedReason(cards.views.values(), wantedCard);
+    if (reason === undefined && cards.unread !== undefined) {
+      return { status: 'error', query: cards.unread };
+    }
+    return { status: 'missing', reason: reason ?? 'alert.card_gone' };
   }
   const initial =
     existing.data !== undefined ? draftFromAlert(existing.data) : place === undefined ? blankDraft(meId) : emptyDraft(place.card, fillFilters(place.view.filters, link.filters), meId);
