@@ -194,6 +194,30 @@ async fn revision_change_while_waiting_blocks_slot_and_late_delivery() {
 }
 
 #[tokio::test]
+async fn a_board_made_private_after_the_read_gets_no_test_message() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let project = fixtures::project(pool, "branches", true).await.id;
+    let folder = fixtures::folder(pool, "Folder", 0).await.id;
+    let board = fixtures::dashboard(pool, folder, "Board").await.id;
+    let before = revision(&state).await.unwrap();
+    let channel = Channel::open(&state, board, None, before).await.unwrap();
+    channel.recheck(&state).await.unwrap();
+    let linked = crate::query::unattended::branch_filters(project, true);
+    sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
+        .bind(serde_json::to_string(&linked).unwrap())
+        .bind(board)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(revision(&state).await.unwrap(), before);
+    assert!(matches!(
+        channel.recheck(&state).await,
+        Err(AppError::InvalidInput)
+    ));
+}
+
+#[tokio::test]
 async fn a_revision_change_at_check_save_preserves_the_newer_retry() {
     let (_dir, state) = test_support::state().await.unwrap();
     let pool = &state.pool;

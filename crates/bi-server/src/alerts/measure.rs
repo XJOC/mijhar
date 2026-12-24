@@ -63,7 +63,9 @@ impl<'a> Channel<'a> {
         {
             return Err(AppError::Forbidden);
         }
-        Ok(())
+        // A linked filter or a period makes the board private without
+        // advancing the revision, and a draft holds no row that forbids it.
+        unattended::require_shareable(&state.pool, self.dashboard).await
     }
 
     pub(super) async fn slot(&self, state: &AppState) -> Result<Slot, AppError> {
