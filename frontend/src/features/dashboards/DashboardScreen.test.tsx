@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 
 import type { DashboardView, Me, Widget, WorkspaceTree } from '../../api/types';
+import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { DashboardPage } from './DashboardPage';
@@ -117,4 +118,17 @@ test('the first render registers the dashboard definition while its screen is st
   expect(html).toContain('aria-busy="true"');
   expect(client.getQueryState(['dashboard-screen'])?.status).toBe('pending');
   expect(client.getQueryState(dashboardQueryKey(3))?.status).toBe('pending');
+});
+
+test('a board with no cards offers the first one to whoever builds here, and only says so to a viewer', () => {
+  const built = renderBoard(admin, { ...dashboardFor(admin), widgets: [] });
+  const viewed = renderBoard(viewer, { ...dashboardFor(viewer), widgets: [] });
+  for (const html of [built, viewed]) {
+    expect(html).toContain(t('dashboard.no_widgets'));
+  }
+  expect(built).toContain(t('dashboard.no_widgets_build'));
+  // The header's own button, and the one in the middle of the page.
+  expect(text(built).split(t('board.add_card'))).toHaveLength(3);
+  expect(viewed).toContain(t('dashboard.no_widgets_viewer'));
+  expect(viewed).not.toContain(t('board.add_card'));
 });

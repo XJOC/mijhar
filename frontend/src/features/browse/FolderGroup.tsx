@@ -42,8 +42,8 @@ function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: Fold
   return (
     <div className="mb-2 flex min-h-control items-center gap-2">
       <Icon name="folder" className="text-muted" />
-      <h2 className="min-w-0 truncate text-title font-semibold">
-        <Link to={`/folders/${String(folder.id)}`} className="text-ink no-underline hover:text-accent-text">
+      <h2 className="min-w-0 truncate text-title font-semibold max-phone:overflow-visible">
+        <Link to={`/folders/${String(folder.id)}`} className="text-ink no-underline hover:text-accent-text max-phone:-my-2.5 max-phone:block max-phone:truncate max-phone:py-2.5">
           {folder.name}
         </Link>
       </h2>
@@ -80,7 +80,7 @@ function Inner({ folders }: { folders: readonly WorkspaceFolder[] }) {
         <li key={folder.id} className="min-w-0">
           <Link
             to={`/folders/${String(folder.id)}`}
-            className="flex min-h-control max-w-full items-center gap-1.5 rounded-sm border border-seam bg-panel px-2.5 text-label text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:min-h-10"
+            className="flex min-h-control max-w-full items-center gap-1.5 rounded-sm border border-seam bg-panel px-2.5 text-label text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:min-h-11"
           >
             <Icon name="folder" size={16} className="shrink-0 text-muted" />
             <span className="truncate">{folder.name}</span>
@@ -102,7 +102,7 @@ function EmptyFolder({ folder }: { folder: WorkspaceFolder }) {
       <p>{t('browse.folder_empty')}</p>
       <p className="mt-1 text-label text-muted">{admin ? t('browse.folder_empty_admin') : builder}</p>
       {builds && editing.kind !== 'new-dashboard' && (
-        <Button className="mt-3" onClick={() => edit({ kind: 'new-dashboard', folderId: folder.id })}>
+        <Button className="mt-3 max-phone:h-11" onClick={() => edit({ kind: 'new-dashboard', folderId: folder.id })}>
           <Icon name="plus" />
           {t('browse.new_dashboard')}
         </Button>

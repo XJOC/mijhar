@@ -26,7 +26,7 @@ export function TilePlace({ to, name, icon }: { to: string; name: string; icon: 
     <Link
       to={to}
       title={name}
-      className="relative z-10 flex max-w-full items-center gap-1 self-start py-1 text-label text-muted no-underline underline-offset-2 hover:text-accent-text hover:underline focus-visible:underline"
+      className="relative z-10 flex max-w-full items-center gap-1 self-start py-1 text-label max-phone:-my-1.5 max-phone:min-h-11 text-muted no-underline underline-offset-2 hover:text-accent-text hover:underline focus-visible:underline"
     >
       <Icon name={icon} size={14} className="shrink-0" />
       <span className="truncate">{name}</span>

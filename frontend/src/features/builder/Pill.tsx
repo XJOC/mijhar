@@ -17,8 +17,8 @@ interface PillProps {
   children: ReactNode;
 }
 
-// DESIGN.md, Question builder, Pills: 36px (44 on phones), the ground colour, a 1px seam, a 4px radius. Hover and
-// the linked state fill with the raised panel; the open one takes the accent ring; a gone one turns coral.
+// DESIGN.md, Question builder, Pills: the ground's colour with a seam around it. Hover and the linked state fill with
+// the raised panel; the open one takes the accent ring; a gone one turns coral.
 const PILL =
   'inline-flex min-h-9 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm border bg-bg px-2.5 py-0.75 text-start text-label text-ink transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11';
 

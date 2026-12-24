@@ -2,11 +2,12 @@ import { useMemo } from 'react';
 import { Link, Navigate } from 'react-router';
 
 import type { Cell, SchemaRelation, SchemaTable } from '../../api/types';
-import { Button } from '../../components/Button';
 import { CellText, DataTable } from '../../components/DataTable';
+import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { columnLabel, displayName, type LabelIndex } from '../builder/labels';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
 import { LabelsSlot } from './LazyLabelsPanel';
@@ -44,6 +45,14 @@ function useTableShape(table: SchemaTable) {
   return { columns, relations, keyColumns };
 }
 
+/** The columns under their written names, for the room these take: `columnHeader` draws them, with the original beside. */
+function useWrittenNames(table: SchemaTable, labels: LabelIndex) {
+  return useMemo(
+    () => table.columns.map(({ name }) => ({ name, label: columnLabel(labels, table.name, name) ?? undefined, hidden: false })),
+    [table, labels],
+  );
+}
+
 interface TableProps {
   projectId: number;
   table: SchemaTable;
@@ -63,11 +72,41 @@ interface ContentProps extends TableProps {
   shape: ReturnType<typeof useTableShape>;
 }
 
+/** To the table a relation was followed from. */
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={NAMED_ACTION}>
+      <Icon name="chevronForward" className="ltr:-scale-x-100" />
+      {t('explorer.back')}
+    </button>
+  );
+}
+
+type FindRowProps = Pick<TableProps, 'table' | 'labels'> & Pick<ContentProps['navigation'], 'state' | 'update'> & { rows: ReturnType<typeof useTableRows> };
+
+/** One row for what is looked for and which page of it, so the table starts higher. */
+function FindRow({ table, labels, state, update, rows }: FindRowProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 [&>form]:grow">
+      <SearchBar
+        // Keyed by the applied search, so going back restarts the draft from the URL.
+        key={JSON.stringify(state.search)}
+        columns={table.columns.map((column) => column.name)}
+        columnText={(column) => plainName(displayName(columnLabel(labels, table.name, column), column))}
+        applied={state.search}
+        onSearch={(search) => update({ ...state, page: 1, search })}
+      />
+      <Pager state={state} hasNext={rows.data?.hasNext ?? null} busy={rows.isFetching} onChange={update} />
+    </div>
+  );
+}
+
 function TableContent({ projectId, table, labels, navigation, shape }: ContentProps) {
   const { relations, keyColumns } = shape;
   const names = useLabelsEditing();
   const { state, update, jumpState, goBack } = navigation;
   const rows = useTableRows(projectId, table.name, state);
+  const written = useWrittenNames(table, labels);
 
   function renderCell(column: string, cell: Cell, raw: boolean) {
     const relation = relations.get(column);
@@ -87,6 +126,7 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
       {(page) => (
         <DataTable
           result={page.result}
+          columns={written}
           sort={state.sort}
           onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
           renderCell={renderCell}
@@ -103,7 +143,7 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
   return (
     <div className="flex h-full flex-col gap-4 max-phone:h-auto max-phone:[&_button]:scroll-mt-topbar">
       <TableHeader projectId={projectId} table={table} labels={labels}>
-        {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
+        {goBack !== null && <BackButton onClick={goBack} />}
         <TableAdminActions projectId={projectId} table={table.name} editing={names.editing} onToggleEditing={names.toggle} />
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
@@ -112,15 +152,7 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
       )}
-      <SearchBar
-        // Keyed by the applied search, so going back restarts the draft from the URL.
-        key={JSON.stringify(state.search)}
-        columns={table.columns.map((column) => column.name)}
-        columnText={(column) => plainName(displayName(columnLabel(labels, table.name, column), column))}
-        applied={state.search}
-        onSearch={(search) => update({ ...state, page: 1, search })}
-      />
-      <Pager state={state} hasNext={rows.data?.hasNext ?? null} busy={rows.isFetching} onChange={update} />
+      <FindRow table={table} labels={labels} state={state} update={update} rows={rows} />
       {!rows.isError && result}
     </div>
   );

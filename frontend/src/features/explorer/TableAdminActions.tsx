@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
-import { Button, buttonClass } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { authorable } from '../questions/access';
 import { buildsSomewhere } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -30,9 +31,10 @@ function NamesButton({ editing, onToggleEditing }: Pick<AdminActionsProps, 'edit
   }, [editing]);
   return (
     <span ref={holder} className="contents">
-      <Button aria-expanded={editing} aria-controls={LABELS_PANEL_ID} onClick={onToggleEditing} className={editing ? 'bg-panel-2' : ''}>
+      <button type="button" aria-expanded={editing} aria-controls={LABELS_PANEL_ID} onClick={onToggleEditing} className={`${NAMED_ACTION} ${editing ? 'bg-nav-on' : ''}`}>
+        <Icon name="build" />
         {t('explorer.names_edit')}
-      </Button>
+      </button>
     </span>
   );
 }
@@ -46,7 +48,8 @@ function AskLink({ projectId, table }: Pick<AdminActionsProps, 'projectId' | 'ta
     return null;
   }
   return (
-    <Link to={builderPath(projectId, table)} className={`${buttonClass()} no-underline hover:no-underline`}>
+    <Link to={builderPath(projectId, table)} className={`${NAMED_ACTION} hover:no-underline`}>
+      <Icon name="plus" />
       {t('explorer.ask_from_table')}
     </Link>
   );

@@ -22,7 +22,7 @@ function Mark({ kind }: { kind: MarkKind }) {
       return (
         <>
           <span className="absolute start-[12%] top-[30%] h-[24%] w-[46%] rounded-hair bg-current" />
-          <span className="absolute start-[12%] top-[66%] h-0.5 w-[28%] bg-current opacity-40" />
+          <span className="absolute start-[12%] top-[66%] h-0.5 w-[28%] bg-current opacity-50" />
         </>
       );
     case 'line':
@@ -75,7 +75,7 @@ export function Mini({ outline, layout, className = '' }: { outline: readonly Ou
   return (
     <span aria-hidden="true" className={`${layout === 'spaced' ? SPACED : SEAMED} ${className}`}>
       {cardsInView(outline).map(([width, height, type], index) => (
-        <i key={index} className={`${CELL} ${columnSpan(width)} ${rowSpan(height)} ${layout === 'spaced' ? 'rounded-xs' : ''} ${leads(outline, index) ? 'bg-field text-on-field' : 'bg-panel text-ink'}`}>
+        <i key={index} className={`${CELL} ${columnSpan(width)} ${rowSpan(height)} ${layout === 'spaced' ? 'rounded-xs' : ''} ${leads(outline, index) ? 'bg-field text-on-field' : 'bg-panel text-seam-strong'}`}>
           <Mark kind={markOf(type)} />
         </i>
       ))}

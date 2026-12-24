@@ -12,7 +12,7 @@ interface TableHeaderProps {
   projectId: number;
   table: SchemaTable;
   labels: LabelIndex;
-  /** Buttons placed after the title, such as back and export. */
+  /** Actions placed at the end of the title's row, such as back and export. */
   children?: ReactNode;
 }
 
@@ -27,10 +27,13 @@ export function TableHeader({ projectId, table, labels, children }: TableHeaderP
           {plural('explorer.rows_about', table.approx_rows, formatNumber(table.approx_rows))}
         </span>
       )}
-      <Link to={tablesPath(projectId)} className="text-control text-accent-text">
+      <Link to={tablesPath(projectId)} className="text-control text-accent-text max-phone:inline-flex max-phone:min-h-11 max-phone:items-center">
         {t('explorer.all_tables')}
       </Link>
-      {children}
+      {/* On phones the actions share a row of their own; why an export failed takes the next. */}
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-0.5 max-phone:w-full max-phone:items-stretch max-phone:[&_a]:flex-1 max-phone:[&_button]:flex-1 max-phone:[&>p]:w-full">
+        {children}
+      </div>
     </header>
   );
 }

@@ -10,7 +10,7 @@ import { MAP_COLUMNS } from './spans';
 /** The page's own filter field, at inline-end of the headline row; 260px, the full width on phones. */
 export function PageFilter({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="flex h-control w-65 items-center gap-2 rounded-sm border border-seam bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-10 max-phone:w-full">
+    <label className="flex h-control w-65 items-center gap-2 rounded-sm border border-seam bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-11 max-phone:w-full">
       <Icon name="search" />
       <input
         type="search"
@@ -48,7 +48,7 @@ export function NoMatch({ message, onClear }: { message: string; onClear: () => 
   return (
     <div role="status" className="mt-4.5 flex flex-col items-start gap-3 rounded-sheet bg-panel px-4.5 py-5 text-control text-ink-2">
       <p>{message}</p>
-      <Button onClick={onClear}>{t('browse.clear_filter')}</Button>
+      <Button className="max-phone:h-11" onClick={onClear}>{t('browse.clear_filter')}</Button>
     </div>
   );
 }

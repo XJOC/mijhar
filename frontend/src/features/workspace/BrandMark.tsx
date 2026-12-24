@@ -16,7 +16,7 @@ export function BrandMark() {
       to="/"
       aria-label={`${name}${t('list.comma')} ${t('workspace.home')}`}
       data-brand-mark
-      className="flex max-w-72 min-w-0 items-center rounded-sm ps-1.5 pe-2.5 text-title font-semibold text-ink no-underline max-phone:max-w-40"
+      className="flex max-w-72 min-w-0 items-center rounded-sm ps-1.5 pe-2.5 text-title font-semibold text-ink no-underline max-phone:min-h-11 max-phone:max-w-40"
     >
       <IdentityBrand size="bar" theme={theme} />
     </Link>

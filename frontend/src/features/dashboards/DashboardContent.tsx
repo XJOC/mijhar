@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab, Widget } from '../../api/types';
-import { EmptyState } from '../../components/EmptyState';
+import { buttonClass } from '../../components/Button';
+import { EmptyBlock } from '../../components/EmptyState';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { newCardAddress } from '../create/newChoices';
 import { PageCredit } from '../workspace/PageCredit';
 import type { ArrangeModeProps } from './arrange/ArrangeMode';
 import { BoardHost } from './arrange/BoardHost';
@@ -36,6 +39,21 @@ const SPLIT_TABS =
 
 function hasValues(values: FilterValues): boolean {
   return Object.values(values).some((list) => list.length > 0);
+}
+
+/** A dashboard with no cards at all, with the way to the first one for whoever may add it. */
+function EmptyBoard({ dashboardId, editable }: { dashboardId: number; editable: boolean }) {
+  const location = useLocation();
+  return (
+    <EmptyBlock title={t('dashboard.no_widgets')} message={t(editable ? 'dashboard.no_widgets_build' : 'dashboard.no_widgets_viewer')}>
+      {editable && (
+        <Link to={newCardAddress(dashboardId, location)} className={`${buttonClass('primary')} mt-1 no-underline max-phone:h-11`}>
+          <Icon name="plus" />
+          {t('board.add_card')}
+        </Link>
+      )}
+    </EmptyBlock>
+  );
 }
 
 /**
@@ -169,7 +187,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
 
   const { applyFromMark, onClearFilters } = useFilterChanges(dashboard, applied);
 
-  const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} editable={editable} />;
+  const empty = tab === null ? <EmptyBoard dashboardId={dashboard.id} editable={editable} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} editable={editable} />;
   // Arrange mode draws its own words over an empty board, which is a grid of free cells there.
   const board =
     shown.length === 0 && !arrange.arranging ? (

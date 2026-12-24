@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 
-import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { ExportNotice } from '../dashboards/ExportNotice';
 import { exportTableCsv } from './exportTable';
 import type { TableState } from './tableState';
@@ -18,14 +18,10 @@ export function TableExport({ projectId, table, state }: TableExportProps) {
   const exported = useMutation({ mutationFn: () => exportTableCsv(projectId, table, state) });
   return (
     <>
-      <Button
-        onClick={() => exported.mutate()}
-        disabled={exported.isPending}
-        className="max-phone:h-auto max-phone:min-h-11 max-phone:max-w-full max-phone:whitespace-normal max-phone:bg-panel"
-      >
+      <button type="button" onClick={() => exported.mutate()} disabled={exported.isPending} className={NAMED_ACTION}>
         <Icon name="download" />
         {exported.isPending ? t('explorer.exporting') : t('explorer.export_csv')}
-      </Button>
+      </button>
       <ExportNotice exported={exported} />
     </>
   );

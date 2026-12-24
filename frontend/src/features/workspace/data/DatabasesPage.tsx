@@ -5,9 +5,11 @@ import { buttonClass } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
 import { ShowColumnButton } from '../../../components/ShowColumnButton';
 import { SkeletonBar } from '../../../components/Skeleton';
+import { Icon } from '../../../components/icons';
 import { plural, t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
 import { MapHead } from '../../browse/MapParts';
+import { LINE_ACTION } from '../../dashboards/cardTools';
 import { formatNumber } from '../../dashboards/charts/format';
 import { Monogram } from '../Monogram';
 import { seesDatabases } from '../treeModel';
@@ -16,9 +18,10 @@ import { engineLabel } from './dataModel';
 import { CELL_COLUMNS, useGridShape } from './grids';
 
 /** The admin's way to where databases are added and changed. */
-function ConnectionsLink({ className = '' }: { className?: string }) {
+function ConnectionsLink({ className }: { className: string }) {
   return (
-    <Link to="/settings/databases" className={`${buttonClass()} no-underline max-phone:h-10 ${className}`}>
+    <Link to="/settings/databases" className={`${className} no-underline`}>
+      <Icon name="settings" />
       {t('admin.projects')}
     </Link>
   );
@@ -82,7 +85,7 @@ function NoDatabases() {
     <div className="rounded-sheet bg-panel px-4.5 py-5.5 text-control text-ink-2">
       <p>{t('data.none')}</p>
       <p className="mt-1 text-label text-muted">{t('data.none_hint')}</p>
-      <ConnectionsLink className="mt-3" />
+      <ConnectionsLink className={`${buttonClass()} mt-3 max-phone:h-11`} />
     </div>
   );
 }
@@ -102,7 +105,7 @@ export function DatabasesPage() {
   return (
     <div className="flex flex-col gap-4">
       <MapHead lead={<ShowColumnButton />} title={t('nav.data')} line={count > 0 ? plural('data.databases_count', count, formatNumber(count)) : undefined}>
-        {admin && count > 0 && <ConnectionsLink />}
+        {admin && count > 0 && <ConnectionsLink className={`${LINE_ACTION} max-phone:-ms-2.75 max-phone:self-start`} />}
       </MapHead>
       {tree.isPending && <CellSkeletons />}
       {/* A later reload that fails keeps the list already shown. */}

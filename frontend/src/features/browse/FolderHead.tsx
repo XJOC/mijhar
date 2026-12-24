@@ -2,9 +2,9 @@ import { useNavigate } from 'react-router';
 
 import type { WorkspaceFolder } from '../../api/types';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
-import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { Monogram } from '../workspace/Monogram';
 import { buildsSomewhere, dashboardCount, folderOf, managesFolder, questionCount, type FolderPath } from '../workspace/treeModel';
 import { FILTER_DASHBOARDS_OVER } from './browseModel';
@@ -38,21 +38,21 @@ function Actions({ folder, siblings, managed }: ActionsProps) {
   const { editing, edit } = useEditing();
   const groups = useFolderMenu(folder.id, { adding: false, managed, place: placeAmong(siblings, folder.id) });
   return (
-    // One row, on phones too: the two buttons share it and the menu ends it.
-    <div className="flex items-center gap-2 max-phone:[&>button]:flex-1 max-phone:[&>button]:px-2 max-[360px]:[&>button>svg]:hidden">
+    // One row, on phones too: the two actions share it and the menu ends it.
+    <div className="flex items-center gap-2 max-phone:[&>button]:flex-1">
       {folder.can_build === true && editing.kind !== 'new-folder' && (
-        <Button onClick={() => edit({ kind: 'new-folder', parentId: folder.id })}>
+        <button type="button" className={NAMED_ACTION} onClick={() => edit({ kind: 'new-folder', parentId: folder.id })}>
           <Icon name="folder" />
           {t('browse.new_folder')}
-        </Button>
+        </button>
       )}
       {folder.can_build === true && editing.kind !== 'new-dashboard' && (
-        <Button onClick={() => edit({ kind: 'new-dashboard', folderId: folder.id })}>
+        <button type="button" className={NAMED_ACTION} onClick={() => edit({ kind: 'new-dashboard', folderId: folder.id })}>
           <Icon name="plus" />
           {t('browse.new_dashboard')}
-        </Button>
+        </button>
       )}
-      {managed && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-control" />}
+      {managed && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-control max-phone:[&>button]:size-11" />}
     </div>
   );
 }

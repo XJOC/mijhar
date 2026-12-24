@@ -10,7 +10,7 @@ import { PASSWORD_MAX, passwordLength } from './passwordRules';
 /** The signed-out pages and the dialog share these, so a field looks the same everywhere (DESIGN.md, Auth card). */
 
 export const authInputClass =
-  'h-10 w-full rounded-md border border-seam bg-bg px-2.75 text-body text-ink transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down read-only:text-muted';
+  'h-field w-full rounded-md border border-seam bg-bg px-2.75 text-body text-ink transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down read-only:text-muted';
 
 export const authButtonClass =
   // A page with no answers, so its one action carries the brand's colour.
@@ -80,9 +80,9 @@ export function AuthCardSkeleton() {
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className="flex w-full max-w-100 flex-col gap-4 rounded-sheet bg-panel p-5 phone:p-7">
       <SkeletonBar className="h-7.5 w-1/3" />
       <SkeletonBar className="h-5 w-2/3" />
-      <SkeletonBar className="h-10 w-full" />
-      <SkeletonBar className="h-10 w-full" />
-      <SkeletonBar className="h-10 w-full" />
+      <SkeletonBar className="h-field w-full" />
+      <SkeletonBar className="h-field w-full" />
+      <SkeletonBar className="h-field w-full" />
     </div>
   );
 }

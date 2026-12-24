@@ -80,6 +80,6 @@ describe('TableView controls', () => {
     expect(download).toBeGreaterThan(-1);
     expect(retry).toBeGreaterThan(download);
     expect(html.indexOf('role="search"')).toBeGreaterThan(retry);
-    expect(html.slice(html.lastIndexOf('<button', download), download)).toContain('max-phone:min-h-11');
+    expect(html.slice(html.lastIndexOf('<button', download), download)).toContain('max-phone:min-h-12');
   });
 });

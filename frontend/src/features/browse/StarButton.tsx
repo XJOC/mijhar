@@ -3,10 +3,10 @@ import { t } from '../../i18n';
 import { useToggleFavorite } from './useFavorite';
 
 const BASE =
-  'grid size-tool shrink-0 place-items-center rounded-sm transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:size-10';
+  'grid size-tool shrink-0 place-items-center rounded-sm transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:-m-0.5 max-phone:size-11';
 
 /**
- * The favourite toggle: a 26px icon button (40px on phones), filled in the
+ * The favourite toggle: a 26px icon button (44px on phones, without taking more room), filled in the
  * accent when on. The dashboard's title is part of its name, so a screen
  * reader hears which one it stars.
  */

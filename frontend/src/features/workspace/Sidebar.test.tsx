@@ -54,3 +54,10 @@ it('offers the trash to an admin and to whoever builds somewhere, and not on the
   expect(render('/', 'viewer', places(false))).not.toContain(link);
   expect(render('/settings/people', 'admin')).not.toContain(link);
 });
+
+it('opens on home with the hide button after it, under no heading of its own', () => {
+  const html = render('/', 'admin');
+  expect(html).toContain(`aria-label="${t('nav.sidebar')}"`);
+  expect(html).not.toContain(`>${t('nav.sidebar')}<`);
+  expect(html.indexOf('href="/"')).toBeLessThan(html.indexOf(`aria-label="${t('column.hide')}"`));
+});

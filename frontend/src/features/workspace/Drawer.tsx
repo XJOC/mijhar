@@ -29,7 +29,7 @@ export function Drawer({ id, open, onClose, children }: DrawerProps) {
     >
       <div className="hidden h-14 shrink-0 items-center justify-between ps-3.5 pe-2 max-phone:flex">
         <BrandMark />
-        <button type="button" aria-label={t('workspace.close_menu')} onClick={onClose} className="grid size-10 place-items-center rounded-sm text-ink-2 hover:bg-panel-2">
+        <button type="button" aria-label={t('workspace.close_menu')} onClick={onClose} className="grid size-11 place-items-center rounded-sm text-ink-2 hover:bg-panel-2">
           <Icon name="close" />
         </button>
       </div>

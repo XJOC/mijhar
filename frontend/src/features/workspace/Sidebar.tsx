@@ -43,6 +43,34 @@ function Places({ tree, admin }: { tree: Tree; admin: boolean }) {
   );
 }
 
+function HomeLink() {
+  const { pathname } = useLocation();
+  return (
+    <Link to="/" aria-current={pathname === '/' ? 'page' : undefined} className={leafItemClass}>
+      <Icon name="home" />
+      {t('nav.home')}
+    </Link>
+  );
+}
+
+/** The sidebar's first row: home, or the way back to it on the settings pages, then the button that hides the sidebar. */
+function Head({ settings, onHide }: { settings: boolean; onHide: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-1 px-2.5 pt-4.5 pb-1 max-phone:pt-2">
+      {settings ? <BackHome /> : <HomeLink />}
+      <button
+        type="button"
+        aria-label={t('column.hide')}
+        title={t('column.hide')}
+        onClick={onHide}
+        className="grid size-control shrink-0 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink max-phone:hidden"
+      >
+        <Icon name="panelStart" className="ltr:-scale-x-100" />
+      </button>
+    </div>
+  );
+}
+
 /** The way out of the settings pages, in the sidebar's head. */
 function BackHome() {
   return (
@@ -83,8 +111,8 @@ interface SidebarProps {
  * The one sidebar (DESIGN.md, Navigation): home, favorites, projects with
  * their folders and the databases link, with the trash and the credit under a
  * seam. On the settings pages it holds the settings alone, under a way back home. At 760px
- * and below it is the body of the drawer, which drops the credit and, outside
- * the settings, the head.
+ * and below it is the body of the drawer, which drops the credit and the hide
+ * button.
  */
 export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
   const { pathname } = useLocation();
@@ -96,30 +124,9 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
       aria-label={t('nav.sidebar')}
       className={`flex min-h-0 flex-col bg-bg text-control max-phone:flex-1 ${hidden ? 'phone:hidden' : ''}`}
     >
-      <div className={`flex h-13 shrink-0 items-center gap-1 pe-2 max-phone:pe-2.5 ${settings ? 'ps-2.5' : 'ps-4.5 max-phone:hidden'}`}>
-        {settings ? <BackHome /> : <span className="text-label font-medium text-muted">{t('nav.sidebar')}</span>}
-        <button
-          type="button"
-          aria-label={t('column.hide')}
-          title={t('column.hide')}
-          onClick={onHide}
-          className="ms-auto grid size-tool shrink-0 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink max-phone:hidden"
-        >
-          <Icon name="panelStart" className="ltr:-scale-x-100" />
-        </button>
-      </div>
-      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
-        {settings ? (
-          <SettingsMenu />
-        ) : (
-          <>
-            <Link to="/" aria-current={pathname === '/' ? 'page' : undefined} className={leafItemClass}>
-              <Icon name="home" />
-              {t('nav.home')}
-            </Link>
-            <Places tree={tree} admin={user.role === 'admin'} />
-          </>
-        )}
+      <Head settings={settings} onHide={onHide} />
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto overscroll-contain px-2.5 pt-3 pb-3">
+        {settings ? <SettingsMenu /> : <Places tree={tree} admin={user.role === 'admin'} />}
       </div>
       <Foot trash={!settings && (user.role === 'admin' || buildsSomewhere(tree.data?.projects ?? []))} />
     </nav>

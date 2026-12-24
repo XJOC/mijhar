@@ -4,7 +4,7 @@ import { errorMessage } from '../api/errors';
 import { t, type MessageKey } from '../i18n';
 import { Button } from './Button';
 
-// DESIGN.md's filter control: a 36px panel field with a 6px radius and a seam border.
+// DESIGN.md's field: the card's colour with a seam around it, tall enough for a finger.
 export const inputClass =
   'min-h-field w-full rounded-md border border-seam bg-panel px-2.75 py-1 text-control text-ink transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong disabled:opacity-60 aria-[invalid=true]:border-down';
 

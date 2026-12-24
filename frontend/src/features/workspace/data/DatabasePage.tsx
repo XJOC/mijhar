@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router';
 
 import type { Schema, WorkspaceDatabase } from '../../../api/types';
 import { Breadcrumbs } from '../../../components/Breadcrumbs';
-import { buttonClass } from '../../../components/Button';
 import { EmptyState } from '../../../components/EmptyState';
 import { ErrorState, NotFound } from '../../../components/ErrorState';
 import { inputClass } from '../../../components/form';
@@ -14,6 +13,7 @@ import { useMe } from '../../auth/useMe';
 import { tableLabel, type LabelIndex } from '../../builder/labels';
 import { newChoices, newQuestionAddress } from '../../create/newChoices';
 import { formatNumber } from '../../dashboards/charts/format';
+import { LINE_ACTION } from '../../dashboards/cardTools';
 import { useBuilderSchema } from '../../builder/useBuilderData';
 import { ExplorerQueryView } from '../../explorer/ExplorerQueryView';
 import { useLabelIndex } from '../../explorer/labelsQuery';
@@ -68,7 +68,7 @@ function Headline({ database, count, sqlTo }: HeadlineProps) {
         )}
       </div>
       {sqlTo !== null && (
-        <Link to={sqlTo} className={`${buttonClass()} shrink-0 no-underline hover:no-underline max-phone:h-11`}>
+        <Link to={sqlTo} className={`${LINE_ACTION} hover:no-underline`}>
           <Icon name="sql" />
           {t('new.sql')}
         </Link>

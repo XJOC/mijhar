@@ -2,11 +2,12 @@ import { useLocation } from 'react-router';
 
 import type { RecentView } from '../../api/navigation';
 import type { WorkspaceTree } from '../../api/types';
-import { Button } from '../../components/Button';
+import { buttonClass } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Icon } from '../../components/icons';
 import { ShowColumnButton } from '../../components/ShowColumnButton';
 import { t } from '../../i18n';
+import { LINE_ACTION } from '../dashboards/cardTools';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { EditingScope } from './EditingScope';
 import { isNewProjectState, NOT_EDITING, useEditing, type Editing } from './editing';
@@ -17,16 +18,16 @@ import { useRecent } from './useFavorite';
 
 const NEW_PROJECT: Editing = { kind: 'new-folder', parentId: null };
 
-function NewProjectButton({ className = '' }: { className?: string }) {
+function NewProjectButton({ className }: { className: string }) {
   const { editing, edit, admin } = useEditing();
   if (!admin || editing.kind === 'new-folder') {
     return null;
   }
   return (
-    <Button className={className} onClick={() => edit(NEW_PROJECT)}>
+    <button type="button" className={className} onClick={() => edit(NEW_PROJECT)}>
       <Icon name="plus" />
       {t('browse.new_project')}
-    </Button>
+    </button>
   );
 }
 
@@ -34,7 +35,7 @@ function NoProjects() {
   return (
     <div className="rounded-sheet bg-panel px-4.5 py-5.5 text-control text-ink-2">
       <p>{t('workspace.empty')}</p>
-      <NewProjectButton className="mt-3" />
+      <NewProjectButton className={`${buttonClass('primary')} mt-3`} />
     </div>
   );
 }
@@ -56,7 +57,7 @@ function Home() {
       <div className="flex flex-wrap items-center gap-2">
         <ShowColumnButton />
         <h1 className="text-board-title font-bold max-phone:text-headline">{t('nav.home')}</h1>
-        {tree.isSuccess && tree.data.projects.length > 0 && <NewProjectButton className="ms-auto" />}
+        {tree.isSuccess && tree.data.projects.length > 0 && <NewProjectButton className={`${LINE_ACTION} ms-auto`} />}
       </div>
       {editing.kind === 'new-folder' && (
         <div className="mt-4.5">
