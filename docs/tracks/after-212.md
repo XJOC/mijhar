@@ -11,6 +11,7 @@
 - `docs/tracks/after-212.md` و`docs/reports/after-212.md`
 - محليًا وغير متتبّع: `target/qa-roadmap/visual.py` لتوقّع عدد البنود الجديد
 - `crates/bi-server/src/routes/{board_links,periods/source,catalog/metrics,catalog/derived}.rs`: سطر إعلان وحدة الاختبار الحي وحده
+- `PROJECT_PLAN.md` (القسم 4) و`AGENTS.md` و`scripts/check-rules.sh`: قاعدة المالك أن كل commit وتعليق باسم `XJOC` وحده
 
 لا يُعدَّل `docs/releases/v2.12.0.md` ولا `history.json` ولا `features.json`.
 
