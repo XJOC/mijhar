@@ -84,6 +84,14 @@ test('a move that renumbers a metric cannot start even a partial save through th
   }
 });
 
+test('the controls of a card leave its line together before they squeeze its name away', () => {
+  const [row] = rows([card(1, 0)]);
+  const [name, controls] = row?.split('<div class="flex min-w-0 flex-wrap items-center gap-2">') ?? [];
+  expect(name).toMatch(/<span class="flex min-w-0 flex-\[1_1_15rem\][^>]*>.*Card 1/s);
+  expect(name).not.toMatch(/<(button|select)\b/);
+  for (const word of [t('widgets.width'), t('widgets.height'), t('widgets.move_up'), t('action.delete')]) expect(controls).toContain(word);
+});
+
 test('the move warning is limited to the list, leaving separate layout controls available', () => {
   const mixed = [card(1, 0), metric(2, 1)];
   const html = render(mixed);

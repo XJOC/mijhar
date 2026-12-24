@@ -86,7 +86,7 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
       aria-controls={open ? panelId : undefined}
       onClick={onToggle}
       onKeyDown={onKeyDown}
-      className={`${CHIP} w-full max-w-80 hover:border-seam-strong aria-expanded:border-accent`}
+      className={`${CHIP} w-full max-w-80 max-phone:max-w-none hover:border-seam-strong aria-expanded:border-accent`}
     >
       <span className="text-muted">{label}</span>
       <span className="min-w-0 truncate">

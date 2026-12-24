@@ -39,7 +39,8 @@ function Header({ tree, levels, money, combined }: Pick<Props, 'tree' | 'levels'
         </th>
         {tree.channels.map((channel, i) => (
           <th scope="col" key={i} className="min-w-16 text-end font-medium">
-            <bdi className="inline-block max-w-48 wrap-anywhere">{memberLabel(channel)}</bdi>
+            {/* The grid scrolls sideways, so a column is as wide as its longest word up to this limit. */}
+            <bdi className="inline-block max-w-48 break-words">{memberLabel(channel)}</bdi>
           </th>
         ))}
         {combined && <th scope="col" className={`text-end ${TOTAL}`}>{t('pivotGrid.total')}</th>}

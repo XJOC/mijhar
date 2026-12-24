@@ -130,7 +130,7 @@ function Review({ access, route, source }: Scope & { source: Extract<CatalogCont
 }
 
 function Tasks({ route }: { route: CatalogRoute }) {
-  const item = 'inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-sm px-3 py-2 text-center text-control font-medium';
+  const item = 'inline-flex min-h-11 min-w-11 flex-auto items-center justify-center rounded-sm px-3 py-2 text-center text-control font-medium';
   return (
     <nav aria-label={t('catalogHome.title')} className="flex w-fit max-w-full flex-wrap gap-1 rounded-md border border-seam bg-panel p-1 max-phone:w-full">
       {[false, true].map((metrics) => {

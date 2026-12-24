@@ -112,8 +112,8 @@ function RowName({ widget }: { widget: Widget }) {
 
 function RowTitle({ widget, foreign }: { widget: Widget; foreign: boolean }) {
   return (
-    // A line of its own on phones, where the row's controls would squeeze the name away.
-    <span className="flex min-w-0 flex-1 items-center gap-3 max-phone:basis-full">
+    // The controls go to a line of their own before they squeeze the name away.
+    <span className="flex min-w-0 flex-[1_1_15rem] items-center gap-3 max-phone:basis-full">
       <Icon name={cardGlyph(widget)} className="text-muted" />
       <span className="flex min-w-0 flex-col">
         <RowName widget={widget} />
@@ -151,39 +151,41 @@ export function WidgetRow({ widget, tabs, invalidate, foreign, first, last, savi
   return (
     <li className={`flex flex-wrap items-center gap-2 py-3 transition-opacity duration-150 ease-standard ${leaving ? 'opacity-0' : ''}`}>
       <RowTitle widget={widget} foreign={foreign} />
-      {tabs.length > 0 && writable && (
-        <TabSelect
-          widget={widget}
-          tabs={tabs}
-          disabled={saving}
-          onChange={(tab) => {
-            setLeaving(true);
-            onMoveToTab(tab);
-          }}
-        />
-      )}
-      {sizeable && <CardSizes widget={widget} saving={saving} onSave={onSave} />}
-      {movable && writable && (
-        <>
-          <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
-            <Icon name="arrowUp" />
-          </Button>
-          <Button aria-label={t('widgets.move_down')} title={t('widgets.move_down')} disabled={last || saving} onClick={() => onMove(1)}>
-            <Icon name="arrowDown" />
-          </Button>
-        </>
-      )}
-      {locked ? (
-        <LockButton reason={t('lock.card')} label={t('lock.card_label')} className={`${buttonClass()} text-muted`} />
-      ) : (
-        <ConfirmAction
-          label={t('action.delete')}
-          question={deleteQuestion(widget.alerts, (widget.question ?? null) !== null)}
-          pending={remove.isPending}
-          error={remove.error}
-          onConfirm={() => remove.mutate(undefined)}
-        />
-      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {tabs.length > 0 && writable && (
+          <TabSelect
+            widget={widget}
+            tabs={tabs}
+            disabled={saving}
+            onChange={(tab) => {
+              setLeaving(true);
+              onMoveToTab(tab);
+            }}
+          />
+        )}
+        {sizeable && <CardSizes widget={widget} saving={saving} onSave={onSave} />}
+        {movable && writable && (
+          <>
+            <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
+              <Icon name="arrowUp" />
+            </Button>
+            <Button aria-label={t('widgets.move_down')} title={t('widgets.move_down')} disabled={last || saving} onClick={() => onMove(1)}>
+              <Icon name="arrowDown" />
+            </Button>
+          </>
+        )}
+        {locked ? (
+          <LockButton reason={t('lock.card')} label={t('lock.card_label')} className={`${buttonClass()} text-muted`} />
+        ) : (
+          <ConfirmAction
+            label={t('action.delete')}
+            question={deleteQuestion(widget.alerts, (widget.question ?? null) !== null)}
+            pending={remove.isPending}
+            error={remove.error}
+            onConfirm={() => remove.mutate(undefined)}
+          />
+        )}
+      </div>
     </li>
   );
 }

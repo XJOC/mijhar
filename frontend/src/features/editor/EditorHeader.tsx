@@ -54,7 +54,7 @@ export function EditorHeader(props: EditorHeaderProps) {
         {props.under}
       </div>
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-phone:border-b max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
-        <div className="flex min-w-0 flex-1 basis-36 flex-col gap-1 wrap-anywhere">
+        <div className="flex min-w-0 flex-auto flex-col gap-1 wrap-anywhere max-phone:basis-36">
           <span role="status" className={`text-control ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
             {props.note}
           </span>
