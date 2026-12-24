@@ -278,7 +278,7 @@ mod tests {
             let options = connect_options(&url).unwrap();
             let pool = pool(options.clone(), 1, Duration::from_secs(5));
             let number = "SELECT CAST(CONNECTION_ID() AS SIGNED)";
-            let closed = one_i64(&mut *pool.acquire().await.unwrap(), number).await;
+            let closed = one_i64(&mut pool.acquire().await.unwrap(), number).await;
             while pool.num_idle() == 0 {
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
@@ -288,7 +288,7 @@ mod tests {
                 .await
                 .unwrap();
             tokio::time::sleep(JUST_USED * 2).await;
-            let next = one_i64(&mut *pool.acquire().await.unwrap(), number).await;
+            let next = one_i64(&mut pool.acquire().await.unwrap(), number).await;
             assert_ne!(next, closed);
         }
 
