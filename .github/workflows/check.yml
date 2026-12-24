@@ -1,5 +1,6 @@
 # The quality gate of AGENTS.md on GitHub's machines, for every push to a
-# track: `just check`, the live database tests and the Linux memory check.
+# track: `just check`, the live database tests, the Linux memory check and the
+# upgrade from the published release.
 # Each job calls the recipe a developer runs, so both give the same answer.
 name: check
 
@@ -88,7 +89,7 @@ jobs:
 
   # arm64, like the machine the recorded figures were measured on.
   memory:
-    name: linux memory
+    name: linux memory and upgrade
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -97,3 +98,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y just
 
       - run: just mem-linux
+      # Here because the server is already built in this job.
+      - run: just upgrade-linux
