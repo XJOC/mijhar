@@ -127,27 +127,7 @@ pub async fn update(
     folder_id: i64,
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
-    update_stored(pool, id, folder_id, input, None).await
-}
-
-pub async fn update_at(
-    pool: &SqlitePool,
-    id: i64,
-    folder_id: i64,
-    input: &DashboardInput,
-    revision: i64,
-) -> Result<Dashboard, StoreError> {
-    update_stored(pool, id, folder_id, input, Some(revision)).await
-}
-
-async fn update_stored(
-    pool: &SqlitePool,
-    id: i64,
-    folder_id: i64,
-    input: &DashboardInput,
-    revision: Option<i64>,
-) -> Result<Dashboard, StoreError> {
-    let mut tx = widgets::begin_widget_write(pool, revision).await?;
+    let mut tx = widgets::begin_widget_write(pool, None).await?;
     let saved = get(&mut *tx, id).await?;
     let valid = |p: &PeriodConfig| analytics::defaults_preserved(p, &saved.filters, &input.filters);
     input

@@ -74,7 +74,9 @@ async fn a_pin_committed_after_the_edit_check_prevents_linking_the_board() {
             "alert" => test_support::locks::alert_on(pool, widget.id, maker.id).await,
             _ => test_support::locks::schedule_on(pool, board.id, maker.id).await,
         }
-        let saved = dashboards::update_at(pool, board.id, folder, &edit, revision).await;
+        let saved = edit
+            .update_on(pool, &board, folder, revision, |_| true)
+            .await;
         assert!(matches!(saved, Err(StoreError::Conflict)), "{channel}");
         assert_eq!(dashboards::get(pool, board.id).await.unwrap(), board);
         assert!(

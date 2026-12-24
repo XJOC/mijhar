@@ -168,18 +168,6 @@ pub async fn save_card(
     .await
 }
 
-pub async fn save_card_at(
-    pool: &SqlitePool,
-    widget_id: i64,
-    folder_id: i64,
-    filters: &[DashboardFilter],
-    revision: i64,
-) -> Result<(), StoreError> {
-    let mut tx = begin_at(pool, revision).await?;
-    require_promotable(&mut tx, widget_id, filters, None).await?;
-    save_card_in(tx, widget_id, folder_id, filters).await
-}
-
 impl Widget {
     /// A private pivot was validated with its builder and the board's filters.
     /// Keep those inputs pinned until its question becomes shared.
@@ -192,19 +180,19 @@ impl Widget {
         revision: i64,
     ) -> Result<(), StoreError> {
         let mut tx = begin_at(pool, revision).await?;
-        require_promotable(&mut tx, self.id, filters, Some((self, board))).await?;
+        require_promotable(&mut tx, self, board, filters).await?;
         save_card_in(tx, self.id, folder_id, filters).await
     }
 }
 
 async fn require_promotable(
     conn: &mut SqliteConnection,
-    widget_id: i64,
+    saved: &Widget,
+    board: &Dashboard,
     filters: &[DashboardFilter],
-    review: Option<(&Widget, &Dashboard)>,
 ) -> Result<(), StoreError> {
     let row: WidgetRow = sqlx::query_as("SELECT * FROM cards WHERE id = ?")
-        .bind(widget_id)
+        .bind(saved.id)
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(StoreError::NotFound)?;
@@ -212,20 +200,17 @@ async fn require_promotable(
     if current.visual_config.period.is_some()
         || current.visual_config.board_link.is_some()
         || !locks::filters_are_independent(filters)
-        || catalog::metric_use_in(conn, widget_id).await?.is_some()
+        || catalog::metric_use_in(conn, saved.id).await?.is_some()
         || (!current.chart_type.is_text() && current.sql_query.trim().is_empty())
     {
         return Err(StoreError::Conflict);
     }
-    if current.visual_config.pivot_levels.is_some()
-        || review.is_some_and(|(saved, _)| generated(&saved.visual_config))
-    {
-        let (saved, board) = review.ok_or(StoreError::Conflict)?;
+    if current.visual_config.pivot_levels.is_some() || generated(&saved.visual_config) {
         if current != *saved || current.dashboard_id != board.id {
             return Err(StoreError::Conflict);
         }
         super::place::require_dashboard(conn, board).await?;
-        super::place::require_pivot_channel(conn, board.id, Some(widget_id)).await?;
+        super::place::require_pivot_channel(conn, board.id, Some(saved.id)).await?;
     } else if !filters.is_empty() {
         // A copied name may have become a child since the query was reviewed.
         // An unrelated pair on the same board does not prevent promotion.

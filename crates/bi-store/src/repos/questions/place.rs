@@ -23,19 +23,6 @@ pub async fn add_to_dashboard(
     add_in(tx, dashboard_id, input, filters).await
 }
 
-pub async fn add_to_dashboard_at(
-    pool: &SqlitePool,
-    dashboard_id: i64,
-    input: &WidgetInput,
-    filters: &[DashboardFilter],
-    revision: i64,
-) -> Result<Widget, TabError> {
-    let mut tx = begin_widget_write(pool, Some(revision)).await?;
-    let id = input.question_id.ok_or(StoreError::InvalidInput)?;
-    require_current(&mut tx, dashboard_id, id, filters, None).await?;
-    add_in(tx, dashboard_id, input, filters).await
-}
-
 impl Question {
     /// Use the filters of the question that passed the placement checks.
     pub async fn place_on(
@@ -48,7 +35,7 @@ impl Question {
     ) -> Result<Widget, TabError> {
         let mut tx = begin_widget_write(pool, Some(revision)).await?;
         let id = input.question_id.ok_or(StoreError::InvalidInput)?;
-        require_current(&mut tx, board.id, id, &self.filters, Some((self, board))).await?;
+        require_current(&mut tx, id, self, board).await?;
         let merged = json_fields::with_filters(&board.filters, &self.filters);
         if !dashboards::placement_filters_fit(&mut tx, board, &merged, defaults_fit).await? {
             return Err(StoreError::Conflict.into());
@@ -71,33 +58,31 @@ async fn add_in(
 
 async fn require_current(
     conn: &mut SqliteConnection,
-    dashboard_id: i64,
     id: i64,
-    filters: &[DashboardFilter],
-    review: Option<(&Question, &Dashboard)>,
+    saved: &Question,
+    board: &Dashboard,
 ) -> Result<(), StoreError> {
     let current = super::get(&mut *conn, id).await?;
     if current.visual_config.period.is_some()
         || current.visual_config.board_link.is_some()
         || !locks::filters_are_independent(&current.filters)
-        || !locks::filters_are_independent(filters)
-        || review.is_some_and(|(saved, _)| saved.id != id)
+        || !locks::filters_are_independent(&saved.filters)
+        || saved.id != id
     {
         return Err(StoreError::Conflict);
     }
     let pivot = current.visual_config.pivot_levels.is_some();
     // An ordinary question can still append filters to a period's board.
     if pivot
-        || review.is_some_and(|(q, _)| q.visual_config.pivot_levels.is_some())
-        || (!filters.is_empty() && has_scope(conn, dashboard_id).await?)
+        || saved.visual_config.pivot_levels.is_some()
+        || (!saved.filters.is_empty() && has_scope(conn, board.id).await?)
     {
-        let (saved, board) = review.ok_or(StoreError::Conflict)?;
-        if *saved != current || board.id != dashboard_id {
+        if *saved != current {
             return Err(StoreError::Conflict);
         }
         require_dashboard(conn, board).await?;
         if pivot {
-            require_pivot_channel(conn, dashboard_id, None).await?;
+            require_pivot_channel(conn, board.id, None).await?;
         }
     }
     Ok(())

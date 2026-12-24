@@ -61,10 +61,10 @@ async fn a_period_committed_while_the_edit_waits_keeps_its_pair() -> common::Tes
     writer.commit().await?;
     assert_eq!(access_revision(&pool).await?, revision);
     assert!(pending.await?.is_none());
-    assert!(matches!(
-        dashboards::update_at(&pool, saved.id, folder, &edit, revision).await,
-        Err(StoreError::Conflict)
-    ));
+    let late = edit
+        .update_on(&pool, &saved, folder, revision, |_| true)
+        .await?;
+    assert!(late.is_none());
     assert_eq!(dashboards::get(&pool, saved.id).await?, saved);
     let mut kept = dates();
     kept.filters[0].label = "Start date".into();
@@ -73,7 +73,10 @@ async fn a_period_committed_while_the_edit_waits_keeps_its_pair() -> common::Tes
         .await;
     assert!(matches!(invalid, Err(StoreError::InvalidInput)));
     assert_eq!(dashboards::get(&pool, saved.id).await?, saved);
-    dashboards::update_at(&pool, saved.id, folder, &kept, revision).await?;
+    let accepted = kept
+        .update_on(&pool, &saved, folder, revision, |_| true)
+        .await?;
+    assert!(accepted.is_some());
     Ok(())
 }
 

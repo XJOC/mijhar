@@ -15,11 +15,9 @@ use crate::error::StoreError;
 use crate::json_fields;
 use crate::models::{ChartType, Question, QuestionRow};
 
-pub use place::{add_to_dashboard, add_to_dashboard_at};
+pub use place::add_to_dashboard;
 pub(super) use write::insert;
-pub use write::{
-    MAX_SAVED, QuestionInput, create, create_at, save_card, save_card_at, update, update_at,
-};
+pub use write::{MAX_SAVED, QuestionInput, create, create_at, save_card, update, update_at};
 
 /// A saved question as a list shows it.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]

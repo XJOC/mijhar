@@ -2,6 +2,7 @@ mod common;
 
 use bi_store::StoreError;
 use bi_store::models::ChartType;
+use bi_store::repos::dashboards;
 use bi_store::repos::permissions::content::dependencies;
 use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::trash::access_revision;
@@ -96,7 +97,9 @@ async fn new_public_lock_keeps_a_private_card_out_of_the_destination_folder() ->
     pool.execute(SETUP).await?;
     pool.execute("INSERT INTO users(id,email) VALUES(1,'test@example.test')")
         .await?;
-    let card = common::card(&pool, 1, None, 2).await?;
+    let id = common::card(&pool, 1, None, 2).await?;
+    let card = widgets::get(&pool, id).await?.widget;
+    let board = dashboards::get(&pool, 1).await?;
     let stamp = access_revision(&pool).await?;
     pool.execute(
         "INSERT INTO public_links(dashboard_id,token_hash,created_by)
@@ -104,14 +107,16 @@ async fn new_public_lock_keeps_a_private_card_out_of_the_destination_folder() ->
     )
     .await?;
     assert!(matches!(
-        questions::save_card_at(&pool, card, 2, &[], stamp).await,
+        card.save_as_question_at(&pool, &board, 2, &[], stamp).await,
         Err(StoreError::Conflict)
     ));
-    assert!(widgets::get(&pool, card).await?.widget.question.is_none());
+    assert!(widgets::get(&pool, id).await?.widget.question.is_none());
     assert!(questions::list(&pool, &[2]).await?.is_empty());
     pool.execute("DELETE FROM public_links WHERE dashboard_id=1")
         .await?;
-    questions::save_card_at(&pool, card, 2, &[], access_revision(&pool).await?).await?;
+    let fresh = access_revision(&pool).await?;
+    card.save_as_question_at(&pool, &board, 2, &[], fresh)
+        .await?;
     assert_eq!(questions::list(&pool, &[2]).await?.len(), 1);
     Ok(())
 }
