@@ -370,6 +370,10 @@
   "metricStatus.beforeUnavailable": "Unavailable while the metric is stopped.",
   "metricStatus.effect": "All cards shown will resume calculating this metric with their current filters.",
   "metricStatus.confirm": "Reapprove metric",
+  "editorLock.alertUnavailable": "Alerts are unavailable for this card.",
+  "editorLock.reportLinked": "You can’t preview or schedule a report for a dashboard with linked filters.",
+  "editorLock.reportPrivate": "A shared metric or period comparison prevents previewing and scheduling this report, even if you exclude the card.",
+  "editorLock.reportPivot": "Exclude multi-level pivot tables to preview and schedule this report.",
 
   "fieldImpact.title": "Who gains or loses access?",
   "fieldImpact.warning": "One filter can hide the entire dashboard, including totals and files. Originals remain saved, but blocked users cannot view or restore them from Trash.",

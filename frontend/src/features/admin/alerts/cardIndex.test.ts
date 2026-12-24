@@ -51,3 +51,45 @@ test('a card is found by its id with its dashboard, its folders and its own data
   // A text card runs no query, so no alert watches it.
   expect(index.has(42)).toBe(false);
 });
+
+const period: Widget['visual_config'] = {
+  x: 'day', y: ['amount'], money: [], kpi_mode: 'series', click: 'off',
+  period: { from: 'start', to: 'end', time_zone: 'UTC', coverage_start: '2024-01-01', coverage_end: '2025-01-01', comparison: 'previous' },
+};
+
+test.each([
+  widget(42, { shared_metric: true, project_id: null, tab_id: 2 }),
+  widget(43, { visual_config: period, tab_id: 2 }),
+])('a private card $id excludes all tabs of just its own dashboard', (privateCard) => {
+  const [shop, stock] = dashboardsOf(TREE);
+  if (!shop || !stock) throw new Error('the tree has two dashboards');
+  const index = indexCards([
+    { place: shop, view: view(100, [widget(41, { tab_id: 1 }), privateCard]) },
+    { place: stock, view: view(200, [widget(51, { dashboard_id: 200 })]) },
+  ]);
+  expect([...index.keys()]).toEqual([51]);
+});
+
+test('multi-level pivots and queries without a database are omitted while flat pivots remain available', () => {
+  const [place] = dashboardsOf(TREE);
+  if (!place) throw new Error('missing dashboard');
+  const pivot = { x: 'region', col_col: 'channel', y: ['sales'], money: [] };
+  const cards = [
+    widget(41, { chart_type: 'pivot', visual_config: { ...pivot, pivot_levels: { children: ['city'], measures: [{ as: 'sales', fn: 'sum' }] } } }),
+    widget(42, { chart_type: 'pivot', visual_config: pivot }),
+    widget(43, { project_id: null }),
+    widget(44),
+  ];
+  expect([...indexCards([{ place, view: view(100, cards) }]).keys()]).toEqual([42, 44]);
+});
+
+test('only independent filters can be pinned to an alert, even before a child value is selected', () => {
+  const [place] = dashboardsOf(TREE);
+  if (!place) throw new Error('missing dashboard');
+  const dashboard = view(100, [widget(41)]);
+  const region = { name: 'region', label: 'Region', kind: 'text' as const, multiple: false, allowed_values: [], values_query: { project_id: 1 } };
+  const city = { ...region, name: 'city', label: 'City' };
+  const index = (filters: DashboardView['filters']) => indexCards([{ place, view: { ...dashboard, filters } }]);
+  expect(index([region, { ...city, depends_on: region.name }]).size).toBe(0);
+  expect(index([region, city]).has(41)).toBe(true);
+});

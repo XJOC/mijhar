@@ -1,0 +1,117 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { expect, test } from 'vitest';
+
+import { MAIL_KEY } from '../../../api/alerts';
+import type { DashboardView, Widget, WorkspaceTree } from '../../../api/types';
+import { t } from '../../../i18n';
+import { ME_QUERY_KEY } from '../../auth/useMe';
+import { newAlertPath } from '../../dashboards/alertLinks';
+import { dashboardQueryKey } from '../../dashboards/useDashboard';
+import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
+import { adminKeys } from '../adminQueries';
+import { AlertEditorRoute } from './AlertEditorPage';
+import { CardGroup } from './CardGroup';
+import { dashboardsOf } from './cardIndex';
+
+const flat: Widget = {
+  id: 41, dashboard_id: 10, title: 'Sales by region', chart_type: 'pivot', tab_id: null, body: null,
+  visual_config: { x: 'region', col_col: 'channel', y: ['sales'], money: [], click: 'off' },
+  project_id: 5, position: 0, width: 12, height: 1, col: null, row: null,
+};
+const levels: Widget = {
+  ...flat, id: 42, title: 'Sales by city',
+  visual_config: { ...flat.visual_config, pivot_levels: { children: ['city'], measures: [{ as: 'sales', fn: 'sum' }] } },
+};
+const metric: Widget = {
+  ...flat, id: 43, title: 'Net sales', chart_type: 'kpi', shared_metric: true, project_id: null,
+  visual_config: { x: null, y: ['net_sales'], money: [], click: 'off' },
+};
+const comparison: Widget = {
+  ...flat, id: 45, title: 'Sales by period', chart_type: 'kpi',
+  visual_config: {
+    x: 'day', y: ['sales'], kpi_mode: 'series', money: [], click: 'off',
+    period: { from: 'start', to: 'end', time_zone: 'UTC', coverage_start: '2024-01-01', coverage_end: '2025-01-01', comparison: 'year' },
+  },
+};
+
+function board(widgets: Widget[], id = 10): DashboardView {
+  return {
+    id, title: `Board ${String(id)}`, folder_id: 1, description: '', widgets, tabs: [], filters: [],
+    can_build: true, lock: null, delete_lock: null, filters_locked: false,
+  };
+}
+
+function tree(views: DashboardView[]): WorkspaceTree {
+  const dashboards = views.map(({ id, title, widgets }) => ({
+    id, title, card_count: widgets.length, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [],
+  }));
+  return { projects: [{ id: 1, name: 'Shop', path_only: false, dashboards, folders: [] }], databases: [] };
+}
+
+function group(view: DashboardView, cardId: number) {
+  return renderToStaticMarkup(
+    <CardGroup dashboards={dashboardsOf(tree([view]))} dashboardId={view.id} view={view} cardId={cardId}
+      fixed={false} name="" onDashboard={() => undefined} onCard={() => undefined} onName={() => undefined} />,
+  );
+}
+
+function editor(views: DashboardView[], target?: Widget) {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(ME_QUERY_KEY, { id: 1, name: '', email: 'admin@example.com', role: 'admin' });
+  client.setQueryData(adminKeys.users, []);
+  client.setQueryData(MAIL_KEY, { configured: true, utc_offset: '+03:00' });
+  client.setQueryData(WORKSPACE_TREE_KEY, tree(views));
+  for (const view of views) client.setQueryData(dashboardQueryKey(view.id), view);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[target ? newAlertPath(target, {}) : '/settings/alerts/new']}>
+        <AlertEditorRoute />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+test('a direct alert link to a private dashboard or a multi-level pivot cannot open a draft', () => {
+  for (const html of [editor([board([flat, metric])], flat), editor([board([flat, comparison])], flat), editor([board([levels, flat])], levels)]) {
+    expect(html).toContain(t('alert.card_gone'));
+    expect(html).not.toContain('<form');
+  }
+  expect(editor([board([levels, flat])], flat)).toContain(flat.title);
+});
+
+test('the dashboard picker excludes boards that cannot take alerts', () => {
+  const blocked = board([flat, metric]);
+  const allowed = board([{ ...flat, id: 51, dashboard_id: 11 }], 11);
+  const html = editor([blocked, allowed]);
+  expect(html).not.toContain(blocked.title);
+  expect(html).toContain(allowed.title);
+  expect(editor([blocked])).toContain(t('editorLock.noDashboard'));
+});
+
+test.each([metric, comparison])('a newly private dashboard with card $id clears the old card and explains the lock', (privateCard) => {
+  const html = group(board([flat, privateCard]), flat.id);
+  expect(html).not.toContain(flat.title);
+  expect(html).not.toContain(privateCard.title);
+  expect(html).toContain(t('editorLock.privateBoard'));
+  expect(html.match(/<select\b[^>]*>/g)?.[1]).toContain('disabled=""');
+});
+
+test('a dependent filter prevents choosing an alert even if its parent is missing', () => {
+  const view = board([flat]);
+  view.filters = [{ name: 'city', label: 'City', kind: 'text', multiple: false, allowed_values: [], depends_on: 'region' }];
+  const html = group(view, flat.id);
+  expect(html).not.toContain(flat.title);
+  expect(html).toContain(t('editorLock.linked'));
+});
+
+test('a stale multi-level selection never falls back to the first supported card', () => {
+  const html = group(board([flat, levels, { ...flat, id: 44, project_id: null, title: 'Unavailable' }]), levels.id);
+  expect(html).not.toContain(levels.title);
+  expect(html).not.toContain('Unavailable');
+  expect(html).toContain(flat.title);
+  expect(html).toContain(t('editorLock.pivot'));
+  expect(html).toContain(`<option value="" selected="">${t('alert.choose_card')}</option>`);
+  expect(html.match(/<select\b[^>]*>/g)?.[1]).not.toContain('disabled=""');
+});

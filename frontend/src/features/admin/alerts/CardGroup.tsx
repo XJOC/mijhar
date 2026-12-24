@@ -1,8 +1,7 @@
 import { Field, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
-import { isQueryCard } from '../../dashboards/cardKind';
 import { pathName } from '../../workspace/treeModel';
-import type { DashboardPlace } from './cardIndex';
+import { alertChoices, type DashboardPlace } from './cardIndex';
 import { Group } from './GroupShell';
 import type { DashboardView } from '../../../api/types';
 
@@ -22,13 +21,17 @@ interface CardGroupProps {
 
 /** "البطاقة": the dashboard and the card, fixed when they are known, and the name the alert is written down under. */
 export function CardGroup({ dashboards, dashboardId, view, cardId, fixed, name, onDashboard, onCard, onName }: CardGroupProps) {
-  const cards = view?.widgets.filter(isQueryCard) ?? [];
+  const { cards, notice } = alertChoices(view);
+  // A refetch can remove the selection. Never let the browser silently pick the next option.
+  const place = dashboards.find((item) => item.dashboard.id === dashboardId);
+  const selected = cards.find((card) => card.id === cardId);
+  const empty = dashboards.length === 0;
   return (
     <Group title={t('alert.group_card')}>
-      <Field label={t('alert.dashboard')}>
+      <Field label={t('alert.dashboard')} hint={empty && !notice ? t('editorLock.noDashboard') : undefined}>
         {(props) => (
-          <select {...props} value={dashboardId ?? ''} disabled={fixed} onChange={(event) => onDashboard(Number(event.target.value))} className={inputClass}>
-            {dashboardId === null && <option value="">{t('alert.choose_dashboard')}</option>}
+          <select {...props} value={place?.dashboard.id ?? ''} disabled={fixed || empty} onChange={(event) => onDashboard(Number(event.target.value))} className={inputClass}>
+            {!place && <option value="">{t('alert.choose_dashboard')}</option>}
             {dashboards.map((place) => (
               <option key={place.dashboard.id} value={place.dashboard.id}>
                 {pathName(place.path)} › {place.dashboard.title}
@@ -37,10 +40,10 @@ export function CardGroup({ dashboards, dashboardId, view, cardId, fixed, name, 
           </select>
         )}
       </Field>
-      <Field label={t('alert.card')}>
+      <Field label={t('alert.card')} hint={notice && !fixed ? t(notice) : undefined}>
         {(props) => (
-          <select {...props} value={cardId ?? ''} disabled={fixed || dashboardId === null} onChange={(event) => onCard(Number(event.target.value))} className={inputClass}>
-            {cardId === null && <option value="">{t('alert.choose_card')}</option>}
+          <select {...props} value={selected?.id ?? ''} disabled={fixed || !place || cards.length === 0} onChange={(event) => onCard(Number(event.target.value))} className={inputClass}>
+            {!selected && <option value="">{t('alert.choose_card')}</option>}
             {cards.map((card) => (
               <option key={card.id} value={card.id}>
                 {card.title}

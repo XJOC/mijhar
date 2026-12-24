@@ -4,6 +4,7 @@ import type { MessageKey } from '../../../i18n';
 import { isQueryCard, type QueryWidget } from '../../dashboards/cardKind';
 import { orderWidgets } from '../../dashboards/grid';
 import { findPeriod } from '../../dashboards/period';
+import { mailRestriction } from '../alerts/cardIndex';
 import { excludingSendDay } from './reportPeriod';
 
 /** What the editor's fields hold. A `name` of null follows the dashboard's title until the admin writes one. */
@@ -113,6 +114,16 @@ function hasDays(draft: ReportDraft): boolean {
   return draft.cadence === 'monthly' || draft.weekdays.length > 0;
 }
 
+/** Only a multi-level pivot can be left out to make an otherwise eligible dashboard usable. */
+function cardProblem(view: DashboardView, hidden: readonly number[]): MessageKey | null {
+  const restriction = mailRestriction(view);
+  if (restriction === 'private') return 'editorLock.reportPrivate';
+  if (restriction === 'linked') return 'editorLock.reportLinked';
+  const cards = includedCards(view, hidden);
+  if (cards.some((card) => card.visual_config.pivot_levels !== undefined)) return 'editorLock.reportPivot';
+  return cards.length === 0 ? 'report.problem_cards' : null;
+}
+
 /** Why saving is off, or null. */
 export function saveProblem(draft: ReportDraft, view: DashboardView | undefined): MessageKey | null {
   if (view === undefined) {
@@ -127,15 +138,14 @@ export function saveProblem(draft: ReportDraft, view: DashboardView | undefined)
   if (!hasDays(draft)) {
     return 'report.problem_days';
   }
-  if (includedCards(view, draft.hidden).length === 0) {
-    return 'report.problem_cards';
-  }
+  const problem = cardProblem(view, draft.hidden);
+  if (problem !== null) return problem;
   return draft.recipients.length === 0 ? 'report.problem_recipients' : null;
 }
 
 /** A preview runs the cards, so it needs some, and a day to word the message's last line. */
 export function canPreview(draft: ReportDraft, view: DashboardView | undefined): boolean {
-  return view !== undefined && hasDays(draft) && includedCards(view, draft.hidden).length > 0;
+  return view !== undefined && hasDays(draft) && cardProblem(view, draft.hidden) === null;
 }
 
 /** The board's filters as a new report takes them: its own filters only, and a rolling period without the send day. */
