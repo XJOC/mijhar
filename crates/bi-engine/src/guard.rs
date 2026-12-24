@@ -58,7 +58,7 @@ fn guarded_statement(
     }
     lexical::check(sql, kind)?;
     // One tokenizer pass serves the checks on tokens and the parser.
-    let tokens = Tokenizer::new(dialect(kind), sql)
+    let mut tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
@@ -67,8 +67,9 @@ fn guarded_statement(
     if kind == SourceKind::Sqlite && tokens.iter().any(is_split_bracket_name) {
         return Err(EngineError::SqlUnsupported);
     }
+    nesting::avoid_copies(&mut tokens, kind);
     let mut parser = Parser::new(dialect(kind))
-        .with_recursion_limit(nesting::levels(&tokens, kind)?)
+        .with_recursion_limit(nesting::levels(&tokens)?)
         .with_tokens_with_locations(tokens);
     let mut statements = parser
         .parse_statements()

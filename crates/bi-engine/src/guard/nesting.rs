@@ -8,7 +8,7 @@
 //! most that any statement was measured to take in a release build.
 
 use sqlparser::keywords::Keyword;
-use sqlparser::tokenizer::{Token, TokenWithSpan, Word};
+use sqlparser::tokenizer::{Token, TokenWithSpan};
 
 use crate::EngineError;
 use crate::source::SourceKind;
@@ -35,12 +35,32 @@ const JOIN: usize = 7_000;
 /// Any other keyword or operator.
 const LINK: usize = 100;
 
-/// A link on the left of a word that copies all that is on its left.
-const COPIED_LINK: usize = 2_500;
+/// `sqlparser` copies all that stands on the left of these operators, and a
+/// copy takes twenty-five times the stack of a walk. So each is read as one of
+/// the same rank that it only moves. The tree is the same, and the guard judges
+/// what stands on both sides and not the operator.
+pub(super) fn avoid_copies(tokens: &mut [TokenWithSpan], kind: SourceKind) {
+    let mut after_period = false;
+    for TokenWithSpan { token, .. } in tokens {
+        let is_name = std::mem::replace(&mut after_period, *token == Token::Period);
+        let Token::Word(word) = token else { continue };
+        match (kind, word.keyword) {
+            // MySQL keeps this word for itself, but not in `t1.div`.
+            (SourceKind::MySql, Keyword::DIV) if is_name => word.keyword = Keyword::NoKeyword,
+            (SourceKind::MySql, Keyword::DIV) => *token = Token::Div,
+            // SQLite has one rule for the four, and each may be a name too, so
+            // the word keeps its text.
+            (SourceKind::Sqlite, Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP) => {
+                word.keyword = Keyword::LIKE;
+            }
+            _ => {}
+        }
+    }
+}
 
 /// How many levels deep the parser may go into a statement.
-pub(super) fn levels(tokens: &[TokenWithSpan], kind: SourceKind) -> Result<usize, EngineError> {
-    let levels = MAX_STACK.saturating_sub(chains(tokens, kind)) / LEVEL;
+pub(super) fn levels(tokens: &[TokenWithSpan]) -> Result<usize, EngineError> {
+    let levels = MAX_STACK.saturating_sub(chains(tokens)) / LEVEL;
     if levels < MIN_LEVELS {
         return Err(EngineError::SqlTooLong);
     }
@@ -49,66 +69,21 @@ pub(super) fn levels(tokens: &[TokenWithSpan], kind: SourceKind) -> Result<usize
 
 /// The most stack a statement can take besides those levels, whatever its
 /// tokens turn out to mean.
-fn chains(tokens: &[TokenWithSpan], kind: SourceKind) -> usize {
-    let (mut links, mut joins, mut copied, mut deepest) = (0, 0, 0, 0);
-    // How many links came before the item of a list that is being read, and
-    // before the part of it that a copying word would take. Each open bracket
-    // keeps the two for what comes after it.
-    let (mut item, mut part) = (0, 0);
-    let mut outer = Vec::new();
-    // Where a value is due any keyword may be a name, so one ends an expression
-    // only after a value. All of `INTERVAL a OR b DAY` is one value.
-    let (mut after_value, mut interval) = (false, false);
+fn chains(tokens: &[TokenWithSpan]) -> usize {
+    let (mut links, mut joins, mut open, mut deepest) = (0, 0, 0_usize, 0);
     for TokenWithSpan { token, .. } in tokens {
+        links += links_of(token);
         match token {
-            Token::Whitespace(_) => continue,
+            Token::Word(word) if word.keyword == Keyword::JOIN => joins += 1,
             Token::LParen | Token::LBracket | Token::LBrace => {
-                outer.push((item, part));
-                (item, part) = (links, links);
-                deepest = deepest.max(outer.len());
+                open += 1;
+                deepest = deepest.max(open);
             }
-            Token::RParen | Token::RBracket | Token::RBrace => {
-                (item, part) = outer.pop().unwrap_or((item, part));
-            }
-            Token::Comma => (item, part) = (links, links),
-            Token::Word(word) => match word.keyword {
-                Keyword::JOIN => joins += 1,
-                Keyword::INTERVAL => interval = true,
-                // All of a `CASE` is one value again.
-                Keyword::END => part = item,
-                Keyword::FROM | Keyword::UNION if after_value => (item, part) = (links, links),
-                Keyword::WHEN | Keyword::THEN | Keyword::ELSE if after_value => part = links,
-                Keyword::OR if after_value && !interval => part = links,
-                _ if copies_its_left(word, kind) => copied = copied.max(links - part),
-                _ => {}
-            },
+            Token::RParen | Token::RBracket | Token::RBrace => open = open.saturating_sub(1),
             _ => {}
         }
-        after_value = ends_a_value(token);
-        links += links_of(token);
     }
-    deepest * BRACKET + joins * JOIN + links * LINK + copied * COPIED_LINK
-}
-
-/// The operators `sqlparser` reads in its dialects, which only borrow the
-/// expression so far.
-fn copies_its_left(word: &Word, kind: SourceKind) -> bool {
-    match kind {
-        SourceKind::MySql => word.keyword == Keyword::DIV,
-        SourceKind::Postgres => false,
-        SourceKind::Sqlite => matches!(
-            word.keyword,
-            Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP
-        ),
-    }
-}
-
-fn ends_a_value(token: &Token) -> bool {
-    match token {
-        Token::Word(word) => matches!(word.keyword, Keyword::NoKeyword | Keyword::END),
-        Token::Comma | Token::Period => false,
-        _ => links_of(token) == 0,
-    }
+    deepest * BRACKET + joins * JOIN + links * LINK
 }
 
 /// Every link takes an operator, a keyword or a bracket. Names, values and
