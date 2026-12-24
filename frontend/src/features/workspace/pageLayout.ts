@@ -34,6 +34,14 @@ const PAGES: readonly Page[] = [
   { pattern: '/settings/identity', fullBleed: true },
 ];
 
+/**
+ * Whether a padded page is one sheet when the organization joins its cards, as a board is. The settings are forms in
+ * cards of their own, which need the ground around them.
+ */
+export function joinsSheet(pathname: string): boolean {
+  return !pathname.startsWith('/settings');
+}
+
 export function pageLayout(pathname: string): PageLayout {
   const page = PAGES.find((candidate) => matchPath(candidate.pattern, pathname) !== null);
   return { bare: page?.bare === true, fullBleed: page?.bare === true || page?.fullBleed === true };

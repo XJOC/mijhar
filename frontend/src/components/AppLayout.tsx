@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import type { Me } from '../api/types';
+import { useBoardLayout } from '../features/dashboards/useBoardLayout';
 import { readColumnHidden, saveColumnHidden } from '../features/workspace/columnPref';
 import { Drawer } from '../features/workspace/Drawer';
 import { PageCredit } from '../features/workspace/PageCredit';
-import { pageLayout } from '../features/workspace/pageLayout';
+import { joinsSheet, pageLayout } from '../features/workspace/pageLayout';
 import { ShellContext, type Shell } from '../features/workspace/shell';
 import { Sidebar } from '../features/workspace/Sidebar';
 import { TopBar } from '../features/workspace/TopBar';
@@ -21,6 +22,10 @@ const GRID = {
   bare: 'grid-cols-[minmax(0,1fr)]',
 } as const;
 
+const PADDED = 'overflow-auto bg-page px-6 pt-4.5 pb-6 max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5';
+// The sheet fills a phone's screen under the 52px top bar, however short the page is.
+const SHEET = 'on-sheet phone:rounded-ss-sheet max-phone:min-h-[calc(100dvh-52px)]';
+
 /**
  * The top bar over the sidebar and the page, each scrolling on its own. The
  * person may hide the sidebar; the phone drawer always holds it.
@@ -31,6 +36,7 @@ export function AppLayout({ user }: { user: Me }) {
   const drawer = useDrawer(location.key);
   const [hidden, setHidden] = useState(readColumnHidden);
   const { bare, fullBleed } = pageLayout(location.pathname);
+  const joined = useBoardLayout() === 'seamed' && joinsSheet(location.pathname);
   const shown = !bare && !hidden;
 
   function changeHidden(next: boolean) {
@@ -51,7 +57,7 @@ export function AppLayout({ user }: { user: Me }) {
         className={`fixed inset-0 z-15 hidden bg-scrim transition-opacity duration-200 ease-standard max-phone:block ${drawer.open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       />
       <ShellContext value={shell}>
-        <main className={`min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : 'overflow-auto px-6 pt-4.5 pb-6 max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5'}`}>
+        <main className={`min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : `${PADDED} ${joined ? SHEET : ''}`}`}>
           <Outlet />
           {!fullBleed && <PageCredit className="mt-6" />}
         </main>
