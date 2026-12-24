@@ -202,7 +202,7 @@ After signing in as admin and [testing the database connection](#1-on-your-own-c
 
 ## 7. HTTPS
 
-The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and forwards every path to `127.0.0.1:8080`, passing the `Host` header unchanged. The server does not compress files, so turn on gzip or brotli in the proxy for `text/javascript`, `text/css` and `application/json`. See `docs/deploy/https.md`.
+The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and forwards every path to `127.0.0.1:8080`, passing the `Host` header unchanged. The server sends the interface files already compressed and the data as it is, so turn on gzip in the proxy for `application/json` and `text/csv`. See `docs/deploy/https.md`.
 
 ## 8. Sign-in with OIDC
 
