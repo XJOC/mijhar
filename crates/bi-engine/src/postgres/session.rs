@@ -10,6 +10,7 @@ use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgDatabaseError, PgPool, PgPoolOptions};
 
 use crate::EngineError;
+use crate::source::still_connected;
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -47,6 +48,8 @@ pub(crate) fn pool(
             let schema = Arc::clone(&schema);
             Box::pin(async move { prepare(conn, timeout, &schema).await })
         })
+        .test_before_acquire(false)
+        .before_acquire(|conn, meta| Box::pin(still_connected(conn, meta.idle_for)))
         .connect_lazy_with(options)
 }
 
@@ -123,6 +126,7 @@ mod tests {
         use sqlx::{Connection, Executor, Postgres, Row};
 
         use super::*;
+        use crate::source::JUST_USED;
 
         fn url() -> String {
             std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL")
@@ -135,6 +139,32 @@ mod tests {
 
         async fn one_string(conn: &mut PoolConnection<Postgres>, sql: &'static str) -> String {
             conn.fetch_one(sql).await.unwrap().try_get(0).unwrap()
+        }
+
+        /// The server may hang up on a connection that waits in the pool. The
+        /// next query then gets another one.
+        #[tokio::test]
+        async fn a_connection_the_server_closed_is_replaced() {
+            let options = connect_options(&url()).unwrap();
+            let pool = pool(options.clone(), 1, Duration::from_secs(5), "shop");
+            let number = async || -> i32 {
+                let mut conn = pool.acquire().await.unwrap();
+                let row = conn.fetch_one("SELECT pg_backend_pid()").await.unwrap();
+                row.try_get(0).unwrap()
+            };
+            let closed = number().await;
+            while pool.num_idle() == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let mut other = PgConnection::connect_with(&options).await.unwrap();
+            let done: bool = sqlx::query_scalar("SELECT pg_terminate_backend($1)")
+                .bind(closed)
+                .fetch_one(&mut other)
+                .await
+                .unwrap();
+            assert!(done);
+            tokio::time::sleep(JUST_USED * 2).await;
+            assert_ne!(number().await, closed);
         }
 
         /// The writer role may INSERT, so only the session's own read-only

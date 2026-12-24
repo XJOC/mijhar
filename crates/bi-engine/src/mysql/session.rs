@@ -10,6 +10,7 @@ use sqlx::mysql::{
 use sqlx::{ConnectOptions, Executor, Row};
 
 use crate::EngineError;
+use crate::source::still_connected;
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -69,6 +70,8 @@ pub(crate) fn pool(
         .max_connections(max_connections.max(1))
         .min_connections(0)
         .after_connect(move |conn, _| Box::pin(prepare(conn, timeout)))
+        .test_before_acquire(false)
+        .before_acquire(|conn, meta| Box::pin(still_connected(conn, meta.idle_for)))
         .connect_lazy_with(options)
 }
 
@@ -241,6 +244,7 @@ mod tests {
         use sqlx::{MySql, Row};
 
         use super::*;
+        use crate::source::JUST_USED;
 
         async fn session(timeout: Duration) -> PoolConnection<MySql> {
             let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
@@ -264,6 +268,28 @@ mod tests {
                 one_i64(&mut conn, "SELECT @@session.transaction_read_only").await,
                 1
             );
+        }
+
+        /// The server may hang up on a connection that waits in the pool. The
+        /// next query then gets another one.
+        #[tokio::test]
+        async fn a_connection_the_server_closed_is_replaced() {
+            let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+            let options = connect_options(&url).unwrap();
+            let pool = pool(options.clone(), 1, Duration::from_secs(5));
+            let number = "SELECT CAST(CONNECTION_ID() AS SIGNED)";
+            let closed = one_i64(&mut *pool.acquire().await.unwrap(), number).await;
+            while pool.num_idle() == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let mut other = MySqlConnection::connect_with(&options).await.unwrap();
+            other
+                .execute(sqlx::AssertSqlSafe(format!("KILL {closed}")))
+                .await
+                .unwrap();
+            tokio::time::sleep(JUST_USED * 2).await;
+            let next = one_i64(&mut *pool.acquire().await.unwrap(), number).await;
+            assert_ne!(next, closed);
         }
 
         #[tokio::test]
