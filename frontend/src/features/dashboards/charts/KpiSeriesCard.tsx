@@ -11,7 +11,7 @@ import { UnverifiedPeriod } from './KpiCard';
 import { KpiCompare, KpiFigure } from './kpiParts';
 import type { KpiPeriods } from './kpiPeriods';
 import { computeKpiSeries, type KpiSeries } from './kpiSeries';
-import { PeriodComparison } from './PeriodComparison';
+import { PERIOD_NOTE, PeriodComparison } from './PeriodComparison';
 import { kpiSeriesText } from './readerText';
 import { kpiLineMode } from './trend';
 import { TrendLine } from './TrendLine';
@@ -115,7 +115,7 @@ function PeriodCaption({ periods, options }: { periods: KpiPeriods; options: Kpi
   // A closed Feb 29 can also shorten an annual comparison without today being in progress.
   const clipped = end < options.endExclusive && !(periods.excluded.includes(end) && sameEnd(end, options.endExclusive));
   return (
-    <p className="wrap-anywhere text-label text-ink-2">
+    <p className={`wrap-anywhere text-ink-2 ${PERIOD_NOTE}`}>
       {t(`timeView.${options.comparison}`).replace('{zone}', zone)}
       {clipped && <span className="block">{t('timeView.clipped')}</span>}
     </p>

@@ -4,7 +4,7 @@ import { Amount } from '../../../components/Riyal';
 import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
 import { figureEm, splitFraction } from './figureWidth';
 import { formatFixed } from './format';
-import { fitToCell, LEAD_FIGURE, Split, Triangle } from './kpiParts';
+import { COMPARE_TEXT, fitToCell, LEAD_FIGURE, Split, Triangle } from './kpiParts';
 import type { KpiPeriods } from './kpiPeriods';
 
 type WithTotal = Extract<KpiPeriods, { current: number }>;
@@ -23,6 +23,9 @@ const REASONS = {
   overflow: 'timeCard.overflow',
   missing_current: 'timeCard.missingCurrent',
 } as const;
+
+/** What explains the figure, small on a board and set to be read on a page of its own. */
+export const PERIOD_NOTE = 'text-label in-[.answer-stage]:text-body';
 
 const TONE = { good: 'text-up', bad: 'text-down', flat: 'text-muted' };
 const VERDICT = { good: 'timeCard.good', bad: 'timeCard.bad', flat: 'timeCard.flat' } as const;
@@ -61,7 +64,7 @@ function Change({ periods, difference, ratio, base, money }: {
   const { tone } = periods;
   const up = periods.difference > 0;
   return (
-    <p className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-control font-medium ${TONE[tone]}`}>
+    <p className={`flex flex-wrap items-center gap-x-[0.5em] gap-y-0.5 font-medium ${COMPARE_TEXT} ${TONE[tone]}`}>
       {periods.difference !== 0 && (
         <span className="inline-flex items-center gap-1">
           <Triangle up={up} />
@@ -69,14 +72,14 @@ function Change({ periods, difference, ratio, base, money }: {
           <span className="@max-[280px]:sr-only">{t(up ? 'kpi.up' : 'kpi.down')}</span>
         </span>
       )}
-      <bdi dir="ltr" className="font-figure text-figure">
+      <bdi dir="ltr" className="font-figure">
         <FormattedValue text={difference} money={money} />
       </bdi>
-      {ratio !== null && <bdi dir="ltr" className="font-figure text-figure">{ratio}</bdi>}
+      {ratio !== null && <bdi dir="ltr" className="font-figure">{ratio}</bdi>}
       <span>{t(VERDICT[tone])}</span>
-      <span className="text-label font-normal text-muted">
+      <span className="font-normal text-muted">
         {t('kpi.versus')}{' '}
-        <bdi dir="ltr" className="font-figure text-figure text-ink-2">
+        <bdi dir="ltr" className="font-figure text-ink-2">
           <FormattedValue text={base} money={money} />
         </bdi>
       </span>
@@ -95,7 +98,7 @@ function Bars({ periods }: { periods: WithTotal }) {
     { label: 'timeCard.base', range: baseRange, value: base, color: 'bg-prev' },
   ] as const;
   return (
-    <div className="grid gap-1.5 text-label text-ink-2">
+    <div className={`grid gap-1.5 text-ink-2 in-[.answer-stage]:max-w-160 in-[.answer-stage]:gap-3 ${PERIOD_NOTE}`}>
       {rows.map(({ label, range, value, color }) => (
         <div key={label}>
           <p className="flex flex-wrap justify-between gap-x-2">
@@ -103,7 +106,7 @@ function Bars({ periods }: { periods: WithTotal }) {
             <bdi>{date.formatRange(Date.parse(range.start), Date.parse(range.last))}</bdi>
           </p>
           {value !== null && (
-            <div aria-hidden="true" className="relative mt-0.5 h-1.5 rounded-hair bg-grid/40">
+            <div aria-hidden="true" className="relative mt-0.5 h-1.5 rounded-hair bg-grid/40 in-[.answer-stage]:h-2.5">
               <div
                 className={`absolute h-full rounded-hair ${color}`}
                 style={{
@@ -130,7 +133,7 @@ function Calculation({ current, base, difference, ratio }: {
 }) {
   const subtrahend = base.startsWith('−') ? `(${base})` : base;
   return (
-    <details onKeyDown={(event) => {
+    <details className="in-[.answer-stage]:max-w-160" onKeyDown={(event) => {
       if (event.key !== 'Escape' || !event.currentTarget.open) return;
       event.stopPropagation();
       event.currentTarget.open = false;
@@ -140,14 +143,18 @@ function Calculation({ current, base, difference, ratio }: {
         {t('timeCard.details')}
       </summary>
       <p>{t('timeCard.difference')}</p>
-      <p dir="ltr" className="font-figure text-figure [text-align:match-parent]">
-        {`${current} − ${subtrahend} = ${difference}`}
+      <p>
+        <bdi dir="ltr" className="font-figure text-figure">
+          {`${current} − ${subtrahend} = ${difference}`}
+        </bdi>
       </p>
       {ratio !== null && (
         <>
           <p className="mt-2">{t('timeCard.percentage')}</p>
-          <p dir="ltr" className="font-figure text-figure [text-align:match-parent]">
-            {`${difference} ÷ |${base}| × 100 ≈ ${ratio}`}
+          <p>
+            <bdi dir="ltr" className="font-figure text-figure">
+              {`${difference} ÷ |${base}| × 100 ≈ ${ratio}`}
+            </bdi>
           </p>
         </>
       )}
@@ -175,11 +182,11 @@ export function PeriodComparison({ periods, money, decimals, caption = null }: {
     ratio: periods.change === null ? null : percent.format(periods.change).replace('-', '−'),
   };
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere text-body tabular-nums">
+    <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere text-body tabular-nums in-[.answer-stage]:gap-3">
       <Total text={current} money={money} />
       {comparison ? <Change {...comparison} money={money} /> : <p>{t('timeCard.missingBase')}</p>}
       {periods.status === 'zero_base' && <p>{t('timeCard.zeroBase')}</p>}
-      <p className="text-label text-muted">{t('timeCard.total').replace('{days}', duration.format(periods.days))}</p>
+      <p className={`text-muted ${PERIOD_NOTE}`}>{t('timeCard.total').replace('{days}', duration.format(periods.days))}</p>
       {caption}
       <Bars periods={periods} />
       {comparison && <Calculation current={current} {...comparison} />}

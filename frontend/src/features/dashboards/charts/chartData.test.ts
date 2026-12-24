@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
-import { toChartData } from './chartData';
+import { drawnAs, toChartData, type PlotType } from './chartData';
 
 function result(columns: string[], rows: Cell[][]): QueryResult {
   return { columns, rows, truncated: false };
@@ -216,4 +216,15 @@ test('a pie refuses a refund even when it would be hidden in a positive other sl
     expect(toChartData({ ...sales, rows }, visual, 'pie')).toEqual({ ok: false, problem: { kind: 'pie_negative' } });
   }
   expect(toChartData(sales, visual, 'bar').ok).toBe(true);
+});
+
+test('one period is drawn as a column, with one series or several, and two make a line', () => {
+  const months = (count: number, type: PlotType) => {
+    const rows = ['2026-11-01', '2026-12-01'].slice(-count).map((month, index) => [month, 5 + index, 9]);
+    const checked = toChartData({ columns: ['month', 'orders', 'returns'], rows, truncated: false }, { x: 'month', y: ['orders', 'returns'], money: [] }, type);
+    if (!checked.ok) throw new Error('Expected data');
+    return drawnAs(type, checked.data);
+  };
+  expect((['line', 'area', 'bar'] as const).map((type) => months(1, type))).toEqual(['bar', 'bar', 'bar']);
+  expect((['line', 'area', 'bar'] as const).map((type) => months(2, type))).toEqual(['line', 'area', 'bar']);
 });

@@ -264,7 +264,8 @@
   --color-series-1: var(--color-on-field);
   --color-up: var(--color-on-field);
   --color-down: var(--color-on-field);
-  --color-prev: var(--color-on-field);
+  /* The bar a figure is measured against, beside the figure's own. */
+  --color-prev: color-mix(in oklab, var(--color-on-field) 66%, var(--color-field));
   --color-warn: var(--color-on-field);
   --color-pale: var(--color-field-mass);
   --color-panel: var(--color-field);

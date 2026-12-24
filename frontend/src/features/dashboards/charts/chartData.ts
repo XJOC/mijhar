@@ -119,6 +119,11 @@ function foldSeries(data: Folding): Folding {
   return { ...data, series: [...kept, other], other: true };
 }
 
+/** A line joins two periods at least: one alone would be a dot too small to find, so it stands as a column. */
+export function drawnAs(type: PlotType, data: ChartData): PlotType {
+  return data.shown.length === 1 && (type === 'line' || type === 'area') ? 'bar' : type;
+}
+
 // Keep the first twelve in query order. A 1% floor bounds the rest to at most 100 names.
 const PIE_NAMES = 12;
 

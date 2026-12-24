@@ -10,7 +10,7 @@ import { ChartCanvas } from './ChartCanvas';
 import type { ChartDrill } from './chartDrill';
 import { figureText } from './figure';
 import { chartConfig, chartRoom, pieNames } from './chartConfig';
-import { toChartData, type ChartData, type PlotType, type Series } from './chartData';
+import { drawnAs, toChartData, type ChartData, type PlotType, type Series } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
@@ -132,5 +132,5 @@ function Plot({ result, visual, type, label, cols, rows }: ResultChartProps) {
   if (drawsBarList(type, visual, result)) {
     return <BarList result={result} data={checked.data} marks={marks} />;
   }
-  return <CanvasPlot data={checked.data} type={type} label={label} cols={cols} rows={rows} marks={marks} />;
+  return <CanvasPlot data={checked.data} type={drawnAs(type, checked.data)} label={label} cols={cols} rows={rows} marks={marks} />;
 }
