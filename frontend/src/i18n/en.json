@@ -985,6 +985,7 @@
   "explorer.names_close": "Close the names form",
   "explorer.ask_from_table": "Ask a question from this table",
   "state.not_found": "The item was not found, perhaps it was deleted.",
+  "state.changed": "This changed while it was being read. Try again.",
   "unit.thousand": "K",
   "unit.million": "M",
   "unit.billion": "B",

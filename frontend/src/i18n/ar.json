@@ -1045,6 +1045,7 @@
   "explorer.names_close": "إغلاق نموذج الأسماء",
   "explorer.ask_from_table": "سؤال من هذا الجدول",
   "state.not_found": "العنصر غير موجود، ربما حُذف.",
+  "state.changed": "تغيّر هذا المحتوى أثناء قراءته. أعد المحاولة.",
   "unit.thousand": "ألف",
   "unit.million": "مليون",
   "unit.billion": "مليار",

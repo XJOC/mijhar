@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { errorMessage } from '../../api/errors';
+import { readErrorMessage } from '../../api/errors';
 import { currentAccessKey, handleDirectAccessError } from '../../api/session';
 import { ExportFailure } from './failure';
 
@@ -38,7 +38,7 @@ function causeOf(error: unknown): string {
   if (error instanceof ExportFailure) {
     return error.reason;
   }
-  return errorMessage(error);
+  return readErrorMessage(error);
 }
 
 /**

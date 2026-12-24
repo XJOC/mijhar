@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import { ApiError } from '../../../api/client';
-import { canRetry, errorMessage } from '../../../api/errors';
+import { canRetry, readErrorMessage } from '../../../api/errors';
 import { accessDenied, accessKey, subscribeAccess } from '../../../api/session';
 import type { DashboardView, FilterValues, RowsBy, Widget } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
@@ -46,7 +46,7 @@ function Failure({ error, board, editTo, onRetry }: { error: unknown; board: str
     <RowsState
       alert
       title={t('rows.error_title')}
-      body={errorMessage(error)}
+      body={readErrorMessage(error)}
       actions={
         <>
           {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}

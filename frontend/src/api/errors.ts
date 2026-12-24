@@ -21,6 +21,15 @@ export function codeMessage(code: string | null): string {
   return t('errors.unknown');
 }
 
+/**
+ * The text for a request that only reads. It saves nothing, so its `conflict`
+ * is a card, question or list that changed while it was read, never a value in
+ * use.
+ */
+export function readErrorMessage(error: unknown): string {
+  return error instanceof ApiError && error.code === 'conflict' ? t('state.changed') : errorMessage(error);
+}
+
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
