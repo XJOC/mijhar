@@ -110,7 +110,7 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in Mijhar before publishing. Upgrade both ends together and retire any password-based connector settings. Use Node.js 22.13 or later.
 
-In **v2.11.0**, open **Connect an AI assistant** from your account menu. Set up the local client, then separately approve the names to share. Keep the one-time private file out of chat and client configuration. Linking requires a role sharing policy, folder Build permission, SQL access and all fields on a protected source. Losing eligibility revokes the link. Publishing checks every viewer’s access to protected sources again, even when the audience size stays the same.
+Open **Connect an AI assistant** from your account menu. Set up the local client, then separately approve the names to share. Keep the one-time private file out of chat and client configuration. Linking requires a role sharing policy, folder Build permission, SQL access and all fields on a protected source. Losing eligibility revokes the link. Publishing checks every viewer’s access to protected sources again, even when the audience size stays the same.
 
 For separate manual drafting, the [authoring guide](frontend/public/llms.txt) includes a synthetic example. Only disclose information approved for the assistant provider. Keep credentials, private rows, results and connection details out of chat.
 
@@ -130,7 +130,7 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 
 - **Automatic setup** works for sources labeled `mysql` with valid connection details. Mijhar reuses a matching host, port and database, or creates a connection without a password. Enter missing passwords after import.
 - **Manual mapping** links a source to an existing connection. For example, `--map 2=shop` selects the connection named `shop` for database ID `2`. Mapping is required for PostgreSQL, SQLite and incomplete connection details. It does not translate SQL dialects.
-- **After import**, review permissions. Alerts and scheduled reports arrive paused. In v2.11.0, keep them paused for protected dashboards and [review pivot totals](docs/deploy/metabase-en.md#pivot-table-totals) on new imports.
+- **After import**, review permissions. Alerts and scheduled reports arrive paused. Keep them paused for protected dashboards and [review pivot totals](docs/deploy/metabase-en.md#pivot-table-totals) on new imports.
 
 [Metabase migration guide](docs/deploy/metabase-en.md) · [العربية](docs/deploy/metabase.md)
 

@@ -9,7 +9,7 @@
 
 Both workflows are available in **v2.8.1**. The expanded [repeat-import report](#reading-a-repeat-import) is available from **v2.10.0**.
 
-## Protected sources in v2.11.0
+## Protected sources
 
 Neither upgrading nor mapping a Metabase database enables protection. For MySQL or MariaDB, an administrator must [review every role and confirm protection on the connection](fields-en.md). Metabase field filters are query inputs and grant no access.
 
@@ -41,7 +41,7 @@ Only `--apply` saves imported content in Mijhar. The preview checks definitions 
 
 ### Pivot table totals
 
-**The following import rules apply to v2.11.0.** [Five sample cards with generated data (Arabic)](metabase-card-check.md)
+**The following import rules apply since v2.11.0.** [Five sample cards with generated data (Arabic)](metabase-card-check.md)
 
 Mijhar calculates totals by adding the cells. When the final MBQL stage identifies the single value column as an average, distinct count, minimum or maximum, the importer keeps the cells and hides row and column totals. This includes multi-stage questions and other visual questions converted to SQL without an editable builder definition. If any total would have been visible, the preview and import reports flag the card with “جزء من إعدادات الرسم الإضافية” (some chart settings omitted).
 
