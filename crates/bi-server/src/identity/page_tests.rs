@@ -82,7 +82,7 @@ async fn a_client_identity_is_on_the_page_before_any_script_runs() {
     assert_eq!(body.matches(r#"rel="icon""#).count(), 1);
     assert!(body.contains(r#"href="/identity-icon.svg?v="#), "{body}");
     let expected = "<style id=\"identity-tokens\">\
-        :root{--color-accent:#4064C8;--color-accent-text:#5A82E9;--color-on-accent:#FFFFFF}\
+        :root{--color-accent:#486ED3;--color-accent-text:#648DF5;--color-on-accent:#FFFFFF}\
         :root[data-theme='light'],[data-theme='light']\
         {--color-accent:#2747A8;--color-accent-text:#2747A8;--color-on-accent:#FFFFFF}\
         @media (prefers-color-scheme:light){:root:not([data-theme])\
@@ -155,7 +155,7 @@ async fn the_letter_icon_is_the_first_letter_on_the_accent() {
         "nosniff"
     );
     // The light theme's fill and its ink.
-    assert!(svg.contains(r##"fill="#9E8E00""##), "{svg}");
+    assert!(svg.contains(r##"fill="#938400""##), "{svg}");
     assert!(svg.contains(r##"fill="#0B0D10">&lt;</text>"##), "{svg}");
 
     save(&state, "رواسي", None).await;

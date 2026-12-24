@@ -24,8 +24,8 @@ interface Rule {
 // The rule's own constants, the same as the server's: the shared vector table
 // fails if either side changes alone.
 const RULES: Themed<Rule> = {
-  dark: { worstGround: '#1C2026', step: 0.004, ownFill: '#4CB5D5' },
-  light: { worstGround: '#F3F4F6', step: -0.004, ownFill: '#0E7799' },
+  dark: { worstGround: '#262B33', step: 0.004, ownFill: '#4CB5D5' },
+  light: { worstGround: '#DFE6EA', step: -0.004, ownFill: '#0E7799' },
 };
 
 /** A colour under this chroma is too near grey. */

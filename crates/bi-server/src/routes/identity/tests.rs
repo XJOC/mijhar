@@ -62,7 +62,7 @@ async fn a_saved_identity_comes_back_with_its_tokens_to_anyone() {
         "product_name": "لوحات الرواسي", "primary_color": "#2747A8",
         "second_color": "#B8862B", "chart_mode": "follow",
         "tokens": {
-            "dark": { "accent": "#4064C8", "accent_text": "#5A82E9", "on_accent": "#FFFFFF" },
+            "dark": { "accent": "#486ED3", "accent_text": "#648DF5", "on_accent": "#FFFFFF" },
             "light": { "accent": "#2747A8", "accent_text": "#2747A8", "on_accent": "#FFFFFF" },
         },
         "logos": { "light": null, "dark": null },

@@ -41,11 +41,11 @@ test('the tab icon follows the rule the server writes the page with', () => {
 test('the style element holds the tokens of both themes, and the series only where they differ', () => {
   expect(identityCss(null, null)).toBe('');
   const tokens = {
-    dark: { accent: '#4064C8', accent_text: '#5A82E9', on_accent: '#FFFFFF' },
+    dark: { accent: '#486ED3', accent_text: '#648DF5', on_accent: '#FFFFFF' },
     light: { accent: '#2747A8', accent_text: '#2747A8', on_accent: '#FFFFFF' },
   };
   expect(identityCss(tokens, null)).toBe(
-    ":root{--color-accent:#4064C8;--color-accent-text:#5A82E9;--color-on-accent:#FFFFFF}:root[data-theme='light'],[data-theme='light']{--color-accent:#2747A8;--color-accent-text:#2747A8;--color-on-accent:#FFFFFF}",
+    ":root{--color-accent:#486ED3;--color-accent-text:#648DF5;--color-on-accent:#FFFFFF}:root[data-theme='light'],[data-theme='light']{--color-accent:#2747A8;--color-accent-text:#2747A8;--color-on-accent:#FFFFFF}",
   );
   // The fixed palette over Mijhar's own colour: series alone, in both themes.
   const fixed = identityCss(null, FIXED_SERIES);

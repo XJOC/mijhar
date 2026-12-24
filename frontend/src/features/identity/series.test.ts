@@ -11,7 +11,7 @@ test('Mijhar colour leads and the near cyan slot is left out', () => {
 
 test('the second colour is the second series, and a slot near either is left out', () => {
   // An orange second colour takes out the orange and amber slots, and the cyan one is far enough from navy to fill in.
-  expect(followSeries('#4064C8', '#D9772E', DARK)).toEqual(['#4064C8', '#D9772E', '#7b93f0', '#e2689a', '#3fa9c9']);
+  expect(followSeries('#486ED3', '#D9772E', DARK)).toEqual(['#486ED3', '#D9772E', '#7b93f0', '#e2689a', '#3fa9c9']);
 });
 
 test('near slots come back only when five series have nothing else', () => {
@@ -20,9 +20,9 @@ test('near slots come back only when five series have nothing else', () => {
 });
 
 test('the fixed palette ignores the brand', () => {
-  const tokens = { dark: { accent: '#4064C8', accent_text: '#5A82E9', on_accent: '#FFFFFF' }, light: { accent: '#2747A8', accent_text: '#2747A8', on_accent: '#FFFFFF' } };
+  const tokens = { dark: { accent: '#486ED3', accent_text: '#648DF5', on_accent: '#FFFFFF' }, light: { accent: '#2747A8', accent_text: '#2747A8', on_accent: '#FFFFFF' } };
   expect(seriesFor('dark', 'fixed', tokens, null, DARK)).toEqual(DARK);
-  expect(seriesFor('dark', 'follow', tokens, null, DARK)[0]).toBe('#4064C8');
+  expect(seriesFor('dark', 'follow', tokens, null, DARK)[0]).toBe('#486ED3');
   expect(seriesFor('light', 'follow', null, null, DARK)[0]).toBe('#0E7799');
 });
 

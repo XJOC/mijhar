@@ -27,7 +27,7 @@ export interface PdfColors {
 }
 
 export function readPdfColors(): PdfColors {
-  return readInLight((style) => {
+  return readInLight((style, painted) => {
     const read = (name: string) => style.getPropertyValue(name).trim();
     return {
       bg: read('--color-bg'),
@@ -48,7 +48,8 @@ export function readPdfColors(): PdfColors {
       grid: read('--color-grid'),
       field: read('--color-field'),
       onField: read('--color-on-field'),
-      fieldMass: read('--color-field-mass'),
+      // The renderer cannot work a formula out.
+      fieldMass: painted('--color-field-mass'),
       chart: [1, 2, 3, 4, 5].map((slot) => read(`--color-series-${String(slot)}`)),
     };
   });

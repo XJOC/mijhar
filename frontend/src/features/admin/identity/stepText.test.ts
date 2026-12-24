@@ -16,13 +16,13 @@ test('says in which theme the colour moved, and which way', () => {
   expect(colour({}).report).toEqual({ tone: 'info', text: t('identity.color_moved_dark') });
   expect(colour({}).summary).toBe(t('identity.sum_lighter').replace('{hex}', '#2747A8'));
   expect(colour({ primary: '#FFE600' }).report.text).toBe(t('identity.color_moved_light'));
-  expect(colour({ primary: '#1F6FB2' })).toEqual({ report: { tone: 'info', text: t('identity.color_fits') }, summary: '#1F6FB2' });
+  expect(colour({ primary: '#2777BC' })).toEqual({ report: { tone: 'info', text: t('identity.color_fits') }, summary: '#2777BC' });
   expect(colour({ primary: null }).report.text).toBe(t('identity.color_default'));
   expect(colour({ primary: '#6B7280' }).report).toEqual({ tone: 'bad', text: t('identity.color_grey') });
 });
 
 test('the second colour shows the shade it took, and is silent with the fixed palette', () => {
-  expect(secondReport(draft, judge(draft, {}))).toEqual({ tone: 'info', text: t('identity.second_darker'), shades: ['#B58428'] });
+  expect(secondReport(draft, judge(draft, {}))).toEqual({ tone: 'info', text: t('identity.second_darker'), shades: ['#AB7A1A'] });
   expect(secondReport({ ...draft, mode: 'fixed' }, judge({ ...draft, mode: 'fixed' }, {}))).toBeNull();
   const close = { ...draft, second: '#3A5BC7' };
   expect(secondReport(close, judge(close, {}))?.tone).toBe('bad');

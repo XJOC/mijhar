@@ -41,7 +41,7 @@ test('the second colour is not judged while charts use the fixed palette', () =>
 });
 
 test('beside Mijhar colour the second one is judged against its two fills', () => {
-  expect(secondFills('#B8862B', null)).toEqual({ dark: '#B8862B', light: '#B58428' });
+  expect(secondFills('#B8862B', null)).toEqual({ dark: '#B8862B', light: '#AB7A1A' });
   expect(secondFills('#4CB5D5', null)).toBe('identity_second_color_close');
 });
 

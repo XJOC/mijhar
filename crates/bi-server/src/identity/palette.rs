@@ -26,12 +26,12 @@ struct Theme {
 }
 
 const DARK: Theme = Theme {
-    worst_ground: Rgb::new(0x1C_20_26),
+    worst_ground: Rgb::new(0x26_2B_33),
     step: 0.004,
     own_fill: Rgb::new(0x4C_B5_D5),
 };
 const LIGHT: Theme = Theme {
-    worst_ground: Rgb::new(0xF3_F4_F6),
+    worst_ground: Rgb::new(0xDF_E6_EA),
     step: -0.004,
     own_fill: Rgb::new(0x0E_77_99),
 };

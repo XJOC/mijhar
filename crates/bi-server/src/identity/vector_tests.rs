@@ -1,7 +1,7 @@
 //! `tests/fixtures/identity_vectors.json`, which the browser's derivation runs
-//! too: brand colours in, theme tokens or a refusal out. Its expected values
-//! were produced by the script of the approved comp
-//! (`docs/design/identity-comp.html`), the first writing of the rule.
+//! too: brand colours in, theme tokens or a refusal out. The rule was first
+//! written in the approved comp (`docs/design/identity-comp.html`); the values
+//! are for the grounds of `styles/tokens.css`.
 
 use bi_store::models::ChartMode;
 use serde::Deserialize;

@@ -95,7 +95,7 @@ describe('what blocks a save', () => {
 
   test('nothing, for the saved identity', () => {
     expect(blocking(verdict({}))).toBeNull();
-    expect(verdict({}).tokens?.dark.accent).toBe('#4064C8');
-    expect(verdict({}).fills?.light).toBe('#B58428');
+    expect(verdict({}).tokens?.dark.accent).toBe('#486ED3');
+    expect(verdict({}).fills?.light).toBe('#AB7A1A');
   });
 });

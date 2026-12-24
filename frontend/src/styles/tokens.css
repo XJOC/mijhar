@@ -120,13 +120,13 @@
  */
 @theme static {
   /* The frame: the ground behind the answers, the top bar and the sidebar. */
-  --color-bg: #0d0f12;
+  --color-bg: #0a0c0f;
   /* What a page stands on: the frame's ground, or one sheet of panel (`.on-sheet`). */
   --color-page: var(--color-bg);
-  --color-panel: #171a1f;
-  --color-panel-2: #21262d;
-  --color-seam: #282d35;
-  --color-seam-strong: #47505b;
+  --color-panel: #1b1f26;
+  --color-panel-2: #262b33;
+  --color-seam: #2d333c;
+  --color-seam-strong: #4b545f;
   --color-ink: #eef0f2;
   --color-ink-2: #c5cbd3;
   --color-muted: #a3abb6;
@@ -138,16 +138,20 @@
   --color-warn: #e3b341;
   --color-prev: #78808b;
   /* The marks beside the one that leads; each has its value written on or beside it. */
-  --color-pale: #353d48;
-  /* A small pie's slices after its largest, a step paler each. */
-  --color-slice-2: #8b9aa8;
-  --color-slice-3: #6a7886;
-  --color-slice-4: #4d5a67;
-  --color-slice-5: #363f4a;
-  /* The board's first number stands on the brand; a trend rises from its foot. */
+  --color-pale: #3a424d;
+  /* A small pie's slices after its largest: none stronger than the accent, each a clear step paler than the one before. */
+  --color-slice-2: #9aa8b5;
+  --color-slice-3: #707e8c;
+  --color-slice-4: #4e5b68;
+  --color-slice-5: #363f49;
+  /*
+   * The board's first number stands on the brand; a trend rises from its foot
+   * and carries its periods' names. A client's bright colour stops at the
+   * lightness that still reads under the light words.
+   */
   --color-field: color-mix(in oklab, var(--color-accent) 45%, black);
   --color-on-field: var(--color-ink);
-  --color-field-mass: color-mix(in oklab, var(--color-accent) 72%, black);
+  --color-field-mass: oklch(from var(--color-accent) min(l * 0.72, 0.51) calc(c * 0.72) h);
   /* Chart Palette (DESIGN.md): series 1 to 5 of a chart with more than one, in this order. */
   --color-chart-1: #3fa9c9;
   --color-chart-2: #dd7b2e;
@@ -164,8 +168,8 @@
   --color-series-3: var(--color-chart-3);
   --color-series-4: var(--color-chart-4);
   --color-series-5: var(--color-chart-5);
-  --color-grid: #23272e;
-  --color-skel: #262b33;
+  --color-grid: #282d35;
+  --color-skel: #2b3139;
   --color-syntax-keyword: #6cc6e2;
   --color-syntax-param: #e3b341;
   --color-syntax-function: #c8a2f0;
@@ -190,10 +194,10 @@
 
 /* Each light value is tuned on its own (DESIGN.md), never an inversion. */
 [data-theme='light'] {
-  --color-bg: #e9eef1;
+  --color-bg: #dfe6ea;
   --color-panel: #ffffff;
   --color-panel-2: #f1f4f6;
-  --color-seam: #dde3e7;
+  --color-seam: #d4dce1;
   --color-seam-strong: #b4bec7;
   --color-ink: #14171b;
   --color-ink-2: #39414a;
@@ -202,17 +206,18 @@
   --color-accent-text: #0b6f8f;
   --color-on-accent: #ffffff;
   --color-up: #1a7541;
-  --color-down: #c0392b;
+  --color-down: #b83529;
   --color-warn: #8c5c00;
   --color-prev: #818892;
   --color-pale: #d3dbe1;
-  --color-slice-2: #7c919d;
-  --color-slice-3: #9db0ba;
-  --color-slice-4: #bccad1;
-  --color-slice-5: #d7e0e5;
+  --color-slice-2: #5b6e79;
+  --color-slice-3: #8498a3;
+  --color-slice-4: #b0bec6;
+  --color-slice-5: #d4dde2;
   --color-field: var(--color-accent);
   --color-on-field: var(--color-on-accent);
-  --color-field-mass: color-mix(in oklab, var(--color-accent) 84%, black);
+  /* Away from the words: darker under white ones, lighter under the dark ones a bright client colour takes. */
+  --color-field-mass: color-mix(in oklab, var(--color-accent) 84%, oklch(from var(--color-on-accent) calc(1 - l) 0 0));
   --color-chart-1: #0479a3;
   --color-chart-2: #c95f14;
   --color-chart-3: #3f5fd6;
@@ -225,7 +230,7 @@
   --color-series-4: var(--color-chart-4);
   --color-series-5: var(--color-chart-5);
   --color-grid: #e8ecef;
-  --color-skel: #e6ebee;
+  --color-skel: #d5dde2;
   --color-syntax-keyword: #0b6f8f;
   --color-syntax-param: #8c5c00;
   --color-syntax-function: #7b4bb3;
@@ -269,7 +274,7 @@
  */
 @media (prefers-color-scheme: light) {
   html:not([data-theme]) {
-    background-color: #e9eef1;
+    background-color: #dfe6ea;
   }
 }
 

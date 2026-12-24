@@ -59,15 +59,21 @@ function readChartLook(mode: Theme, style: CSSStyleDeclaration): ChartLook {
 /**
  * Reads token values as the light theme gives them, whatever theme the page
  * is in: a PDF is printed, so it is always light (docs/design/share.md, "The
- * PDF page"). The probe sits in the document only while `read` runs.
+ * PDF page"). The probe sits in the document only while `read` runs. A token
+ * worked out from another stays a formula in `style`; `painted` gives the
+ * colour the browser makes of it.
  */
-export function readInLight<T>(read: (style: CSSStyleDeclaration) => T): T {
+export function readInLight<T>(read: (style: CSSStyleDeclaration, painted: (token: string) => string) => T): T {
   const probe = document.createElement('div');
   probe.dataset.theme = 'light';
   probe.hidden = true;
   document.body.append(probe);
   try {
-    return read(getComputedStyle(probe));
+    const style = getComputedStyle(probe);
+    return read(style, (token) => {
+      probe.style.color = `var(${token})`;
+      return style.color;
+    });
   } finally {
     probe.remove();
   }
