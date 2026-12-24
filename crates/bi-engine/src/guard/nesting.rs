@@ -1,150 +1,113 @@
-//! How deep a statement may be. Parsing, walking and dropping one recurse once
-//! a level, so a deep enough statement ends the thread's stack, and the whole
-//! process with it. `sqlparser` counts most brackets inside brackets but not
-//! all, and never the links of a chain: it reads `1 + 1 + 1` in a loop that
-//! puts all it has read so far one level down for each `+`. So the tokens are
-//! judged first, while there is no tree.
+//! How deep a statement may be. Parsing, walking and dropping one recurse, so a
+//! deep enough statement ends the thread's stack, and the whole process with
+//! it. `sqlparser` stops most brackets inside brackets at fifty and counts
+//! nothing else: it reads `1 + 1 + 1` in a loop that puts all it has so far
+//! one level down for each `+`. So the tokens are judged first, while there is
+//! no tree, each at the most stack that any statement was measured to give it.
 
 use sqlparser::keywords::Keyword;
-use sqlparser::tokenizer::{Token, TokenWithSpan};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Word};
 
-use super::unsupported;
 use crate::EngineError;
+use crate::source::SourceKind;
 
-/// A link takes up to 96 bytes of stack in a release build, so the longest
-/// chain takes a quarter of a worker's 2 MiB.
-const MAX_LINKS: usize = 5_000;
+/// What a statement may take of the 2 MiB a worker has. The rest is for what
+/// called the guard, and for the levels `sqlparser` counts outside brackets.
+const MAX_STACK: usize = 1280 * 1024;
 
-/// Twice what `sqlparser` allows where it does count.
-const MAX_BRACKETS: usize = 100;
+/// A bracket inside a bracket. A function call takes the most.
+const BRACKET: usize = 26 * 1024;
 
-pub(super) fn check(tokens: &[TokenWithSpan]) -> Result<(), EngineError> {
-    let (mut links, mut brackets) = (0, 0_usize);
-    for token in tokens {
-        match &token.token {
-            Token::LParen => brackets += 1,
-            Token::RParen => brackets = brackets.saturating_sub(1),
-            token if may_link(token) => links += 1,
-            _ => {}
-        }
-        if brackets > MAX_BRACKETS {
-            return Err(unsupported("too many brackets inside brackets"));
-        }
-        if links > MAX_LINKS {
-            return Err(EngineError::SqlTooLong);
-        }
+/// What a query in a bracket takes besides. One in a `FROM` takes the most.
+const QUERY: usize = 21 * 1024;
+
+/// A join. One that comes before the `ON` of the last is read inside it.
+const JOIN: usize = 7_000;
+
+/// Any other keyword or operator.
+const LINK: usize = 100;
+
+/// A link on the left of a word that copies all that is on its left.
+const COPIED_LINK: usize = 2_500;
+
+pub(super) fn check(tokens: &[TokenWithSpan], kind: SourceKind) -> Result<(), EngineError> {
+    if stack(tokens, kind) > MAX_STACK {
+        return Err(EngineError::SqlTooLong);
     }
     Ok(())
 }
 
-/// Every link takes an operator or a keyword. Names, values and commas do not
-/// make one: a list of ten thousand numbers is as flat as a list of two.
-fn may_link(token: &Token) -> bool {
+/// The most stack a statement can take, whatever its tokens turn out to mean.
+fn stack(tokens: &[TokenWithSpan], kind: SourceKind) -> usize {
+    let (mut links, mut joins, mut copied, mut deepest) = (0, 0, 0, 0);
+    // How many links came before the expression being read, and what all it
+    // stands in takes. Then the same for what each open bracket stands in.
+    let (mut before, mut depth) = (0, 0);
+    let mut outer = Vec::new();
+    for TokenWithSpan { token, .. } in tokens {
+        match token {
+            Token::LParen | Token::LBracket | Token::LBrace => {
+                outer.push((before, depth));
+                (before, depth) = (links, depth + BRACKET);
+            }
+            Token::RParen | Token::RBracket | Token::RBrace => {
+                (before, depth) = outer.pop().unwrap_or((before, depth));
+            }
+            // No expression goes on past a comma.
+            Token::Comma => before = links,
+            Token::Word(word) => match word.keyword {
+                // Queries that share a bracket are read one after the other.
+                Keyword::SELECT => {
+                    depth = QUERY + outer.last().map_or(0, |(_, depth)| depth + BRACKET);
+                }
+                Keyword::JOIN => joins += 1,
+                _ if copies_its_left(word, kind) => copied = copied.max(links - before),
+                _ => {}
+            },
+            _ => {}
+        }
+        deepest = deepest.max(depth);
+        links += links_of(token);
+    }
+    deepest + joins * JOIN + links * LINK + copied * COPIED_LINK
+}
+
+/// The operators `sqlparser` reads in its dialects, which only borrow the
+/// expression so far.
+fn copies_its_left(word: &Word, kind: SourceKind) -> bool {
+    match kind {
+        SourceKind::MySql => word.keyword == Keyword::DIV,
+        SourceKind::Postgres => false,
+        SourceKind::Sqlite => matches!(
+            word.keyword,
+            Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP
+        ),
+    }
+}
+
+/// Every link takes an operator, a keyword or a bracket. Names, values and
+/// commas make none: a list of ten thousand numbers is as flat as one of two.
+fn links_of(token: &Token) -> usize {
     match token {
-        Token::Word(word) => word.keyword != Keyword::NoKeyword,
+        Token::Word(word) => usize::from(word.keyword != Keyword::NoKeyword),
+        // `sqlparser` writes the type of an array out when it refuses one, and
+        // to write a level takes three times as much as to walk it.
+        Token::LBracket => 3,
         Token::Whitespace(_)
         | Token::Comma
         | Token::Period
+        | Token::RParen
+        | Token::RBracket
+        | Token::RBrace
         | Token::Number(..)
         | Token::SingleQuotedString(_)
         | Token::DoubleQuotedString(_)
         | Token::HexStringLiteral(_)
-        | Token::Placeholder(_) => false,
-        _ => true,
+        | Token::Placeholder(_) => 0,
+        _ => 1,
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{MAX_BRACKETS, MAX_LINKS};
-    use crate::EngineError;
-    use crate::guard::check_for;
-    use crate::source::SourceKind::{self, MySql, Postgres};
-
-    /// A worker's stack. A debug build takes nine times as much for a level.
-    const STACK_MIB: usize = if cfg!(debug_assertions) { 16 } else { 2 };
-
-    fn judge(sql: String, kind: SourceKind) -> Result<(), EngineError> {
-        std::thread::Builder::new()
-            .stack_size(STACK_MIB * 1024 * 1024)
-            .spawn(move || check_for(&sql, "db_x", kind))
-            .unwrap()
-            .join()
-            .unwrap()
-    }
-
-    #[test]
-    fn a_chain_one_link_past_the_limit_is_refused() {
-        // `SELECT`, `FROM` and `WHERE` count too.
-        let chain = |links: usize| {
-            let rest = " AND x1".repeat(links - 3);
-            judge(format!("SELECT x1 FROM t1 WHERE x1{rest}"), MySql)
-        };
-        assert_eq!(chain(MAX_LINKS), Ok(()));
-        assert_eq!(chain(MAX_LINKS + 1), Err(EngineError::SqlTooLong));
-    }
-
-    #[test]
-    fn every_kind_of_chain_is_walked_up_to_the_limit() {
-        // A link, the operators and keywords in it, and the engine that has it.
-        for (link, counted, kind) in [
-            ("+x1", 1, MySql),
-            (" LIKE x1", 1, MySql),
-            (" IN (1)", 1, MySql),
-            (" IS NULL", 2, MySql),
-            (" BETWEEN 1 AND 2", 2, MySql),
-            ("->'$.x'", 1, MySql),
-            ("||x1", 1, Postgres),
-            ("::int", 2, Postgres),
-            (" AT TIME ZONE 'UTC'", 3, Postgres),
-        ] {
-            let sql = |links: usize| format!("SELECT x1{}", link.repeat(links / counted));
-            assert_eq!(judge(sql(MAX_LINKS - 1), kind), Ok(()), "{link}");
-            let past = judge(sql(MAX_LINKS * 2), kind);
-            assert_eq!(past, Err(EngineError::SqlTooLong), "{link}");
-        }
-        let unions = |n: usize| format!("SELECT 1{}", " UNION SELECT 1".repeat(n));
-        assert_eq!(judge(unions(MAX_LINKS / 2 - 1), MySql), Ok(()));
-        let past = judge(unions(MAX_LINKS), MySql);
-        assert_eq!(past, Err(EngineError::SqlTooLong));
-        let arrays = |n: usize| format!("SELECT CAST(x1 AS int{})", "[]".repeat(n));
-        assert_eq!(judge(arrays(MAX_LINKS / 2 - 3), Postgres), Ok(()));
-        let past = judge(arrays(MAX_LINKS), Postgres);
-        assert_eq!(past, Err(EngineError::SqlTooLong));
-    }
-
-    #[test]
-    fn a_long_flat_statement_is_not_a_deep_one() {
-        for value in [
-            ",12345678",
-            ",'x'",
-            ",\"x\"",
-            ",0xAB",
-            ",x1",
-            ",t1.x1",
-            ",(1)",
-        ] {
-            let sql = format!("SELECT x1 FROM t1 WHERE x1 IN (1{})", value.repeat(10_000));
-            assert_eq!(judge(sql, MySql), Ok(()), "{value}");
-        }
-        let branches = " WHEN x1 = 'x' THEN 1".repeat(1_500);
-        assert_eq!(judge(format!("SELECT CASE{branches} END"), MySql), Ok(()));
-    }
-
-    /// The two places where `sqlparser` reads brackets inside brackets without
-    /// counting them. The second is not a query, and is parsed all the same.
-    #[test]
-    fn brackets_inside_brackets_are_refused_before_the_parser() {
-        let columns = |n: usize| {
-            let (open, close) = ("NESTED '$' COLUMNS(".repeat(n), ")".repeat(n));
-            format!("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS({open}x1 INT PATH '$'{close})) t1")
-        };
-        assert_eq!(judge(columns(MAX_BRACKETS - 2), MySql), Ok(()));
-        for deep in [MAX_BRACKETS, 6_000] {
-            let options = format!("CREATE USER u1 {}", "x1=(".repeat(deep + 1));
-            for sql in [columns(deep), options] {
-                assert_eq!(judge(sql, MySql), Err(EngineError::SqlUnsupported));
-            }
-        }
-    }
-}
+#[path = "nesting_tests.rs"]
+mod tests;

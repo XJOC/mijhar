@@ -61,7 +61,7 @@ fn guarded_statement(
     let tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
-    nesting::check(&tokens)?;
+    nesting::check(&tokens, kind)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
         return Err(EngineError::SqlForbiddenFunction);
     }
@@ -461,9 +461,8 @@ mod tests {
 
     #[test]
     fn rejects_deep_nesting_without_overflow() {
-        // The parser's depth limit turns this into an error, not a stack overflow.
         let sql = format!("SELECT {}1{}", "(".repeat(5000), ")".repeat(5000));
-        rejects(&sql, EngineError::SqlUnsupported);
+        rejects(&sql, EngineError::SqlTooLong);
     }
 
     #[test]

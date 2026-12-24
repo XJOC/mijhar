@@ -32,7 +32,7 @@ pub enum EngineError {
     SqlEmpty,
     #[error("query could not be parsed")]
     SqlUnsupported,
-    #[error("query has too many operators")]
+    #[error("query is too long or too complex")]
     SqlTooLong,
     #[error("only one statement is allowed")]
     SqlMultipleStatements,
