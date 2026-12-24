@@ -4,6 +4,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { fill } from './drill';
+import { CHIP, FILTER_PLACE } from './filterChip';
 import type { Level } from './linkedFilters';
 import type { LinkedFilters } from './useLinkedFilters';
 import { useDismiss } from './ValueListFilter';
@@ -11,11 +12,14 @@ import { useDismiss } from './ValueListFilter';
 const LinkedValuePanel = lazy(() => import('./LinkedValuePanel'));
 
 const FIELD = [
-  'relative min-w-0 max-w-full max-phone:grow max-phone:basis-56',
+  `relative max-w-full ${FILTER_PLACE}`,
   '[&_[role=dialog]_button]:min-h-11 [&_[role=dialog]_button]:min-w-11 [&_[role=dialog]_h2]:wrap-anywhere',
   '[&_[role=listbox]]:focus-visible:outline-2! [&_[role=listbox]]:focus-visible:-outline-offset-2 [&_[role=listbox]]:focus-visible:outline-accent',
   '[&_[role=option]>span]:whitespace-normal [&_[role=option]>span]:wrap-anywhere [&_[role=option]]:min-h-11 max-phone:[&_[role=option]]:min-h-12',
 ].join(' ');
+
+// The other filters' chip, except that a long name or value wraps: here one filter's value names the other's list.
+const LINKED_CHIP = `${CHIP} h-auto! min-h-11 whitespace-normal! py-0.5 max-phone:min-h-13`;
 
 function panelKey(event: KeyboardEvent<HTMLDivElement>) {
   if (event.key !== 'Tab') return;
@@ -72,7 +76,7 @@ function LinkedField({ linked, level, alertId, chip, onParent, onChange }: Field
         aria-describedby={hasAlert ? alertId : undefined}
         aria-controls={active ? id : undefined}
         disabled={disabled}
-        className="group flex min-h-11 w-full max-w-80 items-stretch py-0.5 disabled:cursor-default max-phone:max-w-none"
+        className={`${LINKED_CHIP} w-full max-w-80 text-start enabled:hover:bg-panel-2 disabled:cursor-default aria-expanded:border-accent max-phone:max-w-none`}
         onClick={() => toggle(active ? undefined : level)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -81,13 +85,11 @@ function LinkedField({ linked, level, alertId, chip, onParent, onChange }: Field
           }
         }}
       >
-        <span className="flex min-h-10 w-full min-w-0 items-center gap-1.5 rounded-md border border-seam bg-panel px-2.5 py-1 text-start text-control wrap-anywhere group-enabled:group-hover:border-seam-strong group-aria-expanded:border-accent">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-            <bdi className="max-w-full text-muted">{pair[level].label}</bdi>
-            <bdi className="max-w-full">{summary(linked, level)}</bdi>
-          </span>
-          <Icon name="chevronDown" size={16} className="ms-auto shrink-0 text-muted" />
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-anywhere max-phone:flex-col max-phone:items-start">
+          <bdi className="max-w-full text-muted max-phone:text-label-small max-phone:leading-tight">{pair[level].label}</bdi>
+          <bdi className={`max-w-full ${disabled ? 'text-muted' : 'font-semibold'}`}>{summary(linked, level)}</bdi>
         </span>
+        <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
       </button>
       {active && (
         <Suspense fallback={null}>

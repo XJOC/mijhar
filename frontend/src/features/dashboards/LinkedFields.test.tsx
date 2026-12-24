@@ -1,9 +1,10 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { language, t } from '../../i18n';
 import ar from '../../i18n/ar.json';
 import en from '../../i18n/en.json';
 import { DashboardContent } from './DashboardContent';
+import { FILTER_PLACE } from './filterChip';
 import { list, mount, stopped } from './linkedFixtures';
 
 const regionName = language.code === 'en' ? 'Region' : 'المنطقة';
@@ -21,7 +22,9 @@ test.each(['', 'region=west&city=jeddah'])('linked names and values can wrap sep
   if (input) await page.reply(0, list('region'));
   for (const label of [regionName, cityName]) {
     const chip = page.button(label);
-    expect(chip?.parentNode?.attributes.get('class')).toContain('max-phone:basis-56');
+    // Two share a phone's row as the other filters do, and what does not fit wraps inside its own half.
+    expect(chip?.parentNode?.attributes.get('class')).toContain(FILTER_PLACE);
+    expect(chip?.attributes.get('class')).toContain('whitespace-normal!');
     const [name, value] = chip?.find(node => node.tagName === 'BDI') ?? [];
     expect(name?.textContent).toBe(label);
     expect(name?.parentNode).toBe(value?.parentNode);
@@ -30,6 +33,20 @@ test.each(['', 'region=west&city=jeddah'])('linked names and values can wrap sep
   }
   expect(page.button(cityName)?.textContent).toContain(input
     ? t('filterView.checking') : t('filterView.choose').replace('{parent}', regionName));
+});
+
+test('the bar watches the title that stays on the page once the filters are checked', async () => {
+  const watched: unknown[] = [];
+  vi.stubGlobal('IntersectionObserver', class {
+    observe(title: unknown) { watched.push(title); }
+    disconnect() {}
+  });
+  const page = await open('region=west&city=jeddah');
+  await page.reply(0, list('region'));
+  await page.reply(1, list('west'));
+  const titles = page.host.find(node => node.tagName === 'H1');
+  expect(titles).toHaveLength(1);
+  expect(watched.at(-1)).toBe(titles[0]);
 });
 
 test('both translations explain why even a returned entry is blocked', () => {

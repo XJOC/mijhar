@@ -198,7 +198,11 @@ class ElementStub {
   querySelectorAll(selector: string) {
     return selector === '[data-row]' ? this.find(node => node.attributes.has('data-row')) : [];
   }
-  querySelector() { return null; }
+  // The board's bar finds the page's title through what holds them both.
+  get parentElement(): ElementStub | null { return this.parentNode ?? null; }
+  querySelector(selector: string) {
+    return selector === 'h1' ? this.find(node => node.tagName === 'H1')[0] ?? null : null;
+  }
   closest() { return null; }
   scrollIntoView() {}
   hidePopover() {}

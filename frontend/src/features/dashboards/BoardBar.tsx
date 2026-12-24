@@ -9,7 +9,10 @@ const TOP_BAR = 52;
 const NAME_GAP = 16;
 const FILTER_GAP = 8;
 
-/** Whether the page's title has left the top, so the bar says which dashboard this is. */
+/**
+ * Whether the page's title has left the top, so the bar says which dashboard this is. Looked up with each render: the
+ * header arrives with a title of its own once the filters are checked, and one that left the page counts as out of sight.
+ */
 function useTitleGone(bar: RefObject<HTMLDivElement | null>, phone: boolean, beside: boolean): boolean {
   const [gone, setGone] = useState(false);
   useEffect(() => {
@@ -26,7 +29,7 @@ function useTitleGone(bar: RefObject<HTMLDivElement | null>, phone: boolean, bes
     });
     observer.observe(title);
     return () => observer.disconnect();
-  }, [bar, phone, beside]);
+  });
   return gone;
 }
 
