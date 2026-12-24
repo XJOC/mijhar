@@ -327,10 +327,7 @@ mod tests {
         locks::alert_on(pool, watched.id, admin.id).await;
 
         // Simulate conflicting stored data without passing through the save guard.
-        for (id, status) in [
-            (pinned.id, StatusCode::CONFLICT),
-            (free.id, StatusCode::OK),
-        ] {
+        for (id, status) in [(pinned.id, StatusCode::CONFLICT), (free.id, StatusCode::OK)] {
             let period = widgets::create(pool, id, &input).await.unwrap();
             let uri = format!("/api/v1/widgets/{}/run", period.id);
             let leap = json!({"filters":{"first":["2024-02-29"],"last":["2024-02-29"]}});

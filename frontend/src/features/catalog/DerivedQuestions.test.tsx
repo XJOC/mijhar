@@ -87,8 +87,8 @@ test('loading, revocation and a broken link all take precedence over a previous 
   expect(resultState(last, null, false)).toEqual({ kind: 'value', value: '17' });
   expect(resultState(last, null, true)).toEqual({ kind: 'loading' });
   expect(resultState(last, new ApiError(409, 'conflict'), false)).toEqual({ kind: 'broken' });
-  for (const status of [401, 403, 404]) {
-    expect(resultState(last, new ApiError(status, 'not_found'), false)).toEqual({ kind: 'unavailable' });
+  for (const [status, code] of [[401, 'unauthenticated'], [403, 'forbidden'], [404, 'not_found']] as const) {
+    expect(resultState(last, new ApiError(status, code), false)).toEqual({ kind: 'unavailable' });
   }
   expect(resultState(last, new Error('offline'), false).kind).toBe('error');
   expect(resultState(result(2), null, false)).toEqual({ kind: 'value', value: '2' });
