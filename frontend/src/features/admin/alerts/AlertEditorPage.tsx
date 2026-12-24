@@ -17,8 +17,8 @@ function Notice({ children }: { children: ReactNode }) {
 
 /**
  * `/settings/alerts/new` (a card and its dashboard's filters in the link when it opened from the bell, none when it
- * opened from the list) and `/settings/alerts/:id/edit`. It says plainly when mail is off or the card is gone, before
- * the editor itself draws.
+ * opened from the list) and `/settings/alerts/:id/edit`. It says plainly when mail is off, or the card is gone or takes
+ * no alert, before the editor itself draws.
  */
 function AlertEditorPage({ me }: { me: Me }) {
   const data = useEditorData(me.id);
@@ -50,7 +50,7 @@ function AlertEditorPage({ me }: { me: Me }) {
     case 'missing':
       return (
         <Notice>
-          <NotFound message={t('alert.card_gone')} />
+          <NotFound message={t(data.reason)} />
         </Notice>
       );
     case 'ready':

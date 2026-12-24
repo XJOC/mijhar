@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { DashboardView, Widget, WorkspaceFolder, WorkspaceTree } from '../../../api/types';
-import { dashboardsOf, indexCards } from './cardIndex';
+import { blockedReason, dashboardsOf, indexCards } from './cardIndex';
 
 const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
 
@@ -92,4 +92,20 @@ test('only independent filters can be pinned to an alert, even before a child va
   const index = (filters: DashboardView['filters']) => indexCards([{ place, view: { ...dashboard, filters } }]);
   expect(index([region, { ...city, depends_on: region.name }]).size).toBe(0);
   expect(index([region, city]).has(41)).toBe(true);
+});
+
+test('a card that takes no alert says which rule stops it, and an unknown card says nothing', () => {
+  const pivot = widget(43, { chart_type: 'pivot', visual_config: { x: 'region', y: ['sales'], money: [], pivot_levels: { children: ['city'], measures: [{ as: 'sales', fn: 'sum' }] } } });
+  const text = widget(42, { chart_type: 'text', body: 'hello', project_id: null });
+  const region = { name: 'region', label: 'Region', kind: 'text' as const, multiple: false, allowed_values: [], values_query: { project_id: 1 } };
+  const views = [
+    view(100, [widget(41), text, pivot]),
+    view(200, [widget(51), widget(52, { visual_config: period, tab_id: 2 })]),
+    { ...view(300, [widget(61)]), filters: [region, { ...region, name: 'city', depends_on: 'region' }] },
+  ];
+  expect(blockedReason(views, 42)).toBe('editorLock.alertUnavailable');
+  expect(blockedReason(views, 43)).toBe('editorLock.pivot');
+  expect(blockedReason(views, 51)).toBe('editorLock.privateBoard');
+  expect(blockedReason(views, 61)).toBe('editorLock.linked');
+  expect(blockedReason(views, 99)).toBeUndefined();
 });

@@ -59,6 +59,18 @@ export function alertChoices(view: DashboardView | undefined): { cards: CardRef[
   return { cards, notice };
 }
 
+/** Why no alert can watch a card that is there. A card in none of the dashboards read has no reason to give. */
+export function blockedReason(views: Iterable<DashboardView>, cardId: number): MessageKey | undefined {
+  for (const view of views) {
+    const widgets = view.widgets.filter(({ id }) => id === cardId);
+    if (widgets.length === 0) continue;
+    // A pivot elsewhere on the board does not explain this card.
+    const { notice } = alertChoices(mailRestriction(view) === null ? { ...view, widgets } : view);
+    return notice ?? 'editorLock.alertUnavailable';
+  }
+  return undefined;
+}
+
 /** A direct link and a saved alert must resolve through the same choices as the picker. */
 export function indexCards(entries: readonly { place: DashboardPlace; view: DashboardView }[]): Map<number, CardPlace> {
   const index = new Map<number, CardPlace>();
