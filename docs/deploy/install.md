@@ -157,6 +157,8 @@ docker build -t mijhar .
 
 Use it like the image in sections 1 and 2, with `mijhar` in place of `ghcr.io/xjoc/mijhar:latest`.
 
+Both ways end by compiling the whole program as one unit, which takes several minutes and about 2.3 GB of memory. The ready image and the release archives need neither.
+
 A server built without `frontend/dist` (for example plain `cargo build --release`) still runs and serves only `/api`. It logs this at startup:
 
 ```text
