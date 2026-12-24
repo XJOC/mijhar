@@ -6,12 +6,12 @@
 use futures_util::TryStreamExt;
 use sqlx::mysql::{MySqlPool, MySqlRow};
 use sqlx::pool::PoolConnection;
-use sqlx::{MySql, Row};
+use sqlx::{MySql, Row, SqlSafeStr, Statement};
 use tokio::time::{Instant, timeout_at};
 
 use crate::EngineError;
 use crate::explorer::{Catalog, Column, Relation, Table};
-use crate::mysql::read;
+use crate::mysql::read::{self, Answering};
 
 /// Bounds on one catalog. A column takes about 100 bytes, so a full catalog
 /// stays near 2 MB.
@@ -109,12 +109,15 @@ async fn each_row(
     max: u64,
     mut on_row: impl FnMut(&MySqlRow) -> Result<(), sqlx::Error>,
 ) -> Result<(), EngineError> {
-    let mut rows = sqlx::query(sql)
+    let (mut answering, statement) = Answering::prepare(conn, sql.into_sql_str()).await?;
+    let mut rows = statement
+        .query()
         .bind(db_name)
         .bind(max + 1)
-        .fetch(&mut **conn);
+        .fetch(&mut **answering.conn);
     let mut seen = 0;
     while let Some(row) = rows.try_next().await.map_err(|e| read::query_error(&e))? {
+        answering.close_if_left = true;
         seen += 1;
         if seen > max {
             tracing::warn!(max, "project catalog is too large");
@@ -122,5 +125,59 @@ async fn each_row(
         }
         on_row(&row).map_err(|_| EngineError::ColumnUnreadable)?;
     }
+    answering.close_if_left = false;
     Ok(())
+}
+
+#[cfg(all(test, feature = "live-db"))]
+#[path = "../../tests/leaving/mod.rs"]
+mod leaving;
+
+#[cfg(all(test, feature = "live-db"))]
+mod live {
+    use std::cell::Cell;
+    use std::time::Duration;
+
+    use sqlx::Executor;
+    use tokio::time::timeout;
+
+    use super::leaving::left_after;
+    use super::*;
+    use crate::mysql::session;
+
+    /// The server sends these rows in parts that mostly end in the middle of
+    /// one, and waits before every row. The first is too short to be parted.
+    #[tokio::test]
+    async fn rows_left_at_any_point_are_not_the_next_answer() {
+        let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+        let options = session::connect_options(&url).unwrap();
+        let pool = session::pool(options, 1, Duration::from_secs(10));
+        let sql = "SELECT REPEAT('x', IF(n = 1, 1, 10000)), SLEEP(0.01) FROM numbers \
+                   WHERE n <= 10 AND ? <> '' LIMIT ?";
+        let mut left_among_rows = 0;
+        for waits in 0.. {
+            let seen = Cell::new(0);
+            let mut conn = pool.acquire().await.unwrap();
+            let read = each_row(&mut conn, sql, "mijhar_test", 10, |_| {
+                seen.set(seen.get() + 1);
+                Ok(())
+            });
+            let ended = left_after(waits, read).await;
+            drop(conn);
+            let next = async {
+                let mut conn = pool.acquire().await.unwrap();
+                let row = conn.fetch_one("SELECT 6 * 7").await.unwrap();
+                row.try_get::<i64, _>(0).unwrap()
+            };
+            // One that lost its place would be given up after 10 seconds.
+            let next = timeout(Duration::from_secs(5), next).await;
+            assert_eq!(next, Ok(42), "left after {waits} waits");
+            if let Some(read) = ended {
+                read.unwrap();
+                break;
+            }
+            left_among_rows += usize::from(seen.get() > 0);
+        }
+        assert!(left_among_rows > 0);
+    }
 }

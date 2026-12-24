@@ -10,6 +10,7 @@ use sqlx::mysql::{
 use sqlx::{ConnectOptions, Executor, Row};
 
 use crate::EngineError;
+use crate::lending::answer_ended;
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -69,6 +70,7 @@ pub(crate) fn pool(
         .max_connections(max_connections.max(1))
         .min_connections(0)
         .after_connect(move |conn, _| Box::pin(prepare(conn, timeout)))
+        .after_release(move |conn, _| Box::pin(answer_ended(conn, timeout)))
         .connect_lazy_with(options)
 }
 
@@ -264,6 +266,25 @@ mod tests {
                 one_i64(&mut conn, "SELECT @@session.transaction_read_only").await,
                 1
             );
+        }
+
+        /// The visitor left, and the answer to their query does not come.
+        #[tokio::test]
+        async fn a_connection_whose_answer_does_not_end_is_replaced() {
+            let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+            let pool = pool(connect_options(&url).unwrap(), 1, Duration::from_secs(1));
+            let mut conn = pool.acquire().await.unwrap();
+            // Without the limit of the server itself, which ends it in time.
+            // MySQL knows the first of these names and MariaDB the second.
+            let first = conn.execute("SET SESSION max_execution_time = 0").await;
+            let second = conn.execute("SET SESSION max_statement_time = 0").await;
+            assert!(first.is_ok() != second.is_ok());
+            let asked = conn.fetch_one("SELECT SLEEP(20)");
+            let left = tokio::time::timeout(Duration::from_millis(200), asked).await;
+            assert!(left.is_err());
+            drop(conn);
+            let next = tokio::time::timeout(Duration::from_secs(5), pool.acquire()).await;
+            assert!(next.is_ok_and(|conn| conn.is_ok()));
         }
 
         #[tokio::test]

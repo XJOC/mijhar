@@ -9,6 +9,7 @@ pub mod executor;
 pub mod explorer;
 pub mod guard;
 pub mod json;
+mod lending;
 pub mod limits;
 #[cfg(test)]
 mod log_probe;

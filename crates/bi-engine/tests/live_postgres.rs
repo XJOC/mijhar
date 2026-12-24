@@ -3,6 +3,8 @@
 //! `shop`.
 #![cfg(feature = "live-postgres")]
 
+mod leaving;
+
 use std::time::Duration;
 
 use bi_engine::EngineError;
@@ -11,6 +13,7 @@ use bi_engine::executor::{Execution, Format, Query, Status, execute, execute_by}
 use bi_engine::limits::{Limits, QueryLimiter};
 use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
 use bi_engine::template::{VarKind, Variable};
+use leaving::left_after;
 use serde_json::{Value, json};
 
 fn project(max_rows: u64, max_bytes: usize, timeout: Duration) -> ProjectSource {
@@ -42,6 +45,16 @@ async fn run_with(
 ) -> Execution {
     let query = Query { sql, vars, format };
     execute(&Sources::new(), &QueryLimiter::new(4), project, &query).await
+}
+
+/// One run after others on the same one-connection pool.
+async fn run_in(sources: &Sources, sql: &str) -> Execution {
+    let query = Query {
+        sql,
+        vars: &[],
+        format: Format::Json,
+    };
+    execute(sources, &QueryLimiter::new(1), &roomy(), &query).await
 }
 
 async fn run(sql: &str, format: Format) -> Execution {
@@ -210,6 +223,33 @@ async fn rows_stop_at_max_rows_and_the_next_query_still_works() {
     // The cut connection was closed, not returned dirty to the only slot.
     let again = execute(&sources, &limiter, &tight, &query).await;
     assert_eq!(again.status, Status::Truncated);
+}
+
+/// The next query comes at once, to a pool of one connection. Whatever the server
+/// still answers to the one that was left must not reach it. The server sends these
+/// rows in parts that mostly end in the middle of one, and works on every row
+/// for a while, so the run waits in the middle of rows too.
+#[tokio::test]
+async fn a_query_left_at_any_point_spoils_no_other() {
+    let sources = Sources::new();
+    run_in(&sources, "SELECT 1").await;
+    for waits in 0.. {
+        // Another text each time: the server is not asked twice to prepare one.
+        let sql = format!(
+            "SELECT n, REPEAT('x', 10000) AS wide, {waits} AS waits, \
+               (SELECT COUNT(*) FROM numbers a, numbers b \
+                WHERE a.n <= 200 AND a.n * b.n > numbers.n) AS slow \
+             FROM numbers WHERE n <= 10"
+        );
+        let ended = left_after(waits, run_in(&sources, &sql)).await;
+        let next = json_rows(&run_in(&sources, "SELECT 6 * 7 AS answer").await);
+        assert_eq!(next["rows"], json!([[42]]), "left after {waits} waits");
+        if let Some(run) = ended {
+            assert_eq!(json_rows(&run)["rows"][9][0], 10);
+            assert!(waits > 5, "the rows came after {waits} waits");
+            break;
+        }
+    }
 }
 
 #[tokio::test]
