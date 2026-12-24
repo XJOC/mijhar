@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import type { DashboardFilter, FilterValues, PreviewSource } from '../../api/types';
 import { PreviewScheduler } from '../builder/previewScheduler';
-import { toPreviewBody } from './previewInput';
+import { toPreviewBody, type AnalysisPreview } from './previewInput';
 import type { Preview } from './usePreview';
 
 interface PreviewRequest {
@@ -22,7 +22,8 @@ interface BuilderPreviewInput {
   projectId: number;
   filters: readonly DashboardFilter[];
   values: FilterValues;
-  preview: Preview;
+  /** The draft carries the request override through the builder for both admin and author previews. */
+  preview: Preview & { analysis?: AnalysisPreview };
   /** The question can run: it has a table and nothing in it is gone. */
   runnable: boolean;
   /** The tables are small enough for the preview to run by itself. */
@@ -39,18 +40,23 @@ export function useBuilderPreview({ sql, question, projectId, filters, values, p
   const newest = useRef<PreviewRequest | null>(null);
   const runPreview = useRef(preview.runAsync);
   const scheduler = useRef<PreviewScheduler<PreviewRequest> | null>(null);
-  const key = sql === null ? null : `${String(projectId)}|${sql}`;
+  const { analysis } = preview;
+  const key = sql === null || analysis === null ? null : analysis?.scheduleKey ?? `${String(projectId)}|${sql}`;
 
   useEffect(() => {
     runPreview.current = preview.runAsync;
-    newest.current = sql === null ? null : { projectId, sql, source: question ?? { sql }, filters, values };
+    newest.current = sql === null || analysis === null
+      ? null
+      : { projectId, sql: analysis?.key ?? sql, source: analysis?.source ?? question ?? { sql }, filters, values };
   });
 
   // Declared before the effect that schedules, so the scheduler exists when a change reaches it.
   useEffect(() => {
-    const made = new PreviewScheduler<PreviewRequest>((request) =>
-      runPreview.current(request.projectId, toPreviewBody(request.source, request.filters, request.values), request.sql),
-    );
+    const made = new PreviewScheduler<PreviewRequest>((request) => {
+      // Trial input can invalidate a queued pivot without scheduling a run for each keystroke.
+      if (request.source.pivot_visual && request.sql !== newest.current?.sql) return Promise.resolve(false);
+      return runPreview.current(request.projectId, toPreviewBody(request.source, request.filters, request.values), request.sql);
+    });
     scheduler.current = made;
     return () => {
       made.stop();
@@ -58,7 +64,7 @@ export function useBuilderPreview({ sql, question, projectId, filters, values, p
     };
   }, []);
 
-  // A new text or project is a change to send; the filters and trial values travel with it but start nothing.
+  // A pivot binds the full definition and its scope, even when the flat SQL has not changed.
   useEffect(() => {
     if (key === null || newest.current === null || !runnable || !auto) {
       scheduler.current?.cancelWaiting();

@@ -72,6 +72,7 @@ const TAG = 'ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-sm border borde
  * database is not theirs.
  */
 function RowTags({ widget, foreign }: { widget: Widget; foreign: boolean }) {
+  if (widget.shared_metric) return <span className={TAG}>{t('cardSafety.metric')}</span>;
   const saved = (widget.question ?? null) !== null;
   const held = widget.locked === true || foreign;
   return (
@@ -99,7 +100,7 @@ function RowTags({ widget, foreign }: { widget: Widget; foreign: boolean }) {
 function RowName({ widget }: { widget: Widget }) {
   const asked = widget.question ?? null;
   const to = asked !== null ? (asked.open ? questionPath(asked.id) : null) : widget.locked === true ? null : cardEditorPath(widget);
-  if (to === null) {
+  if (widget.shared_metric || to === null) {
     return <span className="truncate font-medium text-ink">{cardListTitle(widget)}</span>;
   }
   return (
@@ -143,12 +144,14 @@ export function WidgetRow({ widget, tabs, invalidate, foreign, first, last, savi
   const [leaving, setLeaving] = useState(false);
   // A card with an alert is neither changed nor deleted by a builder: its lock takes those controls' place.
   const locked = widget.locked === true;
-  const sizeable = widget.chart_type !== 'heading' && !locked;
+  // These actions PUT the entire definition. A placement has no editable query to send.
+  const writable = !locked && !widget.shared_metric;
+  const sizeable = widget.chart_type !== 'heading' && writable;
 
   return (
     <li className={`flex flex-wrap items-center gap-2 py-3 transition-opacity duration-150 ease-standard ${leaving ? 'opacity-0' : ''}`}>
       <RowTitle widget={widget} foreign={foreign} />
-      {tabs.length > 0 && !locked && (
+      {tabs.length > 0 && writable && (
         <TabSelect
           widget={widget}
           tabs={tabs}
@@ -160,7 +163,7 @@ export function WidgetRow({ widget, tabs, invalidate, foreign, first, last, savi
         />
       )}
       {sizeable && <CardSizes widget={widget} saving={saving} onSave={onSave} />}
-      {movable && (
+      {movable && writable && (
         <>
           <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
             <Icon name="arrowUp" />

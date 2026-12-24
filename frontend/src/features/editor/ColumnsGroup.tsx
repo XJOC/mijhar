@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import type { BuilderDef } from '../../api/builder';
 import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
@@ -10,14 +11,21 @@ import { FunnelColumns } from './FunnelColumns';
 import { GaugeColumns } from './GaugeColumns';
 import { HBarColumns } from './HBarColumns';
 import { KpiColumns } from './KpiColumns';
-import { clearAxes, keepSaved, needsAxes, shownAxes, toggleY, valueColumns, xColumns, type ShownAxes } from './previewInput';
+import type { PeriodSource } from './periodEditor';
+import { PivotEditor } from './PivotEditor';
+import { clearAxes, keepSaved, needsAxes, shownAxes, toggleY, usesBuilderSummary, valueColumns, xColumns, type ShownAxes } from './previewInput';
 import { RareColumns } from './RareColumns';
 import { ProgressColumns } from './ProgressColumns';
 import type { TypeColumnsProps } from './typeColumns';
 
 export { SETTINGS_SELECT } from './columnControls';
 
-interface ColumnsGroupProps {
+interface ColumnSources {
+  builder?: BuilderDef | null;
+  periodSource?: PeriodSource;
+}
+
+interface ColumnsGroupProps extends ColumnSources {
   type: ChartType;
   visual: VisualConfig;
   /** The last successful preview; null before one ran. */
@@ -61,15 +69,16 @@ function PlainColumns({ type, visual, result, label, onVisual }: TypeColumnsProp
   );
 }
 
-function ColumnsOf({ type, ...props }: TypeColumnsProps & { type: ChartType }) {
+function ColumnsOf({ type, builder, periodSource, ...props }: TypeColumnsProps & ColumnSources & { type: ChartType }) {
   switch (type) {
     case 'pivot':
+      return <RareColumns {...props} type={type} builder={builder} />;
     case 'sankey':
     case 'map':
     case 'waterfall':
       return <RareColumns {...props} type={type} />;
     case 'kpi':
-      return <KpiColumns {...props} />;
+      return <KpiColumns {...props} periodSource={periodSource} />;
     case 'progress':
       return <ProgressColumns {...props} />;
     case 'gauge':
@@ -99,21 +108,35 @@ function withAutoMark(label: (column: string) => string, shown: ShownAxes): (col
  * first run there are no columns to choose from, and the saved choices stay
  * as they are.
  */
-export function ColumnsGroup({ type, visual, result, onVisual }: ColumnsGroupProps) {
+export function ColumnsGroup({ type, visual, result, onVisual, builder, periodSource }: ColumnsGroupProps) {
   const shown = useMemo(() => shownAxes(result, type, visual), [result, type, visual]);
   if (result === null) {
-    return (
-      <Group>
+    if (type === 'kpi' && (periodSource || visual.period)) {
+      return (
+        <Group>
+          <KpiColumns visual={visual} result={null} label={name => name} onVisual={onVisual} periodSource={periodSource} />
+        </Group>
+      );
+    }
+    const hint = (
+      <>
         <h2 className={HEADING}>{t('editor.columns')}</h2>
         <p className={HINT}>{t('editor.columns_need_run')}</p>
+      </>
+    );
+    return (
+      <Group>
+        {type === 'pivot' ? <PivotEditor builder={builder} visual={visual} onVisual={onVisual}>{hint}</PivotEditor> : hint}
       </Group>
     );
   }
-  const savedAxes = readsAxes(type, visual) && (visual.x !== null || visual.y.length > 0);
+  const savedAxes = !usesBuilderSummary(visual) && readsAxes(type, visual) && (visual.x !== null || visual.y.length > 0);
   return (
     <Group>
       <ColumnsOf
         type={type}
+        builder={builder}
+        periodSource={periodSource}
         visual={shown.visual}
         result={result}
         label={withAutoMark(columnLabeller(result), shown)}

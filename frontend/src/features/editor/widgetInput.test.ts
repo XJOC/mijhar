@@ -4,7 +4,8 @@ import type { Widget } from '../../api/types';
 import { emptyDef } from '../builder/defOps';
 import { bareDef } from '../builder/testDefs';
 import type { QueryWidget } from '../dashboards/cardKind';
-import { defaultHeight, emptyWidget, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
+import { toQuestionBody } from './questionInput';
+import { defaultHeight, emptyWidget, sentCard, summaryBuilder, withVisual, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
 
 const saved: QueryWidget = {
   id: 7,
@@ -237,4 +238,80 @@ describe('withType starts a type valid', () => {
     expect(setupProblem({ ...form, visual_config: { ...form.visual_config, goal: { value: '100' } } })).toBeNull();
     expect(setupProblem(widgetToForm(saved))).toBeNull();
   });
+});
+
+describe('dashboard-only visual settings', () => {
+  const link = { dashboard_id: 4, column: 'day', target: 'date', filters: [] };
+  const pivot = {
+    x: 'region', y: ['orders'], money: [], col_col: 'channel', click: 'off',
+    pivot_levels: { children: ['city'], measures: [{ as: 'orders', fn: 'count' }] },
+  } satisfies Widget['visual_config'];
+  const series = {
+    ...saved.visual_config, kpi_mode: 'series', click: 'off',
+    period: {
+      from: 'from', to: 'to', time_zone: 'Asia/Riyadh', coverage_start: '2024-01-01', coverage_end: '2024-12-31',
+      comparison: 'custom', custom_start: '2024-03-01',
+    },
+  } satisfies Widget['visual_config'];
+  const base = { ...widgetToForm(saved), builder: bareDef(), rows_sql: 'SELECT 1' };
+
+  it('keeps links on create and update without changing the rows query', () => {
+    const form = withVisual(base, { ...base.visual_config, board_link: link, click: 'off' });
+    expect(toNewWidget(3, form, [], null).visual_config.board_link).toEqual(link);
+    expect(toWidgetBody(saved, form)).toMatchObject({ rows_sql: base.rows_sql, visual_config: { board_link: link } });
+  });
+
+  it('clears rows on activation and never sends the flat SQL of a levels pivot, including as admin', () => {
+    const form = withVisual({ ...base, chart_type: 'pivot' }, pivot);
+    expect(form.rows_sql).toBe('');
+    const update = toWidgetBody(saved, { ...form, rows_sql: 'SELECT 2' });
+    const create = toNewWidget(3, form, [], null);
+    for (const body of [update, create]) {
+      expect(sentCard(body, 'admin')).toMatchObject({ visual_config: pivot, sql_query: '', rows_sql: null, builder: base.builder });
+      expect(sentCard(body, 'uses')).toMatchObject({ visual_config: pivot, sql_query: '', rows_sql: null });
+    }
+  });
+
+  it('round-trips a saved period and never restores a rows query on submit', () => {
+    const form = withVisual({ ...base, chart_type: 'kpi' }, series);
+    expect(form.rows_sql).toBe('');
+    const reopened = widgetToForm({ ...saved, ...toNewWidget(3, form, [], null), rows_sql: 'SELECT 2' });
+    const update = toWidgetBody(saved, reopened);
+    expect(sentCard(update, 'admin')).toMatchObject({ visual_config: series, rows_sql: null, sql_query: '', builder: base.builder });
+    expect(sentCard({ ...update, sql_query: 'SELECT 1', rows_sql: 'SELECT 2' }, 'admin')).toMatchObject({ sql_query: '', rows_sql: null });
+    expect(sentCard(update, 'uses')).toMatchObject({ visual_config: series, rows_sql: null, sql_query: '' });
+  });
+
+  it('keeps a builder pivot on a saved question and leaves its query to the server', () => {
+    const form = withVisual({ ...base, chart_type: 'pivot' }, pivot);
+    expect(toQuestionBody(form, 2, [], 'admin')).toMatchObject({
+      builder: base.builder, visual_config: pivot, sql_query: '', rows_sql: null,
+    });
+  });
+
+  it('does not send a board destination, period or linked filter from a question', () => {
+    for (const form of [
+      { ...base, visual_config: { ...base.visual_config, board_link: link } },
+      { ...base, chart_type: 'kpi' as const, visual_config: series },
+    ]) {
+      const filter = { name: 'city', label: 'City', kind: 'text' as const, multiple: false, allowed_values: [], depends_on: 'area' };
+      const { visual_config, filters } = toQuestionBody(form, 2, [filter], 'admin');
+      expect(filters[0]).not.toHaveProperty('depends_on');
+      expect(visual_config).not.toHaveProperty('board_link');
+      expect(visual_config).not.toHaveProperty('period');
+      expect(visual_config).not.toHaveProperty('pivot_levels');
+    }
+  });
+});
+
+it('limits builder configuration to an active, authorized MySQL card', () => {
+  const form = { ...emptyWidget(2, bareDef()) };
+  const db = { id: 2, kind: 'mysql' as const, name: 'Orders', is_active: true };
+  expect(summaryBuilder(form, [db], 'admin')).toBe(form.builder);
+  expect(summaryBuilder(form, [db], 'uses')).toBe(form.builder);
+  expect(summaryBuilder(form, [db], 'looks')).toBeNull();
+  expect(summaryBuilder(emptyWidget(2), [db], 'uses')).toBeNull();
+  for (const patch of [{ id: 3 }, { is_active: false }, { kind: 'sqlite' as const }, { field_scope: 'selected' as const }]) {
+    expect(summaryBuilder(form, [{ ...db, ...patch }], 'uses')).toBeNull();
+  }
 });

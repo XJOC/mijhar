@@ -121,6 +121,21 @@ test('a widget link without its dashboard links back home', () => {
   expectHomeLink(render('/cards/9/edit'));
 });
 
+test('a direct link to a shared metric stops before the SQL editor or a fallback database', () => {
+  const metric: Widget = {
+    ...fromAnalytics, chart_type: 'kpi', shared_metric: true, project_id: null, sql_query: undefined,
+    visual_config: { x: null, y: ['net_sales'], money: [], click: 'off' },
+  };
+  for (const list of [projects, []]) {
+    const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [metric] }, list);
+    expect(html).not.toContain('type="submit"');
+    expect(html).not.toContain(t('editor.no_database'));
+    expect(html).not.toContain(t('editor.database'));
+    expect(html).toContain(t('editorLock.metric'));
+    expect(html).toContain('href="/dashboards/3"');
+  }
+});
+
 /** The database list's options as [label, selected], in the order drawn. */
 function databaseOptions(html: string): [string, boolean][] {
   const select = new RegExp(`<label[^>]*>${t('editor.database')}</label><select[^>]*>(.*?)</select>`).exec(html);

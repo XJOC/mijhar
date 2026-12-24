@@ -5,6 +5,7 @@ import { runPath } from '../../api/questions';
 import type { Crumb } from '../../components/Breadcrumbs';
 import { inputClass } from '../../components/form';
 import { plural, t } from '../../i18n';
+import { CatalogFolderContext } from '../catalog/catalogFolder';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { questionPath } from '../questions/path';
@@ -162,7 +163,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
   const state = useQuestionDraft(props);
   const { draft, filters, tab, setTab, looks } = state;
   const leads = valuesLead(tab, filters);
-  return (
+  const editor = (
     <WidgetEditor
       draft={draft}
       directSql={props.directSql}
@@ -184,4 +185,5 @@ export function QuestionEditor(props: QuestionEditorProps) {
       }}
     />
   );
+  return <CatalogFolderContext value={state.folderId}>{editor}</CatalogFolderContext>;
 }

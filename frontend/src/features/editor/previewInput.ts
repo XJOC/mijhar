@@ -1,6 +1,62 @@
 import type { ChartType, DashboardFilter, FilterValues, PreviewSource, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
+import { isDateText } from '../builder/validateText';
 import { isNumericColumn, resolveAxes } from '../dashboards/charts/axes';
 import { filtersToSend } from '../dashboards/filters';
+import { periodCalendar } from './periodEditor';
+import { pivotSettings } from './pivotSettings';
+import type { WidgetForm } from './widgetInput';
+
+export function usesBuilderSummary(visual: VisualConfig): boolean {
+  return !!(visual.pivot_levels || visual.period);
+}
+
+type PreviewForm = Pick<WidgetForm, 'builder' | 'chart_type' | 'project_id' | 'visual_config'>;
+
+/** Undefined keeps the usual preview. Null blocks a summary that preview-sql cannot run. */
+export function analysisPreview(form: PreviewForm, filters: readonly DashboardFilter[], values: FilterValues) {
+  const { builder, chart_type, visual_config: visual } = form;
+  if (visual.period) return null;
+  if (!visual.pivot_levels) return undefined;
+  if (!builder || chart_type !== 'pivot' || !pivotSettings(builder, visual)?.matches) return null;
+  const source = { builder, pivot_visual: visual };
+  // All measures and totals arrive together. Presentation changes need no new query.
+  const scheduleKey = 'pivot:' + JSON.stringify([form.project_id, builder, visual.pivot_levels]);
+  const key = scheduleKey + JSON.stringify([filtersToSend(filters), trialValues(filters, values)]);
+  return { key, scheduleKey, source };
+}
+
+export type AnalysisPreview = ReturnType<typeof analysisPreview>;
+
+/** The scheduler records a pivot's identity in place of the SQL the server alone generates. */
+export function previewMatches(analysis: AnalysisPreview, ranSql: string | null): boolean {
+  if (analysis === undefined) return !ranSql?.startsWith('pivot:');
+  return analysis !== null && analysis.key === ranSql;
+}
+
+/** Only a saved card can return the server's period bounds. Title and size do not affect the request. */
+export function savedPeriodKey(path: string | null, saved: PreviewForm, form: PreviewForm, values: FilterValues): string | null {
+  const { period } = form.visual_config;
+  if (!period || !path?.startsWith('/widgets/') || form.chart_type !== 'kpi' || form.visual_config.kpi_mode !== 'series') return null;
+  if (!values[period.from]?.length || !values[period.to]?.length) return null;
+  const definition = (item: PreviewForm) => JSON.stringify([item.project_id, item.chart_type, item.builder, item.visual_config]);
+  if (definition(form) !== definition(saved)) return null;
+  return JSON.stringify([path, values]);
+}
+
+/** A matching response can reveal an overlap that was unknowable while the bounds were relative. */
+export function periodRunState(visual: VisualConfig, values: FilterValues, result: QueryResult) {
+  const period = visual.period;
+  const options = result.period;
+  const hidden = { show: false, issue: null };
+  if (!period || !options || result.truncated || !options.coverage || options.timeZone !== period.time_zone) return hidden;
+  if (result.columns.length !== 2 || result.columns[0] !== visual.x || result.columns[1] !== visual.y[0] ||
+      result.rows.some(row => row.length !== 2)) return hidden;
+  if (options.comparison !== period.comparison || options.customStart !== period.custom_start ||
+      options.coverage.start !== period.coverage_start || !isDateText(options.coverage.endExclusive) ||
+      Date.parse(options.coverage.endExclusive) - Date.parse(period.coverage_end) !== 86_400_000) return hidden;
+  const { issue, note } = periodCalendar(period, values, result);
+  return { show: !issue && note !== 'timeEditor.onRun', issue: issue ?? null };
+}
 
 /**
  * Trial values from the filter chips. Blank values are left out, and a filter
@@ -70,7 +126,7 @@ export interface ShownAxes {
 
 /** Before a result arrives there is nothing to pick from, so the saved settings are shown as they are. */
 export function shownAxes(result: QueryResult | null, type: ChartType, visual: VisualConfig): ShownAxes {
-  if (result === null) {
+  if (result === null || usesBuilderSummary(visual)) {
     return { visual, autoX: false, autoY: false };
   }
   const axes = resolveAxes(result, type, visual);
@@ -86,6 +142,7 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
  * saved value, so an automatic axis stays empty; a changed axis is saved in full.
  */
 export function keepSaved(saved: VisualConfig, shown: VisualConfig, next: VisualConfig): VisualConfig {
+  if (usesBuilderSummary(saved) || usesBuilderSummary(next)) return next;
   return {
     ...next,
     x: next.x === shown.x ? saved.x : next.x,
