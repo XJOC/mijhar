@@ -28,6 +28,7 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use axum::serve::ListenerExt;
 use bi_store::StoreError;
 use clap::Parser;
 use tokio::net::TcpListener;
@@ -187,6 +188,14 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
     let addr = listener
         .local_addr()
         .map_err(|source| StartupError::Bind { addr, source })?;
+    // Access is checked again before each part of a reply, so its head and its
+    // body are separate writes. Without this the kernel holds the second until
+    // the client confirms the first, which it delays by about 40 ms.
+    let listener = listener.tap_io(|connection| {
+        if let Err(error) = connection.set_nodelay(true) {
+            tracing::debug!(%error, "could not turn off delayed writes");
+        }
+    });
     let server = axum::serve(listener, routes::router(state)).with_graceful_shutdown(shutdown);
     tracing::info!(%addr, "listening");
 
