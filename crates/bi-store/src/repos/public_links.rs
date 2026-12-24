@@ -8,7 +8,9 @@ use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 use crate::error::StoreError;
 use crate::folder_tree::FolderTree;
 use crate::json_fields::{self, PublicFilters};
-use crate::repos::{dashboards, folders, locks, permissions::content, sessions::AdminStamp, widgets};
+use crate::repos::{
+    dashboards, folders, locks, permissions::content, sessions::AdminStamp, widgets,
+};
 
 /// Links one dashboard may have.
 pub const MAX_PER_DASHBOARD: i64 = 20;

@@ -139,7 +139,12 @@ pub(super) async fn require_pivot_channel(
     widget_id: Option<i64>,
 ) -> Result<(), StoreError> {
     let held = locks::of_dashboard_in(conn, dashboard_id).await?;
-    if held.schedule || held.alert_cards.iter().any(|a| Some(a.widget_id) == widget_id) {
+    if held.schedule
+        || held
+            .alert_cards
+            .iter()
+            .any(|a| Some(a.widget_id) == widget_id)
+    {
         return Err(StoreError::Conflict);
     }
     Ok(())

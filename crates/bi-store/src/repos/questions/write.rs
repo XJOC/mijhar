@@ -230,9 +230,11 @@ async fn require_promotable(
         // A copied name may have become a child since the query was reviewed.
         // An unrelated pair on the same board does not prevent promotion.
         let board = dashboards::get(conn, current.dashboard_id).await?;
-        if board.filters.iter().any(|f| {
-            f.depends_on.is_some() && filters.iter().any(|copied| copied.name == f.name)
-        }) {
+        if board
+            .filters
+            .iter()
+            .any(|f| f.depends_on.is_some() && filters.iter().any(|copied| copied.name == f.name))
+        {
             return Err(StoreError::Conflict);
         }
     }
