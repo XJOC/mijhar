@@ -73,12 +73,26 @@ function editor(views: DashboardView[], target?: Widget) {
   );
 }
 
-test('a direct alert link to a private dashboard or a multi-level pivot cannot open a draft', () => {
-  for (const html of [editor([board([flat, metric])], flat), editor([board([flat, comparison])], flat), editor([board([levels, flat])], levels)]) {
-    expect(html).toContain(t('alert.card_gone'));
+test('a direct alert link to a private dashboard or a multi-level pivot says why it cannot open a draft', () => {
+  for (const [views, target, reason] of [
+    [[board([flat, metric])], flat, 'editorLock.privateBoard'],
+    [[board([flat, comparison])], flat, 'editorLock.privateBoard'],
+    [[board([levels, flat])], levels, 'editorLock.pivot'],
+  ] as const) {
+    const html = editor([...views], target);
+    expect(html).toContain(t(reason));
+    expect(html).not.toContain(t('alert.card_gone'));
+    expect(html).toContain('href="/"');
     expect(html).not.toContain('<form');
   }
   expect(editor([board([levels, flat])], flat)).toContain(flat.title);
+});
+
+test('a direct alert link to a card its dashboard no longer holds gives no other reason', () => {
+  const html = editor([board([metric])], flat);
+  expect(html).toContain(t('alert.card_gone'));
+  expect(html).not.toContain(t('editorLock.privateBoard'));
+  expect(html).not.toContain('<form');
 });
 
 test('the dashboard picker excludes boards that cannot take alerts', () => {
