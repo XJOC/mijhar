@@ -42,7 +42,7 @@ interface DataTableProps {
    * Draws a column's header in place of its stored name, such as a written name with the
    * original beside it. The stored name stays the header's `title`, its `aria-sort` and what `onSort` gets.
    */
-  columnHeader?: (name: string) => ReactNode;
+  columnHeader?: (name: string, numeric: boolean) => ReactNode;
   /** Shown under the header when there are no rows. */
   emptyMessage?: MessageKey;
   /**
@@ -183,7 +183,7 @@ function TableHead({ layout, resize, numeric = [], rowRef, sorting, columnHeader
     <thead className="sticky top-0 z-1 bg-panel">
       <tr ref={rowRef}>
         {layout.columns.map(({ name, index, width, content, pref, units }) => {
-          const header = columnHeader === undefined ? (pref?.label ?? name) : columnHeader(name);
+          const header = columnHeader === undefined ? (pref?.label ?? name) : columnHeader(name, numeric[index] === true);
           const fluid = `calc(var(--spacing) * ${String(units)} + (100% - ${layout.minimum}) / ${String(layout.count)})`;
           return (
             <th

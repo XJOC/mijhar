@@ -172,9 +172,10 @@ export function TableDisplay({ draft, children }: DisplayProps) {
     else next.width = width;
     return next;
   }));
-  const header = (name: string) => (
+  const header = (name: string, numeric: boolean) => (
     <button type="button" aria-expanded={selected === name} onClick={() => edit(selected === name ? null : name)}
-      className="group/name flex h-field w-full min-w-0 items-center gap-1 text-start hover:text-accent-text aria-expanded:text-accent-text">
+      // A number column's name stands over its numbers, at the right in both directions.
+      className={`group/name flex h-field w-full min-w-0 items-center gap-1 text-start hover:text-accent-text aria-expanded:text-accent-text ${numeric ? 'ltr:flex-row-reverse' : ''}`}>
       <bdi className="truncate">{original ? name : columns.find((c) => c.name === name)?.label ?? name}</bdi>
       {/* With a pointer to hover, the names stand alone until one is reached. */}
       <Icon name="chevronDown" size={16} className="transition-opacity duration-150 group-aria-expanded/name:rotate-180 pointer-fine:opacity-0 pointer-fine:group-hover/name:opacity-100 group-focus-visible/name:opacity-100 group-aria-expanded/name:opacity-100" />

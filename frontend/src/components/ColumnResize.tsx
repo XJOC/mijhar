@@ -7,7 +7,7 @@ export type ResizeColumn = (name: string, width: number | undefined) => void;
 
 export const TableEditing = createContext<{
   resize: ResizeColumn;
-  header: (name: string) => ReactNode;
+  header: (name: string, numeric: boolean) => ReactNode;
   cell?: ((name: string, raw: string, content: ReactNode) => ReactNode) | undefined;
   original: boolean;
 } | null>(null);
