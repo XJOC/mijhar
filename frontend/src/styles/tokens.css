@@ -441,6 +441,51 @@
     text-decoration-line: underline;
   }
 
+  /* One sign for what opens in place: the app's chevron, toward the end of the line while closed and down once open. */
+  summary {
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary::before {
+    content: '';
+    display: inline-block;
+    inline-size: 7px;
+    block-size: 7px;
+    margin-inline: 3px 10px;
+    border: solid currentColor;
+    border-width: 0 1.75px 1.75px 0;
+    vertical-align: 2px;
+    rotate: 45deg;
+    transition: rotate 120ms var(--ease-standard);
+  }
+
+  details:not([open]) > summary::before {
+    rotate: -45deg;
+  }
+
+  :root[dir='rtl'] details:not([open]) > summary::before {
+    rotate: 135deg;
+  }
+
+  /* The browser's cross that clears a search is bold and blue. This one is as quiet as the field's own sign. */
+  @media (forced-colors: none) {
+    input[type='search']::-webkit-search-cancel-button {
+      --stroke: transparent calc(50% - 1.2px), var(--color-ink-2) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 1.2px);
+      appearance: none;
+      inline-size: 20px;
+      block-size: 20px;
+      background-image: linear-gradient(45deg, var(--stroke)), linear-gradient(-45deg, var(--stroke));
+      background-position: center;
+      background-size: 11px 11px;
+      background-repeat: no-repeat;
+      cursor: pointer;
+    }
+  }
+
   /* No ligatures: SQL must show ">=" as typed, not as one sign. */
   .font-mono {
     font-feature-settings: 'tnum' 1;
