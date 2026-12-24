@@ -22,6 +22,9 @@ function filledLanguages(): Plugin {
   };
 }
 
+// A module that at least this many page families use travels in the one `shared` chunk.
+const SHARED_BY = 5;
+
 // Keep dashboard modules together only when the same page families use
 // them. The dashboard editor edits layout without rendering the card plots.
 function boardChunks(): Rolldown.CodeSplittingGroup {
@@ -46,6 +49,10 @@ function boardChunks(): Rolldown.CodeSplittingGroup {
         for (const parent of info.importers) seen.add(parent);
       }
       if (!pages.has('board')) return;
+      // These are small helpers, and in chunks of their own they cost a dashboard
+      // 27 more requests. What a module imports is used by at least the same
+      // pages, so this chunk never brings along the plots or the editors.
+      if (pages.size >= SHARED_BY) return 'shared';
       const key = [...pages].sort().join(',');
       if (!groups.has(key)) groups.set(key, `board${String(groups.size)}`);
       return groups.get(key);
