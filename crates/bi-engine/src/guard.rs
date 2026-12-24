@@ -20,8 +20,13 @@ use crate::{mysql, postgres, sqlite};
 
 mod lexical;
 mod linked;
+mod nesting;
 
 pub use linked::{LinkedFilters, linked_filters};
+
+/// `sqlparser` needs up to a thousand times a text's length in memory for a
+/// moment: 1.9 GB for the 2 MB a request may carry, and 125 MB for this.
+const MAX_BYTES: usize = 128 * 1024;
 
 fn dialect(kind: SourceKind) -> &'static dyn Dialect {
     match kind {
@@ -48,11 +53,15 @@ fn guarded_statement(
     project_db: &str,
     kind: SourceKind,
 ) -> Result<Statement, EngineError> {
+    if sql.len() > MAX_BYTES {
+        return Err(EngineError::SqlTooLong);
+    }
     lexical::check(sql, kind)?;
-    // One tokenizer pass serves both the type check and the parser.
+    // One tokenizer pass serves the checks on tokens and the parser.
     let tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
+    nesting::check(&tokens)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
         return Err(EngineError::SqlForbiddenFunction);
     }
@@ -455,6 +464,13 @@ mod tests {
         // The parser's depth limit turns this into an error, not a stack overflow.
         let sql = format!("SELECT {}1{}", "(".repeat(5000), ")".repeat(5000));
         rejects(&sql, EngineError::SqlUnsupported);
+    }
+
+    #[test]
+    fn rejects_a_text_longer_than_the_limit() {
+        let longest = format!("SELECT 1{}", " ".repeat(MAX_BYTES - "SELECT 1".len()));
+        accepts(&longest);
+        rejects(&format!("{longest} "), EngineError::SqlTooLong);
     }
 
     #[test]

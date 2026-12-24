@@ -313,6 +313,7 @@
   "errors.unavailable": "服务器正在重启。请稍后重试",
   "errors.sql_empty": "查询为空。请编写查询",
   "errors.sql_unsupported": "无法解析该查询。请检查其语法",
+  "errors.sql_too_long": "查询过长。请缩短或拆分",
   "errors.sql_multiple_statements": "只能编写一条查询",
   "errors.sql_not_select": "仅允许只读查询。不能更改数据",
   "errors.sql_foreign_database": "查询读取了该卡片所属数据库之外的数据库。请仅读取其对应的数据表",

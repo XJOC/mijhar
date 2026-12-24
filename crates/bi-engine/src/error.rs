@@ -32,6 +32,8 @@ pub enum EngineError {
     SqlEmpty,
     #[error("query could not be parsed")]
     SqlUnsupported,
+    #[error("query has too many operators")]
+    SqlTooLong,
     #[error("only one statement is allowed")]
     SqlMultipleStatements,
     #[error("only SELECT queries are allowed")]
@@ -92,6 +94,7 @@ impl EngineError {
             Self::Unavailable => "unavailable",
             Self::SqlEmpty => "sql_empty",
             Self::SqlUnsupported => "sql_unsupported",
+            Self::SqlTooLong => "sql_too_long",
             Self::SqlMultipleStatements => "sql_multiple_statements",
             Self::SqlNotSelect => "sql_not_select",
             Self::SqlForeignDatabase => "sql_foreign_database",
