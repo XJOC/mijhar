@@ -62,7 +62,9 @@ A missing current day hides the total. A missing baseline day leaves only the cu
 2. Choose **Pivot table → Show rows in levels**. Keep both totals visible and select the distinct count as the default. Run the question and expand `West`.
 3. Expect **2 buyers** for Web and **1** for Shop, but **2** across both. Buyer `B1` used both channels. Switch to the sum to see **350** for West and **450** overall.
 
-The last breakdown supplies columns. Use 2–3 row levels, up to 500 rows including parents, 24 columns before totals and 1–4 measures (sum, count, average or distinct count). The database calculates each total from its own records. A dash means no value. Narrow the scope if results are truncated.
+The last breakdown supplies columns. Use 2–3 row levels, up to 500 rows including parents, 24 columns before totals and 1–4 measures (sum, count, average or distinct count). The pivot groups by raw column values, with no date grouping. The database calculates each total from its own records. A dash means no value. Narrow the scope if results are truncated.
+
+This table can be downloaded but not copied. The file holds every level with its totals: `__level` is 0 for the whole scope and grows by one with each level, and `__all` is 1 for the total across columns. Before you sum a column in a spreadsheet, keep only the rows where `__all` is 0 and `__level` is the highest.
 
 ## 5. Approve an orders model and use it
 
@@ -88,7 +90,8 @@ Choose **Cancel preview** to keep the original or **Publish changes to all cards
 
 ## Sharing and revocation
 
-- Use dashboards without public links, alerts or scheduled reports for linked filters, period comparisons and shared metrics. Paused alerts and reports still count. Comparison and metric cards require sign-in and exclude downloads and detail rows. Multi-level pivots show grouped cells only and exclude alerts and scheduled reports.
+- Use dashboards without public links, alerts or scheduled reports for linked filters, period comparisons and shared metrics. Paused alerts and reports still count. Comparison and metric cards require sign-in and exclude downloads and detail rows. A dashboard holding one of these cards has no whole-dashboard Excel or YAML download. Download its other cards one by one. Multi-level pivots show grouped cells only and exclude alerts and scheduled reports.
 - A link or metric grants no SQL or source access. Non-admin viewers need folder access and **All fields** on every protected source used by the dashboard. [Selected-column browsing](deploy/fields-en.md) is insufficient. Removing a role’s destination access blocks that jump for its members even from an old link.
 - If a field disappears, affected calculations stop. An administrator must map a replacement with the same meaning and unit, open the sample and approve the new link.
 - To test withdrawal on the example model, choose **Review model → Withdraw model → Confirm withdrawal**. Dependent questions and metrics stop for everyone. Restoring model approval alone does not republish withdrawn metrics.
+- Changing a database connection, including its password alone, or deactivating it withdraws all of its models. Afterwards, approve each model again, then republish its metrics.

@@ -330,7 +330,7 @@ The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * 
 - **Body** (400, 16px, 1.6): the base size and line height for running text.
 - **Control** (500, 15px): buttons, filters, segmented options, nav items, and table body text (400).
 - **Label** (400, 14px, muted): breadcrumbs, descriptions, captions, freshness ("حُدّث قبل 3 دقائق"), legends, units, and table headers (500).
-- **KPI figure** (JetBrains Mono 500, 32px, 1.2, -0.02em; 24px on phones and in cells under 240px): the KPI value, followed by its unit ("ر.س") in the 14px muted label style.
+- **KPI figure** (JetBrains Mono 500, 32px, 1.2, -0.02em; 24px on phones and in cells under 240px): the KPI value, followed by its unit ("ر.س") in the 14px muted label style. A period comparison's total shrinks to stay on one line, to 16px at the least, and past that it wraps.
 - **Figure** (JetBrains Mono 400, 14px; 16px at 500 where a figure leads its row in a list, such as an alert's number): deltas (500), bar values, table numbers, meta values, and the result preview.
 - **Code** (JetBrains Mono 400, 14px, 1.75): the SQL block.
 - **Label small** (400, 13px, muted): chart axis labels and the sample-data tag.
@@ -404,7 +404,7 @@ Use the native menu and keyboard controls throughout the app, including the data
 Controls with their own chevron keep it. Multi-selects and list boxes keep their platform presentation.
 
 ### Filter select
-- **Style:** a 40px panel chip (44px on phones, to touch) with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
+- **Style:** a 40px panel chip (44px on phones and tablets, to touch) with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
 
 ### Period filter
 Two `date` filters of a dashboard that the admin paired (`range_to`) show as one chip, first in the filter bar. Pairing changes nothing in the cards' SQL: the two filters keep their names, so a Metabase dashboard works as moved. A dashboard without a pair keeps its two date fields.
@@ -420,7 +420,7 @@ Two `date` filters of a dashboard that the admin paired (`range_to`) show as one
 ### Filter value list
 A filter whose values come from a query opens a panel of values under its chip. The list is asked for only when a viewer opens the filter, never when the dashboard opens. A filter with a fixed list keeps its checklist or select, and a filter without a list stays a typed field.
 
-- **Chip:** the Filter select chip, unchanged: the muted name, then the value, then a muted chevron. The chip is 40px tall (44px on phones) and at most 320px wide, and the value is cut with an ellipsis.
+- **Chip:** the Filter select chip, unchanged: the muted name, then the value, then a muted chevron. The chip is 40px tall (44px on phones and tablets) and at most 320px wide, and the value is cut with an ellipsis.
   - No value: "الكل".
   - One value: its label.
   - Two values: both labels joined by "و" ("الرياض والخبر").
@@ -595,6 +595,12 @@ Each new type follows the board's four states, with skeletons in its own shape: 
 ### Data table
 - **Header:** 14px muted text, weight 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
 - **Rows:** 15px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. Date-times show as MySQL prints them, with a space between date and time instead of ISO's "T"; CSV keeps the value as returned. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
+
+### Pivot in levels
+The design is `docs/design/pivot-levels.md`. The table scrolls inside its own frame, at most 24rem tall. The column names stay at its top, and in a frame of 16rem or more the row names stay at its side, so no figure is read without both. A row opens and closes with a button 44px tall.
+
+### Models, metrics, linked filters, board links and period comparison
+Each has its own design in `docs/design/`: `data-models.md`, `shared-metrics.md`, `linked-filters.md`, `board-links.md` and `time-compare.md`. `docs/reports/analytics-212.md` holds what the reviewer measured and decided.
 
 ### Click on a mark (filter and rows)
 A mark filters the dashboard when its card's category column has the SQL name of one of the dashboard's filters and the filter accepts the value. It opens the rows behind it when its card has a rows source (`rows: true` in the dashboard reply) and the value can be sent (up to 1,000 characters; the column name up to 64). The name is the whole mapping; there is no mapping screen, and a click is never configured per click. A card whose `click` is `"off"` has neither action. The KPI, progress bar and gauge have no category and are never clickable. Neither is a NULL or blank value, the folded "أخرى" slice, a comparison series, or a table cell of a column no filter names. A mark that can do neither is plain: no pointer, no hover fill, no tab stop. A table has no category column: its cells open rows only in a column a filter is named after, or in the card's x when it sets one.
@@ -1038,6 +1044,7 @@ Whoever writes a question or SQL, or opens a saved question, takes its result wi
 
 - **"نسخ"** puts the shown rows and their column names on the clipboard and runs no query. When the screen holds the first rows only, the button says so ("نسخ أول 100 صف"). A toast confirms the count ("نُسخ 100 صف"). When the browser refuses, a coral line says to download the file.
 - **"تنزيل"** opens the card's menu under a word and a chevron: Excel, CSV and JSON, 40px rows (44px on phones). It is headed by what the file holds, "كل الصفوف، حتى الحد المسموح", since the screen may hold fewer.
+- **A pivot in levels** has the download alone: its rows hold every total beside what it adds up, so a pasted column would count twice.
 - **Receipt:** the card's own line, under the question's header or under the preview's tab row. Here the sentence wraps instead of being cut, any format can be cancelled, and its button has a 44px target on phones. "إعادة المحاولة" takes what is on the screen now.
 - **Focus** stays on "تنزيل" while a file is prepared (`aria-disabled`, not `disabled`), and returns to it from the receipt's "إلغاء", "إغلاق" and "إعادة المحاولة".
 - **Phones:** the two buttons wrap as a pair, except below 360px. In the SQL editor "تشغيل" comes first in the row.
@@ -1131,8 +1138,8 @@ An alert watches one number on one card and emails its recipients when a conditi
 - **The number now:** the number panel on the panel colour with the value fetched at this moment, and a line that says when the first message would go, or how far the number is.
 - **The email:** a sandboxed frame (below) at 375px or 600px, the subject and preheader above it, and "أرسلها إليّ تجريبياً", which sends to the admin alone and says so in the note.
 - **Preview timing:** the preview runs the card, so it is asked for only after the draft has held still for 800ms, and the last answer stays on screen until the next arrives.
-- **Boards left out:** the dashboard list holds only boards that can take an alert. When it leaves some out, the line under it says which kinds and why.
-- **Phones:** tabs "الإعداد | المعاينة" under the header and a sticky bottom bar with the note, "إلغاء" and "حفظ التنبيه".
+- **Boards left out:** the dashboard list holds only boards that can take an alert. When it leaves some out, the line under it says which kinds and why. A board that did not load stays in the list, and the line under the card says so.
+- **Narrow:** an editor under 42rem of its own width, on a phone or on a tablet beside the sidebar, shows tabs "الإعداد | المعاينة" under the header and a sticky bottom bar with the note, "إلغاء" and "حفظ التنبيه".
 - **Touch:** under a finger, on a phone or a tablet, every field and button is 44px tall.
 
 **The Sandboxed Email Rule.** An email preview is an `iframe` with an empty `sandbox` and the message in `srcdoc`: no script, form or navigation runs from it and it reads nothing of the page. It is the same HTML the server sends, written by the same code, on a light page whatever the theme.
