@@ -2,7 +2,8 @@ import { t } from '../../../i18n';
 import { CHIP } from '../filterChip';
 import type { Condition } from '../rowsText';
 
-const READ_ONLY_CHIP = CHIP.replace('relative ', '').replace(' max-phone:flex-1', '');
+// Nothing to press here, so it keeps its height on phones.
+const READ_ONLY_CHIP = CHIP.replace('relative ', '').replace(' max-phone:h-11 max-phone:flex-1', '');
 // The clicked condition's border is the accent one instead of the seam, never both.
 const CLICKED_CHIP = READ_ONLY_CHIP.replace('border-seam', 'border-accent');
 

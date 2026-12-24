@@ -404,7 +404,7 @@ Use the native menu and keyboard controls throughout the app, including the data
 Controls with their own chevron keep it. Multi-selects and list boxes keep their platform presentation.
 
 ### Filter select
-- **Style:** a 40px panel chip with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
+- **Style:** a 40px panel chip (44px on phones, to touch) with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
 
 ### Period filter
 Two `date` filters of a dashboard that the admin paired (`range_to`) show as one chip, first in the filter bar. Pairing changes nothing in the cards' SQL: the two filters keep their names, so a Metabase dashboard works as moved. A dashboard without a pair keeps its two date fields.
@@ -420,7 +420,7 @@ Two `date` filters of a dashboard that the admin paired (`range_to`) show as one
 ### Filter value list
 A filter whose values come from a query opens a panel of values under its chip. The list is asked for only when a viewer opens the filter, never when the dashboard opens. A filter with a fixed list keeps its checklist or select, and a filter without a list stays a typed field.
 
-- **Chip:** the Filter select chip, unchanged: the muted name, then the value, then a muted chevron. The chip is 40px tall and at most 320px wide, and the value is cut with an ellipsis.
+- **Chip:** the Filter select chip, unchanged: the muted name, then the value, then a muted chevron. The chip is 40px tall (44px on phones) and at most 320px wide, and the value is cut with an ellipsis.
   - No value: "الكل".
   - One value: its label.
   - Two values: both labels joined by "و" ("الرياض والخبر").
