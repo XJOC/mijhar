@@ -29,10 +29,10 @@ interface EditorHeaderProps extends EditorActions {
   sentence: readonly Part[];
 }
 
-/** The frame of both mail editors. On a phone every field and button in it is 44px tall, enough for a finger. */
+/** The frame of both mail editors. Under a finger, on a phone or a tablet, every field and button in it is 44px tall. */
 export function EditorShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-col max-phone:[--spacing-control:44px] max-phone:[--spacing-field:44px] max-phone:[--spacing-option:44px]">
+    <div className="flex min-h-full flex-col pointer-coarse:[--spacing-control:44px] pointer-coarse:[--spacing-field:44px] pointer-coarse:[--spacing-option:44px]">
       {children}
     </div>
   );
