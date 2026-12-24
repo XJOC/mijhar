@@ -1,11 +1,10 @@
 import { t } from '../../../i18n';
 import type { Paint } from './bodies';
-import { FONT_MONO } from './fonts';
+import { figure } from './figures';
 import { BODY_HEIGHT, HEADER_COMPACT } from './geometry';
-import { div, isolate, smart, txt, type Html } from './html';
+import { div, smart, txt, type Html } from './html';
 import { sliceLine, type PrintedPie, type Slice } from './pie';
 import { chunkRows } from './plan';
-import { riyalMark } from './riyal';
 
 const TITLE_HEIGHT = 50;
 const ROW = 25;
@@ -16,10 +15,7 @@ function heading(title: string, pie: PrintedPie, paint: Paint): Html {
   return div(`display:flex;height:${String(TITLE_HEIGHT)}px;align-items:center;gap:12px`, [
     div('flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:17px;font-weight:600', smart(title)),
     div(`font-size:13px;color:${colors.muted}`, txt(t('chart.pie_total'))),
-    div(`display:flex;align-items:center;direction:ltr;gap:4px;font-family:'${FONT_MONO}';font-size:16px`, [
-      pie.money ? riyalMark(colors.ink, 16) : null,
-      isolate(txt(pie.total)),
-    ]),
+    figure(pie.total, pie.money, colors.ink, 17, 700),
   ]);
 }
 

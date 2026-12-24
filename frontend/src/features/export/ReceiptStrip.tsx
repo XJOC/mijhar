@@ -41,14 +41,14 @@ function Row({ icon, title, detail, actions, children, alert = false }: { icon: 
   );
 }
 
-/** A message with `{name}` holes filled by nodes, so the figures can be set in mono inside the sentence. */
+/** A message with `{name}` holes filled by nodes, so the figures keep their own face and direction inside the sentence. */
 function holes(template: string, values: Record<string, ReactNode>): ReactNode[] {
   return template.split(/(\{[a-z]+\})/).map((part, index) => <Fragment key={index}>{/^\{[a-z]+\}$/.test(part) ? (values[part.slice(1, -1)] ?? part) : part}</Fragment>);
 }
 
-function Mono({ children }: { children: ReactNode }) {
+function Digits({ children }: { children: ReactNode }) {
   return (
-    <span dir="ltr" className="font-mono text-mono-small">
+    <span dir="ltr" className="font-figure text-figure-small">
       {children}
     </span>
   );
@@ -95,7 +95,7 @@ function Running({ done, total, onCancel }: { done: number; total: number; onCan
     <Row
       icon={<Icon name="refresh" className="animate-spin text-muted" />}
       title={t('strip.running_pdf')}
-      detail={holes(t('strip.running_detail'), { done: <Mono>{formatNumber(done)}</Mono>, total: <Mono>{formatNumber(total)}</Mono> })}
+      detail={holes(t('strip.running_detail'), { done: <Digits>{formatNumber(done)}</Digits>, total: <Digits>{formatNumber(total)}</Digits> })}
       actions={
         <button type="button" onClick={onCancel} className={BUTTON}>
           {t('receipt.cancel')}

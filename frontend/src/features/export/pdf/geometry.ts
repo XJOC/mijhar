@@ -26,20 +26,28 @@ export const BLOCK_GAP = 12;
 
 export type BoardLayout = 'seamed' | 'spaced';
 
-/** The gap between cells: a 1px seam, or the spaced layout's 12px. */
+/** The gap between cells: a 1px seam, or the spaced layout's 16px, as on screen. */
 export function cellGap(layout: BoardLayout): number {
-  return layout === 'spaced' ? 12 : 1;
+  return layout === 'spaced' ? 16 : 1;
 }
 
-/** Seamed cells sit inside a 1px frame of the seam's colour; spaced cells carry their own. */
+/** The tinted ground around spaced cards. Paper stays white elsewhere, so only the board itself takes ink. */
+export const GROUND = 12;
+
+/** What a board adds to its cells' width: the ground of spaced cards. A seamed sheet meets both edges. */
+export function sideEdge(layout: BoardLayout): number {
+  return layout === 'spaced' ? GROUND * 2 : 0;
+}
+
+/** What a board adds to its rows' height: the ground, or the hairlines over and under a seamed sheet. */
 export function boardEdge(layout: BoardLayout): number {
-  return layout === 'spaced' ? 0 : 2;
+  return layout === 'spaced' ? GROUND * 2 : 2;
 }
 
 /** The width of a card `cols` columns wide, in pixels. */
 export function cardWidth(cols: number, layout: BoardLayout): number {
   const gap = cellGap(layout);
-  const column = (BODY_WIDTH - boardEdge(layout) - gap * (COLUMNS - 1)) / COLUMNS;
+  const column = (BODY_WIDTH - sideEdge(layout) - gap * (COLUMNS - 1)) / COLUMNS;
   return column * cols + gap * (cols - 1);
 }
 

@@ -20,8 +20,8 @@ const widget: Widget = {
 
 const ctx: CardContext = {
   layout: 'seamed',
-  theme: { accent: '', prev: '', slots: [], panel: '', text: '', grid: '', baseline: '', font: '', fontSize: 13 },
-  paint: { colors: { panel: '', panel2: '', ink: '', ink2: '', muted: '', seam: '', seamStrong: '', up: '', down: '', warn: '', accent: '', prev: '', chart: [] } },
+  theme: { accent: '', prev: '', slots: [], rest: [], ink: '', onAccent: '', pale: '', dir: 'rtl', panel: '', text: '', grid: '', baseline: '', font: '', fontSize: 13 },
+  paint: { colors: { bg: '', pale: '', grid: '', field: '', onField: '', fieldMass: '', panel: '', panel2: '', ink: '', ink2: '', muted: '', seam: '', seamStrong: '', up: '', down: '', warn: '', accent: '', prev: '', chart: [] } },
 };
 
 test('the PDF distinguishes a first row above the size limit from a truly empty result', () => {

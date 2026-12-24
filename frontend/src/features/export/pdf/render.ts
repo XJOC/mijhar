@@ -28,7 +28,7 @@ export async function renderPdf(request: RenderRequest): Promise<Uint8Array<Arra
     landscape: true,
     margin: { top: MARGIN.top, right: MARGIN.right, bottom: MARGIN.bottom, left: MARGIN.left },
     footer: request.footer,
-    fonts: fonts.map((font) => ({ name: font.name, data: font.data, weight: font.weight })),
+    fonts: fonts,
     fontFamilies: FONT_STACK,
     lang: language.code,
     metadata: { title: request.title, authors: [request.author], creator: 'Mijhar' },

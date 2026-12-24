@@ -4,7 +4,7 @@ import type { PrintedPie } from './pie';
 import { pieDetails } from './pieDetails';
 
 const paint = {
-  colors: { panel: '', panel2: '', ink: '', ink2: '', muted: '', seam: '', seamStrong: '', up: '', down: '', warn: '', accent: '', prev: '', chart: [] },
+  colors: { bg: '', pale: '', grid: '', field: '', onField: '', fieldMass: '', panel: '', panel2: '', ink: '', ink2: '', muted: '', seam: '', seamStrong: '', up: '', down: '', warn: '', accent: '', prev: '', chart: [] },
 };
 
 function sample(count: number): PrintedPie {

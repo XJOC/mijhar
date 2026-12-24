@@ -1,17 +1,18 @@
 import { t } from '../../../i18n';
-import { RING_CUTOUT } from '../../dashboards/charts/chartConfig';
 import type { ChartData } from '../../dashboards/charts/chartData';
 import { figureText } from '../../dashboards/charts/figure';
+import { figureEm } from '../../dashboards/charts/figureWidth';
 import { formatFixed } from '../../dashboards/charts/format';
+import { RING_CUTOUT } from '../../dashboards/charts/pieConfig';
 import { pieShares, pieSum } from '../../dashboards/charts/pieSum';
 import type { Box, Paint } from './bodies';
-import { FONT_MONO } from './fonts';
+import { FIGURE, figure } from './figures';
 import { div, img, isolate, smart, txt, type Html } from './html';
-import { riyalMark } from './riyal';
 
-const MONO = `font-family:'${FONT_MONO}'`;
 const MIN_ROW = 18;
 const MAX_ROW = 22;
+// Beside the ring the key stays this narrow, as on screen, so a share is never read across a gap from its name.
+const KEY_WIDTH = 360;
 
 export interface Slice {
   name: string;
@@ -50,8 +51,8 @@ export function pieLayout(box: Box, pie: PrintedPie) {
   const side = Math.floor(beside ? Math.min(box.width * 0.45, box.height) : compact);
   const height = Math.floor(box.height - (beside ? 0 : side + gap)) - 4;
   const { slices } = pie;
-  const width = box.width - (beside ? side + gap : 0);
-  // Allow for the swatch, gaps, share and the mono value before estimating the label's room.
+  const width = beside ? Math.min(box.width - side - gap, KEY_WIDTH) : box.width;
+  // Allow for the swatch, gaps, share and the value before estimating the label's room.
   const crowded = slices.some(({ name, value }) => name.length * 7 + value.length * 6.6 + 84 > width);
   const overflow = slices.length * MIN_ROW > height || crowded;
   const room = height - (overflow ? MIN_ROW : 0);
@@ -66,13 +67,10 @@ export function pieLayout(box: Box, pie: PrintedPie) {
 /** Real PDF text inside the ring, scaled to its hole including the currency glyph. */
 function ring(src: string, side: number, pie: PrintedPie, { colors }: Paint): Html {
   const hole = side * RING_CUTOUT;
-  const size = Math.min(23, Math.floor(hole * 0.84 / ((pie.total.length + (pie.money ? 2 : 0)) * 0.6)));
+  const size = Math.min(26, Math.floor((hole * 0.84) / figureEm(pie.total, '', pie.money)));
   const square = `width:${String(side)}px;height:${String(side)}px`;
   const centre = div(`position:absolute;inset:0;${square};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px`, [
-    div(`display:flex;direction:ltr;align-items:center;gap:3px;${MONO};font-size:${String(size)}px;color:${colors.ink}`, [
-      pie.money ? riyalMark(colors.ink, size) : null,
-      isolate(txt(pie.total)),
-    ]),
+    figure(pie.total, pie.money, colors.ink, size, 700),
     div(`font-size:${side < 120 ? '9' : '11'}px;color:${colors.muted}`, txt(t('chart.pie_total'))),
   ]);
   return div(`position:relative;flex-shrink:0;${square}`, [img(src, side, side), centre]);
@@ -82,10 +80,10 @@ export function sliceLine(slice: Slice, height: number, { colors }: Paint): Html
   const font = height >= 24 ? 13 : 11;
   const row = `display:flex;align-items:center;gap:7px;height:${String(height)}px;width:100%;font-size:${String(font + 1)}px`;
   return div(row, [
-    div(`width:8px;height:8px;border-radius:2px;flex-shrink:0;background:${slice.color}`),
+    div(`width:9px;height:9px;border-radius:2px;flex-shrink:0;background:${slice.color}`),
     div(`display:flex;flex:1;min-width:0;color:${colors.ink2};overflow:hidden;white-space:nowrap`, smart(slice.name)),
-    div(`display:flex;${MONO};font-size:${String(font)}px;color:${colors.ink}`, isolate(txt(slice.value))),
-    div(`display:flex;width:${String(font * 4.5)}px;justify-content:flex-end;${MONO};font-size:${String(font)}px;color:${colors.muted}`, isolate(txt(slice.share))),
+    div(`display:flex;${FIGURE};font-size:${String(font + 0.5)}px;font-weight:600;color:${colors.ink}`, isolate(txt(slice.value))),
+    div(`display:flex;width:${String(font * 4.5)}px;justify-content:flex-end;${FIGURE};font-size:${String(font)}px;color:${colors.muted}`, isolate(txt(slice.share))),
   ]);
 }
 
@@ -95,7 +93,7 @@ export function pieMarkup(src: string, pie: PrintedPie, layout: ReturnType<typeo
   if (layout.overflow) {
     rows.push(div(`height:${String(MIN_ROW)}px;font-size:11px;color:${paint.colors.muted}`, txt(t('pdf.pie_details'))));
   }
-  const list = div(`display:flex;flex-direction:column;${beside ? 'flex:1;min-width:0' : 'width:100%'}`, rows);
-  const style = `display:flex;flex-direction:${beside ? 'row' : 'column'};align-items:center;gap:${String(gap)}px;width:100%;min-width:0`;
+  const list = div(`display:flex;flex-direction:column;${beside ? `flex:1;min-width:0;max-width:${String(KEY_WIDTH)}px` : 'width:100%'}`, rows);
+  const style = `display:flex;flex-direction:${beside ? 'row' : 'column'};align-items:center;justify-content:center;gap:${String(gap)}px;width:100%;min-width:0`;
   return div(style, [ring(src, side, pie, paint), list]);
 }
