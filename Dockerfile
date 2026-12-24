@@ -102,6 +102,14 @@ WORKDIR /var/lib/mijhar
 ENV BIN=/usr/local/bin/mijhar
 ENTRYPOINT ["/usr/local/bin/mem-check.sh"]
 
+# --- Upgrade check (`just upgrade-linux`) ------------------------------------
+# The published server is mounted at /usr/local/bin/published.
+FROM node:22.23.4-trixie-slim AS upgradecheck
+COPY --from=server /build/target/release/mijhar /usr/local/bin/mijhar
+COPY scripts/upgrade-check.mjs /usr/local/lib/
+USER node
+ENTRYPOINT ["node", "--disable-warning=ExperimentalWarning", "/usr/local/lib/upgrade-check.mjs", "/usr/local/bin/published", "/usr/local/bin/mijhar"]
+
 # --- Runtime (default target) -------------------------------------------------
 FROM base AS runtime
 COPY --from=runtime-files /rootfs/ /

@@ -7,12 +7,12 @@ use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
 use bi_store::repos::alerts::{self, AlertInput};
 use bi_store::repos::reports::{self, ReportInput};
-use bi_store::repos::{dashboards, folders, trash, users, widgets};
+use bi_store::repos::{dashboards, folders, public_links, trash, users, widgets};
 use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
 use super::board::{Board, BoardWidget, ExportBoard, Key};
-use super::{Mailed, State};
+use super::{Mailed, Protection, State};
 use crate::store::{StoreStepError, paths};
 
 /// The users, the alerts and reports there are, and the export's dashboards
@@ -25,21 +25,64 @@ pub(crate) async fn state(
     let mut trashed = HashSet::new();
     let in_trash = trashed_keys(pool).await?;
     for export in exported {
+        if boards.contains_key(&export.key) {
+            continue;
+        }
         if let Some(held) = board(pool, &export.key).await? {
             boards.insert(export.key.clone(), held);
         } else if in_trash.contains(&export.key) {
             trashed.insert(export.key.clone());
         }
     }
-    Ok(State {
+    let unshareable = unshareable_boards(pool, &boards).await?;
+    let users = users::list(pool).await?;
+    let mut state = State {
         boards,
         trashed,
-        users: users::list(pool).await?,
+        unshareable,
+        users,
         alerts: alerts::list(pool, None).await?,
         reports: reports::list(pool).await?,
         alerts_held: held(alerts::count(pool).await?),
         reports_held: held(reports::count(pool).await?),
-    })
+        protection: Protection::default(),
+    };
+    // Nothing is planned without an admin, so there is nothing to refuse.
+    if let Some(admin) = state.creator().map(|user| user.id) {
+        state.protection = protection(pool, admin).await?;
+    }
+    Ok(state)
+}
+
+async fn protection(pool: &SqlitePool, admin: i64) -> Result<Protection, StoreError> {
+    let mut tx = pool.begin().await?;
+    let protection = Protection::read(&mut tx, admin).await?;
+    tx.commit().await?;
+    Ok(protection)
+}
+
+/// Check the matched boards in one read snapshot. Only a refusal of the
+/// pin is a skip. Missing records and unreadable definitions remain errors.
+async fn unshareable_boards(
+    pool: &SqlitePool,
+    boards: &HashMap<Key, Board>,
+) -> Result<HashSet<i64>, StoreError> {
+    let mut blocked = HashSet::new();
+    if boards.is_empty() {
+        return Ok(blocked);
+    }
+    let mut tx = pool.begin().await?;
+    for id in boards.values().filter_map(|board| board.id) {
+        match public_links::require_shareable(&mut tx, id).await {
+            Ok(()) => {}
+            Err(StoreError::InvalidInput) => {
+                blocked.insert(id);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    tx.commit().await?;
+    Ok(blocked)
 }
 
 /// The folder path and title of every dashboard in the trash.

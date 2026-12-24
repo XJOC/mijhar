@@ -46,7 +46,9 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   const state = builderState(draft);
   const layout = useBoardLayout();
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
-  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title });
+  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title, visual: form.visual_config });
+  // A comparison stays on its board: its days are neither copied nor downloaded.
+  const comparison = form.visual_config.period !== undefined || preview.result?.period !== undefined;
   const card = (
     <PreviewCard
       form={frame.size === undefined ? form : { ...form, ...frame.size }}
@@ -69,8 +71,8 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
       card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card)}</PreviewDrill>}
-      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{tools.buttons}</div>}
-      notice={tools.notice}
+      runButton={<div className="flex flex-wrap items-center gap-2 py-1">{runButton}{controls}{!comparison && tools.buttons}</div>}
+      notice={!comparison && tools.notice}
       rows={
         preview.result === null ? (
           <p className="text-control text-muted">{t('editor.rows_not_run')}</p>

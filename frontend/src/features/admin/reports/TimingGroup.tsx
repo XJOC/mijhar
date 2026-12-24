@@ -11,7 +11,7 @@ const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => index + 1);
 const SHOWN_SENDS = 3;
 
 const DAY_TOGGLE =
-  'h-control rounded-sm border border-seam bg-bg text-label text-ink-2 transition-colors duration-150 ease-standard hover:border-seam-strong hover:text-ink aria-pressed:border-accent aria-pressed:bg-accent-wash aria-pressed:font-medium aria-pressed:text-ink max-phone:h-10';
+  'h-control rounded-sm border border-seam bg-bg text-label text-ink-2 transition-colors duration-150 ease-standard hover:border-seam-strong hover:text-ink aria-pressed:border-accent aria-pressed:bg-accent-wash aria-pressed:font-medium aria-pressed:text-ink';
 
 /** Any number of days for a daily report, one for a weekly one. */
 function DayToggles({ draft, onDays }: { draft: ReportDraft; onDays: (days: number[]) => void }) {
@@ -23,7 +23,7 @@ function DayToggles({ draft, onDays }: { draft: ReportDraft; onDays: (days: numb
     }
   };
   return (
-    <div role="group" aria-label={t(draft.cadence === 'weekly' ? 'report.day_label' : 'report.days_label')} className="grid grid-cols-4 gap-1">
+    <div role="group" aria-label={t(draft.cadence === 'weekly' ? 'report.day_label' : 'report.days_label')} className="grid grid-cols-4 gap-1 max-[400px]:grid-cols-3">
       {WEEKDAYS.map((day) => (
         <button key={day} type="button" aria-pressed={draft.weekdays.includes(day)} onClick={() => toggle(day)} className={DAY_TOGGLE}>
           {dayName(day)}

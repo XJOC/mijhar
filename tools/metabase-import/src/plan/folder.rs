@@ -44,18 +44,18 @@ pub(crate) struct PlannedFolder {
     pub(crate) questions: usize,
 }
 
-/// Why the tree does not fit mijhar. Found before anything is written.
+/// Mijhar checks folder limits before saving any imported content.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum TreeLimit {
     #[error(
         "Metabase collection {collection} is {depth} folders deep and mijhar takes {max}; \
-         move it up in Metabase and export again. Nothing was written",
+         move it up in Metabase and export again. No imported content was saved",
         max = MAX_DEPTH
     )]
     TooDeep { collection: i64, depth: usize },
     #[error(
         "{total} folders would be more than the {max} mijhar takes \
-         ({new} new, {held} there already). Nothing was written",
+         ({new} new, {held} there already). No imported content was saved",
         max = MAX_FOLDERS
     )]
     TooMany {

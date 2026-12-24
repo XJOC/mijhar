@@ -320,6 +320,7 @@ fn text_filter(name: &str, values_query: Option<ValuesQuery>) -> DashboardFilter
         default_values: Vec::new(),
         values_query,
         range_to: None,
+        depends_on: None,
     }
 }
 

@@ -202,6 +202,7 @@ impl World {
                 project_id: self.hr,
                 sql: "SELECT names FROM salaries".to_owned(),
             }),
+            depends_on: None,
             ..fixtures::text_filter("city")
         };
         let folder = dashboards::get(&self.state.pool, dashboard)

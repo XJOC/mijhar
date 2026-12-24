@@ -7,14 +7,14 @@ import { t } from '../../i18n';
 import { nextTabIndex, TAB_PANEL_ID, tabButtonId } from './tabs';
 import { useInk, useStripEdges, type StripEdges } from './useTabStrip';
 
-// The strip fades 44px at each edge that has more tabs behind it, with a mask so no colour shows.
+// Leave the middle 80% clear so a centred tab stays readable even in a narrow strip.
 // The gradients point at the physical edge that is the inline end, so each direction has its own.
 const FADE_END =
-  'rtl:[mask-image:linear-gradient(to_right,transparent_0,var(--color-ink)_44px)] ltr:[mask-image:linear-gradient(to_left,transparent_0,var(--color-ink)_44px)]';
+  'rtl:[mask-image:linear-gradient(to_right,transparent_0,var(--color-ink)_var(--fade))] ltr:[mask-image:linear-gradient(to_left,transparent_0,var(--color-ink)_var(--fade))]';
 const FADE_START =
-  'rtl:[mask-image:linear-gradient(to_left,transparent_0,var(--color-ink)_44px)] ltr:[mask-image:linear-gradient(to_right,transparent_0,var(--color-ink)_44px)]';
+  'rtl:[mask-image:linear-gradient(to_left,transparent_0,var(--color-ink)_var(--fade))] ltr:[mask-image:linear-gradient(to_right,transparent_0,var(--color-ink)_var(--fade))]';
 const FADE_BOTH =
-  '[mask-image:linear-gradient(to_right,transparent_0,var(--color-ink)_44px,var(--color-ink)_calc(100%_-_44px),transparent_100%)]';
+  '[mask-image:linear-gradient(to_right,transparent_0,var(--color-ink)_var(--fade),var(--color-ink)_calc(100%_-_var(--fade)),transparent_100%)]';
 
 function fadeClass({ start, end }: StripEdges): string {
   if (start && end) {
@@ -27,10 +27,10 @@ function fadeClass({ start, end }: StripEdges): string {
 }
 
 const TAB =
-  'inline-flex h-10 max-w-[26ch] flex-none items-center px-0.5 text-control whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:font-medium aria-selected:text-ink focus-visible:rounded-sm focus-visible:-outline-offset-2 max-phone:h-11 max-phone:max-w-[22ch] max-phone:text-body';
+  'inline-flex min-h-11 min-w-11 max-w-[min(26ch,80%)] flex-none items-center justify-center px-0.5 py-1.5 text-control wrap-anywhere text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:font-medium aria-selected:text-ink focus-visible:rounded-sm focus-visible:-outline-offset-2 max-phone:max-w-[min(22ch,80%)] max-phone:text-body';
 
 const ALL_TABS_TRIGGER =
-  'inline-flex h-control items-center gap-1.5 rounded-sm ps-2.5 pe-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-sm ps-2.5 pe-2 text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink';
 
 interface TabStripProps {
   tabs: readonly Tab[];
@@ -41,40 +41,47 @@ interface TabStripProps {
 /** Every tab in full, for a strip whose names do not fit. */
 function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
   return (
-    <div className="flex flex-none items-center">
-      <Popover
-        align="end"
-        triggerClassName={ALL_TABS_TRIGGER}
-        trigger={
-          <>
-            <span className="max-phone:hidden">{t('tabs.all')}</span>
-            <span className="font-mono text-mono-small text-muted">{tabs.length}</span>
-            <Icon name="chevronDown" size={16} />
-          </>
-        }
-      >
-        {(close) => (
-          <div className="max-h-[60vh] w-[min(340px,92vw)] overflow-auto">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-current={tab.id === openId}
-                onClick={() => {
-                  onOpen(tab);
-                  close();
-                }}
-                className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink aria-[current=true]:font-medium aria-[current=true]:text-ink"
-              >
-                <Icon name="check" className={tab.id === openId ? 'text-accent-text' : 'invisible'} />
-                <span>{tab.name}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </Popover>
-    </div>
+    <Popover
+      align="end"
+      className="flex flex-none"
+      triggerClassName={ALL_TABS_TRIGGER}
+      trigger={
+        <>
+          <span className="max-phone:sr-only">{t('tabs.all')}</span>
+          <span className="font-mono text-mono-small text-muted max-phone:text-control">{tabs.length}</span>
+          <Icon name="chevronDown" size={16} />
+        </>
+      }
+    >
+      {(close) => (
+        <div className="max-h-[60vh] w-[min(340px,100vw_-_2.5rem)] overflow-auto">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              aria-current={tab.id === openId}
+              onClick={() => {
+                onOpen(tab);
+                close();
+              }}
+              className="flex min-h-11 w-full min-w-11 items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:-outline-offset-2 aria-[current=true]:font-medium aria-[current=true]:text-ink"
+            >
+              <Icon name="check" className={tab.id === openId ? 'text-accent-text' : 'invisible'} />
+              <span className="min-w-0 wrap-anywhere">{tab.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Popover>
   );
+}
+
+// A stable ref keeps scroll and focus updates from pulling the strip back to the open tab.
+function centerTab(tab: HTMLElement | null) {
+  const strip = tab?.parentElement;
+  if (tab && strip) {
+    strip.scrollLeft = tab.offsetLeft + (tab.offsetWidth - strip.clientWidth) / 2;
+  }
 }
 
 /**
@@ -97,12 +104,9 @@ export function TabStrip({ tabs, openId, onOpen }: TabStripProps) {
     if (target !== undefined) {
       event.preventDefault();
       target.focus();
-      target.scrollIntoView({ block: 'nearest', inline: 'center' });
+      centerTab(target);
     }
   }
-
-  // The open tab comes to the middle of a strip that scrolls.
-  const scrollToOpen = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
   return (
     <div className="relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-bg max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5">
@@ -116,12 +120,12 @@ export function TabStrip({ tabs, openId, onOpen }: TabStripProps) {
             setFocusId(null);
           }
         }}
-        className={`relative flex min-w-0 flex-1 gap-5.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] max-phone:gap-5 [&::-webkit-scrollbar]:hidden ${fadeClass(edges)}`}
+        className={`relative flex min-w-0 flex-1 gap-5.5 overflow-x-auto overscroll-x-contain [--fade:min(44px,10%)] [scrollbar-width:none] max-phone:gap-5 [&::-webkit-scrollbar]:hidden ${fadeClass(edges)}`}
       >
         {tabs.map((tab) => (
           <button
             key={tab.id}
-            ref={tab.id === openId ? scrollToOpen : undefined}
+            ref={edges.over && tab.id === openId ? centerTab : undefined}
             id={tabButtonId(tab.id)}
             type="button"
             role="tab"
@@ -133,7 +137,7 @@ export function TabStrip({ tabs, openId, onOpen }: TabStripProps) {
             onClick={() => onOpen(tab)}
             className={TAB}
           >
-            <span className="truncate">{tab.name}</span>
+            {tab.name}
           </button>
         ))}
         <span

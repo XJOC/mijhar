@@ -222,10 +222,15 @@ async fn attempt(
     Ok(outcome)
 }
 
-async fn check_report(state: &AppState, report: &Report, revision: i64) -> Result<(), AppError> {
+async fn require_same_report(state: &AppState, report: &Report) -> Result<(), AppError> {
     if reports::get(&state.pool, report.id).await? != *report {
         return Err(AppError::Forbidden);
     }
+    Ok(())
+}
+
+async fn check_report(state: &AppState, report: &Report, revision: i64) -> Result<(), AppError> {
+    require_same_report(state, report).await?;
     Loaded::check(&state.pool, report.dashboard_id, revision).await
 }
 
@@ -245,10 +250,11 @@ pub(super) async fn check_recipient(
     }
     let current =
         mail::audience::audience(state, &loaded.cards, std::slice::from_ref(recipient)).await?;
-    if current.targets.is_empty() {
+    if current.targets.is_empty() || report.dashboard_id != loaded.dashboard.id {
         return Err(AppError::Forbidden);
     }
-    check_report(state, report, loaded.revision).await?;
+    require_same_report(state, report).await?;
+    loaded.check_delivery(&state.pool).await?;
     mail::Subscription::Report(report.id)
         .verify(&state.pool, target, loaded.revision)
         .await

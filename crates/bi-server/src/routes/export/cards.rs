@@ -101,12 +101,24 @@ pub(super) async fn run(
     let mut room = state.exports.room;
     let mut lines = Vec::with_capacity(cards.len());
     for card in cards {
-        let target = access.target(state, card.id).await;
-        // Revocation cancels the workbook, even if other cards succeeded.
-        browser.recheck(&state.pool).await?;
-        let result = match target {
-            Ok(target) => one(state, user, target, values, &card, work, &mut room).await,
-            Err(error) => Err(error),
+        let result = match access.target(state, card.id).await {
+            Ok(mut target) => {
+                target.require_sql()?;
+                // A changed pair or expired proof invalidates the whole workbook,
+                // even if an earlier sheet already succeeded.
+                if target.linked != access.linked {
+                    return Err(AppError::Conflict);
+                }
+                target.check_filters(state, browser, values).await?;
+                let sheet = one(state, user, &mut target, values, &card, work, &mut room).await;
+                target.check_filters(state, browser, values).await?;
+                sheet
+            }
+            Err(error) => {
+                // A missing list source must not become a per-sheet failure.
+                access.check_filters(state, browser, values).await?;
+                Err(error)
+            }
         };
         let done = match result {
             Ok(done) => done,
@@ -121,7 +133,7 @@ pub(super) async fn run(
 async fn one(
     state: &AppState,
     user: &User,
-    mut target: Target,
+    target: &mut Target,
     values: &FilterValues,
     card: &Card,
     work: &mut Work,

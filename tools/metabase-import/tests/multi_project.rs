@@ -115,6 +115,7 @@ async fn apply_writes_a_mixed_dashboard_into_its_collections_project() {
         default_values: Vec::new(),
         values_query: None,
         range_to: None,
+        depends_on: None,
     };
     assert_eq!(
         dashboard.filters,

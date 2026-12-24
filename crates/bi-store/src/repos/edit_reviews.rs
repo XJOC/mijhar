@@ -157,11 +157,48 @@ pub async fn find(conn: &mut SqliteConnection, key: &ReviewKey<'_>) -> Result<Re
 
 pub async fn discard(pool: &SqlitePool, session_id: &str, id_hash: &str) -> Result<(), StoreError> {
     let mut tx = begin(pool).await?;
-    let mut rows = load(&mut tx, session_id).await?;
-    rows.retain(|row| row.applied || row.id_hash != id_hash);
-    save(&mut tx, session_id, &rows).await?;
+    discard_in(&mut tx, session_id, id_hash).await?;
     tx.commit().await?;
     Ok(())
+}
+
+/// Keep the caller's session and role check under the same writer lock.
+pub async fn discard_in(
+    conn: &mut SqliteConnection,
+    session_id: &str,
+    id_hash: &str,
+) -> Result<(), StoreError> {
+    let mut rows = load(conn, session_id).await?;
+    let count = rows.len();
+    rows.retain(|row| row.applied || row.id_hash != id_hash);
+    if rows.len() != count {
+        save(conn, session_id, &rows).await?;
+    }
+    Ok(())
+}
+
+/// The publication and receipt must commit or roll back together.
+pub async fn consume(
+    conn: &mut SqliteConnection,
+    key: &ReviewKey<'_>,
+    state_hash: &str,
+) -> Result<(), StoreError> {
+    mark_applied(conn, key, Some(state_hash)).await
+}
+
+async fn mark_applied(
+    conn: &mut SqliteConnection,
+    key: &ReviewKey<'_>,
+    expected: Option<&str>,
+) -> Result<(), StoreError> {
+    let mut rows = load(conn, key.session_id).await?;
+    let receipt = rows
+        .iter_mut()
+        .find(|row| row.matches(key) && !row.applied)
+        .filter(|row| expected.is_none_or(|hash| row.state_hash == hash))
+        .ok_or(StoreError::Conflict)?;
+    receipt.applied = true;
+    save(conn, key.session_id, &rows).await
 }
 
 pub async fn apply(
@@ -170,13 +207,7 @@ pub async fn apply(
     question: Option<(i64, &str, ChartType)>,
     dashboard: Option<(i64, &str)>,
 ) -> Result<(), StoreError> {
-    let mut rows = load(conn, key.session_id).await?;
-    let receipt = rows
-        .iter_mut()
-        .find(|row| row.matches(key) && !row.applied)
-        .ok_or(StoreError::Conflict)?;
-    receipt.applied = true;
-    save(conn, key.session_id, &rows).await?;
+    mark_applied(conn, key, None).await?;
     if let Some((id, title, chart)) = question {
         sqlx::query(
             "UPDATE questions_all SET title = ?, chart_type = ?, updated_at = datetime('now') \

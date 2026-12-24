@@ -1,8 +1,9 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 
-import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types';
+import type { BoardLink, DashboardFilter, FilterValues, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
-import { actionsOf, columnTargets, fill, isChosen, isLit, pointOf, type MarkTarget, type Point } from './drill';
+import { focusHeading } from './boardReturnFocus';
+import { columnTargets, fill, isChosen, isLit, opensMenu, pointOf, type MarkTarget, type Point } from './drill';
 
 /** What a click asks of the dashboard: one value, said by one card, and what it can do. */
 export interface PickRequest {
@@ -21,6 +22,7 @@ export interface PickRequest {
 export interface DrillApi {
   filters: readonly DashboardFilter[];
   applied: FilterValues;
+  links?: ReadonlyMap<number, BoardLink>;
   pick: (request: PickRequest) => void;
 }
 
@@ -60,6 +62,35 @@ export interface CardInfo {
 
 export const CardContext = createContext<CardInfo>({ id: null, title: '', rows: false, off: false });
 
+type BoardReturn = { cardId: number; column: string; value: string };
+export const BoardReturnContext = createContext<BoardReturn | null>(null);
+
+/** A canvas has a single tab stop. A missing category must not focus a different one. */
+function useReturningIndex(cardId: number | null, targets: readonly (MarkTarget | null)[]) {
+  const mark = useContext(BoardReturnContext);
+  const returning = mark && mark.cardId === cardId;
+  const index = returning ? targets.findIndex((one) => one?.column === mark.column && one.value === mark.value) : -1;
+  useLayoutEffect(() => {
+    if (!returning || index >= 0) return;
+    const plot = document.querySelector<HTMLElement>(`[data-card="${String(cardId)}"] [role="group"][tabindex][aria-roledescription]`);
+    if (!plot) return;
+    if (document.activeElement === plot) {
+      focusHeading();
+      return;
+    }
+    plot.addEventListener('focus', focusHeading, { once: true });
+    return () => plot.removeEventListener('focus', focusHeading);
+  }, [returning, index, cardId]);
+  return index;
+}
+
+function focusTarget(anchor: Element | null): HTMLElement | null {
+  if (anchor instanceof HTMLCanvasElement) {
+    return anchor.parentElement?.querySelector<HTMLElement>('[role="group"][tabindex][aria-roledescription]') ?? null;
+  }
+  return anchor instanceof HTMLElement ? anchor : null;
+}
+
 /** Whether the card's rows can be opened from a click: it has a source, has not turned clicks off, and is a saved card. */
 export function cardRows(card: CardInfo): boolean {
   return card.rows && !card.off && card.id !== null;
@@ -67,21 +98,21 @@ export function cardRows(card: CardInfo): boolean {
 
 /** The clickable state of one card's category column, for its drawing to read. */
 export interface Marks {
-  /** At least one mark can filter. A card with none draws exactly as before. */
+  /** A card with no action draws exactly as before. */
   active: boolean;
   target: (index: number) => MarkTarget | null;
   lit: (index: number) => boolean;
   /** A filter value is set on this card's marks, so the others dim. */
   dimming: boolean;
   litIndex: number | null;
-  /** Where keyboard focus enters: the lit mark, else the first one that can filter. */
+  /** Returning to a plot takes precedence over the lit mark or first action. */
   start: number;
   /** The roving tab stop: 0 for the chosen mark, else the one last focused, else the first. */
   tabIndex: (index: number) => 0 | -1;
   focused: (index: number) => void;
   /** The tooltip's last line, or null when the mark does nothing. */
   hint: (index: number) => string | null;
-  /** The mark opens a menu: it has two actions. */
+  /** Whether a keyboard activation opens a menu. */
   menu: (index: number) => boolean;
   /** The sentence a screen reader gets for the mark. */
   label: (index: number, name: string, figure: string | null) => string;
@@ -91,8 +122,11 @@ export interface Marks {
 const NO_FILTERS: readonly DashboardFilter[] = [];
 
 /** The tooltip's last line: what a click does, or that it opens a choice (DESIGN.md, Click on a mark). */
-export function hintKey(target: MarkTarget, applied: FilterValues): 'drill.hint_filter' | 'drill.hint_remove' | 'drill.hint_rows' | 'drill.hint_options' {
-  if (actionsOf(target).length > 1) {
+export function hintKey(target: MarkTarget, applied: FilterValues) {
+  if (target.link && !target.rows && !target.filter) {
+    return 'linkMenu.hint';
+  }
+  if (opensMenu(target)) {
     return 'drill.hint_options';
   }
   if (target.filter === null) {
@@ -107,12 +141,14 @@ export function hintKey(target: MarkTarget, applied: FilterValues): 'drill.hint_
  * the number of real rows before a pie's "other" slice.
  */
 export function useMarks(result: QueryResult, column: string | null, folded?: number, action: 'all' | 'rows' = 'all'): Marks {
-  const { filters, applied, pick } = useContext(DrillContext);
+  const { filters, applied, pick, links } = useContext(DrillContext);
   const card = useContext(CardContext);
   const [stop, setStop] = useState<number | null>(null);
   const named = card.off || action === 'rows' ? NO_FILTERS : filters;
   const rows = cardRows(card);
-  const targets = useMemo(() => columnTargets(result, column, named, folded, rows), [result, column, named, folded, rows]);
+  const link = card.off || card.id === null || action === 'rows' ? undefined : links?.get(card.id);
+  const targets = useMemo(() => columnTargets(result, column, named, folded, rows, link), [result, column, named, folded, rows, link]);
+  const returning = useReturningIndex(card.id, targets);
   return useMemo(() => {
     const at = (index: number) => targets[index] ?? null;
     const lit = (index: number) => {
@@ -121,14 +157,14 @@ export function useMarks(result: QueryResult, column: string | null, folded?: nu
     };
     const first = targets.findIndex((target) => target !== null);
     const litIndex = targets.findIndex((_, index) => lit(index));
-    const start = litIndex >= 0 ? litIndex : first;
+    const start = returning >= 0 ? returning : litIndex >= 0 ? litIndex : first;
     return {
       active: first >= 0,
       target: at,
       lit,
       dimming: litIndex >= 0,
       litIndex: litIndex >= 0 ? litIndex : null,
-      start: Math.max(start, 0),
+      start: stop !== null && at(stop)?.link ? stop : Math.max(start, 0),
       tabIndex: (index) => (index === (stop ?? start) ? 0 : -1),
       focused: setStop,
       hint(index) {
@@ -140,15 +176,16 @@ export function useMarks(result: QueryResult, column: string | null, folded?: nu
       },
       menu: (index) => {
         const target = at(index);
-        return target !== null && actionsOf(target).length > 1;
+        return target !== null && opensMenu(target);
       },
       label: (index, name, figure) => (figure === null || at(index) === null ? name : fill(t('drill.mark_label'), { name, figure })),
       pick(index, event, anchor, figure) {
         const target = at(index);
         if (target !== null && card.id !== null) {
-          pick({ target, source: card.title, cardId: card.id, point: pointOf(event, anchor), figure, returnTo: anchor instanceof HTMLElement ? anchor : null });
+          if (target.link) setStop(index);
+          pick({ target, source: card.title, cardId: card.id, point: pointOf(event, anchor), figure, returnTo: focusTarget(anchor) });
         }
       },
     };
-  }, [targets, applied, pick, card, stop]);
+  }, [targets, applied, pick, card, stop, returning]);
 }

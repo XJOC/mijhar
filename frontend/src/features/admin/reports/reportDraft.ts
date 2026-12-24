@@ -4,6 +4,7 @@ import type { MessageKey } from '../../../i18n';
 import { isQueryCard, type QueryWidget } from '../../dashboards/cardKind';
 import { orderWidgets } from '../../dashboards/grid';
 import { findPeriod } from '../../dashboards/period';
+import { mailRestriction } from '../alerts/cardIndex';
 import { excludingSendDay } from './reportPeriod';
 
 /** What the editor's fields hold. A `name` of null follows the dashboard's title until the admin writes one. */
@@ -113,10 +114,23 @@ function hasDays(draft: ReportDraft): boolean {
   return draft.cadence === 'monthly' || draft.weekdays.length > 0;
 }
 
-/** Why saving is off, or null. */
+/** What keeps the dashboard out of the mail, or null. Only a multi-level pivot can be left out to let the rest through. */
+function blockedBy(view: DashboardView, hidden: readonly number[]): MessageKey | null {
+  const restriction = mailRestriction(view);
+  if (restriction === 'private') return 'editorLock.reportPrivate';
+  if (restriction === 'linked') return 'editorLock.reportLinked';
+  const pivot = includedCards(view, hidden).some((card) => card.visual_config.pivot_levels !== undefined);
+  return pivot ? 'editorLock.reportPivot' : null;
+}
+
+/** Why saving is off, or null. A dashboard that takes no report says so before asking for a name or a day. */
 export function saveProblem(draft: ReportDraft, view: DashboardView | undefined): MessageKey | null {
   if (view === undefined) {
     return 'report.problem_dashboard';
+  }
+  const blocked = blockedBy(view, draft.hidden);
+  if (blocked !== null) {
+    return blocked;
   }
   if (nameOf(draft, view).trim() === '') {
     return 'report.problem_name';
@@ -133,9 +147,14 @@ export function saveProblem(draft: ReportDraft, view: DashboardView | undefined)
   return draft.recipients.length === 0 ? 'report.problem_recipients' : null;
 }
 
-/** A preview runs the cards, so it needs some, and a day to word the message's last line. */
-export function canPreview(draft: ReportDraft, view: DashboardView | undefined): boolean {
-  return view !== undefined && hasDays(draft) && includedCards(view, draft.hidden).length > 0;
+/**
+ * Why there is no message to draw, or null. A preview runs the cards, so it needs some, and a day to word the
+ * message's last line. A dashboard that takes no report waits for neither, and the line beside Save says why.
+ */
+export function previewProblem(draft: ReportDraft, view: DashboardView | undefined): MessageKey | null {
+  if (view === undefined) return 'report.preview_choose';
+  if (blockedBy(view, draft.hidden) !== null) return 'report.preview_blocked';
+  return includedCards(view, draft.hidden).length > 0 && hasDays(draft) ? null : 'report.preview_idle';
 }
 
 /** The board's filters as a new report takes them: its own filters only, and a rolling period without the send day. */

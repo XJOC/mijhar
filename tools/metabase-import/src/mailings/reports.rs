@@ -62,6 +62,8 @@ pub(super) fn plan(sources: &Sources<'_>, subscriptions: &[Subscription], out: &
         if let Some(at) = twin {
             unmatched.swap_remove(at);
             out.existing_reports += 1;
+        } else if let Some(reason) = sources.source_refusal(&planned.dashboard) {
+            out.skipped.push(skip(reason, planned.lost));
         } else if i64::try_from(held_before + out.reports.len()).unwrap_or(i64::MAX) >= MAX_REPORTS
         {
             out.skipped.push(skip(SkipReason::Full, planned.lost));
@@ -93,8 +95,8 @@ fn one(
         .dashboard_id
         .ok_or_else(|| (SkipReason::NotDashboard, none()))?;
     let of_id = sources.boards.iter().find(|board| board.metabase_id == id);
-    if of_id.is_some_and(|export| sources.state.trashed.contains(&export.key)) {
-        return Err((SkipReason::Trashed, none()));
+    if let Some(reason) = of_id.and_then(|export| sources.state.pin_refusal(&export.key)) {
+        return Err((reason, none()));
     }
     let (export, dashboard, board) = of_id
         .and_then(|export| {

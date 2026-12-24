@@ -1,10 +1,9 @@
+import type { DashboardView } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/form';
 import { t } from '../../i18n';
 import { AdminSection } from '../admin/AdminPage';
-import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { FilterWorkbench } from './FilterWorkbench';
-import type { DashboardView } from '../../api/types';
 import type { FilterDraft } from './filterInput';
 import { useFilterDrafts } from './useFilterDrafts';
 
@@ -20,16 +19,13 @@ export function previewLeads(draft: FilterDraft | undefined, ranSql: string | nu
  */
 export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
   const work = useFilterDrafts(dashboard, admin);
-  // A values query is SQL on a database, so it takes using one.
-  const usesDatabase = useWorkspaceTree().data?.databases.some((db) => !db.builder_only) === true;
-  const writesSql = admin || usesDatabase;
-  const { drafts, selected, preview, update } = work;
+  const { drafts, selected, preview, update, writesSql, link } = work;
   const current = drafts[selected];
-  const previewPrimary = previewLeads(current, preview.ranSql, preview.error !== null);
+  const previewPrimary = !link.member && !work.unlinked && previewLeads(current, preview.ranSql, preview.error !== null);
   const note = update.isPending || work.saved || !work.dirty ? null : t('editor.note_dirty');
   const actions = (
     <>
-      <Button onClick={work.cancel} disabled={!work.dirty}>
+      <Button onClick={work.cancel} disabled={update.isPending || !work.dirty}>
         {t('action.cancel')}
       </Button>
       {note !== null && <span className="text-label text-muted">{note}</span>}
@@ -39,29 +35,37 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
     <AdminSection title={t('filters.title')}>
       {/* Without a database to write SQL on, a filter is tied to a card through its question. */}
       <p className="text-control text-muted">{t(writesSql ? 'filters.intro' : 'build.filters_intro')}</p>
-      <Form
-        onSubmit={work.submit}
-        submitLabel={t('filters.save')}
-        pending={update.isPending}
-        error={update.error}
-        actions={actions}
-        primary={!previewPrimary && work.dirty}
-      >
-        <FilterWorkbench
-          drafts={drafts}
-          selected={selected}
-          current={current}
-          errors={work.errors}
-          defaultProjectId={work.defaultProjectId}
-          preview={preview}
-          previewPrimary={previewPrimary}
-          queryLocked={!writesSql}
-          onSelect={work.select}
-          onAdd={work.add}
-          onChange={(next) => work.change(drafts.map((item, at) => (at === selected ? next : item)))}
-          onRemove={() => work.remove(selected)}
-        />
-      </Form>
+      <div className="min-w-0 [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_[role=group]]:max-w-full [&_[role=group]]:flex-wrap [&_[role=group]_button]:h-auto [&_[role=group]_button]:text-control">
+        <Form
+          onSubmit={work.submit}
+          submitLabel={t('filters.save')}
+          pending={update.isPending}
+          error={update.error}
+          actions={actions}
+          primary={!previewPrimary && work.dirty}
+        >
+          <div inert={update.isPending}>
+            <FilterWorkbench
+              link={link}
+              drafts={drafts}
+              selected={selected}
+              current={current}
+              errors={work.errors}
+              defaultProjectId={work.defaultProjectId}
+              preview={preview}
+              previewPrimary={previewPrimary}
+              queryLocked={!writesSql}
+              onSelect={work.select}
+              onAdd={work.add}
+              onChange={(next) => work.change(drafts.map((item, at) => (at === selected ? next : item)))}
+              onRemove={() => work.remove(selected)}
+            />
+          </div>
+          {link.problem !== undefined && !link.member && (
+            <p role="alert" className="text-control text-down">{t(link.blocked ? 'filterEditor.pinned' : 'filterEditor.invalid')}</p>
+          )}
+        </Form>
+      </div>
       {work.saved && (
         <p role="status" className="text-control text-up">
           {t('filters.saved')}

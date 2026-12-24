@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChartType, VisualConfig } from '../../api/types';
 import { CHART_TYPES } from './chartTypes';
 import type { EditorStatus } from './editorStatus';
-import { configProblem, holdSave, setKpiMode, setLineKind, toggleSeries, visualFor, visualOnType } from './typeConfig';
+import { configProblem, holdSave, linkIssue, setKpiMode, setLineKind, toggleSeries, visualFor, visualOnType } from './typeConfig';
 
 const plain: VisualConfig = { x: 'day', y: ['total', 'rate'], money: ['total'] };
 
@@ -184,5 +184,70 @@ describe('holdSave', () => {
     expect(holdSave(ready, null)).toBe(ready);
     const blank: EditorStatus = { primary: null, saveDisabled: true, note: 'editor.note_blank', noteWarn: false };
     expect(holdSave(blank, { kind: 'progress_goal' })).toBe(blank);
+  });
+});
+
+describe('dashboard analysis settings', () => {
+  const link = { dashboard_id: 9, column: 'day', target: 'arrival', filters: [{ source: 'zone', target: 'area' }] };
+  const linked: VisualConfig = { ...plain, click: 'off', board_link: link };
+  const pivot: VisualConfig = {
+    ...plain, y: ['total'], col_col: 'region', click: 'off',
+    pivot_levels: { children: ['city'], measures: [{ as: 'total', fn: 'sum' }] },
+  };
+  const series: VisualConfig = {
+    ...plain, y: ['total'], kpi_mode: 'series', click: 'off', better: 'down',
+    period: { from: 'start', to: 'end', time_zone: 'UTC', coverage_start: '2024-01-01', coverage_end: '2025-12-31', comparison: 'year' },
+  };
+
+  it('keeps explicit bindings only on compatible types and excludes links from level pivots', () => {
+    expect(visualFor('pivot', { ...pivot, board_link: link })).toEqual(pivot);
+    expect(visualFor('kpi', series)).toEqual(series);
+    expect(visualFor('kpi', { ...series, kpi_mode: 'single' })).not.toHaveProperty('period');
+    expect(setKpiMode(series, 'single')).not.toHaveProperty('period');
+    for (const type of CHART_TYPES) {
+      if (type !== 'pivot') expect(visualOnType(type, pivot)).not.toHaveProperty('pivot_levels');
+      if (type !== 'kpi') expect(visualOnType(type, series)).not.toHaveProperty('period');
+    }
+  });
+
+  it('keeps the destination when clicks are off but never carries it to a figure', () => {
+    expect(visualFor('bar', linked)).toEqual(linked);
+    expect(visualFor('table', linked)).toEqual(linked);
+    expect(visualOnType('line', linked).board_link).toEqual(link);
+    for (const type of ['progress', 'gauge', 'kpi'] as const) {
+      expect(visualOnType(type, linked)).not.toHaveProperty('board_link');
+    }
+  });
+
+  it('checks the destination id and optional mappings from the saved settings with clicks off', () => {
+    const pairs = Array.from({ length: 24 }, (_, i) => ({ source: 'from' + String(i), target: 'to' + String(i) }));
+    const check = (board_link: typeof link) => linkIssue({ ...linked, board_link }, 'bar');
+    expect(check({ ...link, filters: pairs })).toBeNull();
+    for (const dashboard_id of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(check({ ...link, dashboard_id })).toBe('linkDraft.review');
+    }
+    for (const pair of [
+      { source: 'zone', target: 'other' }, { source: 'place', target: 'area' },
+      { source: 'place', target: 'arrival' }, { source: 'card', target: 'other' },
+      { source: 'place', target: 'tab' }, { source: '', target: 'other' }, { source: 'place', target: '' },
+    ]) {
+      expect(check({ ...link, filters: [...link.filters, pair] })).toBe('linkDraft.review');
+    }
+    expect(check({ ...link, filters: [...pairs, ...link.filters] })).toBe('linkDraft.review');
+  });
+
+  it('requires the saved mark and destination even if clicks are disabled', () => {
+    expect(linkIssue(plain, 'bar')).toBeNull();
+    expect(linkIssue(linked, 'bar')).toBeNull();
+    expect(linkIssue({ ...linked, x: 'other' }, 'bar')).toBe('linkDraft.review');
+    expect(linkIssue({ ...linked, y: ['day'] }, 'bar')).toBe('linkDraft.review');
+    expect(linkIssue({ ...linked, y: ['total', 'total'] }, 'bar')).toBe('linkDraft.review');
+    expect(linkIssue(linked, 'bar', { columns: ['day', 'day'], rows: [], truncated: false })).toBe('linkDraft.review');
+    expect(linkIssue({ ...pivot, board_link: link }, 'pivot')).toBe('linkDraft.review');
+    expect(linkIssue({ ...linked, board_link: { ...link, target: 'tab' } }, 'bar')).toBe('linkDraft.review');
+    expect(linkIssue({ ...linked, table_columns: [{ name: 'day', hidden: true }] }, 'table')).toBe('linkDraft.review');
+    expect(linkIssue(linked, 'bar', { columns: ['month'], rows: [], truncated: false })).toBe('linkDraft.review');
+    expect(linkIssue({ ...linked, board_link: { ...link, target: '' } }, 'bar')).toBe('linkDraft.review');
+    expect(linkIssue({ ...linked, x: '', board_link: { ...link, column: '' } }, 'bar')).toBe('linkDraft.review');
   });
 });

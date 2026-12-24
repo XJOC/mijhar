@@ -21,7 +21,7 @@ use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_output};
 use crate::routes::input::{JsonBody, PathParams, require};
-use crate::routes::widgets::{Target, checked_slot};
+use crate::routes::widgets::Target;
 use crate::state::AppState;
 
 /// Longest clicked column name and value, in characters.
@@ -69,11 +69,15 @@ pub async fn rows(
     let mut target = Target::open(&state, &access.user, id).await?;
     target.source = query::capped_to_page(target.source);
     let click = Click::of(&target, &body)?;
-    let slot = checked_slot(&state, &access).await?;
+    let values = target
+        .checked_values(&state, &access, &body.filters)
+        .await?;
+    let slot = target.checked_slot(&state, &access, &values).await?;
     let run = run_context(&target, access.user.id, QuerySource::Drill);
     let output = click
-        .read(&state, &target, &body, Format::Json, run)
+        .read(&state, &target, &values, Format::Json, run)
         .await?;
+    target.check_filters(&state, &access, &values).await?;
     access
         .deliver(&state.pool, hold(json_output(output), slot))
         .await
@@ -88,9 +92,15 @@ pub async fn rows_csv(
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &access.user, id).await?;
     let click = Click::of(&target, &body)?;
-    let slot = checked_slot(&state, &access).await?;
+    let values = target
+        .checked_values(&state, &access, &body.filters)
+        .await?;
+    let slot = target.checked_slot(&state, &access, &values).await?;
     let run = run_context(&target, access.user.id, QuerySource::Export);
-    let output = click.read(&state, &target, &body, Format::Csv, run).await?;
+    let output = click
+        .read(&state, &target, &values, Format::Csv, run)
+        .await?;
+    target.check_filters(&state, &access, &values).await?;
     let disposition = format!("attachment; filename=\"widget-{id}-rows.csv\"");
     access
         .deliver(
@@ -113,7 +123,10 @@ fn run_context(target: &Target, user_id: i64, source: QuerySource) -> RunContext
 /// card's click is turned off. The board's `rows` flag is this, so the server
 /// refuses exactly what the browser does not offer.
 pub(crate) fn rows_source(widget: &Widget) -> Option<&str> {
-    let off = widget.visual_config.click == Some(json_fields::Click::Off);
+    let visual = &widget.visual_config;
+    let off = visual.click == Some(json_fields::Click::Off)
+        || visual.period.is_some()
+        || visual.pivot_levels.is_some();
     widget.rows_sql.as_deref().filter(|_| !off)
 }
 
@@ -128,6 +141,9 @@ impl<'a> Click<'a> {
     /// The click must be well formed and the card must have somewhere to get
     /// rows from, which is checked before a result slot is taken.
     fn of(target: &'a Target, body: &'a RowsBody) -> Result<Self, AppError> {
+        if !target.allows_rows() {
+            return Err(StoreError::NotFound.into());
+        }
         let by = body.by.checked()?;
         let sql = rows_source(&target.widget).ok_or(StoreError::NotFound)?;
         Ok(Self { sql, by })
@@ -138,12 +154,11 @@ impl<'a> Click<'a> {
         &self,
         state: &AppState,
         target: &Target,
-        body: &RowsBody,
+        values: &FilterValues,
         format: Format,
         run: RunContext,
     ) -> Result<Output, AppError> {
-        let values = target.resolve(state, &body.filters)?;
-        let vars = target.variables(&values)?;
+        let vars = target.variables(values)?;
         let query = Query {
             sql: self.sql,
             vars: &vars,

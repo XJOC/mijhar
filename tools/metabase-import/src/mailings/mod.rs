@@ -5,6 +5,7 @@
 mod alerts;
 mod board;
 mod export;
+mod protected;
 mod recipients;
 mod reports;
 mod store;
@@ -26,6 +27,7 @@ use crate::plan::Plan;
 pub(crate) use alerts::PlannedAlert;
 pub(crate) use board::{Board, ExportBoard, Key};
 pub(crate) use export::{Mailings, read};
+pub(crate) use protected::Protection;
 pub(crate) use reports::PlannedReport;
 pub(crate) use store::{apply, state};
 pub(crate) use timing::Changed;
@@ -40,6 +42,9 @@ pub(crate) struct State {
     pub(crate) boards: HashMap<Key, Board>,
     /// Those it has in the trash only. No alert or report goes to them.
     pub(crate) trashed: HashSet<Key>,
+    /// At most one id per matched board. Keep the match to avoid rerouting.
+    unshareable: HashSet<i64>,
+    protection: Protection,
     pub(crate) users: Vec<User>,
     pub(crate) alerts: Vec<StoredAlert>,
     pub(crate) reports: Vec<StoredReport>,
@@ -50,6 +55,16 @@ pub(crate) struct State {
 }
 
 impl State {
+    fn pin_refusal(&self, key: &Key) -> Option<SkipReason> {
+        if self.trashed.contains(key) {
+            return Some(SkipReason::Trashed);
+        }
+        let id = self.boards.get(key)?.id?;
+        self.unshareable
+            .contains(&id)
+            .then(|| SkipReason::Unshareable(key.1.clone()))
+    }
+
     /// Who the imported alerts and reports are recorded as made by: the
     /// first admin who can sign in.
     pub(crate) fn creator(&self) -> Option<&User> {
@@ -113,6 +128,10 @@ pub(crate) enum SkipReason {
     Full,
     /// Its dashboard is in mijhar's trash.
     Trashed,
+    /// The local dashboard needs an interactive session, by title.
+    Unshareable(String),
+    /// It depends on a source under field protection, by title.
+    Protected(String),
 }
 
 #[derive(Debug)]
@@ -144,6 +163,8 @@ struct Sources<'a> {
     export: &'a Export,
     boards: &'a [ExportBoard],
     planned: HashMap<Key, Board>,
+    /// The planned dashboards that will depend on a protected source.
+    protected: HashSet<Key>,
     state: &'a State,
 }
 
@@ -166,6 +187,18 @@ impl<'a> Sources<'a> {
         let held = self.state.boards.get(key);
         held.or_else(|| self.planned.get(key)).cloned()
     }
+
+    /// Why no new alert or report can be saved on the dashboard for its
+    /// sources. Asked after the look for one mijhar already holds, which
+    /// stays there paused when a source is protected later.
+    fn source_refusal(&self, key: &Key) -> Option<SkipReason> {
+        let held = self.state.boards.get(key).and_then(|board| board.id);
+        let protected = match held {
+            Some(id) => self.state.protection.boards.contains(&id),
+            None => self.protected.contains(key),
+        };
+        protected.then(|| SkipReason::Protected(key.1.clone()))
+    }
 }
 
 pub(crate) fn plan(export: &Export, plan: &Plan, state: &State) -> Mailed {
@@ -187,6 +220,12 @@ pub(crate) fn plan(export: &Export, plan: &Plan, state: &State) -> Mailed {
         export,
         boards: &plan.boards,
         planned,
+        protected: plan
+            .dashboards
+            .iter()
+            .filter(|d| state.protection.covers(d, &plan.questions.planned))
+            .map(|d| (d.folder.clone(), d.input.title.clone()))
+            .collect(),
         state,
     };
     let mut out = Mailed {

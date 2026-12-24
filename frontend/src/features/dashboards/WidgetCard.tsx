@@ -5,6 +5,7 @@ import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
 import { LazySaveAsQuestion } from '../questions/lazyDialogs';
 import { newAlertPath } from './alertLinks';
+import { accessRefused, cardState, isPrivateCard } from './AnalyticCard';
 import { CardBody, type CardFace } from './CardBody';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { CardReceipt } from './CardReceipt';
@@ -24,6 +25,7 @@ interface WidgetCardProps {
   layout: Layout;
   filters: FilterValues;
   actions: CardActions;
+  alertsAllowed?: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
   databaseName: string | null;
   /** The card's saved cell on an arranged tab. */
@@ -53,7 +55,8 @@ interface CardCellProps {
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
 export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place }: CardCellProps) {
   const headingId = useId();
-  const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
+  const { result } = cardState(widget, run);
+  const compact = isCompactCard(widget.chart_type, widget.visual_config, result);
   const placed = placedProps(place);
 
   return (
@@ -67,12 +70,12 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       {receipt}
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
           taller than the card scrolls inside it. */}
-      <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-4 -mb-3.5 mt-2.5 max-phone:-mx-3' : 'mt-1 overflow-auto'}`}>
+      <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && result && result.rows.length > 0 ? '-mx-4 -mb-3.5 mt-2.5 max-phone:-mx-3' : 'mt-1 overflow-auto'}`}>
         <CardContext value={info}>
           <CardBody widget={widget} run={run} actions={actions} />
         </CardContext>
       </div>
-      {isKpiLike(widget.chart_type) && run.isSuccess && (
+      {isKpiLike(widget.chart_type) && result && (
         <div className="mt-2 text-label max-phone:hidden">
           <Freshness run={run} />
         </div>
@@ -83,7 +86,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
 
 /** The bell's entry, for an admin on a card that has the server's alert counts (a viewer's dashboard carries none). */
 function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['alert'] {
-  if (widget.alerts === undefined) {
+  if (widget.alerts === undefined || widget.visual_config.pivot_levels !== undefined) {
     return undefined;
   }
   const filtered = Object.values(filters).some((values) => values.length > 0);
@@ -97,12 +100,16 @@ function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, databaseName, place }: WidgetCardProps) {
-  const run = useWidgetRun(widget.id, filters);
-  const download = useCardExport(widget, filters);
-  const off = widget.visual_config.click === 'off';
+export function WidgetCard({ widget, layout, filters, actions, alertsAllowed, databaseName, place }: WidgetCardProps) {
+  const privateCard = isPrivateCard(widget);
+  const run = useWidgetRun(widget.id, filters, privateCard ? widget : undefined);
+  const restricted = privateCard || run.data?.period !== undefined;
+  const download = useCardExport(widget, filters, run.data);
+  const off = restricted || widget.visual_config.pivot_levels !== undefined || widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
   const [saving, setSaving] = useState(false);
+  const canSave = !restricted && actions.savable === true;
+  const hideSource = widget.shared_metric || (restricted && (!run.isEnabled || accessRefused(run)));
 
   return (
     <CardCell
@@ -117,25 +124,25 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           title={widget.title}
           headingId={headingId}
           run={run}
-          onExport={download.startCsv}
-          onExportXlsx={download.startXlsx}
-          onExportPdf={download.startPdf}
-          exporting={download.receipt?.kind === 'running'}
-          editTo={actions.editTo}
-          locked={actions.locked}
-          saved={widget.question !== undefined && widget.question !== null}
-          questionTo={actions.questionTo}
-          onSave={actions.savable === true ? () => setSaving(true) : undefined}
+          onExport={download?.startCsv}
+          onExportXlsx={download?.startXlsx}
+          onExportPdf={download?.startPdf}
+          exporting={download?.receipt?.kind === 'running'}
+          editTo={hideSource ? undefined : actions.editTo}
+          locked={hideSource ? undefined : actions.locked}
+          saved={!restricted && widget.question !== undefined && widget.question !== null}
+          questionTo={restricted ? undefined : actions.questionTo}
+          onSave={canSave ? () => setSaving(true) : undefined}
           compact={compact}
-          databaseName={databaseName}
-          period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
-          alert={alertEntry(widget, filters)}
+          databaseName={hideSource ? null : databaseName}
+          period={!restricted && run.isSuccess ? headerPeriod(widget.chart_type, widget.visual_config, run.data) : null}
+          alert={alertsAllowed && !restricted ? alertEntry(widget, filters) : undefined}
         />
       )}
       receipt={
         <>
-          {download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
-          {saving && <LazySaveAsQuestion widget={widget} onClose={() => setSaving(false)} />}
+          {download?.receipt && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
+          {saving && canSave && <LazySaveAsQuestion widget={widget} onClose={() => setSaving(false)} />}
         </>
       }
     />

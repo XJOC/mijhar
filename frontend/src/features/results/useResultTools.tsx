@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
-import type { QueryResult } from '../../api/types';
+import type { QueryResult, VisualConfig } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { showToast } from '../../components/toast';
@@ -25,6 +25,8 @@ interface ResultToolsInput {
   result: QueryResult | null;
   files: ResultFiles | null;
   title: string;
+  /** How the result is drawn. A pivot in levels has no copy: its rows hold every total beside what it adds up. */
+  visual: VisualConfig;
 }
 
 /** Whether the screen holds the first rows only, cut by the server or by the builder's preview. */
@@ -66,7 +68,7 @@ function useCopy(result: QueryResult | null, partial: boolean) {
  * Taking a question's result away: "نسخ" puts what is on the screen on the clipboard without a query, and "تنزيل"
  * runs the same query once for a file. The page places the buttons, and the line that says how it went.
  */
-export function useResultTools({ result, files, title }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
+export function useResultTools({ result, files, title, visual }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
   const copy = useCopy(result, result !== null && isPartial(result, files));
   const job = useExportJob();
   const [format, setFormat] = useState<ResultFormat>('xlsx');
@@ -92,7 +94,7 @@ export function useResultTools({ result, files, title }: ResultToolsInput): { bu
     buttons: (
       // One group, so a row that wraps keeps them together; the narrowest phones need every gap filled instead.
       <div className="flex flex-wrap items-center gap-2 max-phone:gap-1.5 max-[360px]:contents">
-        {copy.button}
+        {visual.pivot_levels === undefined && copy.button}
         <DownloadMenu
           page
           busy={running}

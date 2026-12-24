@@ -21,6 +21,7 @@ import { LazyQueryLogPage } from './features/admin/querylog/lazyRoute';
 import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LazyLoginPage, LazySetupPage } from './features/auth/lazyRoutes';
+import { CatalogWorkspace, LazyCatalogPage } from './features/catalog/lazyRoute';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { LazyRowsPage } from './features/dashboards/lazyRows';
 import {
@@ -93,10 +94,13 @@ const router = createBrowserRouter(
         {/* A draft's test email names this address where a saved report names its stop page. */}
         <Route path="admin/schedules" element={<Navigate to="/settings/reports" replace />} />
         <Route element={<BuildGuard />}>
+          <Route element={<CatalogWorkspace />}>
+            <Route path="questions/new" element={<LazyNewQuestionPage />} />
+            <Route path="catalog" element={<LazyCatalogPage />} />
+          </Route>
           <Route path="dashboards/:id/edit" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/cards/new" element={<LazyNewWidgetPage />} />
           <Route path="cards/:id/edit" element={<LazyEditWidgetPage />} />
-          <Route path="questions/new" element={<LazyNewQuestionPage />} />
           <Route path="questions/:id/edit" element={<LazyEditQuestionPage />} />
           <Route path="editor/new" element={<LazyNewFromTablePage />} />
           <Route path="trash" element={<LazyTrashPage />} />

@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 
-import type { FilterValues, Widget } from '../../api/types';
+import type { FilterValues, QueryResult, Widget } from '../../api/types';
 import { useMe } from '../auth/useMe';
 import { loadPdf } from '../export/loadPdf';
 import { rowsOutcome, useReceipt, type FileFormat } from '../export/receipt';
 import { useExportJob, type Job } from '../export/useExportJob';
+import { isPrivateCard } from './AnalyticCard';
 import { DrillContext } from './drillContext';
 import { csvFileName, exportWidgetCsv } from './exportCsv';
 import { exportWidgetXlsx } from './exportXlsx';
@@ -23,7 +24,8 @@ function xlsxOutcome(widget: Widget, filters: FilterValues): Job {
  * Downloading one card as CSV, Excel or PDF, and the receipt line that says how it
  * went. One download at a time; a new one replaces the line.
  */
-export function useCardExport(widget: Widget, filters: FilterValues) {
+export function useCardExport(widget: Widget, filters: FilterValues, result?: QueryResult) {
+  const restricted = isPrivateCard(widget) || result?.period !== undefined;
   const job = useExportJob();
   const client = useQueryClient();
   const me = useMe();
@@ -49,6 +51,12 @@ export function useCardExport(widget: Widget, filters: FilterValues) {
   }, [job, client, widget, filters, dashboardFilters, me.data?.name]);
 
   const receipt = useReceipt(job, format);
+  const { state, dismiss } = job;
+  // A card can become private while its file is still on the way.
+  useEffect(() => {
+    if (restricted && state.phase !== 'idle') dismiss();
+  }, [state, dismiss, restricted]);
+  if (restricted) return null;
   return { receipt, startCsv, startXlsx, startPdf, cancel: job.cancel, retry: job.retry, close: job.dismiss };
 }
 

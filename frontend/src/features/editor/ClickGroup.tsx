@@ -1,9 +1,13 @@
+import { useInRouterContext, useLocation } from 'react-router';
+
 import type { DashboardFilter, QueryResult, VisualConfig, ChartType } from '../../api/types';
 import { Checkbox } from '../../components/form';
 import { t } from '../../i18n';
 import { fill } from '../dashboards/drill';
-import { useSubjectText } from '../questions/words';
-import { shownAxes } from './previewInput';
+import { useSubject, useSubjectText } from '../questions/words';
+import { routePlace } from '../workspace/currentProject';
+import { BoardLinkEditor } from './BoardLinkEditor';
+import { shownAxes, usesBuilderSummary } from './previewInput';
 import { clickAllowed, connectionLine, hasMarks, withClick } from './rowsSource';
 import type { CardAccess } from './useBuilderCard';
 
@@ -19,28 +23,42 @@ interface ClickGroupProps {
   hasRows: boolean;
 }
 
-/**
- * Under the axes: the switch that turns clicking off for this card, and one
- * sentence on what a click on the category column does (DESIGN.md, card
- * editor). The SQL name may be written here: this screen is the editor's.
- */
-export function ClickGroup({ access, type, visual, onVisual, result, filters, hasRows }: ClickGroupProps) {
+export function ClickGroup(props: ClickGroupProps) {
+  const card = useSubject() === 'card';
+  const routed = useInRouterContext();
+  if (!hasMarks(props.type) || usesBuilderSummary(props.visual)) return null;
+  if (card && routed && props.access !== 'looks') return <CardClicks {...props} />;
+  return <ClickSettings {...props} sourceId={null} />;
+}
+
+function CardClicks(props: ClickGroupProps) {
+  const { pathname, search } = useLocation();
+  const { dashboardId } = routePlace(pathname, search);
+  return <ClickSettings {...props} sourceId={dashboardId} />;
+}
+
+function ClickSettings({ access, type, visual, onVisual, result, filters, hasRows, sourceId }: ClickGroupProps & { sourceId: number | null }) {
   const words = useSubjectText();
-  if (!hasMarks(type)) {
-    return null;
-  }
   const allowed = clickAllowed(visual);
   const disabled = access === 'looks';
-  const line = connectionLine(shownAxes(result, type, visual).visual.x, filters);
+  const column = shownAxes(result, type, visual).visual.x;
+  const line = connectionLine(column, filters);
+  const hint = disabled ? 'build.other_database' : sourceId === null ? 'editor.click_hint' : 'linkDraft.offHint';
   return (
-    <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3 last:border-b-0">
+    <section className="flex min-w-0 flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3 wrap-anywhere last:border-b-0">
       <h2 className="text-label font-medium text-ink-2">{t('editor.click_group')}</h2>
-      <Checkbox label={words('editor.click_label')} checked={allowed} disabled={disabled} onChange={(on) => onVisual(withClick(visual, on))} />
-      <p className="text-label-small text-muted">{t(disabled ? 'build.other_database' : 'editor.click_hint')}</p>
+      <div className="[&>label]:min-h-11">
+        <Checkbox label={words('editor.click_label')} checked={allowed} disabled={disabled} onChange={(on) => onVisual(withClick(visual, on))} />
+      </div>
+      <p className="text-control text-ink-2">{t(hint)}</p>
       {allowed && line !== null && (!disabled || line.key !== 'editor.click_no_filter') && (
-        <p className="text-label-small text-ink-2">{fill(t(line.key), line.values)}</p>
+        <p className="text-control text-ink-2">{fill(t(sourceId !== null && line.key === 'editor.click_no_filter' ? 'linkDraft.noLocal' : line.key), line.values)}</p>
       )}
-      {allowed && hasRows && <p className="text-label-small text-ink-2">{t('editor.click_rows')}</p>}
+      {allowed && hasRows && <p className="text-control text-ink-2">{t('editor.click_rows')}</p>}
+      {allowed && sourceId !== null && (
+        <BoardLinkEditor sourceId={sourceId} visual={visual} onVisual={onVisual} column={column}
+          result={result} table={type === 'table'} filters={filters} />
+      )}
     </section>
   );
 }

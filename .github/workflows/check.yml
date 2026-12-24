@@ -1,0 +1,102 @@
+# The quality gate of AGENTS.md on GitHub's machines, for every push to a
+# track: `just check`, the live database tests, the Linux memory check and the
+# upgrade from the published release.
+# Each job calls the recipe a developer runs, so both give the same answer.
+name: check
+
+on:
+  push:
+    branches: ["track/**"]
+
+permissions:
+  contents: read
+
+# Only the newest push of a track is worth an answer.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The version release.yml ships with.
+  RUST_VERSION: 1.100.1
+
+jobs:
+  rust:
+    name: rules and rust
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust and just
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+          sudo apt-get update && sudo apt-get install -y just
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-rust-${{ hashFiles('Cargo.lock') }}
+          restore-keys: check-rust-
+
+      - run: just check-rules
+      - run: just check-rust
+
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      - run: npm ci
+        working-directory: frontend
+      - run: just check-web
+
+  databases:
+    name: live databases
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust and just
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          sudo apt-get update && sudo apt-get install -y just
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-databases-${{ hashFiles('Cargo.lock') }}
+          restore-keys: check-databases-
+
+      - run: just test-db
+
+  # arm64, like the machine the recorded figures were measured on.
+  memory:
+    name: linux memory and upgrade
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      - run: just mem-linux
+      # Here because the server is already built in this job.
+      - run: just upgrade-linux

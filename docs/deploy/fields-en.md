@@ -1,6 +1,6 @@
 # Choose which tables and columns a role can browse
 
-[العربية](fields.md) · v2.11.0
+[العربية](fields.md) · since v2.11.0
 
 **Upgrading leaves protection off until an admin activates it for each connection.** First make sure you control schema and destination changes. Restrict any other connections or views exposing the same data. Defer activation if you cannot do both.
 

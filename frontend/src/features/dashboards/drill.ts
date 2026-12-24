@@ -1,6 +1,6 @@
-import type { Cell, DashboardFilter, FilterValues, QueryResult } from '../../api/types';
+import type { BoardLink, Cell, DashboardFilter, FilterValues, QueryResult } from '../../api/types';
 
-/** What one mark can do: set the dashboard filter of its column's name, and/or open the rows behind it. */
+/** Each action is independent. All three use the original category value. */
 export interface MarkTarget {
   /** The card's category column the value belongs to. */
   column: string;
@@ -9,10 +9,10 @@ export interface MarkTarget {
   filter: DashboardFilter | null;
   /** The card has a rows source and the value can be sent to the rows route. */
   rows: boolean;
+  link?: BoardLink;
 }
 
-/** The two things a click can do, in the order a menu lists them (PROJECT_PLAN 2.24). */
-export type DrillAction = 'filter' | 'rows';
+export type DrillAction = 'filter' | 'rows' | 'board';
 
 // The rows route's bounds on `by` (PROJECT_PLAN section 8): a longer value or name is refused there.
 const MAX_ROWS_COLUMN = 64;
@@ -40,17 +40,13 @@ export function canSendRows(column: string, value: string): boolean {
   return name.length > 0 && name.length <= MAX_ROWS_COLUMN && plain && [...value].length <= MAX_ROWS_VALUE;
 }
 
-/**
- * What a mark of `column` with this value can do. The filter is the dashboard
- * filter that has the column's name, when it accepts the value; rows need the
- * card to have a rows source. NULL and blank have no filter and no rows that
- * can say them. The name is the whole mapping.
- */
+/** A destination can accept a category even if the source has no such filter. */
 export function drillTarget(
   column: string | null,
   value: Cell,
   filters: readonly DashboardFilter[],
   rows = false,
+  link?: BoardLink,
 ): MarkTarget | null {
   if (column === null || value === null) {
     return null;
@@ -61,13 +57,25 @@ export function drillTarget(
   }
   const found = filters.find((one) => one.name === column);
   const filter = found !== undefined && (found.allowed_values.length === 0 || found.allowed_values.includes(text)) ? found : null;
-  const canRows = rows && canSendRows(column, text);
+  const sendable = (rows || link?.column === column) && canSendRows(column, text);
+  const canRows = rows && sendable;
+  if (link?.column === column && column.trim() && sendable) {
+    return { column, value: text, filter, rows: canRows, link };
+  }
   return filter === null && !canRows ? null : { column, value: text, filter, rows: canRows };
 }
 
-/** The actions of a mark: the filter first, the rows second. */
 export function actionsOf(target: MarkTarget): DrillAction[] {
-  return [...(target.filter === null ? [] : (['filter'] as const)), ...(target.rows ? (['rows'] as const) : [])];
+  const actions: DrillAction[] = [];
+  if (target.filter !== null) actions.push('filter');
+  if (target.rows) actions.push('rows');
+  if (target.link) actions.push('board');
+  return actions;
+}
+
+/** A board jump always needs a preview, even if it's the only action. */
+export function opensMenu(target: MarkTarget, touch = false): boolean {
+  return touch || target.link !== undefined || (target.filter !== null && target.rows);
 }
 
 /**
@@ -82,12 +90,14 @@ export function columnTargets(
   filters: readonly DashboardFilter[],
   folded?: number,
   rows = false,
+  link?: BoardLink,
 ): (MarkTarget | null)[] {
   const index = column === null ? -1 : result.columns.indexOf(column);
-  if (index < 0 || !(rows || filters.some((filter) => filter.name === column))) {
+  const board = link?.column === column && index === result.columns.lastIndexOf(column) ? link : undefined;
+  if (index < 0 || !(rows || board || filters.some((filter) => filter.name === column))) {
     return [];
   }
-  const targets = result.rows.map((row) => drillTarget(column, row[index] ?? null, filters, rows));
+  const targets = result.rows.map((row) => drillTarget(column, row[index] ?? null, filters, rows, board));
   return folded === undefined ? targets : [...targets.slice(0, folded), null];
 }
 

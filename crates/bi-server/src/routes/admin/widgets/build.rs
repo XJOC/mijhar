@@ -1,17 +1,20 @@
-//! A card or a saved question as someone who is not an admin may write it
-//! (rule 16 of section 7). The server generates builder SQL. Handwritten
+//! A card or a saved question under the authoring grants (rule 16 of
+//! section 7). The server generates builder SQL. Handwritten
 //! sources and expressions need full access to the individual database.
 //! Of one on any other database only the looks are theirs, and what a database
 //! would run stays as saved.
 
 use bi_store::builder::BuilderDef;
-use bi_store::json_fields::Click;
-use bi_store::models::{Project, Question, Widget, WidgetInFolder};
+use bi_store::json_fields::VisualConfig;
+use bi_store::models::{ChartType, Project, Question, Widget, WidgetInFolder};
+use bi_store::repos::widgets;
 
-use super::WidgetUpdate;
+use super::{WidgetUpdate, analytics};
 use crate::error::AppError;
 use crate::rbac::locks::{card_locked, require_unlocked};
 use crate::routes::build::{BuildUser, require_no_sql, written};
+use crate::routes::input::require;
+use crate::routes::pivot;
 use crate::state::AppState;
 
 /// What a saved card or question holds that a rewrite of it may keep.
@@ -21,7 +24,8 @@ pub(in crate::routes::admin) struct Saved<'a> {
     project_id: Option<i64>,
     sql_query: &'a str,
     rows_sql: Option<&'a str>,
-    click: Option<Click>,
+    chart_type: ChartType,
+    visual: &'a VisualConfig,
 }
 
 impl<'a> From<&'a Widget> for Saved<'a> {
@@ -31,7 +35,8 @@ impl<'a> From<&'a Widget> for Saved<'a> {
             project_id: card.project_id,
             sql_query: &card.sql_query,
             rows_sql: card.rows_sql.as_deref(),
-            click: card.visual_config.click,
+            chart_type: card.chart_type,
+            visual: &card.visual_config,
         }
     }
 }
@@ -43,8 +48,28 @@ impl<'a> From<&'a Question> for Saved<'a> {
             project_id: Some(question.project_id),
             sql_query: &question.sql_query,
             rows_sql: question.rows_sql.as_deref(),
-            click: question.visual_config.click,
+            chart_type: question.chart_type,
+            visual: &question.visual_config,
         }
+    }
+}
+
+impl Saved<'_> {
+    /// Promotion and placement reuse a question verbatim. Neither operation
+    /// can repair a stale or mismatched source by rewriting another card.
+    pub(super) async fn check_pivot(
+        self,
+        state: &AppState,
+        user: &BuildUser,
+    ) -> Result<(), AppError> {
+        if self.visual.pivot_levels.is_some() {
+            require(self.chart_type == ChartType::Pivot && self.rows_sql.is_none())?;
+            let id = self.project_id.ok_or(AppError::InvalidInput)?;
+            let project = user.used_database(&state.pool, id).await?;
+            let def = self.builder.ok_or(AppError::InvalidInput)?;
+            require(pivot::written(state, &project, def, self.visual).await? == self.sql_query)?;
+        }
+        Ok(())
     }
 }
 
@@ -56,14 +81,30 @@ pub(super) async fn new_card(
 ) -> Result<WidgetUpdate, AppError> {
     let database = card_database(state, builder, &fields).await?;
     builder.require_editable(&state.pool, dashboard_id).await?;
-    written_card(builder, fields, database.as_ref(), None)
+    analytics::check_board(&state.pool, dashboard_id, None, &fields.visual_config).await?;
+    written_card(state, builder, fields, database.as_ref(), None).await
+}
+
+/// An admin can repair an unreadable definition. Only a builder's grants
+/// depend on comparing the submitted definition with the stored one.
+pub(super) async fn for_edit(
+    state: &AppState,
+    user: &BuildUser,
+    id: i64,
+) -> Result<WidgetInFolder, AppError> {
+    let card = if user.is_admin() {
+        widgets::get(&state.pool, id).await?
+    } else {
+        widgets::get_with_builder(&state.pool, id).await?
+    };
+    Ok(card)
 }
 
 pub(super) async fn edited_card(
     state: &AppState,
     builder: &BuildUser,
     saved: &WidgetInFolder,
-    fields: WidgetUpdate,
+    mut fields: WidgetUpdate,
 ) -> Result<WidgetUpdate, AppError> {
     let card = &saved.widget;
     let held = Saved::from(card);
@@ -74,9 +115,23 @@ pub(super) async fn edited_card(
         None
     };
     require_unlocked_card(state, builder, saved).await?;
+    analytics::check_board(
+        &state.pool,
+        card.dashboard_id,
+        Some(card.id),
+        &fields.visual_config,
+    )
+    .await?;
     if writes {
-        written_card(builder, fields, database.as_ref(), Some(held))
+        written_card(state, builder, fields, database.as_ref(), Some(held)).await
     } else {
+        // The client may never have been sent the link. An appearance edit
+        // cannot replace it, remove it or point it at another axis.
+        let link = &card.visual_config.board_link;
+        if fields.visual_config.board_link.is_some() && fields.visual_config.board_link != *link {
+            return Err(AppError::Forbidden);
+        }
+        link.clone_into(&mut fields.visual_config.board_link);
         kept_card(fields, held)
     }
 }
@@ -109,7 +164,9 @@ pub(in crate::routes::admin) fn writes_query(
     // Earlier clients echo the original definition. A redacted card omits it.
     let unchanged =
         fields.builder.as_ref() == saved.builder || (protects_sql && fields.builder.is_none());
-    let changed = !unchanged || fields.project_id != saved.project_id;
+    let changed = !unchanged
+        || fields.project_id != saved.project_id
+        || analytics::changed(saved.visual, &fields.visual_config);
     if changed && !writes {
         return Err(AppError::Forbidden);
     }
@@ -134,7 +191,8 @@ pub(in crate::routes::admin) async fn card_database(
 /// What someone writing a card of a database they use sends: their SQL card
 /// and rows source as written, or their builder question, whose SQL the server
 /// writes unless it and its database are those `saved`.
-pub(in crate::routes::admin) fn written_card(
+pub(in crate::routes::admin) async fn written_card(
+    state: &AppState,
     user: &BuildUser,
     mut fields: WidgetUpdate,
     database: Option<&Project>,
@@ -153,7 +211,9 @@ pub(in crate::routes::admin) fn written_card(
     if !user.writes_sql(database.id) {
         require_no_sql(sent_sql || !fields.builder.as_ref().is_some_and(crate::rbac::structured))?;
     }
-    if let Some(def) = &fields.builder {
+    if analytics::regenerate(&fields, saved.map(|held| held.visual)) {
+        fields.sql_query = analytics::generate(state, database, &fields, user.is_admin()).await?;
+    } else if let Some(def) = &fields.builder {
         require_no_sql(!fields.sql_query.is_empty())?;
         let kept =
             saved.filter(|held| held.builder == Some(def) && held.project_id == fields.project_id);
@@ -178,6 +238,6 @@ pub(in crate::routes::admin) fn kept_card(
     }
     saved.sql_query.clone_into(&mut fields.sql_query);
     fields.rows_sql = saved.rows_sql.map(str::to_owned);
-    fields.visual_config.click = saved.click;
+    fields.visual_config.click = saved.visual.click;
     Ok(fields)
 }

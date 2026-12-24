@@ -34,11 +34,19 @@ it('gives nobody else a way into the settings', () => {
   expect(render('/', 'viewer')).not.toContain('href="/settings');
 });
 
+it('drops the name on a small phone only beside the five buttons of an admin', () => {
+  const bar = (role: Me['role']) => render('/', role).match(/<header[^>]*>/)?.[0];
+  expect(bar('admin')).toContain('max-[360px]:[&amp;&gt;a_*+span]:hidden');
+  expect(bar('viewer')).not.toContain('span]:hidden');
+});
+
 it('reserves phone touch targets and moves actions below navigation on narrow screens', () => {
   const html = render('/', 'admin');
   const bar = html.match(/<header[^>]*>/)?.[0];
   expect(bar).toContain('max-phone:[&amp;&gt;button]:min-w-11');
   expect(bar).toContain('max-phone:[&amp;&gt;button]:min-h-11');
+  expect(bar).toContain('max-phone:[&amp;&gt;a]:min-w-11');
+  expect(bar).toContain('max-phone:[&amp;&gt;a]:min-h-11');
   expect(bar).toContain('max-[320px]:grid');
   expect(bar).toContain('max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto]');
   expect(bar).not.toContain('max-phone:h-13');

@@ -24,6 +24,8 @@ export interface FilterDraft {
   querySql: string;
   /** The name of the date filter that ends the period this one starts; blank for none. */
   rangeTo: string;
+  /** Dashboard only. Keep even a broken reference until it is explicitly cleared. */
+  dependsOn?: string;
   /**
    * The saved filter, set on one a builder may not change or delete: it goes back as it was saved, whatever the
    * form would make of it.
@@ -65,6 +67,7 @@ export function toDrafts(filters: readonly DashboardFilter[]): FilterDraft[] {
     queryProjectId: filter.values_query?.project_id ?? null,
     querySql: filter.values_query?.sql ?? '',
     rangeTo: filter.range_to ?? '',
+    ...(filter.depends_on === undefined ? {} : { dependsOn: filter.depends_on }),
     ...(filter.default_values?.length ? { initial: filter } : {}),
   }));
 }
@@ -211,6 +214,7 @@ export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
       multiple: draft.multiple,
       ...sourceFields(draft),
       ...rangeField(draft),
+      ...(draft.dependsOn === undefined ? {} : { depends_on: draft.dependsOn }),
     };
     keepDefaults(draft, next);
     return next;

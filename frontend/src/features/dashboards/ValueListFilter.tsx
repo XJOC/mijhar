@@ -38,7 +38,7 @@ function SummaryText({ summary }: { summary: ChipSummary }) {
  * Pointer-down outside the chip and its panel, or Escape, closes the panel
  * without applying; Escape also returns focus to the chip.
  */
-function useDismiss(open: boolean, close: () => void, root: { current: HTMLDivElement | null }, chip: { current: HTMLButtonElement | null }) {
+export function useDismiss(open: boolean, close: () => void, root: { current: HTMLDivElement | null }, chip: { current: HTMLButtonElement | null }) {
   useEffect(() => {
     if (!open) {
       return undefined;
@@ -86,7 +86,7 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
       aria-controls={open ? panelId : undefined}
       onClick={onToggle}
       onKeyDown={onKeyDown}
-      className={`${CHIP} w-full max-w-80 hover:border-seam-strong aria-expanded:border-accent`}
+      className={`${CHIP} w-full max-w-80 max-phone:max-w-none hover:border-seam-strong aria-expanded:border-accent`}
     >
       <span className="text-muted">{label}</span>
       <span className="min-w-0 truncate">

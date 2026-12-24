@@ -1,0 +1,180 @@
+import type { ReactNode } from 'react';
+
+import { Amount } from '../../../components/Riyal';
+import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
+import { formatFixed } from './format';
+import { fitToCell, Triangle } from './kpiParts';
+import type { KpiPeriods } from './kpiPeriods';
+
+type WithTotal = Extract<KpiPeriods, { current: number }>;
+type Compared = Extract<WithTotal, { difference: number }>;
+
+const REASONS = {
+  waiting: 'timeCard.waiting',
+  no_match: 'timeCard.noMatch',
+  invalid_period: 'timeCard.invalidPeriod',
+  invalid_time: 'timeCard.invalidTime',
+  invalid_custom: 'timeCard.invalidCustom',
+  overlap: 'timeCard.overlap',
+  out_of_coverage: 'timeCard.outside',
+  invalid_series: 'timeCard.invalidSeries',
+  truncated: 'timeCard.truncated',
+  overflow: 'timeCard.overflow',
+  missing_current: 'timeCard.missingCurrent',
+} as const;
+
+const TONE = { good: 'text-up', bad: 'text-down', flat: 'text-muted' };
+const VERDICT = { good: 'timeCard.good', bad: 'timeCard.bad', flat: 'timeCard.flat' } as const;
+
+// These dates already name civil days on the board. Never shift them to the reader's zone.
+const date = new Intl.DateTimeFormat(DATE_LOCALE, {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+const duration = new Intl.NumberFormat(language.code, {
+  style: 'unit', unit: 'day', unitDisplay: 'long', numberingSystem: 'latn',
+});
+const percent = new Intl.NumberFormat(NUMBER_LOCALE, {
+  style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero',
+});
+
+function FormattedValue({ text, money }: { text: string; money: boolean }) {
+  return money ? <Amount><span className="whitespace-normal">{text}</span></Amount> : text;
+}
+
+/** One wrapping line, so in a narrow card the judgement and the baseline it is measured against share a row. */
+function Change({ periods, difference, ratio, base, money }: {
+  periods: Compared; difference: string; ratio: string | null; base: string; money: boolean;
+}) {
+  const { tone } = periods;
+  const up = periods.difference > 0;
+  return (
+    <p className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-control font-medium ${TONE[tone]}`}>
+      {periods.difference !== 0 && (
+        <span className="inline-flex items-center gap-1">
+          <Triangle up={up} />
+          {/* In a narrow card the triangle and the sign say it, and the word would push the baseline out of sight. */}
+          <span className="@max-[280px]:sr-only">{t(up ? 'kpi.up' : 'kpi.down')}</span>
+        </span>
+      )}
+      <bdi dir="ltr" className="font-mono text-figure">
+        <FormattedValue text={difference} money={money} />
+      </bdi>
+      {ratio !== null && <bdi dir="ltr" className="font-mono text-figure">{ratio}</bdi>}
+      <span>{t(VERDICT[tone])}</span>
+      <span className="text-label font-normal text-muted">
+        {t('kpi.versus')}{' '}
+        <bdi dir="ltr" className="font-mono text-figure text-ink-2">
+          <FormattedValue text={base} money={money} />
+        </bdi>
+      </span>
+    </p>
+  );
+}
+
+function Bars({ periods }: { periods: WithTotal }) {
+  const { currentRange, baseRange, current, base } = periods;
+  // Include zero on both tracks. Mixed signs extend in opposite directions from the same origin.
+  const low = Math.min(0, current, base ?? 0);
+  const high = Math.max(0, current, base ?? 0);
+  const span = high - low || 1;
+  const rows = [
+    { label: 'timeCard.current', range: currentRange, value: current, color: 'bg-series-1' },
+    { label: 'timeCard.base', range: baseRange, value: base, color: 'bg-prev' },
+  ] as const;
+  return (
+    <div className="grid gap-1.5 text-label text-ink-2">
+      {rows.map(({ label, range, value, color }) => (
+        <div key={label}>
+          <p className="flex flex-wrap justify-between gap-x-2">
+            <span>{t(label)}</span>
+            <bdi>{date.formatRange(Date.parse(range.start), Date.parse(range.last))}</bdi>
+          </p>
+          {value !== null && (
+            <div aria-hidden="true" className="relative mt-0.5 h-1.5 rounded-hair bg-grid/40">
+              <div
+                className={`absolute h-full rounded-hair ${color}`}
+                style={{
+                  insetInlineStart: `${(Math.min(0, value) - low) / span * 100}%`,
+                  width: `${Math.abs(value) / span * 100}%`,
+                }}
+              />
+              {low < 0 && high > 0 && (
+                <div className="absolute -inset-y-0.5 w-px bg-muted" style={{ insetInlineStart: `${-low / span * 100}%` }} />
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+      {periods.excluded.map((day) => (
+        <p key={day}>{t('timeCard.excluded').replace('{date}', date.format(Date.parse(day)))}</p>
+      ))}
+    </div>
+  );
+}
+
+function Calculation({ current, base, difference, ratio }: {
+  current: string; base: string; difference: string; ratio: string | null;
+}) {
+  const subtrahend = base.startsWith('−') ? `(${base})` : base;
+  return (
+    <details onKeyDown={(event) => {
+      if (event.key !== 'Escape' || !event.currentTarget.open) return;
+      event.stopPropagation();
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector('summary')?.focus();
+    }}>
+      <summary className="scroll-my-2 max-phone:scroll-mt-16 max-[320px]:scroll-mt-28 min-h-11 cursor-pointer rounded-sm py-2.5 text-control font-medium text-accent-text hover:bg-panel-2 focus-visible:-outline-offset-2">
+        {t('timeCard.details')}
+      </summary>
+      <p>{t('timeCard.difference')}</p>
+      <p dir="ltr" className="font-mono text-figure [text-align:match-parent]">
+        {`${current} − ${subtrahend} = ${difference}`}
+      </p>
+      {ratio !== null && (
+        <>
+          <p className="mt-2">{t('timeCard.percentage')}</p>
+          <p dir="ltr" className="font-mono text-figure [text-align:match-parent]">
+            {`${difference} ÷ |${base}| × 100 ≈ ${ratio}`}
+          </p>
+        </>
+      )}
+    </details>
+  );
+}
+
+/** What changed, the judgement and what it is measured against lead, so a one-row card shows them unscrolled. */
+export function PeriodComparison({ periods, money, decimals, caption = null }: {
+  periods: KpiPeriods; money: boolean; decimals: number; caption?: ReactNode;
+}) {
+  if (!('current' in periods) || periods.current === null) {
+    return <p role="status" className="wrap-anywhere text-body text-ink-2">{t(REASONS[periods.status])}</p>;
+  }
+  // An unrepresentable scale must not silently change the displayed amounts.
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 100) {
+    return <p role="status" className="wrap-anywhere text-body text-ink-2">{t('timeCard.overflow')}</p>;
+  }
+
+  const current = formatFixed(periods.current, decimals);
+  const comparison = periods.status === 'missing_base' ? null : {
+    periods,
+    base: formatFixed(periods.base, decimals),
+    difference: (periods.difference > 0 ? '+' : '') + formatFixed(periods.difference, decimals),
+    ratio: periods.change === null ? null : percent.format(periods.change).replace('-', '−'),
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere text-body tabular-nums">
+      <bdi dir="ltr" className="self-start font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone">
+        {/* It shrinks to stay on one line, but never below the text around it: a figure longer than that wraps. */}
+        <span style={{ fontSize: `max(1rem, ${fitToCell(current, money)})` }}>
+          <FormattedValue text={current} money={money} />
+        </span>
+      </bdi>
+      {comparison ? <Change {...comparison} money={money} /> : <p>{t('timeCard.missingBase')}</p>}
+      {periods.status === 'zero_base' && <p>{t('timeCard.zeroBase')}</p>}
+      <p className="text-label text-muted">{t('timeCard.total').replace('{days}', duration.format(periods.days))}</p>
+      {caption}
+      <Bars periods={periods} />
+      {comparison && <Calculation current={current} {...comparison} />}
+    </div>
+  );
+}

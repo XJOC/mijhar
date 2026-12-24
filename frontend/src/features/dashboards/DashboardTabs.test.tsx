@@ -3,14 +3,22 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../api/client';
 import { queryClient as appQueryClient } from '../../api/queryClient';
 import type { DashboardView, Me, Tab, Widget, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
+import { EditorHeader } from '../editor/EditorHeader';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { CardEmpty, CardError, CardRenderFailed } from './CardStates';
+import { BarList } from './charts/BarList';
+import { toChartData } from './charts/chartData';
 import { DashboardPage } from './DashboardPage';
 import { DashboardScreen } from './DashboardScreen';
+import { CardContext, DrillContext, useMarks } from './drillContext';
+import { TabStrip } from './TabStrip';
 import { dashboardQueryKey } from './useDashboard';
+import * as strip from './useTabStrip';
 import { useWidgetRun, widgetRunKey } from './useWidgetRun';
 
 // The real hook still answers from the cache; the spy only records which cards asked to run.
@@ -97,6 +105,101 @@ function ranIds(): number[] {
 
 beforeEach(() => {
   runSpy.mockClear();
+});
+
+// The base size must survive the phone breakpoint, including a 768px touch screen.
+function expectTouchTarget(tag: string) {
+  const classes = tag.match(/class="([^"]+)"/)?.[1]?.replaceAll('!', '').split(/\s+/);
+  expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
+}
+
+function CityBars() {
+  const result = { columns: ['city', 'n'], rows: [['جدة', 900], ['أبها', 500]], truncated: false };
+  const marks = useMarks(result, 'city');
+  const chart = toChartData(result, { x: 'city', y: ['n'], money: [] }, 'bar');
+  return chart.ok && <BarList result={result} data={chart.data} marks={marks} />;
+}
+
+describe('dashboard touch targets', () => {
+  it('keeps short and unbroken tab names readable and focusable in the scrolling strip', () => {
+    const tabs = [{ ...OVERVIEW, name: 'A' }, { ...CITIES, name: 'مدن'.repeat(20) }];
+    const html = renderToStaticMarkup(<TabStrip tabs={tabs} openId={CITIES.id} onOpen={vi.fn()} />);
+    const buttons = html.match(/<button[^>]*role="tab"[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    buttons.forEach(expectTouchTarget);
+    expect(html).toContain('مدن'.repeat(20));
+    expect(html).toContain('wrap-anywhere');
+    expect(html).not.toMatch(/truncate|whitespace-nowrap/);
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+  });
+
+  it('keeps the all-tabs trigger named and outside the scrolling list when names overflow', () => {
+    const edges = vi.spyOn(strip, 'useStripEdges').mockReturnValueOnce({ over: true, start: true, end: true });
+    try {
+      const html = renderToStaticMarkup(<TabStrip tabs={[OVERVIEW, CITIES, NOTES]} openId={CITIES.id} onOpen={vi.fn()} />);
+      const trigger = html.slice(html.indexOf('</div>'));
+      expectTouchTarget(trigger.match(/<button[^>]*aria-expanded="false"[^>]*>/)?.[0] ?? '');
+      expect(trigger).toContain(t('tabs.all'));
+      expect(trigger).not.toContain('max-phone:hidden');
+    } finally {
+      edges.mockRestore();
+    }
+  });
+
+  it('reserves the same space in each bar row after the destination is removed', () => {
+    const link = { dashboard_id: 42, column: 'city', target: 'delivery_city', filters: [] };
+    const filter = { name: 'city', label: 'المدينة', kind: 'text' as const, multiple: false, allowed_values: [] };
+    function draw(linked: boolean) {
+      const links = new Map(linked ? [[5, link]] : []);
+      return renderToStaticMarkup(
+        <DrillContext value={{ filters: [filter], applied: { city: ['جدة'] }, pick: vi.fn(), links }}>
+          <CardContext value={{ id: 5, title: 'الطلبات', rows: false, off: false }}><CityBars /></CardContext>
+        </DrillContext>,
+      );
+    }
+    const local = draw(false);
+    const rows = local.match(/<li[^>]*>/g) ?? [];
+    expect(rows).toHaveLength(2);
+    rows.forEach(expectTouchTarget);
+    expect(rows).toEqual(draw(true).match(/<li[^>]*>/g));
+    const marks = local.match(/<button[^>]*data-mark=[^>]*>/g) ?? [];
+    expect(marks).toHaveLength(2);
+    marks.forEach(expectTouchTarget);
+    expect(local).not.toContain('aria-haspopup');
+    expect(local).toContain('aria-current="true"');
+  });
+});
+
+describe('actions with wrapping labels', () => {
+  it('keeps retry, edit, clear and redraw available inside a narrow card', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <CardError kind="bar" error={new ApiError(504, 'query_timeout')} onRetry={vi.fn()} actions={{ editTo: '/cards/5/edit' }} />
+        <CardEmpty kind="kpi" rows={1} actions={{ onClearFilters: vi.fn() }} />
+        <CardRenderFailed kind="bar" onRetry={vi.fn()} />
+      </MemoryRouter>,
+    );
+    const actions = html.match(/<(?:a|button)\b[^>]*>/g) ?? [];
+    expect(actions).toHaveLength(4);
+    actions.forEach(expectTouchTarget);
+    expect(html.match(/whitespace-normal/g)).toHaveLength(4);
+  });
+
+  it('keeps the title, cancel and save controls alongside a warning or a failed save', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <EditorHeader crumbs={[]} cancelTo="/dashboards/3" title="Sales" onTitle={vi.fn()}
+          note={t('editor.note_failed')} noteWarn savePrimary saveDisabled={false} saving={false}
+          saveError={new ApiError(504, 'query_timeout')} />
+      </MemoryRouter>,
+    );
+    const controls = html.match(/<(?:input|a|button)\b[^>]*>/g) ?? [];
+    expect(controls).toHaveLength(3);
+    controls.forEach(expectTouchTarget);
+    expect(html).toContain(t('editor.note_failed'));
+    expect(html).toContain(t('errors.query_timeout'));
+    expect(html).toContain(t('widgets.save'));
+  });
 });
 
 describe('which cards run', () => {

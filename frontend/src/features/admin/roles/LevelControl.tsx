@@ -32,7 +32,7 @@ function GivenBuild({ from }: { from: string }) {
       role="img"
       aria-label={fill(t('roles.level.build_from'), { name: quoted(from) })}
       title={fill(t('roles.level.from'), { name: quoted(from) })}
-      className="ms-33 inline-flex min-h-option w-20 items-center justify-center gap-1.25 rounded-sm bg-accent-wash text-label text-accent-text @max-[480px]:ms-0 @max-[480px]:min-h-10 @max-[480px]:w-14"
+      className="ms-33 inline-flex min-h-option w-20 items-center justify-center gap-1.25 rounded-sm bg-accent-wash text-label text-accent-text @max-[480px]:ms-0 @max-[480px]:min-h-10 @max-[480px]:w-16.5"
     >
       <Icon name="build" size={14} />
       {t('roles.level.build')}
@@ -76,7 +76,7 @@ export function LevelControl({ name, own, above, from, onChange }: LevelControlP
       aria-label={name}
       title={under && from !== null ? fill(t('roles.level.view_from'), { name: quoted(from) }) : undefined}
       onKeyDown={onKeyDown}
-      className={`grid w-max gap-0.5 @max-[360px]:w-full @max-[220px]:grid-cols-1 rounded-md border border-seam bg-bg p-0.5 ${under ? 'ms-12.5 grid-cols-[80px_80px] @max-[480px]:ms-0 @max-[480px]:grid-cols-[62px_56px] @max-[360px]:grid-cols-2' : 'grid-cols-[48px_80px_80px] @max-[480px]:grid-cols-[38px_62px_56px] @max-[360px]:grid-cols-3'}`}
+      className={`grid w-max gap-0.5 @max-[360px]:w-full @max-[220px]:grid-cols-1 rounded-md border border-seam bg-bg p-0.5 ${under ? 'ms-12.5 grid-cols-[80px_80px] @max-[480px]:ms-0 @max-[480px]:grid-cols-[62px_66px] @max-[360px]:grid-cols-2' : 'grid-cols-[48px_80px_80px] @max-[480px]:grid-cols-[38px_62px_66px] @max-[360px]:grid-cols-3'}`}
     >
       {options.map((option) => {
         const checked = option === value;

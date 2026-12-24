@@ -6,20 +6,24 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind, pairing_is_valid};
 use bi_store::models::Dashboard;
 use bi_store::repos::dashboards::{self, DashboardInput};
-use bi_store::repos::{folders, trash};
+use bi_store::repos::{folders, locks, trash};
 use serde::{Deserialize, Serialize};
 
+use crate::auth::BrowserAccess;
 use crate::error::AppError;
-use crate::query::filters;
+use crate::query::{filters, unattended::check_defaults};
+use crate::rbac::content::unprotected_dashboard;
 use crate::rbac::locks::{
-    delete_lock, filter_change_locked, kept_query, move_locked, require_unlocked,
+    delete_lock, filter_change_locked, kept_query, move_locked, require_unlocked, require_unshared,
 };
 use crate::routes::admin::widgets::project_must_exist;
 use crate::routes::build::{BuildUser, require_no_sql};
+use crate::routes::filter_values;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -64,6 +68,8 @@ pub(crate) struct FilterBody {
     values_query: Option<ValuesQueryBody>,
     #[serde(skip_serializing_if = "Option::is_none")]
     range_to: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    depends_on: Option<String>,
 }
 
 impl FilterBody {
@@ -76,6 +82,7 @@ impl FilterBody {
             allowed_values: filter.allowed_values,
             default_values: filter.default_values,
             range_to: filter.range_to,
+            depends_on: filter.depends_on,
             values_query: filter.values_query.map(|query| ValuesQueryBody {
                 project_id: query.project_id,
                 sql: reads_sql(query.project_id).then_some(query.sql),
@@ -112,29 +119,44 @@ pub struct DashboardUpdate {
 }
 
 pub async fn create(
+    browser: BrowserAccess,
     builder: BuildUser,
     State(state): State<AppState>,
     JsonBody(mut body): JsonBody<NewDashboard>,
-) -> Result<(StatusCode, Json<DashboardBody>), AppError> {
+) -> Result<Response, AppError> {
     builder.require_folder(body.folder_id)?;
     keep_values_queries(&builder, &mut body.filters, &[])?;
     let input = validate(body.title, body.description, body.filters)?;
-    values_queries_name_known_projects(&state, &input.filters).await?;
+    check_sources(&state, &browser, &builder, &input.filters).await?;
     let dashboard =
         dashboards::create_at(&state.pool, body.folder_id, &input, builder.revision()).await?;
-    let answer = DashboardBody::new(dashboard, |id| builder.reads_sql(Some(id)));
-    Ok((StatusCode::CREATED, Json(answer)))
+    answer(&state, browser, &builder, dashboard.id, StatusCode::CREATED).await
 }
 
 pub async fn update(
+    browser: BrowserAccess,
     builder: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(mut body): JsonBody<DashboardUpdate>,
-) -> Result<Json<DashboardBody>, AppError> {
+) -> Result<Response, AppError> {
     let saved = builder.dashboard(&state.pool, id).await?;
     builder.require_folder(body.folder_id)?;
     let set = builder.require_editable(&state.pool, id).await?;
+    let linked = body.filters.iter().any(|f| f.depends_on.is_some());
+    if linked {
+        // Ordinary edit locks exempt admins. A pinned consumer cannot prove
+        // membership in a linked list, regardless of who edits the board.
+        let pinned = if builder.is_admin() {
+            locks::of_dashboard(&state.pool, id).await?.has_pins()
+        } else {
+            set.has_pins()
+        };
+        require_unshared(pinned)?;
+        if !unprotected_dashboard(&state.pool, id).await? {
+            return Err(AppError::Forbidden);
+        }
+    }
     let (role, perms) = (builder.user.role, builder.perms());
     require_unlocked(body.folder_id != saved.folder_id && move_locked(role, perms, &set))?;
     let written = builder.foreign_sql(&state.pool, id, &set).await?;
@@ -147,15 +169,91 @@ pub async fn update(
         &written,
     ))?;
     keep_values_queries(&builder, &mut body.filters, &saved.filters)?;
+    require_link_sql(&builder, &saved.filters)?;
     let input = validate(body.title, body.description, body.filters)?;
-    values_queries_name_known_projects(&state, &input.filters).await?;
     folder_must_exist(&state, body.folder_id).await?;
-    let dashboard =
-        dashboards::update_at(&state.pool, id, body.folder_id, &input, builder.revision()).await?;
+    check_sources(&state, &browser, &builder, &input.filters).await?;
+    let valid = |period: &_| check_defaults(period, &input.filters).is_ok();
+    let updated = input
+        .update_on(
+            &state.pool,
+            &saved,
+            body.folder_id,
+            builder.revision(),
+            valid,
+        )
+        .await?;
+    if updated.is_none() {
+        return Err(AppError::FilterInUse);
+    }
     state.cache.forget_dashboard(id);
-    Ok(Json(DashboardBody::new(dashboard, |id| {
-        builder.reads_sql(Some(id))
-    })))
+    answer(&state, browser, &builder, id, StatusCode::OK).await
+}
+
+/// Run on the old definition before unlinking and the effective definition
+/// after restoring redacted queries. Neither end can borrow hidden SQL.
+fn require_link_sql(builder: &BuildUser, filters: &[DashboardFilter]) -> Result<(), AppError> {
+    if let Some(child) = filters.iter().find(|f| f.depends_on.is_some()) {
+        let ends = filters
+            .iter()
+            .filter(|f| f.name == child.name || Some(&f.name) == child.depends_on.as_ref());
+        for query in ends.filter_map(|f| f.values_query.as_ref()) {
+            require_no_sql(!builder.writes_sql(query.project_id))?;
+        }
+    }
+    Ok(())
+}
+
+async fn check_sources(
+    state: &AppState,
+    browser: &BrowserAccess,
+    builder: &BuildUser,
+    filters: &[DashboardFilter],
+) -> Result<(), AppError> {
+    if browser.user != builder.user {
+        return Err(AppError::Forbidden);
+    }
+    if filters.iter().any(|f| f.depends_on.is_some()) {
+        require_link_sql(builder, filters)?;
+        let protected = &builder.perms().field_sources;
+        if filters
+            .iter()
+            .filter_map(|f| f.values_query.as_ref())
+            .any(|query| protected.contains_key(&query.project_id))
+        {
+            return Err(AppError::Forbidden);
+        }
+    }
+    values_queries_name_known_projects(state, filters).await?;
+    browser.recheck(&state.pool).await?;
+    let checked = filter_values::validate(state, filters).await;
+    browser.recheck(&state.pool).await?;
+    checked
+}
+
+async fn answer(
+    state: &AppState,
+    browser: BrowserAccess,
+    writer: &BuildUser,
+    id: i64,
+    status: StatusCode,
+) -> Result<Response, AppError> {
+    // A successful write may itself advance the revision. Authorize the
+    // fresh read and never expand SQL visibility beyond the original grant.
+    let pool = &state.pool;
+    let access = browser.after_write(pool).await?;
+    let reader = {
+        let mut conn = pool.acquire().await.map_err(StoreError::from)?;
+        BuildUser::load(&mut conn, access.user.clone()).await?
+    };
+    let dashboard = reader.dashboard(pool, id).await?;
+    writer.require_folder(dashboard.folder_id)?;
+    let body = DashboardBody::new(dashboard, |id| {
+        writer.reads_sql(Some(id)) && reader.reads_sql(Some(id))
+    });
+    access
+        .deliver(pool, (status, Json(body)).into_response())
+        .await
 }
 
 /// Moves it to the trash (`routes::admin::trash`), with all that is on it.
@@ -245,6 +343,8 @@ pub(super) async fn values_queries_name_known_projects(
     Ok(())
 }
 
+#[cfg(test)]
+mod linked_tests;
 #[cfg(test)]
 mod move_tests;
 #[cfg(test)]

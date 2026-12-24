@@ -7,9 +7,8 @@ import { nextChecks } from '../../mail/alertTime';
 import { EmailPreview } from '../../mail/EmailPreview';
 import { GoneFiltersNotice } from '../../mail/GoneFiltersNotice';
 import type { Reach } from '../../mail/recipients';
-import { todayIn } from '../../mail/relativeDates';
 import { useNow } from '../../public/useNow';
-import { EditorBar, EditorHeader, EditorTabs, type EditorTab } from '../EditorHeader';
+import { EditorBar, EditorHeader, EditorShell, EditorTabs, type EditorTab } from '../EditorHeader';
 import type { AlertDraft } from './alertDraft';
 import { draftSentence } from './alertView';
 import { folderOf } from '../../workspace/treeModel';
@@ -61,11 +60,11 @@ interface PreviewColumnProps {
   canTest: boolean;
 }
 
-/** The right side: the number now, then the email. On a phone it is the second tab. */
+/** The right side: the number now, then the email. In a narrow editor it is the second tab. */
 function PreviewColumn({ hidden, preview, draft, now, offset, onTest, testing, canTest }: PreviewColumnProps) {
   const value = preview.query.data?.value;
   return (
-    <div className={`flex min-w-0 flex-col gap-4 p-5 max-phone:p-4 ${hidden ? 'max-phone:hidden' : ''}`}>
+    <div className={`flex min-w-0 flex-col gap-4 p-5 max-phone:p-4 ${hidden ? '@max-2xl:hidden' : ''}`}>
       <NumberNow
         query={preview.query}
         idle={preview.idle}
@@ -110,16 +109,17 @@ export function AlertEditor(props: AlertEditorProps) {
   };
 
   return (
-    <div className="flex min-h-full flex-col">
+    <EditorShell>
       <EditorHeader {...header} list={{ label: t('alert.title'), to: '/settings/alerts' }} title={titleOf(editingId, draft, place)} sentence={draftSentence(draft, place?.card ?? null, defs)} />
       <EditorTabs label={t('alert.title')} tab={tab} onTab={setTab} />
-      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] max-phone:block">
-        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : 'max-phone:hidden'}`}>
+      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] @max-2xl:block">
+        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : '@max-2xl:hidden'}`}>
           {model.dashboardView !== undefined && <GoneFiltersNotice filters={model.dashboardView.filters} values={draft.filters} />}
           <EditorSettings
             draft={draft}
             card={place?.card ?? null}
             dashboards={props.dashboards}
+            views={props.views}
             dashboardId={model.dashboardId}
             view={model.dashboardView}
             defs={defs}
@@ -127,7 +127,6 @@ export function AlertEditor(props: AlertEditorProps) {
             users={props.users}
             me={me}
             reach={reachOf(place)}
-            today={todayIn(offset, now)}
             now={now}
             offset={offset}
             onDashboard={model.chooseDashboard}
@@ -149,6 +148,6 @@ export function AlertEditor(props: AlertEditorProps) {
         />
       </div>
       <EditorBar {...header} />
-    </div>
+    </EditorShell>
   );
 }

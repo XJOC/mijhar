@@ -1,14 +1,20 @@
 import { useState } from 'react';
 
 import type { DashboardFilter, FilterValues } from '../../api/types';
+import type { MessageKey } from '../../i18n';
 import { builderSql } from '../builder/builderSql';
 import { emptyDef, withTable } from '../builder/defOps';
+import { readFilterValues } from '../dashboards/filters';
+import { useSubject } from '../questions/words';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { builderStatus, editorStatus, type EditorStatus } from './editorStatus';
-import { holdSave } from './typeConfig';
+import { periodIssue } from './periodEditor';
+import { analysisPreview, usesBuilderSummary } from './previewInput';
+import { holdForIssue, holdSave, linkIssue } from './typeConfig';
 import { useBuilderCard, type BuilderCard, type CardAccess } from './useBuilderCard';
 import { useCardRuns } from './useCardRuns';
 import { usePreview, type Preview } from './usePreview';
-import { emptyWidget, setupProblem, validateWidget, widgetToForm, type SavedContent, type WidgetForm } from './widgetInput';
+import { emptyWidget, setupProblem, summaryBuilder, validateWidget, widgetToForm, type SavedContent, type WidgetForm } from './widgetInput';
 
 /** How the editor was opened when there is nothing saved yet. */
 export interface CardEntry {
@@ -71,10 +77,11 @@ interface StatusInput {
   sqlNewerThanRun: boolean;
   access: CardAccess;
   alsoChanged: boolean;
+  issue: MessageKey | null;
 }
 
 /** One primary at a time: the builder's rule for a builder card, the editor's for a SQL one. */
-function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged }: StatusInput): EditorStatus {
+function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged, issue }: StatusInput): EditorStatus {
   const invalid = validateWidget(form);
   const state = {
     // Both come from the same constructors, so their keys are in the same order.
@@ -86,15 +93,53 @@ function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, ac
     // A SQL card whose looks alone are theirs holds no SQL here, and needs none.
     sqlBlank: access !== 'looks' && invalid.sql_query !== undefined,
   };
+  const auto = form.visual_config.period ? !builder.runnable : builder.verdict?.auto === true;
   const status = builder.active
-    ? builderStatus(state, { auto: builder.verdict?.auto === true, broken: builder.broken, needsDashboard: entry.needsDashboard })
+    ? builderStatus(state, { auto, broken: builder.broken, needsDashboard: entry.needsDashboard })
     : editorStatus(state);
   // A card taken out of the builder says so until it is saved, since going back is still possible.
   const detached = !builder.active && builder.canReattach && status.note === 'editor.note_dirty';
   const noted: EditorStatus = detached ? { ...status, note: 'builder.note_detached' } : status;
   // Someone with no query to write is asked for the title alone.
   const plain: EditorStatus = access === 'looks' && noted.note === 'editor.note_blank' ? { ...noted, note: 'build.note_blank_title' } : noted;
-  return holdSave(plain, setupProblem(form, preview.result));
+  const checked = holdForIssue(plain, issue ?? linkIssue(form.visual_config, form.chart_type, sqlNewerThanRun ? null : preview.result));
+  return holdSave(checked, setupProblem(form, preview.result));
+}
+
+type RunInput = Pick<StatusInput, 'form' | 'saved' | 'access'> & {
+  host: DraftHost;
+  values: FilterValues;
+  setForm: React.Dispatch<React.SetStateAction<WidgetForm>>;
+};
+
+function useDraftRuns({ form, saved, access, host, values, setForm }: RunInput) {
+  const { filters, runPath } = host;
+  const { visual_config: visual } = form;
+  const card = useSubject() === 'card';
+  const tree = useWorkspaceTree();
+  const source = tree.isSuccess ? summaryBuilder(form, tree.data.databases, access) : null;
+  const analysis = analysisPreview({ ...form, builder: source }, filters, values);
+  const raw = { ...usePreview(), analysis };
+  const builder = useBuilderCard({ form, setForm, isNew: !host.saved, preview: raw, filters, values, access });
+  const periodSource = card && source && !builder.schema.isError
+    ? { builder: source, schema: builder.schema.data, filters, values }
+    : undefined;
+  let issue: MessageKey | null = null;
+  if (visual.pivot_levels && access !== 'looks' && (!analysis || builder.schema.isError)) {
+    issue = source ? 'pivotEditor.changed' : 'pivotEditor.locked';
+  }
+  if (visual.period) issue = periodIssue(visual, periodSource, null);
+  const blocked = (access !== 'looks' && !!issue) || (!!visual.period && !card) ||
+    (usesBuilderSummary(visual) && builder.active && !builder.runnable);
+  const runs = useCardRuns({ runPath, saved, form, access, builder, preview: raw, filters, values, blocked });
+  // Neither summary accepts computed SQL, a hand-written rows query or detaching its builder.
+  const locked = usesBuilderSummary(visual)
+    ? {
+        ...builder, limited: true, warning: false, runnable: builder.runnable && runs.runnable,
+        verdict: visual.period && !runs.runnable ? null : builder.verdict,
+      }
+    : builder;
+  return { ...runs, builder: locked, issue: issue ?? runs.periodProblem };
 }
 
 /**
@@ -106,19 +151,18 @@ export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEnt
   const [saved] = useState<WidgetForm>(() => {
     const starting = startingForm(host.saved, databaseId, entry);
     // Without the saved SQL, the question's own text is what the card opens with, and nothing has changed yet.
-    return access === 'admin' ? starting : openedForm(starting);
+    return access === 'admin' && !usesBuilderSummary(starting.visual_config) ? starting : openedForm(starting);
   });
   const [form, setForm] = useState<WidgetForm>(() => openedForm(saved));
-  const [values, setValues] = useState<FilterValues>({});
-  const preview = usePreview();
+  const [values, setValues] = useState<FilterValues>(() =>
+    saved.visual_config.period ? readFilterValues(filters, new URLSearchParams()) : {},
+  );
   const isNew = host.saved === null;
-  const builder = useBuilderCard({ form, setForm, isNew, preview, filters, values, access });
-  // The text a run sent is compared with the text now: a builder card sends its own, capped when it shows rows.
+  const { builder, preview, run, runOn, issue } = useDraftRuns({ form, saved, access, host, values, setForm });
+  // Summary previews are hidden when stale. Only an ordinary query can show a dimmed older result.
   const shownSql = builder.active ? (builder.previewSql ?? '') : form.sql_query;
-  // With looks alone there is no SQL here to move on from the run.
-  const sqlNewerThanRun = access !== 'looks' && preview.ranSql !== null && preview.ranSql !== shownSql;
-  const status = draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged: host.alsoChanged === true });
-  const { run, runOn } = useCardRuns({ runPath: host.runPath, saved, form, access, builder, preview, filters, values });
+  const sqlNewerThanRun = access !== 'looks' && !usesBuilderSummary(form.visual_config) && preview.ranSql !== null && preview.ranSql !== shownSql;
+  const status = draftStatus({ form, saved, preview, builder, entry, issue, sqlNewerThanRun, access, alsoChanged: host.alsoChanged === true });
   return {
     form,
     setForm,

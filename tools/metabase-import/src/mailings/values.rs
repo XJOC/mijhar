@@ -218,6 +218,7 @@ mod tests {
             default_values: Vec::new(),
             values_query: None,
             range_to: None,
+            depends_on: None,
         }
     }
 
@@ -278,6 +279,7 @@ mod tests {
     fn a_value_outside_the_allowed_list_is_not_sent() {
         let city = DashboardFilter {
             allowed_values: vec!["Riyadh".to_owned()],
+            depends_on: None,
             ..filter("city", FilterKind::Text)
         };
         assert_eq!(

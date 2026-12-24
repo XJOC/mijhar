@@ -1,14 +1,19 @@
+mod analytics;
+
 use std::collections::HashSet;
 
-use sqlx::{SqliteExecutor, SqlitePool};
+use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::StoreError;
-use crate::json_fields::{self, DashboardFilter};
+use crate::json_fields::{self, DashboardFilter, PeriodConfig};
 use crate::models::{Dashboard, DashboardRow, DashboardSummary};
 use crate::repos::arrangement::Spot;
+use crate::repos::locks;
 use crate::repos::permissions::require_revision;
 use crate::repos::tabs::{self, TabError};
 use crate::repos::widgets::{self, WidgetInput};
+
+pub use analytics::placement_filters_fit;
 
 /// The editable fields of a dashboard, for both create and update.
 #[derive(Debug, Clone)]
@@ -122,21 +127,53 @@ pub async fn update(
     folder_id: i64,
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
-    update_in(pool, id, folder_id, input).await
+    let mut tx = widgets::begin_widget_write(pool, None).await?;
+    let saved = get(&mut *tx, id).await?;
+    let valid = |p: &PeriodConfig| analytics::defaults_preserved(p, &saved.filters, &input.filters);
+    input
+        .apply(tx, &saved, folder_id, valid)
+        .await?
+        .ok_or(StoreError::Conflict)
 }
 
-pub async fn update_at(
-    pool: &SqlitePool,
-    id: i64,
-    folder_id: i64,
-    input: &DashboardInput,
-    revision: i64,
-) -> Result<Dashboard, StoreError> {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    require_revision(&mut tx, revision).await?;
-    let dashboard = update_in(&mut *tx, id, folder_id, input).await?;
-    tx.commit().await?;
-    Ok(dashboard)
+impl DashboardInput {
+    /// Save only against the board the caller authorized. An ordinary edit
+    /// can change its sources without advancing the permission revision.
+    /// None means that a placement or a pin locks the proposed filters.
+    pub async fn update_on(
+        &self,
+        pool: &SqlitePool,
+        saved: &Dashboard,
+        folder_id: i64,
+        revision: i64,
+        defaults_fit: impl Fn(&PeriodConfig) -> bool,
+    ) -> Result<Option<Dashboard>, StoreError> {
+        let mut tx = widgets::begin_widget_write(pool, Some(revision)).await?;
+        if get(&mut *tx, saved.id).await? != *saved {
+            return Err(StoreError::Conflict);
+        }
+        self.apply(tx, saved, folder_id, defaults_fit).await
+    }
+
+    async fn apply(
+        &self,
+        mut tx: Transaction<'_, Sqlite>,
+        saved: &Dashboard,
+        folder_id: i64,
+        defaults_fit: impl Fn(&PeriodConfig) -> bool,
+    ) -> Result<Option<Dashboard>, StoreError> {
+        if !locks::filters_are_independent(&self.filters)
+            && locks::of_dashboard_in(&mut tx, saved.id).await?.has_pins()
+        {
+            return Ok(None);
+        }
+        if !placement_filters_fit(&mut tx, saved, &self.filters, defaults_fit).await? {
+            return Ok(None);
+        }
+        let dashboard = update_in(&mut *tx, saved.id, folder_id, self).await?;
+        tx.commit().await?;
+        Ok(Some(dashboard))
+    }
 }
 
 async fn update_in<'e>(

@@ -3,9 +3,10 @@ import { useId, type ReactNode } from 'react';
 import type { ChartType, Layout } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
+import { hasPeriod, useRetryFocus } from '../dashboards/AnalyticCard';
 import { drawsBarList } from '../dashboards/charts/barLayout';
 import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
-import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
+import { CardRenderFailed, CardSkeleton, STATE_ACTION } from '../dashboards/CardStates';
 import { cardTools } from '../dashboards/cardTools';
 import { useSubjectText } from '../questions/words';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
@@ -64,6 +65,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
 
 function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped' | 'bare'>) {
   const words = useSubjectText();
+  const focus = useRetryFocus();
   const kind = form.chart_type;
   if (builder === 'no_table') {
     return <Message>{words('builder.card_no_table')}</Message>;
@@ -76,20 +78,21 @@ function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true
   }
   if (preview.error !== null) {
     return (
-      <Message action={<Button onClick={onRun}>{t('editor.rerun')}</Button>}>
+      <Message action={<Button className={STATE_ACTION} onClick={() => focus.retry(onRun)}>{t('editor.rerun')}</Button>}>
         {words(writesSql ? 'editor.card_failed' : 'build.card_failed')}
       </Message>
     );
   }
   if (preview.result === null) {
+    if (form.visual_config.period) return <Message>{t('cardSafety.periodPreview')}</Message>;
     return <Message>{words(builder === undefined && writesSql ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
   }
-  if (preview.result.rows.length === 0) {
+  if (!hasPeriod(form, preview.result) && preview.result.rows.length === 0) {
     return <Message>{filtered ? t('editor.empty_values') : t(builder === undefined ? 'widget.empty' : 'builder.card_empty')}</Message>;
   }
   return (
-    <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>
-      <WidgetBody widget={form} result={preview.result} />
+    <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={() => focus.retry(reset)} />}>
+      <WidgetBody widget={form} result={preview.result} onReady={focus.ready} />
     </ErrorBoundary>
   );
 }
@@ -115,9 +118,12 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
 export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, bare = false }: PreviewCardProps) {
   const headingId = useId();
   const words = useSubjectText();
-  const result = preview.pending || preview.error !== null ? null : preview.result;
+  const period = hasPeriod(form, preview.result);
+  const unverifiable = period && (stale || !form.visual_config.period || !preview.result?.period ||
+    form.chart_type !== 'kpi' || form.visual_config.kpi_mode !== 'series');
+  const result = preview.pending || preview.error !== null || unverifiable || (builder && builder !== 'ready') ? null : preview.result;
   const compact = form.chart_type === 'kpi' || drawsBarList(form.chart_type, form.visual_config, result ?? undefined);
-  const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
+  const shownAt = result === null || (period && result !== preview.lastGood?.result) ? null : (preview.lastGood?.at ?? null);
   const stamp = shownAt === null ? null : <Stamp at={shownAt} stale={stale} capped={capped} />;
   const bleed = form.chart_type === 'table' && result !== null && result.rows.length > 0;
   return (
@@ -131,11 +137,11 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
         truncated={result?.truncated === true}
         compact={compact}
         stamp={stamp}
-        tools={bare ? [] : INERT_TOOLS}
+        tools={bare || period ? [] : INERT_TOOLS}
         inert
       />
       <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${stale && result !== null ? 'opacity-50' : ''}`}>
-        <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} {...(writesSql === undefined ? {} : { writesSql })} />
+        <PreviewBody form={form} preview={{ ...preview, result }} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} {...(writesSql === undefined ? {} : { writesSql })} />
       </div>
       {form.chart_type === 'kpi' && stamp !== null && <div className="mt-2">{stamp}</div>}
     </section>

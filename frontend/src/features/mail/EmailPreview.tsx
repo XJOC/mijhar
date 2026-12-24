@@ -26,7 +26,7 @@ export function EmailPreview({ message, note, updating, onTest, testing, canTest
   return (
     <section aria-label={t('alert.email')} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-label text-muted">
-        <span className="min-w-0 flex-1 text-pretty">{note}</span>
+        <span className="min-w-0 flex-1 basis-48 text-pretty">{note}</span>
         <span role="status" className="flex items-center gap-1.5">
           {updating && <Icon name="refresh" size={14} className="animate-spin motion-reduce:animate-none" />}
           {updating && t('alert.preview_updating')}

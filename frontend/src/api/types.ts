@@ -2,9 +2,11 @@
 // which the server follows too. Change the plan first, then this file.
 
 import type { BuilderDef, TableColumn } from './builder';
-export type { TableColumn } from './builder';
 import type { OutlineCard } from './navigation';
 import type { CardQuestion } from './questionTypes';
+import type { BoardLink, KpiPeriodOptions, PeriodConfig, PivotLevels } from './visualTypes';
+
+export type { TableColumn };
 
 /** GET /auth/me */
 export interface Me {
@@ -96,6 +98,8 @@ export interface QueryResult {
   columns: string[];
   rows: Cell[][];
   truncated: boolean;
+  /** The server resolves relative dates and returns exclusive ends at a fixed execution time. */
+  period?: KpiPeriodOptions;
 }
 
 /** How a KPI reads its result: one row, or a date column and a value column (PROJECT_PLAN 2.17). */
@@ -126,6 +130,7 @@ export interface VisualConfig {
   col_col?: string;
   target?: string;
   totals?: { rows: boolean; cols: boolean };
+  pivot_levels?: PivotLevels;
   first_is_total?: boolean;
   end_total?: boolean;
   x: string | null;
@@ -134,6 +139,7 @@ export interface VisualConfig {
   money: string[];
   /** kpi only. Default "single". */
   kpi_mode?: KpiMode;
+  period?: PeriodConfig;
   /** kpi, progress and gauge. Default "up". */
   better?: Better;
   /** progress only, and required there. */
@@ -146,6 +152,7 @@ export interface VisualConfig {
   second_axis?: boolean;
   /** Every chart type. Absent means "auto"; "off" turns off both the board filter and the rows page for the card. */
   click?: ClickMode;
+  board_link?: BoardLink;
 }
 
 /** Matches `Click` in bi-store. */
@@ -279,6 +286,8 @@ export interface DashboardFilter {
    * Absent for a filter with none.
    */
   range_to?: string;
+  /** Name of the dashboard filter that supplies this list's parent value. */
+  depends_on?: string;
 }
 
 /**
@@ -292,6 +301,8 @@ export interface Widget {
   tab_id: number | null;
   title: string;
   chart_type: ChartType | TextCardType;
+  /** Present only for a shared metric on a signed-in dashboard. */
+  shared_metric?: true;
   sql_query?: string;
   /** The text of a `text` or `heading` card, and null for every other card. Viewers get it too. */
   body: string | null;
@@ -315,7 +326,7 @@ export interface Widget {
    */
   col: number | null;
   row: number | null;
-  /** The database the widget reads from. Null only on a text or heading card, which reads none. */
+  /** Null for text, headings and shared metrics, whose source stays private. */
   project_id: number | null;
   /** Admins only, on cards that run a query: how many alerts the card has. */
   alerts?: CardAlerts;
@@ -373,20 +384,10 @@ export interface DashboardView extends Dashboard {
 }
 
 /** POST /admin/dashboards */
-export interface NewDashboard {
-  folder_id: number;
-  title: string;
-  description: string;
-  filters: DashboardFilter[];
-}
+export type NewDashboard = Pick<Dashboard, 'folder_id' | 'title' | 'description' | 'filters'>;
 
 /** PUT /admin/dashboards/:id. A `folder_id` other than the saved one moves the dashboard, to any project. */
-export interface DashboardUpdate {
-  folder_id: number;
-  title: string;
-  description: string;
-  filters: DashboardFilter[];
-}
+export type DashboardUpdate = NewDashboard;
 
 /** One card's cells in an arrangement. */
 export interface ArrangedWidget {
@@ -433,13 +434,12 @@ export interface NewWidget extends WidgetUpdate {
 }
 
 /** What a preview runs: SQL on a database the person uses, or a question the server writes the SQL of. */
-export type PreviewSource = { sql: string } | { builder: BuilderDef };
+export type PreviewSource =
+  | { sql: string; pivot_visual?: never }
+  | { builder: BuilderDef; pivot_visual?: VisualConfig };
 
 /** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
-export type PreviewSqlBody = PreviewSource & {
-  filters: DashboardFilter[];
-  values: FilterValues;
-};
+export type PreviewSqlBody = PreviewSource & { filters: DashboardFilter[]; values: FilterValues };
 
 /** The mark a rows request is about: the card's category column and the clicked value, sent as text and bound by the server. */
 export interface RowsBy {
@@ -575,3 +575,4 @@ export interface SchemaRelation {
 export type * from './mailTypes';
 export type * from './questionTypes';
 export type * from './roleTypes';
+export type * from './visualTypes';

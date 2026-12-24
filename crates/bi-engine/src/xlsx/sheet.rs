@@ -3,6 +3,8 @@
 //! rows already complete are on disk (the library's constant-memory mode),
 //! so a sheet never takes more memory than its widest row.
 
+mod validated;
+
 use std::fmt::{self, Write as _};
 use std::ops::Range;
 

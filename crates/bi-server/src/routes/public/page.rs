@@ -17,6 +17,7 @@ use serde::Serialize;
 use super::open_link;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
+use crate::query::unattended::{require_independent, require_public_card};
 use crate::routes::input::PathParams;
 use crate::routes::public::run::saved_filters;
 use crate::state::AppState;
@@ -90,7 +91,11 @@ impl PublicDashboard {
                     title: widget.title,
                     chart_type: widget.chart_type,
                     body: widget.body,
-                    visual_config: widget.visual_config,
+                    // A public token grants no access to another board or its filter names.
+                    visual_config: VisualConfig {
+                        board_link: None,
+                        ..widget.visual_config
+                    },
                     position: widget.position,
                     width: widget.width,
                     height: widget.height,
@@ -141,6 +146,10 @@ pub async fn get(
         .map_err(gone)?;
     let tabs = tabs::list(pool, link.dashboard_id).await?;
     let widgets = widgets::list(pool, link.dashboard_id).await?;
+    require_independent(&dashboard.filters).map_err(|_| AppError::PublicLinkNotFound)?;
+    for widget in &widgets {
+        require_public_card(widget).map_err(|_| AppError::PublicLinkNotFound)?;
+    }
     let layout = settings::board_layout(pool).await?;
     // A failed note must not fail the page.
     if let Err(error) = public_links::touch_opened(pool, link.id).await {

@@ -66,6 +66,7 @@ async fn link_committed_while_save_waits_rejects_the_stale_edit() -> TestResult<
     let (_dir, pool) = common::fresh_db().await?;
     pool.execute(SETUP).await?;
     let expected = revision(&pool).await?;
+    let saved = dashboards::get(&pool, 1).await?;
     let mut publisher = pool.begin_with("BEGIN IMMEDIATE").await?;
     publisher.execute(LINK).await?;
     let edit = DashboardInput {
@@ -73,7 +74,7 @@ async fn link_committed_while_save_waits_rejects_the_stale_edit() -> TestResult<
         description: String::new(),
         filters: vec![],
     };
-    let save = dashboards::update_at(&pool, 1, 1, &edit, expected);
+    let save = edit.update_on(&pool, &saved, 1, expected, |_| true);
     tokio::pin!(save);
     assert!(
         tokio::time::timeout(Duration::from_millis(30), &mut save)

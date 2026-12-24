@@ -1,8 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { accessDenied, accessKey, subscribeAccess } from '../../api/session';
 import type { DashboardView, FilterValues, Tab, Widget } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
+import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { PageCredit } from '../workspace/PageCredit';
@@ -16,6 +18,9 @@ import { DrillProvider } from './DrillProvider';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { FilterBar } from './FilterBar';
 import { readFilterValues, writeFilterValues } from './filters';
+import { linkedPair, type LinkedPair } from './linkedFilters';
+import { useDashboard } from './useDashboard';
+import { useLinkedFilters, type LinkedFilters } from './useLinkedFilters';
 import { orderWidgets } from './grid';
 import { TabBoard } from './TabBoard';
 import { EmptyTab, MissingTabNotice } from './TabNotices';
@@ -74,7 +79,9 @@ interface ViewHeadProps {
   tab: Tab | null;
   /** The address named a tab the dashboard does not have. */
   missing: boolean;
-  applied: FilterValues;
+  applied: FilterValues | null;
+  linked?: LinkedFilters;
+  onApply: (values: FilterValues) => void;
   admin: boolean;
   /** An arrangement was just saved. */
   saved: boolean;
@@ -82,26 +89,30 @@ interface ViewHeadProps {
 }
 
 /** Where the dashboard is and what is open on it, above the board. */
-function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArrange }: ViewHeadProps) {
+function ViewHead({ dashboard, shown, tab, missing, applied, linked, onApply, admin, saved, onArrange }: ViewHeadProps) {
   const [params, setParams] = useSearchParams();
   const [noticeClosed, setNoticeClosed] = useState(false);
   return (
     <>
-      <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
+      {applied ? (
+        <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
+      ) : (
+        <h1 className="mt-2 text-board-title font-semibold wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-5 max-phone:contents">
         {dashboard.filters.length > 0 && (
           <FilterBar
             key={dashboard.id}
             owner={{ kind: 'dashboards', id: dashboard.id }}
             filters={dashboard.filters}
-            applied={applied}
-            onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))}
+            applied={linked?.input ?? applied ?? {}}
+            linked={linked}
+            onApply={onApply}
           />
         )}
-        {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
+        {applied && tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
       </div>
       {dashboard.filters.length === 0 && tab === null && <div className="h-4.5" />}
-      <DrillNote />
       {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
     </>
   );
@@ -125,18 +136,6 @@ function useOpenTab(dashboard: DashboardView, params: URLSearchParams) {
   return { tab, missing, shown };
 }
 
-/** The changes to the applied filters that come from the board itself. */
-function useFilterChanges(dashboard: DashboardView, applied: FilterValues) {
-  const [params, setParams] = useSearchParams();
-  // A click on a mark is its own history entry (the default), so Back undoes it.
-  const applyFromMark = useCallback(
-    (values: FilterValues) => setParams((current) => writeFilterValues(dashboard.filters, values, current)),
-    [dashboard.filters, setParams],
-  );
-  const onClearFilters = hasValues(applied) ? () => setParams(writeFilterValues(dashboard.filters, {}, params)) : undefined;
-  return { applyFromMark, onClearFilters };
-}
-
 /** What arrange mode needs from the page: where the board reads it, and where its end column goes. */
 function useArrangeHosts(dashboardId: number, editable: boolean) {
   const arrange = useArrangeEntry(dashboardId, editable);
@@ -146,10 +145,10 @@ function useArrangeHosts(dashboardId: number, editable: boolean) {
   return { arrange, store, asideHost, setAsideHost, visit, startOver: () => setVisit((last) => last + 1) };
 }
 
-export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
-  // The URL holds the applied values and the open tab, so a copied link opens the dashboard as it was seen.
+type BoardProps = { dashboard: DashboardView; applied: FilterValues | null; linked?: LinkedFilters; onApply: (values: FilterValues) => void };
+
+function Board({ dashboard, applied, linked, onApply }: BoardProps) {
   const [params] = useSearchParams();
-  const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
   const open = useOpenTab(dashboard, params);
   const { tab, shown } = open;
   const admin = useMe().data?.role === 'admin';
@@ -160,56 +159,90 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const { arrange, store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts(dashboard.id, editable);
 
   useReturnFocus(dashboard.id);
-  useCardFocus(dashboard);
-
-  const { applyFromMark, onClearFilters } = useFilterChanges(dashboard, applied);
+  const onClearFilters = applied && hasValues(applied) ? () => onApply({}) : undefined;
 
   const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} editable={editable} />;
   // Arrange mode draws its own words over an empty board, which is a grid of free cells there.
-  const board =
-    shown.length === 0 && !arrange.arranging ? (
-      empty
-    ) : (
-      <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} editable={editable} savable={savable} databaseName={databaseName} store={store} />
-    );
+  const board = applied && (shown.length === 0 && !arrange.arranging ? empty : (
+    <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} editable={editable} savable={savable} databaseName={databaseName} store={store} />
+  ));
 
   return (
-    <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
-      <div className={arrange.arranging && !arrange.inline ? COLUMNS : 'contents'}>
-        <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
-          {arrange.arranging ? (
-            <ArrangeChunk
-              // Another tab, other cards, or a reload after a conflict starts the visit over.
-              key={`${String(tab?.id)}:${shown.map((widget) => widget.id).sort().join()}:${String(visit)}`}
-              dashboard={dashboard}
-              tab={tab}
-              widgets={shown}
-              layout={layout}
-              store={store}
-              asideHost={asideHost}
-              inline={arrange.inline}
-              onLeave={arrange.leave}
-              onReload={startOver}
-            />
-          ) : (
-            <ViewHead
-              dashboard={dashboard}
-              {...open}
-              applied={applied}
-              admin={admin}
-              saved={arrange.saved}
-              onArrange={arrange.enter}
-            />
-          )}
-          <Panel dashboard={dashboard} tab={tab} arranging={arrange.arranging}>
-            <BoardHost store={store} tabbed={tab !== null}>
-              {board}
-            </BoardHost>
-          </Panel>
-          {!arrange.arranging && <PageCredit className="mt-3.5" />}
-        </div>
-        {arrange.arranging && <div ref={setAsideHost} className={arrange.inline ? `phone:hidden ${END_COLUMN}` : END_COLUMN} />}
+    <div className={arrange.arranging && !arrange.inline ? COLUMNS : 'contents'}>
+      <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
+        {arrange.arranging && applied ? (
+          <ArrangeChunk
+            // Another tab, other cards, or a reload after a conflict starts the visit over.
+            key={`${String(tab?.id)}:${shown.map((widget) => widget.id).sort().join()}:${String(visit)}`}
+            dashboard={dashboard}
+            tab={tab}
+            widgets={shown}
+            layout={layout}
+            store={store}
+            asideHost={asideHost}
+            inline={arrange.inline}
+            onLeave={arrange.leave}
+            onReload={startOver}
+          />
+        ) : (
+          <ViewHead
+            dashboard={dashboard}
+            {...open}
+            applied={applied}
+            linked={linked}
+            onApply={onApply}
+            admin={admin}
+            saved={arrange.saved}
+            onArrange={arrange.enter}
+          />
+        )}
+        {!applied && (linked?.status.problem === 'checking' || linked?.batch.checking) && <Skeleton />}
+        {applied && (
+          <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={linked?.fromMark ?? onApply}>
+            {!arrange.arranging && <DrillNote />}
+            <Panel dashboard={dashboard} tab={tab} arranging={arrange.arranging}>
+              <BoardHost store={store} tabbed={tab !== null}>{board}</BoardHost>
+            </Panel>
+          </DrillProvider>
+        )}
+        {!arrange.arranging && <PageCredit className="mt-3.5" />}
       </div>
-    </DrillProvider>
+      {arrange.arranging && <div ref={setAsideHost} className={arrange.inline ? `phone:hidden ${END_COLUMN}` : END_COLUMN} />}
+    </div>
   );
+}
+
+function IndependentBoard({ dashboard }: { dashboard: DashboardView }) {
+  const [params, setParams] = useSearchParams();
+  const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
+  useCardFocus(dashboard);
+  return <Board dashboard={dashboard} applied={applied} onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))} />;
+}
+
+function Unavailable() {
+  return <p role="alert" className="px-6 py-4.5 text-ink">{t('filterView.denied')}</p>;
+}
+
+function LinkedBoard({ dashboard, pair, scope }: { dashboard: DashboardView; pair: LinkedPair; scope: string }) {
+  const linked = useLinkedFilters(dashboard, pair, scope);
+  if (linked.denied) return <Unavailable />;
+  return <Board dashboard={dashboard} linked={linked} applied={linked.applied} onApply={linked.apply} />;
+}
+
+function LinkedScope({ dashboard, pair }: { dashboard: DashboardView; pair: LinkedPair }) {
+  const me = useMe();
+  const denied = useSyncExternalStore(subscribeAccess, accessDenied, accessDenied);
+  // Viewers do not receive source SQL. A newly read definition invalidates both lists even with identical names.
+  const definition = useDashboard(dashboard.id, false);
+  if (denied || !me.isSuccess || !me.data.access_revision || definition.isError) return <Unavailable />;
+  if (me.fetchStatus !== 'idle' || definition.fetchStatus !== 'idle') return <p role="status" className="p-6">{t('filterView.checking')}</p>;
+  const scope = JSON.stringify([accessKey(me.data), dashboard.id, definition.dataUpdatedAt, pair.parent.values_query?.project_id, pair.parent.name, pair.child.name]);
+  return <LinkedBoard key={scope} scope={scope} dashboard={dashboard} pair={pair} />;
+}
+
+export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
+  const pair = linkedPair(dashboard.filters);
+  if (pair === undefined) return <IndependentBoard dashboard={dashboard} />;
+  if (!pair) return <Unavailable />;
+  return <LinkedScope dashboard={dashboard} pair={pair} />;
 }

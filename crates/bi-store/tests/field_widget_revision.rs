@@ -37,13 +37,14 @@ async fn private_card_checks_after_waiting_for_the_writer() -> TestResult<()> {
     let board = common::dashboard(&pool, folder.id).await?;
     let project = common::project(&pool, "sales").await?;
     let mut input = private_card(project.id);
+    let source = dashboards::get(&pool, board).await?;
     let old = access_revision(&pool).await?;
     let mut writer = pool.begin_with("BEGIN IMMEDIATE").await?;
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
         .bind(project.id)
         .execute(&mut *writer)
         .await?;
-    let (result, committed) = tokio::join!(widgets::create_at(&pool, board, &input, old), async {
+    let (result, committed) = tokio::join!(input.create_on(&pool, &source, None, old), async {
         tokio::time::sleep(Duration::from_millis(30)).await;
         writer.commit().await
     });
@@ -55,7 +56,8 @@ async fn private_card_checks_after_waiting_for_the_writer() -> TestResult<()> {
         .await?;
     assert_eq!(count, 0);
 
-    let card = widgets::create_at(&pool, board, &input, access_revision(&pool).await?).await?;
+    let fresh = access_revision(&pool).await?;
+    let card = input.create_on(&pool, &source, None, fresh).await?;
     input.sql_query = "SELECT 2".into();
     input.width = 6;
     assert!(matches!(
@@ -101,9 +103,11 @@ async fn placement_checks_before_copying_filters_or_moving_the_card() -> TestRes
             default_values: vec![],
             values_query: None,
             range_to: None,
+            depends_on: None,
         }],
     };
     let question = questions::create(&pool, &input).await?;
+    let target = dashboards::get(&pool, board).await?;
     let mut place = WidgetInput::placing(question.id, None, 0, 3, 1);
     let old = access_revision(&pool).await?;
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
@@ -111,15 +115,18 @@ async fn placement_checks_before_copying_filters_or_moving_the_card() -> TestRes
         .execute(&pool)
         .await?;
     assert!(matches!(
-        questions::add_to_dashboard_at(&pool, board, &place, &question.filters, old).await,
+        question
+            .place_on(&pool, &target, &place, old, |_| true)
+            .await,
         Err(TabError::Store(StoreError::Conflict))
     ));
     assert!(widgets::list(&pool, board).await?.is_empty());
     assert!(dashboards::get(&pool, board).await?.filters.is_empty());
 
     let fresh = access_revision(&pool).await?;
-    let card =
-        questions::add_to_dashboard_at(&pool, board, &place, &question.filters, fresh).await?;
+    let card = question
+        .place_on(&pool, &target, &place, fresh, |_| true)
+        .await?;
     assert_eq!(
         dashboards::get(&pool, board).await?.filters,
         question.filters

@@ -78,7 +78,7 @@ export function DateValueEditor({ label, value, today, onChange }: DateValueEdit
   const set = (next: DateChoice) => onChange(dateValue(next));
   return (
     <div className="flex flex-col gap-1.5">
-      <label className={`${CHIP} w-fit focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
+      <label className={`${CHIP} max-phone:flex-none! w-fit focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
         <span className="text-muted">{label}</span>
         <select
           value={presetOf(choice)}

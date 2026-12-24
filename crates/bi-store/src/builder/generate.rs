@@ -1,8 +1,12 @@
 //! SQL for MySQL and MariaDB from a question, one clause per line in a fixed
 //! order (PROJECT_PLAN section 8). The server writes the SQL of a person who
 //! is not an admin with this, so it never takes their text. The browser's
-//! `generate.ts` writes the same text byte for byte, and `cases.json` holds
-//! both to it.
+//! `generate.ts` matches `generate_sql` byte for byte in `cases.json`. Only
+//! the server writes the multi-level pivot query.
+
+mod pivot;
+
+pub use pivot::generate_pivot_sql;
 
 use super::condition_sql::condition_parts;
 use super::sql_text::{bucket_sql, column_sql, measure_column_sql, quote_name};

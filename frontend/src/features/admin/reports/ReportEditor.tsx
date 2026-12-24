@@ -7,9 +7,9 @@ import { GoneFiltersNotice } from '../../mail/GoneFiltersNotice';
 import { todayIn } from '../../mail/relativeDates';
 import { useNow } from '../../public/useNow';
 import { RecipientsGroup } from '../alerts/RecipientsGroup';
-import { EditorBar, EditorHeader, EditorTabs, type EditorTab } from '../EditorHeader';
+import { EditorBar, EditorHeader, EditorShell, EditorTabs, type EditorTab } from '../EditorHeader';
 import { CardsGroup } from './CardsGroup';
-import { bodyOf, canPreview, nameOf, queryCards, saveProblem } from './reportDraft';
+import { bodyOf, nameOf, previewProblem, queryCards, saveProblem } from './reportDraft';
 import { ReportFiltersGroup } from './ReportFiltersGroup';
 import { ReportGroup } from './ReportGroup';
 import { REPORTS_PATH, reportPath } from './reportPaths';
@@ -32,8 +32,8 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
   const dashboard = usePeekDashboard(draft.dashboardId ?? 0, draft.dashboardId !== null);
   const view = draft.dashboardId === null ? undefined : dashboard.data;
   const body = view === undefined ? null : bodyOf(draft, view);
-  const runnable = canPreview(draft, view);
-  const preview = useReportPreview(runnable ? body : null);
+  const unready = previewProblem(draft, view);
+  const preview = useReportPreview(unready === null ? body : null);
   const problem = saveProblem(draft, view);
   const saving = useReportSave({ editingId, body, problem, email: me.email, offset });
   const header = {
@@ -46,11 +46,11 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
   };
 
   return (
-    <div className="flex min-h-full flex-col">
+    <EditorShell>
       <EditorHeader {...header} list={{ label: t('admin.reports'), to: REPORTS_PATH }} title={editorTitle(saved, draft, view)} sentence={draftSentence(draft, view, saved)} />
       <EditorTabs label={t('admin.reports')} tab={tab} onTab={setTab} />
-      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] max-phone:block">
-        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : 'max-phone:hidden'}`}>
+      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] @max-2xl:block">
+        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : '@max-2xl:hidden'}`}>
           {view !== undefined && <GoneFiltersNotice filters={view.filters} values={draft.filters} />}
           <ReportGroup places={places} dashboardId={draft.dashboardId} fixed={fixedDashboard} name={nameOf(draft, view)} onDashboard={chooseDashboard} onName={(name) => patch({ name })} />
           <TimingGroup draft={draft} now={now} offset={offset} onChange={patch} />
@@ -63,13 +63,13 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
           dashboard={dashboard}
           chosen={draft.dashboardId !== null}
           preview={preview.query}
-          idle={preview.idle}
+          problem={unready}
           updating={preview.waiting || preview.query.isFetching}
           onTest={saving.sendTest}
           testing={saving.testing}
         />
       </div>
       <EditorBar {...header} />
-    </div>
+    </EditorShell>
   );
 }

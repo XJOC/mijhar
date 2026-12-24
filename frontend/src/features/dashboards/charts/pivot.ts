@@ -1,8 +1,8 @@
 import type { QueryResult } from '../../../api/types';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 
-const MAX_ROWS = 500;
-const MAX_COLUMNS = 24;
+export const MAX_ROWS = 500;
+export const MAX_COLUMNS = 24;
 
 export function fitsPivotAxis(result: QueryResult, index: number, role: 'row' | 'column'): boolean {
   if (result.truncated) return false;

@@ -5,6 +5,7 @@ import { runPath } from '../../api/questions';
 import type { Crumb } from '../../components/Breadcrumbs';
 import { inputClass } from '../../components/form';
 import { plural, t } from '../../i18n';
+import { CatalogFolderContext } from '../catalog/catalogFolder';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { questionPath } from '../questions/path';
@@ -44,7 +45,7 @@ function FolderPick({ folders, value, onChange }: { folders: readonly FolderPath
   const id = useId();
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <label htmlFor={id} className="text-label text-muted">
+      <label htmlFor={id} className="shrink-0 text-label text-muted">
         {t('question.folder')}
       </label>
       <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={`${inputClass} w-auto max-w-64`}>
@@ -162,7 +163,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
   const state = useQuestionDraft(props);
   const { draft, filters, tab, setTab, looks } = state;
   const leads = valuesLead(tab, filters);
-  return (
+  const editor = (
     <WidgetEditor
       draft={draft}
       directSql={props.directSql}
@@ -184,4 +185,5 @@ export function QuestionEditor(props: QuestionEditorProps) {
       }}
     />
   );
+  return <CatalogFolderContext value={state.folderId}>{editor}</CatalogFolderContext>;
 }

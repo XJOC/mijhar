@@ -95,18 +95,14 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
     return <Waiting query={dashboard} />;
   }
   const view = dashboard.data;
-  const asked = view.widgets.find((item) => item.id === widgetId)?.question ?? null;
-  if (asked !== null) {
-    return <ToQuestion dashboard={view} asked={asked} />;
+  const widget = widgetId === null ? null : view.widgets.find((item) => item.id === widgetId);
+  if (widget?.question && !widget.shared_metric) {
+    return <ToQuestion dashboard={view} asked={widget.question} />;
   }
   const closed = closedPage(view);
   if (closed !== null) {
     return <PagePadding>{closed}</PagePadding>;
   }
-  if (databases === null) {
-    return <Waiting query={query} />;
-  }
-  const widget = widgetId === null ? null : view.widgets.find((item) => item.id === widgetId);
   // A text or heading card has its own editor, and this one has no SQL for it.
   if (widget === undefined || (widget !== null && isTextCard(widget))) {
     return (
@@ -115,12 +111,15 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
       </PagePadding>
     );
   }
-  if (widget?.locked === true) {
+  if (widget?.shared_metric || widget?.locked) {
     return (
       <PagePadding>
-        <LockedPage dashboard={view} reason={t('lock.card')} />
+        <LockedPage dashboard={view} reason={widget.shared_metric ? t('editorLock.metric') : t('lock.card')} />
       </PagePadding>
     );
+  }
+  if (databases === null) {
+    return <Waiting query={query} />;
   }
   const access = cardAccess(admin, widget, databases);
   // A saved card keeps its database; a new one starts on the last one used.

@@ -12,8 +12,13 @@ interface KpiCardProps {
   better?: Better;
 }
 
+export function UnverifiedPeriod() {
+  return <p role="alert" className="wrap-anywhere text-body text-ink-2">{t('timeView.unverified')}</p>;
+}
+
 /** The figure, then its change against the previous value when the query returns both. */
 export function KpiCard({ result, money, better = 'up' }: KpiCardProps) {
+  if (result.period !== undefined) return <UnverifiedPeriod />;
   const computed = computeKpi(result);
   const amount = result.columns.some((column) => money.includes(column));
   if (!computed.ok) {

@@ -54,8 +54,8 @@ export function FilterChip({ label, value, active, named = false, onMenu, childr
       trigger={
         <>
           <span className={`font-normal text-muted ${named && active ? 'max-phone:sr-only' : ''}`}>{label}</span>
-          <span className="max-w-45 truncate max-phone:max-w-none max-phone:flex-1 max-phone:text-start">{value}</span>
-          <Icon name="chevronDown" size={16} className="text-muted" />
+          <span className={`max-w-45 truncate max-phone:max-w-none max-phone:flex-1 max-phone:text-start ${active ? '' : 'max-[380px]:sr-only'}`}>{value}</span>
+          <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
         </>
       }
     >

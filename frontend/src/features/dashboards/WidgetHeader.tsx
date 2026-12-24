@@ -2,12 +2,12 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { isForbidden } from '../../api/errors';
 import type { QueryResult } from '../../api/types';
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { AlertBell } from './AlertBell';
+import { accessRefused } from './AnalyticCard';
 import { CardMenu } from './CardMenu';
 import { DownloadMenu } from './DownloadMenu';
 import { cardTools, type CardTool, type CardToolState } from './cardTools';
@@ -19,9 +19,9 @@ interface WidgetHeaderProps {
   title: string;
   headingId: string;
   run: UseQueryResult<QueryResult>;
-  onExport: () => void;
-  onExportXlsx: () => void;
-  onExportPdf: () => void;
+  onExport?: () => void;
+  onExportXlsx?: () => void;
+  onExportPdf?: () => void;
   exporting: boolean;
   /** Set for whoever may edit the card: the card editor's address. */
   editTo?: string | undefined;
@@ -233,22 +233,22 @@ export function WidgetHeader(props: WidgetHeaderProps) {
     onSave: props.onSave,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
-    fetching: run.isFetching,
-    onExport,
+    fetching: !run.isEnabled || run.fetchStatus !== 'idle',
+    onExport: onExport ?? (() => undefined),
     onExportXlsx,
     onExportPdf,
     exporting,
-    forbidden: run.isError && isForbidden(run.error),
+    forbidden: accessRefused(run),
     alert,
   });
   return (
     <CardHeader
       title={title}
       headingId={headingId}
-      truncated={run.data?.truncated === true}
+      truncated={run.isSuccess && run.fetchStatus === 'idle' && run.data.truncated}
       compact={compact}
       stamp={<Freshness run={run} inHeader />}
-      tools={tools}
+      tools={onExport ? tools : tools.filter(tool => tool.id !== 'download')}
       databaseName={databaseName}
       period={period}
       saved={props.saved === true}
