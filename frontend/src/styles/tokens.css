@@ -238,10 +238,17 @@
   color-scheme: light;
 }
 
+/* A failure that is all its page holds: first in `main`, before the page's foot, or alone in a full-bleed page's padded box. */
+@custom-variant whole-page (main > &:first-child, main > :first-child > &:only-child);
+
+/* A page's own name (DESIGN.md, Typography): one size and weight wherever it stands. */
+@utility page-title {
+  @apply text-board-title font-bold text-balance max-phone:text-headline;
+}
+
 /*
  * The organization's two card shapes (DESIGN.md, Layout). Joined, the page is one sheet that meets the frame and
- * its cells share hairlines; spaced, each answer is a card of its own on the frame's ground. The two lengths are
- * the cell's own padding, for what runs to its edge.
+ * its cells share hairlines; spaced, each answer is a card of its own on the frame's ground.
  */
 @utility on-sheet {
   --color-page: var(--color-panel);

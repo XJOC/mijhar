@@ -52,7 +52,7 @@ function Header({ mail, count }: { mail: UseQueryResult<MailStatus>; count: numb
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex flex-col gap-1.5">
-        <h1 id="alerts-title" className="text-headline font-semibold">
+        <h1 id="alerts-title" className="page-title">
           {t('alert.title')}
         </h1>
         {mail.isSuccess && mail.data.configured && <p className="text-label text-muted">{fillLtr(t('alert.mail_line'), { from: mail.data.from, offset: mail.data.utc_offset })}</p>}
@@ -120,9 +120,10 @@ export function AlertsPage() {
     ) : (
       <AlertInspector id={selectedId} place={selected === undefined ? undefined : places.get(selected.dashboard_id)} mailOn={mailOn} now={now} offset={offset} onClose={sheet ? close : undefined} />
     );
+  const empty = alerts.isSuccess && alerts.data.length === 0;
 
   return (
-    <div className={`grid gap-6 ${alerts.isError ? '' : 'grid-cols-[minmax(0,1fr)_22.5rem] max-sheet:grid-cols-1'}`}>
+    <div className={`grid gap-6 ${alerts.isError || empty ? '' : 'grid-cols-[minmax(0,1fr)_22.5rem] max-sheet:grid-cols-1'}`}>
       <section className="flex min-w-0 flex-col gap-4" aria-labelledby="alerts-title">
         <Header mail={mail} count={alerts.data?.length ?? null} />
         {alerts.isSuccess && alerts.data.length > 0 && <Toolbar counts={alertCounts(sorted)} filter={filter} onFilter={setFilter} />}
@@ -135,8 +136,8 @@ export function AlertsPage() {
           table={<AlertTable alerts={shown} places={places} selectedId={selectedId} now={now} offset={offset} />}
         />
       </section>
-      {!alerts.isError && !sheet && (
-        <aside aria-label={t('alert.inspector')} className="sticky top-0 max-h-[calc(100dvh-var(--spacing-topbar)-1rem)] self-start overflow-auto rounded-md border border-seam bg-panel">
+      {!alerts.isError && !empty && !sheet && (
+        <aside aria-label={t('alert.inspector')} className="sticky top-0 max-h-[calc(100dvh-var(--spacing-topbar)-1rem)] self-start overflow-auto rounded-sheet bg-panel">
           {alerts.isPending ? <InspectorSkeleton /> : inspector}
         </aside>
       )}

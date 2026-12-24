@@ -147,7 +147,7 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
         <TableAdminActions projectId={projectId} table={table.name} editing={names.editing} onToggleEditing={names.toggle} />
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
-      {rows.isError && result}
+      {rows.isError && <div className="rounded-sheet bg-panel px-5 max-phone:px-4">{result}</div>}
       <LabelsSlot projectId={projectId} table={table} names={names} />
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
