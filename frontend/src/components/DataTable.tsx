@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
-import { displayedCell, dateLengths, keyLengths, layoutColumns } from './tableColumns';
+import { displayedCell, dateLengths, keyLengths, layoutColumns, shownLengths } from './tableColumns';
 import type { Cell, QueryResult, TableColumn } from '../api/types';
 import {
   formatCell,
@@ -83,11 +83,12 @@ function ariaSort(sort: ColumnSort | null, column: string): 'ascending' | 'desce
 
 /**
  * Where a column sits in every table (DESIGN.md, Data table): a number
- * column's header and values at end, so the header stands over its digits;
- * anything else at start. `flex` places a header that is a sort button.
+ * column's header and values at the right in both directions, so units stand
+ * under units and the header over them; anything else at start. `flex` places a
+ * header that is a sort button.
  */
 export function columnAlign(numeric: boolean) {
-  return numeric ? { text: 'text-end', flex: 'justify-end' } : { text: 'text-start', flex: 'justify-start' };
+  return numeric ? { text: 'text-end rtl:text-start', flex: 'justify-end rtl:justify-start' } : { text: 'text-start', flex: 'justify-start' };
 }
 
 function SortButton({ name, header, numeric, sort, onSort }: { name: string; header: ReactNode; numeric: boolean } & SortProps) {
@@ -170,7 +171,7 @@ function TableFooter({ result, variant }: Pick<DataTableProps, 'result' | 'varia
 interface TableHeadProps {
   layout: Layout;
   resize?: ResizeColumn | undefined;
-  /** Number columns put their header at the end, over their values. */
+  /** Number columns put their header at the right, over their digits. */
   numeric?: boolean[];
   rowRef: Ref<HTMLTableRowElement>;
   sorting: SortProps | null;
@@ -261,7 +262,7 @@ function TableRows({ layout, result, numeric, kinds, first, last, rowRef, render
         >
           {/* A value such as a DATETIME reads left to right inside a right-to-left cell, which
               would cut its start (the year). Its own box in its own direction cuts its end,
-              while the cell still places the box at start, or at end for numbers. */}
+              while the cell still places the box at start, or at the right for numbers. */}
           <span dir="auto" className={`inline-block max-w-full truncate align-middle${kinds.raw[index] === true ? ' cursor-text select-all' : ''}`}>
             {content(name, index, row[index] ?? null, pref)}
           </span>
@@ -320,7 +321,9 @@ export function DataTable({
   const numeric = useMemo(() => numericColumns(result).map((number, index) => number && kinds.raw[index] !== true), [result, kinds]);
   const sorting = onSort === undefined ? null : { sort, onSort };
   const keys = useMemo(() => keyLengths(result, kinds.raw), [result, kinds]);
-  const layout = useMemo(() => layoutColumns(result.columns, dates, keys, columns), [result.columns, dates, keys, columns]);
+  // An answer's table; a builder's keeps equal columns, whose headers hold buttons.
+  const shown = useMemo(() => (words ? shownLengths(result, kinds.money) : undefined), [words, result, kinds]);
+  const layout = useMemo(() => layoutColumns(result.columns, dates, keys, columns, shown), [result.columns, dates, keys, columns, shown]);
 
   // The first guess is a 24rem view; a taller one, on a page or in a tall card, is
   // measured before the first paint so its lower rows are not blank until a scroll.

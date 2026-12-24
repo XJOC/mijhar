@@ -1,5 +1,5 @@
 import type { Cell, QueryResult, TableColumn } from '../api/types';
-import { isDateTimeCell } from '../features/dashboards/charts/format';
+import { isDateTimeCell, isNumericCell } from '../features/dashboards/charts/format';
 
 // A DATE, or a DATETIME or TIMESTAMP, as the server sends it.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,6 +42,24 @@ export function keyLengths({ rows }: QueryResult, raw: readonly boolean[]): (num
   return raw.map((key, index) => (key ? rows.reduce((longest, row) => Math.max(longest, Math.min(String(row[index] ?? '').length, KEY_LIMIT)), 0) : undefined));
 }
 
+/**
+ * Per column, the characters an answer's table draws for its longest value or its name, so a column of short words
+ * takes less than its equal share on a phone. Digits are counted with their separators, an amount with its symbol.
+ */
+export function shownLengths({ columns, rows }: QueryResult, money: readonly boolean[]): number[] {
+  return columns.map((name, index) => {
+    const symbol = money[index] === true ? 2 : 0;
+    let longest = name.length;
+    for (const row of rows) {
+      const cell = row[index] ?? null;
+      const text = cell === null ? '' : String(cell);
+      const whole = isNumericCell(cell) ? text.split('.', 1)[0]?.length ?? 0 : 0;
+      longest = Math.max(longest, text.length + (whole === 0 ? 0 : Math.floor((whole - 1) / 3) + symbol));
+    }
+    return longest;
+  });
+}
+
 export function tableColumns(names: string[], settings: readonly TableColumn[] = []) {
   const prefs = new Map(settings.map((item, rank) => [item.name, { ...item, rank }]));
   const all = names.map((name, index) => ({ name, index, pref: prefs.get(name) }));
@@ -70,14 +88,31 @@ function contentWidth(ems: number): string {
   return `calc(var(--text-control) * ${String(Number(ems.toFixed(2)))} + var(--spacing) * ${String(PADDING_UNITS)} + ${EDGE})`;
 }
 
-/** An identifier column fits its values, and its name with the header's menu. */
+/** An identifier column fits its values, and its written name, or its own, with the header's menu. */
 function keyWidth(name: string, characters: number): string {
   const header = name.length > 3 ? Math.min(200, 64 + name.length * 8) : 80;
   return `max(${String(header)}px, ${contentWidth(characters * DIGIT_EM)})`;
 }
 
-/** `dates` and `keys` hold, per column of that kind, the characters of its longest value. A width the person set wins over both. */
-export function layoutColumns(names: string[], dates: (number | undefined)[], keys: (number | undefined)[], settings?: readonly TableColumn[]) {
+// A column's equal share, and the least one takes; a wide letter in ems, at the text's size of 16.5px, in spacing units.
+const SHARE_UNITS = 40;
+const LEAST_UNITS = 22;
+const LETTER_UNITS = 2.4;
+
+/** The room of a column of words or amounts, in spacing units: what its longest value or written name takes, up to the equal share. */
+function shareUnits(characters: number | undefined, pref: TableColumn | undefined): number {
+  if (characters === undefined) {
+    return SHARE_UNITS;
+  }
+  const written = [pref?.label ?? '', ...Object.values(pref?.values ?? {})].map((text) => text.length);
+  return Math.min(SHARE_UNITS, Math.max(LEAST_UNITS, Math.ceil(Math.max(characters, ...written) * LETTER_UNITS) + PADDING_UNITS));
+}
+
+/**
+ * `dates` and `keys` hold, per column of that kind, the characters of its longest value, and `shown` those of every
+ * column where a short one may take less than its share. A width the person set wins over all.
+ */
+export function layoutColumns(names: string[], dates: (number | undefined)[], keys: (number | undefined)[], settings?: readonly TableColumn[], shown: readonly number[] = []) {
   let fixed = 0;
   let spacing = 0;
   let count = 0;
@@ -86,8 +121,8 @@ export function layoutColumns(names: string[], dates: (number | undefined)[], ke
     const width = pref?.width;
     const key = keys[index];
     const date = dates[index];
-    const units = date === undefined ? 40 : 48;
-    const own = key !== undefined ? keyWidth(name, key) : date !== undefined ? contentWidth(date * DATE_EM) : undefined;
+    const units = date === undefined ? shareUnits(shown[index], pref) : 48;
+    const own = key !== undefined ? keyWidth(pref?.label ?? name, key) : date !== undefined ? contentWidth(date * DATE_EM) : undefined;
     const content = width === undefined ? own : undefined;
     if (content !== undefined) {
       contents.push(content);

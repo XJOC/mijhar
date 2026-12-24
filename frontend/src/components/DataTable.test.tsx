@@ -41,7 +41,7 @@ test('a long value keeps its own direction, so a narrow cell cuts its end and no
   for (const [, , inner] of cells) {
     expect(inner?.split(' ')).toEqual(expect.arrayContaining(['inline-block', 'max-w-full', 'truncate']));
   }
-  expect(cells[1]?.[1]).toContain('text-end');
+  expect(cells[1]?.[1]).toContain('text-end rtl:text-start');
 });
 
 test('numbers are grouped, and an identifier column or a key column stays as stored', () => {
@@ -56,7 +56,7 @@ test('numbers are grouped, and an identifier column or a key column stays as sto
   expect(html).toContain('a 1234567');
 });
 
-describe('a number column puts its header at end, over its values; any other column at start', () => {
+describe('a number column puts its header at the right, over its digits; any other column at start', () => {
   const result = { columns: ['total', 'note'], rows: [['1500.50', 'Tabuk'], [null, 'Abha']], truncated: false };
 
   function heads(html: string) {
@@ -68,13 +68,13 @@ describe('a number column puts its header at end, over its values; any other col
 
   test('in a plain table', () => {
     const [total, note] = heads(renderToStaticMarkup(<DataTable result={result} />));
-    expect(total?.cls).toContain('text-end');
+    expect(total?.cls).toEqual(expect.arrayContaining(['text-end', 'rtl:text-start']));
     expect(note?.cls).toContain('text-start');
   });
 
   test('in a sortable table, where the header is a button', () => {
     const [total, note] = heads(renderToStaticMarkup(<DataTable result={result} sort={null} onSort={() => undefined} />));
-    expect(total?.button).toContain('justify-end');
+    expect(total?.button).toEqual(expect.arrayContaining(['justify-end', 'rtl:justify-start']));
     expect(note?.button).toContain('justify-start');
   });
 });
@@ -200,15 +200,25 @@ test('table settings change text, order and widths while keeping the raw result'
   expect(result.rows[0]?.[1]).toBe('active');
 });
 
-test('an identifier column stands at the start, as names do, and a number column at the end', () => {
+test('an identifier column stands at the start, as names do, and a number column at the right', () => {
   const result = { columns: ['رقم الطلب', 'total'], rows: [[1001, 25]], truncated: false };
   const cells = [...renderToStaticMarkup(<DataTable result={result} />).matchAll(/<td class="([^"]*)"/g)].map(([, cls = '']) => cls.split(' '));
   expect(cells[0]).toContain('text-start');
-  expect(cells[1]).toContain('text-end');
+  expect(cells[1]).toEqual(expect.arrayContaining(['text-end', 'rtl:text-start']));
 });
 
 test('a reader’s card writes dates in words, and a builder’s table as stored', () => {
   const result = { columns: ['day'], rows: [['2026-12-20']], truncated: false };
   expect(renderToStaticMarkup(<DataTable result={result} variant="card" />)).toContain('20 ديسمبر 2026');
   expect(renderToStaticMarkup(<DataTable result={result} />)).toContain('2026-12-20');
+});
+
+test('in an answer a column of short words takes less than an equal share, and a long one no more', () => {
+  const result = { columns: ['city', 'total', 'note'], rows: [['Riyadh', '1234567.50', 'a note much longer than its column']], truncated: false };
+  const widths = (html: string) => [...html.matchAll(/<th [^>]*style="width:calc\(var\(--spacing\) \* (\d+)/g)].map(([, units]) => Number(units));
+  const [city = 0, total = 0, note = 0] = widths(renderToStaticMarkup(<DataTable result={result} variant="card" money={['total']} />));
+  expect(city).toBeLessThan(total);
+  expect(total).toBeLessThanOrEqual(note);
+  expect(note).toBe(40);
+  expect(widths(renderToStaticMarkup(<DataTable result={result} />))).toEqual([40, 40, 40]);
 });

@@ -65,7 +65,8 @@ function rowStyle(pinned: boolean, active: boolean, long: boolean) {
 export function PieNames({ names, colors, shares, place, dir, marks, figures, other = false, current = null, onInspect }: PieNamesProps) {
   const list = useVisibleRow(current, other);
   // A board's narrow legend drops long amounts rather than cut the names.
-  const short = figures.every((value) => (value?.length ?? 0) <= 9);
+  const widest = Math.max(4, ...figures.map((value) => value?.length ?? 0));
+  const short = widest <= 9;
   const stage = useOnStage(list);
   const spacing = names.length > 10 ? 'leading-5' : 'gap-1.5';
   const density = names.length > 13 ? 'phone:@min-[421px]:pointer-fine:min-h-5.5' : '';
@@ -91,11 +92,16 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures, ot
         >
           <MarkButton marks={marks} index={index} name={name} figure={figures[index] ?? null} />
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-hair" style={{ backgroundColor: colors[index] }} />
-          <span className="min-w-0 flex-1 truncate max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:wrap-anywhere" title={name}>
+          <span className="min-w-0 flex-1 truncate max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:wrap-anywhere in-[.answer-stage]:me-4" title={name}>
             {name}
           </span>
-          {(short || stage) && <span dir="ltr" className={`min-w-[4ch] shrink-0 text-end font-figure font-semibold text-ink ${stage ? '' : 'max-phone:hidden'}`}>{figures[index]}</span>}
-          <span className="w-[6.5ch] shrink-0 text-end font-figure text-muted max-phone:w-auto">
+          {/* Digits end at the right in both directions, so units stand under units. */}
+          {(short || stage) && (
+            <span dir="ltr" style={stage ? undefined : { minWidth: `${String(widest)}ch` }} className={`shrink-0 text-end font-figure font-semibold text-ink ${stage ? '' : 'max-phone:hidden'}`}>
+              {figures[index]}
+            </span>
+          )}
+          <span className="w-[6.5ch] shrink-0 text-end font-figure text-muted rtl:text-start max-phone:w-auto in-[.answer-stage]:ms-3">
             <bdi dir="ltr">{shares[index]}</bdi>
           </span>
         </li>

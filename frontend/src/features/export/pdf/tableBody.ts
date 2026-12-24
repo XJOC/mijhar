@@ -1,19 +1,22 @@
 import type { Cell, QueryResult } from '../../../api/types';
 import { numericColumns } from '../../../components/DataTable';
 import { dateLengths } from '../../../components/tableColumns';
-import { t } from '../../../i18n';
+import { language, t } from '../../../i18n';
 import { formatCell, formatDateTime, isIdColumn, isNumericCell, writtenDate } from '../../dashboards/charts/format';
 import { FIGURE, figure } from './figures';
 import { FONT_MONO } from './fonts';
 import { div, smart, span, txt, type Html } from './html';
 import type { PdfColors } from './palette';
 
+// The right is a row's end in English and its start in Arabic.
+const NUMBER_SIDE = language.dir === 'ltr' ? 'justify-content:flex-end' : '';
+
 /** The table's row height in pixels, shared with the pagination that counts how many fit. */
 export const TABLE_ROW = 26;
 
 interface Column {
   name: string;
-  /** Aligned at the end, header and values. */
+  /** Aligned at the right, header and values, so units stand under units. */
   numeric: boolean;
   /** An identifier, written as stored. */
   raw: boolean;
@@ -52,7 +55,7 @@ function tableRow(columns: readonly Column[], line: string, content: (column: Co
   return div(
     `display:flex;align-items:center;height:${String(TABLE_ROW)}px;border-bottom:1px solid ${line};${style}`,
     columns.map((column, index) =>
-      div(`display:flex;flex:${String(column.grow)};min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;${column.numeric ? 'justify-content:flex-end' : ''}`, content(column, index)),
+      div(`display:flex;flex:${String(column.grow)};min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;${column.numeric ? NUMBER_SIDE : ''}`, content(column, index)),
     ),
   );
 }
