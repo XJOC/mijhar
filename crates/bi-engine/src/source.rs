@@ -149,22 +149,6 @@ const CATALOG_TTL: Duration = Duration::from_secs(60);
 /// without the catalog, so a database that is down is not asked again at once.
 const FAILED_READ_TTL: Duration = Duration::from_secs(60);
 
-/// A connection that came back this recently is lent without a question. It
-/// answered one on its way back, and the cards that wait for it take it at
-/// once. Short, because the pool's own cleaner also sets this clock back, every
-/// ten minutes and without asking.
-pub(crate) const JUST_USED: Duration = Duration::from_millis(100);
-
-/// Whether an idle connection still has its server. The cards of a dashboard
-/// share a few connections, and asking before every one of them would add a
-/// trip to the database to each card.
-pub(crate) async fn still_connected(
-    conn: &mut impl sqlx::Connection,
-    idle_for: Duration,
-) -> Result<bool, sqlx::Error> {
-    Ok(idle_for < JUST_USED || conn.ping().await.is_ok())
-}
-
 /// One pool per project. The map holds at most one entry per project the
 /// server has queried, so its size is bounded by the project count, and each
 /// catalog by the limits in the engine's catalog reader.

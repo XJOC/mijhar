@@ -16,6 +16,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
 use crate::executor::{Fetched, Sink};
+use crate::lending::waiting;
 use crate::limits::Limits;
 use crate::postgres::{session, types};
 use crate::template::{BindValue, Rendered};
@@ -50,7 +51,7 @@ pub(crate) async fn acquire(
     pool: &PgPool,
     deadline: Instant,
 ) -> Result<PoolConnection<Postgres>, EngineError> {
-    match timeout_at(deadline, pool.acquire()).await {
+    match timeout_at(deadline, waiting(pool.acquire())).await {
         Ok(Ok(conn)) => Ok(conn),
         Ok(Err(error)) => Err(unavailable(&error)),
         Err(_) => Err(EngineError::SourceUnavailable),

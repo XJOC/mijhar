@@ -14,6 +14,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
 use crate::executor::{Fetched, Sink};
+use crate::lending::waiting;
 use crate::limits::Limits;
 use crate::mysql::projection::{Projection, descriptor};
 use crate::mysql::{session, types};
@@ -58,7 +59,7 @@ pub(crate) async fn acquire(
     pool: &MySqlPool,
     deadline: Instant,
 ) -> Result<PoolConnection<MySql>, EngineError> {
-    match timeout_at(deadline, pool.acquire()).await {
+    match timeout_at(deadline, waiting(pool.acquire())).await {
         Ok(Ok(conn)) => Ok(conn),
         Ok(Err(error)) => Err(unavailable(&error)),
         Err(_) => Err(EngineError::SourceUnavailable),

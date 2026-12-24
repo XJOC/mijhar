@@ -10,7 +10,7 @@ use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgDatabaseError, PgPool, PgPoolOptions};
 
 use crate::EngineError;
-use crate::source::still_connected;
+use crate::lending::still_connected;
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -126,7 +126,6 @@ mod tests {
         use sqlx::{Connection, Executor, Postgres, Row};
 
         use super::*;
-        use crate::source::JUST_USED;
 
         fn url() -> String {
             std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL")
@@ -163,7 +162,6 @@ mod tests {
                 .await
                 .unwrap();
             assert!(done);
-            tokio::time::sleep(JUST_USED * 2).await;
             assert_ne!(number().await, closed);
         }
 

@@ -10,7 +10,7 @@ use sqlx::mysql::{
 use sqlx::{ConnectOptions, Executor, Row};
 
 use crate::EngineError;
-use crate::source::still_connected;
+use crate::lending::still_connected;
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -244,7 +244,7 @@ mod tests {
         use sqlx::{MySql, Row};
 
         use super::*;
-        use crate::source::JUST_USED;
+        use crate::lending::waiting;
 
         async fn session(timeout: Duration) -> PoolConnection<MySql> {
             let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
@@ -287,9 +287,32 @@ mod tests {
                 .execute(sqlx::AssertSqlSafe(format!("KILL {closed}")))
                 .await
                 .unwrap();
-            tokio::time::sleep(JUST_USED * 2).await;
             let next = one_i64(&mut pool.acquire().await.unwrap(), number).await;
             assert_ne!(next, closed);
+        }
+
+        /// How often the connection was asked whether it still works.
+        async fn asked(conn: &mut MySqlConnection) -> u64 {
+            let count = "SHOW SESSION STATUS LIKE 'Com_admin_commands'";
+            let row = conn.fetch_one(count).await.unwrap();
+            row.try_get::<String, _>(1).unwrap().parse().unwrap()
+        }
+
+        /// The cards of a dashboard wait for one another's connections.
+        #[tokio::test]
+        async fn a_connection_somebody_waits_for_is_not_asked_again() {
+            let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+            let pool = pool(connect_options(&url).unwrap(), 1, Duration::from_secs(5));
+            let mut first = pool.acquire().await.unwrap();
+            let before = asked(&mut first).await;
+            let (second, ()) = tokio::join!(waiting(pool.acquire()), async { drop(first) });
+            // Once, on its way back.
+            assert_eq!(asked(&mut second.unwrap()).await, before + 1);
+            while pool.num_idle() == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let mut third = waiting(pool.acquire()).await.unwrap();
+            assert_eq!(asked(&mut third).await, before + 3);
         }
 
         #[tokio::test]
