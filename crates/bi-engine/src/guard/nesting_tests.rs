@@ -61,8 +61,8 @@ fn levels_of(sql: &str, kind: SourceKind) -> usize {
 }
 
 /// How often a shape may repeat its part before the guard calls it too long.
-/// Each part adds the same, so two sizes tell the rest. Nothing for a text
-/// that is no SQL.
+/// Each part adds the same, or each two do (`BETWEEN BETWEEN` in SQLite), so
+/// two sizes tell the rest. Nothing for a text that is no SQL.
 fn longest(shape: Shape, kind: SourceKind) -> Option<usize> {
     let size = |n| {
         let sql = text(shape, n);
@@ -71,10 +71,10 @@ fn longest(shape: Shape, kind: SourceKind) -> Option<usize> {
         let levels = levels_of(&sql, kind) * LEVEL;
         Some([chains + levels, chains + MIN_LEVELS * LEVEL, sql.len()])
     };
-    let (two, three) = (size(2)?, size(3)?);
+    let (two, four) = (size(2)?, size(4)?);
     let most = |at: usize, limit: usize| {
         let room = limit.checked_sub(two[at])?;
-        Some(2 + room / (three[at] - two[at]).max(1))
+        Some(2 + room * 2 / (four[at] - two[at]).max(1))
     };
     Some(
         most(0, MAX_STACK)?
