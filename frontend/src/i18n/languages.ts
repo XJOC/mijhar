@@ -30,3 +30,8 @@ export const LANGUAGES: readonly Language[] = [
 
 /** Used when neither the saved choice nor the browser names a listed language. */
 export const DEFAULT_LANGUAGE = 'en';
+
+/** A partial language on top of the English file: what it lacks shows in English. */
+export function withFallback(fallback: Readonly<Record<string, string>>, own: Readonly<Record<string, string>>): Record<string, string> {
+  return { ...fallback, ...own };
+}

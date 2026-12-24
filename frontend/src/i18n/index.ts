@@ -7,7 +7,6 @@ export type MessageKey = keyof typeof ar;
 type Messages = Record<MessageKey, string>;
 
 const STORAGE_KEY = 'mijhar.language';
-const FALLBACK_CODE = 'en';
 
 // Unreachable while the list is not empty; keeps the type total without a throw.
 const FALLBACK_LANGUAGE: Language = { code: DEFAULT_LANGUAGE, name: DEFAULT_LANGUAGE, dir: 'ltr', complete: true };
@@ -24,23 +23,13 @@ export function chooseLanguage(saved: string | null, browser: readonly string[])
   return listed(saved) ?? fromBrowser ?? listed(DEFAULT_LANGUAGE) ?? LANGUAGES[0] ?? FALLBACK_LANGUAGE;
 }
 
-/** A partial language on top of the English file: what it lacks shows in English. */
-export function withFallback(fallback: Readonly<Record<string, string>>, own: Readonly<Record<string, string>>): Record<string, string> {
-  return { ...fallback, ...own };
-}
+// One chunk per file: only the chosen language's chunk is ever requested. A
+// partial file arrives here complete, filled in by `filledLanguages` in vite.config.ts.
+const files = import.meta.glob<Messages>('./*.json', { import: 'default' });
 
-// One chunk per file: only the chosen language's chunk is ever requested.
-const files = import.meta.glob<Record<string, string>>('./*.json', { import: 'default' });
-
-async function readFile(code: string): Promise<Record<string, string>> {
+async function loadMessages({ code }: Language): Promise<Messages> {
   const load = files[`./${code}.json`];
-  return load === undefined ? {} : load();
-}
-
-async function loadMessages(language: Language): Promise<Messages> {
-  const own = await readFile(language.code);
-  const merged = language.complete ? own : withFallback(await readFile(FALLBACK_CODE), own);
-  return merged as Messages;
+  return load === undefined ? ({} as Messages) : load();
 }
 
 function storedLanguage(): string | null {

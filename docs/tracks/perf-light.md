@@ -21,7 +21,6 @@
 - `frontend/src/features/auth/`: `useMe.ts` و`useMe.test.ts` (جديد) و`AuthGuard.test.tsx`.
 - `frontend/src/components/`: `DataTable.tsx` و`DataTableWindow.ts` و`DataTableWindow.test.ts`.
 - `frontend/src/features/dashboards/charts/`: `HBarChart.tsx` و`PivotGrid.tsx` و`newTypes.test.tsx`.
-- `frontend/src/features/dashboards/boardClass.ts` (جديد) ومن يستورد منه: `grid.ts` و`grid.test.ts` و`DashboardSkeleton.tsx` و`TabBoard.tsx`، و`features/public/` (`PublicBoard.tsx` و`PublicStates.tsx`)، و`features/editor/` (`PreviewBoard.tsx` و`QuestionPreview.tsx` و`TextPreview.tsx`).
 
 ## القبول
 
