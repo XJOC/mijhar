@@ -68,10 +68,10 @@ Mijhar is [open source](LICENSE) with **no per-user fees**.
 
 ## Quick start
 
-For a new **v2.12.0** installation, check that the tag is available in [Releases](https://github.com/XJOC/mijhar/releases) and start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
+For a new **v2.12.1** installation, check that the tag is available in [Releases](https://github.com/XJOC/mijhar/releases) and start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
 
 ```sh
-docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.0
+docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.1
 ```
 
 1. Open <http://localhost:8080> using that exact address. Create the admin account with your name, email and a password of 10 to 128 characters.
@@ -102,9 +102,9 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
-## Upgrading to v2.12.0
+## Upgrading to v2.12
 
-[Back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
+[2.12.1](docs/releases/v2.12.1.md#mijhar-v2121) keeps a very long or complex query from ending the server, and upgrading to it from 2.12.0 needs no migration. From an earlier version, [back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
 
 ## Draft questions and dashboards with your assistant
 
