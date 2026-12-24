@@ -23,7 +23,7 @@ function DayToggles({ draft, onDays }: { draft: ReportDraft; onDays: (days: numb
     }
   };
   return (
-    <div role="group" aria-label={t(draft.cadence === 'weekly' ? 'report.day_label' : 'report.days_label')} className="grid grid-cols-4 gap-1">
+    <div role="group" aria-label={t(draft.cadence === 'weekly' ? 'report.day_label' : 'report.days_label')} className="grid grid-cols-4 gap-1 max-[400px]:grid-cols-3">
       {WEEKDAYS.map((day) => (
         <button key={day} type="button" aria-pressed={draft.weekdays.includes(day)} onClick={() => toggle(day)} className={DAY_TOGGLE}>
           {dayName(day)}

@@ -10,13 +10,13 @@ import { UserRow } from './UserRow';
 
 const USER: User = { id: 2, email: 'a@x.com', name: 'Ana', role: 'viewer', role_id: 4, is_active: true, is_linked: true, has_password: false, joined_by_sign_in: false };
 
-function render(user: User, roles: WrittenRole[] = []): string {
+function render(user: User, roles: WrittenRole[] = [], isSelf = false): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <table>
           <tbody>
-            <UserRow user={user} isSelf={false} roles={roles} showAccess={() => undefined} gives={undefined} focused={false} />
+            <UserRow user={user} isSelf={isSelf} roles={roles} showAccess={() => undefined} gives={undefined} focused={false} />
           </tbody>
         </table>
       </MemoryRouter>
@@ -67,4 +67,8 @@ test('a long person name is isolated and can wrap independently of the status', 
   const html = render({ ...USER, name });
   expect(html).toContain(`<bdi class="wrap-anywhere">${name}</bdi>`);
   expect(html).toContain('max-[320px]:flex-col');
+});
+
+test('the mark beside your own name moves to the next line whole', () => {
+  expect(render(USER, [], true)).toMatch(new RegExp(`<span class="[^"]*whitespace-nowrap[^"]*">\\(${t('users.self')}\\)</span>`));
 });

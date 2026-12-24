@@ -93,7 +93,7 @@ export function SuggestionLine({ builder, form }: { builder: BuilderCard; form: 
   return (
     <div className="flex items-center justify-between gap-2 text-label text-muted">
       <span className="text-pretty">{t('builder.suggest_offer').replace('{type}', type).replace('{why}', why)}</span>
-      <Button onClick={builder.applySuggested} className="border-transparent text-ink-2">
+      <Button onClick={builder.applySuggested} className="shrink-0 border-transparent text-ink-2">
         {t('builder.suggest_use')}
       </Button>
     </div>

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, test } from 'vitest';
 
 import type { Me, Project, WorkspaceDatabase, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
@@ -86,6 +86,10 @@ describe('NewQuestionPage without a project to save in', () => {
       expect(html).not.toContain(t('editor.sql_label'));
     }
   });
+});
+
+test('the word beside the folder choice keeps its width, since the header may break long words', () => {
+  expect(render('/questions/new?folder=2')).toMatch(new RegExp(`<label[^>]*class="shrink-0 [^>]*>${t('question.folder')}</label><select`));
 });
 
 describe('NewQuestionPage SQL entry', () => {

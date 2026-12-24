@@ -48,6 +48,12 @@ test('opening the list asks for no dashboard', () => {
   expect(asked.filter((key) => key[0] === 'dashboards')).toEqual([]);
 });
 
+test('each tab says its name and how many alerts it holds', () => {
+  const group = open().html.match(/<div role="group"[^>]*>(.*?)<\/div>/)?.[1] ?? '';
+  const tabs = [...group.matchAll(/<button[^>]*>([^<]*)<span[^>]*>([^<]*)<\/span>/g)].map((tab) => [tab[1], tab[2]]);
+  expect(tabs).toEqual([[t('alert.filter_all'), '1'], [t('alert.filter_met'), '0'], [t('alert.filter_failed'), '1'], [t('alert.filter_paused'), '0']]);
+});
+
 test('the row and the inspector say where the card is and which filters are set, from the alert and the tree', () => {
   const { html } = open();
   expect(html).toContain('المبيعات › الطلبات اليومية');

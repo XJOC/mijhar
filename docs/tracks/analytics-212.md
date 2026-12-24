@@ -654,6 +654,10 @@ import-note يملك docs/deploy/{install,local-trial}.md وtools/metabase-impor
 | F `admin/EditorHeader.tsx` و`admin/alerts/{AlertEditor,EditorSettings,NumberNow}.tsx` و`admin/reports/**` و`mail/{DateValueEditor,EmailPreview}.tsx` و`workspace/shell.ts` و`components/ErrorState.tsx` و`dashboards/{filterChip.ts,rows/RowsScope.tsx}` | ملاحظات مراجع التصميم على محرري البريد: 44 بكسل للمس، وتبويبان في العرض الضيق، وشريط حفظ على حافة الصفحة |
 | F `dashboards/charts/{kpiParts,PivotSourceView}.tsx` و`catalog/ModelEditor.tsx` واختبارات `catalog/` و`dashboards/charts/` | ملاحظات مراجع التصميم على المجموع والمحوري ومحرر النموذج |
 | F `components/AppLayout{,.test}.tsx` | عنوان مخفي لقارئ الشاشة كان يمد المستند تحت النافذة، فيخرج الشريط العلوي منها عند القفز إلى حقل ناقص |
+| F `editor/{QuestionEditor,EditorHeader,WidgetRow,BuilderSide}.tsx` و`catalog/CatalogPage.tsx` و`dashboards/{ValueListFilter.tsx,charts/PivotLevelsGrid.tsx}` و`admin/{roles/LevelControl,users/UserRow,reports/TimingGroup}.tsx` واختباراتها | كلمات مكسورة وأسماء بلا مكان ظهرت في جولة على خادم حقيقي بعد مراجعة الشاشات |
+| F `workspace/TopBar.tsx` و`admin/alerts/AlertsPage.tsx` و`admin/querylog/FilterChip.tsx` و`mail/CountSegments.tsx` و`dashboards/arrange/ArrangeChrome.tsx` واختباراتها و`DESIGN.md` | أربعة عيوب عند 320 بكسل ظهرت في الجولة نفسها |
+| E `lending.rs` و`lib.rs` و`mysql/{read,catalog,session}.rs` و`postgres/session.rs` و`tests/{leaving/mod,live_session,live_postgres,sqlite_defence}.rs` والقسم 7 من `PROJECT_PLAN.md` | عطل قديم أُكد على MySQL حقيقية: من يغادر أثناء وصول نتيجة كبيرة يترك اتصالًا عالقًا. الإصلاح منقول من `track/perf-light` وحده |
+| F `editor/completion.test.ts` | كان ينجح أو يفشل بحسب سرعة الجهاز. صار ينتظر اكتمال التحليل |
 | `docs/deploy/{install,backup}.md` و`docs/releases/{features.json,v2.12.0.md}` و`docs/{progress.md,roadmap.html,metabase-progress.html}` | خطوات الترقية والرجوع، وسجل الميزات السبع |
 | `README{,.ar}.md` و`docs/deploy/{fields,fields-en,install,mcp,metabase,metabase-en}.md` | قواعد سارية كانت منسوبة إلى ٢٫١١ وحدها |
 

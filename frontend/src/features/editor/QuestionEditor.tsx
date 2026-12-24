@@ -45,7 +45,7 @@ function FolderPick({ folders, value, onChange }: { folders: readonly FolderPath
   const id = useId();
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <label htmlFor={id} className="text-label text-muted">
+      <label htmlFor={id} className="shrink-0 text-label text-muted">
         {t('question.folder')}
       </label>
       <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={`${inputClass} w-auto max-w-64`}>
