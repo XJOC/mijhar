@@ -146,6 +146,14 @@ describe('a question’s page', () => {
   });
 });
 
+it('offers a pivot in levels as a file only: its rows hold every total beside what it adds up', () => {
+  const pivot_levels = { children: ['town'], measures: [{ as: 'total', fn: 'sum' as const }] };
+  const visual_config = { x: 'city', col_col: 'channel', y: ['total'], money: [], click: 'off' as const, pivot_levels };
+  const html = render({ question: { ...question, chart_type: 'pivot', visual_config } });
+  expect(html).not.toContain(t('result.copy_hint'));
+  expect(html.match(/data-card-tool="(xlsx|csv|json)"/g)).toHaveLength(3);
+});
+
 it('neither copies nor downloads rows that a failed refresh took off the screen', () => {
   // The copy button is found by its hint, the menu by its label.
   const held = (html: string) => [t('result.copy_hint'), t('result.download_menu')].map((label) =>

@@ -39,6 +39,7 @@ function Loaded({ question }: { question: Question }) {
     result: run.isSuccess ? run.data : null,
     files: filesOf(runPath(question.id), { filters: applied }),
     title: question.title,
+    visual: question.visual_config,
   });
   const filtered = Object.values(applied).some((values) => values.length > 0);
   const clear = filtered ? () => setParams(writeFilterValues(question.filters, {}, params)) : undefined;

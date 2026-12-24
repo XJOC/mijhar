@@ -44,6 +44,12 @@ function render(result: QueryResult, visual: Partial<WidgetForm['visual_config']
 
 const tools = [t('result.copy'), t('result.download_menu')];
 
+test('a pivot in levels is downloaded and not copied', () => {
+  const html = render(plain, { pivot_levels: { children: ['city'], measures: [{ as: 'cost', fn: 'sum' }] } });
+  expect(html).not.toContain(t('result.copy'));
+  expect(html).toContain(t('result.download_menu'));
+});
+
 test('a comparison stays on its board: neither a period card nor a period result offers copy or download', () => {
   const ordinary = render(plain);
   for (const label of tools) expect(ordinary).toContain(label);

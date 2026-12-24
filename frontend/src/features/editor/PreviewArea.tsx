@@ -46,7 +46,7 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   const state = builderState(draft);
   const layout = useBoardLayout();
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
-  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title });
+  const tools = useResultTools({ result: preview.result, files: preview.files, title: form.title, visual: form.visual_config });
   // A comparison stays on its board: its days are neither copied nor downloaded.
   const comparison = form.visual_config.period !== undefined || preview.result?.period !== undefined;
   const card = (
