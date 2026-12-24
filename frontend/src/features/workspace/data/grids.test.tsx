@@ -51,7 +51,7 @@ test.each(Object.keys(SCREENS))('the %s grid follows the organization\'s card sh
   expect(seamed).not.toContain('grid gap-');
 
   const spaced = render('spaced', SCREENS[name]);
-  expect(spaced).toContain('grid gap-4');
+  expect(spaced).toContain('grid gap-5');
   expect(spaced).toContain('rounded-sheet');
   expect(spaced).not.toContain('-ms-px');
 });

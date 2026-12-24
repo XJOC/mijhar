@@ -21,7 +21,7 @@ const BOARD_BASE = 'grid grid-cols-24 auto-rows-(--board-row) phone:[[aria-busy=
 
 /**
  * Seamed, the board is part of the page's one sheet: it runs to both edges of
- * the page and its cells share hairlines. Spaced, the cells are cards 16px
+ * the page and its cells share hairlines. Spaced, the cells are cards 20px
  * apart on the frame's ground (DESIGN.md, Layout).
  */
 export function boardClass(layout: Layout, options?: { fit: boolean }): string {
@@ -29,7 +29,7 @@ export function boardClass(layout: Layout, options?: { fit: boolean }): string {
   // loading placeholders use the full-size proportions at any desktop width.
   const grid = options === undefined ? BOARD_BASE : `${BOARD_BASE} @container/board`;
   const base = options?.fit === true ? `${grid} max-phone:auto-rows-[minmax(var(--board-row),auto)]` : grid;
-  return layout === 'spaced' ? `${base} gap-4 max-phone:gap-3` : `${base} gap-px overflow-hidden border-y border-seam bg-panel -mx-(--page-x,0px)`;
+  return layout === 'spaced' ? `${base} gap-5 max-sheet:gap-4 max-phone:gap-3.5` : `${base} gap-px overflow-hidden border-y border-seam bg-panel -mx-(--page-x,0px)`;
 }
 
 /**
