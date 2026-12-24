@@ -17,6 +17,10 @@ import { hbarText } from './readerText';
 import { useFittingRows } from './useFit';
 import { useSize } from './useSize';
 
+// More rows than the tallest card holds. A long ranking is not drawn whole,
+// at every new size, only to find out how few of its rows fit.
+const MEASURED_ROWS = 200;
+
 interface HBarChartProps {
   result: QueryResult;
   visual: VisualConfig;
@@ -103,7 +107,7 @@ function Body({ hbar, title, rows, stamp, marks }: { hbar: HBar; title: string; 
   const { data } = hbar;
   const colors = plotColors(CSS_PALETTE, data, 'bar');
   const { ref: list, rows: fitting } = useFittingRows<HTMLUListElement>(`${String(data.labels.length)}|${String(size?.width)}|${String(size?.height)}`);
-  const shown = fitting ?? data.labels.length;
+  const shown = fitting ?? Math.min(data.labels.length, MEASURED_ROWS);
   const dropped = data.labels.length - shown;
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
