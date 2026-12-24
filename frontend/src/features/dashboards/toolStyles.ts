@@ -1,7 +1,4 @@
-// The card's 26px icon tool (DESIGN.md, Header), as a link and as a button, shared by the tools that need a ref
-// or a link of their own.
-export const LINK_ICON =
-  'grid size-tool shrink-0 place-items-center rounded-sm text-muted no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink';
-
-export const BUTTON_ICON =
-  'relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
+// The card's icon tools (DESIGN.md, Header): 32px drawn and 44px to touch, the extra being an invisible layer.
+// Always in sight and lighter than the title until the pointer or the keyboard is in the card.
+export const CARD_TOOL =
+  'relative grid size-tool shrink-0 place-items-center rounded-sm text-muted no-underline opacity-75 transition-[color,background-color,opacity] duration-150 ease-standard after:absolute after:-inset-1.5 group-hover/card:opacity-100 group-focus-within/card:opacity-100 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed max-phone:size-11 max-phone:after:hidden';

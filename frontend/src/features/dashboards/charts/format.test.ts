@@ -4,6 +4,7 @@ import { t } from '../../../i18n';
 import {
   formatAxisValue,
   formatDateLabels,
+  formatMark,
   formatDateTime,
   columnDecimals,
   decimalPlaces,
@@ -15,6 +16,8 @@ import {
   formatPercent,
   isDecimalText,
   isIdColumn,
+  omittedYear,
+  writtenDate,
   isNumericCell,
   toNumber,
 } from './format';
@@ -268,4 +271,37 @@ test('the thousands separator of text numbers follows the locale', () => {
   expect(groupSeparator('en-US')).toBe(',');
   expect(groupSeparator('de-u-nu-latn')).toBe('.');
   expect(groupSeparator('fr-u-nu-latn')).toMatch(/^\s$/u);
+});
+
+test('an Arabic name that starts with the word for a number of something is an identifier', () => {
+  expect(isIdColumn('رقم الطلب')).toBe(true);
+  expect(isIdColumn('رقم')).toBe(true);
+  expect(isIdColumn('أرقام المبيعات')).toBe(false);
+  expect(isIdColumn('متوسط رقم الطلب')).toBe(false);
+});
+
+test('months of one year are named without it, and the year is handed to the header', () => {
+  expect(formatDateLabels(['2026-11', '2026-12'])).toEqual(['نوفمبر', 'ديسمبر']);
+  expect(omittedYear(['2026-11', '2026-12'])).toBe('2026');
+  expect(omittedYear(['2026-12-21'])).toBe('2026');
+  // These write their own years, or have none.
+  expect(omittedYear(['2025-12', '2026-01'])).toBeNull();
+  expect(omittedYear(['2026-12'])).toBeNull();
+  expect(omittedYear(['الرياض'])).toBeNull();
+});
+
+test('a value on its mark takes the unit of the largest beside it, from a hundred thousand', () => {
+  expect(formatMark(54321, 99999)).toBe('54,321');
+  expect(formatMark(413000, 413000)).toBe('413 ألف');
+  expect(formatMark(1260000, 1260000)).toBe('1.26 مليون');
+  expect(formatMark(413000, 1260000)).toBe('0.41 مليون');
+  expect(formatMark(0, 1260000)).toBe('0');
+});
+
+test('a written date is in words, with a time after it and its seconds only when they are not zero', () => {
+  expect(writtenDate('2026-12-20')).toBe('20 ديسمبر 2026');
+  expect(writtenDate('2026-12-20 21:56:00')).toBe('20 ديسمبر 2026 21:56');
+  expect(writtenDate('2026-12-20T21:56:05')).toBe('20 ديسمبر 2026 21:56:05');
+  expect(writtenDate('2026-12')).toBe('ديسمبر 2026');
+  expect(writtenDate('Tabuk')).toBeNull();
 });

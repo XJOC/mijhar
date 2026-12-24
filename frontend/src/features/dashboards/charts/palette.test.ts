@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
 
 import type { ChartData, Series } from './chartData';
-import { isComparison, plotColors } from './palette';
+import { isComparison, isSmallPie, plotColors } from './palette';
 
 const palette = {
   accent: '#4cb5d5',
   prev: '#6b727d',
   slots: ['#3fa9c9', '#dd7b2e', '#7b93f0', '#c49117', '#e2689a'],
+  rest: ['#b1b1b1', '#b2b2b2', '#b3b3b3', '#b4b4b4'],
 };
 
 function series(name: string): Series {
@@ -53,4 +54,17 @@ test('the extended pie palette keeps the original slots and reserves grey for Ot
   expect(colors.slice(0, 5)).toEqual(palette.slots);
   expect(new Set(colors).size).toBe(13);
   expect(colors.at(-1)).toBe(palette.prev);
+});
+
+test('a pie of up to five slices is the accent for its largest and paler greys by size for the rest', () => {
+  const pie: ChartData = { labels: ['a', 'b', 'c', 'd'], shown: ['a', 'b', 'c', 'd'], series: [{ ...series('n'), values: [2, 9, 4, 1] }], other: false };
+  expect(plotColors(palette, pie, 'pie')).toEqual(['#b2b2b2', '#4cb5d5', '#b1b1b1', '#b3b3b3']);
+  // A filtering slice takes the accent from the largest.
+  expect(plotColors(palette, pie, 'pie', 3)).toEqual(['#b3b3b3', '#b1b1b1', '#b2b2b2', '#4cb5d5']);
+});
+
+test('a pie is small up to five slices', () => {
+  const pie = (count: number) => ({ ...chart(['n']), labels: Array.from({ length: count }, (_, i) => String(i)) });
+  expect(isSmallPie(palette, pie(5))).toBe(true);
+  expect(isSmallPie(palette, pie(6))).toBe(false);
 });

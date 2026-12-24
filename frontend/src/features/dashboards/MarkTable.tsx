@@ -53,7 +53,7 @@ export function MarkTable({ result, money, category, columns }: MarkTableProps) 
   const labels = new Map(columns?.map((option) => [option.name, option]));
   function renderCell(column: string, cell: Cell, raw: boolean) {
     const target = drillTarget(column, cell, filters, opensRows(column));
-    const text = displayedCell(labels.get(column), cell) ?? <CellText cell={cell} raw={raw} money={money.includes(column)} />;
+    const text = displayedCell(labels.get(column), cell) ?? <CellText cell={cell} raw={raw} money={money.includes(column)} words />;
     if (target === null || card.id === null) {
       return text;
     }

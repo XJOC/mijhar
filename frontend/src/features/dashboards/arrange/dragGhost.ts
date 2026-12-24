@@ -8,7 +8,7 @@ export interface Ghost {
 }
 
 const BOX = 'pointer-events-none fixed top-0 z-40 flex flex-col overflow-hidden rounded-md border border-accent bg-panel opacity-92';
-const CHIP = 'absolute start-2.5 bottom-2 rounded-sm border border-accent bg-panel-2 px-1.75 text-label-small whitespace-nowrap text-ink';
+const CHIP = 'absolute start-2.5 bottom-2 rounded-xs border border-accent bg-panel-2 px-1.75 text-label-small whitespace-nowrap text-ink';
 
 /** A canvas clones empty, so each chart is drawn again onto its copy. */
 function copyCharts(from: HTMLElement, to: HTMLElement): void {

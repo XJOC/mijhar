@@ -12,6 +12,8 @@ export interface Palette {
   prev: string;
   /** `--color-series-1` to `--color-series-5`. */
   slots: readonly string[];
+  /** The slices of a small pie after its largest, a step paler each: `--color-slice-2` to `--color-slice-5`. */
+  rest: readonly string[];
 }
 
 /**
@@ -22,6 +24,7 @@ export const CSS_PALETTE: Palette = {
   accent: 'var(--color-series-1)',
   prev: 'var(--color-prev)',
   slots: [1, 2, 3, 4, 5].map((slot) => `var(--color-series-${String(slot)})`),
+  rest: [2, 3, 4, 5].map((slice) => `var(--color-slice-${String(slice)})`),
 };
 
 // A series compared against, as the KPI names it (`previous_value`): the
@@ -71,8 +74,25 @@ export function isQuietSeries(data: ChartData, index: number): boolean {
   return series !== undefined && (isComparison(series.name) || (data.other && index === data.series.length - 1));
 }
 
+/** Whether a pie has few enough slices to be told apart by one colour and its paler steps, in the order of its names. */
+export function isSmallPie(palette: Palette, data: ChartData): boolean {
+  return data.labels.length <= palette.rest.length + 1;
+}
+
+/** The largest slice takes the accent, or the lit one while a filter holds it; the rest are paler by size. */
+function smallPie(palette: Palette, data: ChartData, lit: number | null): string[] {
+  const values = data.series[0]?.values ?? [];
+  const bySize = values.map((_, index) => index).sort((a, b) => (values[b] ?? 0) - (values[a] ?? 0));
+  const leading = lit ?? bySize[0];
+  const others = bySize.filter((index) => index !== leading);
+  return values.map((_, index) => (index === leading ? palette.accent : (palette.rest[others.indexOf(index)] ?? palette.prev)));
+}
+
 /** Colours per series for a line, area or bar chart, or per slice for a pie. */
-export function plotColors(palette: Palette, data: ChartData, type: PlotType): string[] {
+export function plotColors(palette: Palette, data: ChartData, type: PlotType, lit: number | null = null): string[] {
+  if (type === 'pie' && isSmallPie(palette, data)) {
+    return smallPie(palette, data, lit);
+  }
   if (type === 'pie') {
     return colorsFor(
       palette,

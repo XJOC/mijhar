@@ -1,5 +1,5 @@
 import type { Scale } from 'chart.js';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ChartData } from './chartData';
 import { chartConfig, chartRoom, fitLabel, pieNames, withAlpha, xLabel, type ChartTheme } from './chartConfig';
@@ -14,7 +14,18 @@ const theme: ChartTheme = {
   baseline: '#555555',
   font: 'system-ui',
   fontSize: 13,
+  ink: '#666666',
+  onAccent: '#777777',
+  pale: '#888888',
+  dir: 'rtl',
+  rest: ['#b1b1b1', '#b2b2b2', '#b3b3b3', '#b4b4b4'],
 };
+
+// A lone line measures the value written beside its end, on a canvas.
+beforeEach(() => {
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+});
+afterEach(() => vi.unstubAllGlobals());
 
 // Tooltips are drawn by the card; these tests read the configuration only.
 const noTip = () => undefined;
@@ -62,11 +73,13 @@ test('axis charts leave the legend to the card', () => {
   expect(chartConfig(data, 'bar', theme, noTip, rows).options?.plugins?.legend?.display).toBe(false);
 });
 
-test('a value line is 2px and the previous period is a 1.5px prev line', () => {
+test('a value line is 2.5px, 3px when alone, and the previous period is a 1.5px prev line', () => {
   const series = [data.series[0], { name: 'previous_value', values: [1, 2, 3], money: false, decimals: null }].filter((one) => one !== undefined);
   const config = chartConfig({ ...data, series }, 'line', theme, noTip, rows);
-  expect(config.data.datasets.map((dataset) => dataset.borderWidth)).toEqual([2, 1.5]);
+  expect(config.data.datasets.map((dataset) => dataset.borderWidth)).toEqual([2.5, 1.5]);
   expect(config.data.datasets.map((dataset) => dataset.borderColor)).toEqual(['#111111', '#222222']);
+  const alone = chartConfig({ ...data, series: data.series.slice(0, 1) }, 'line', theme, noTip, rows);
+  expect(alone.data.datasets[0]?.borderWidth).toBe(3);
 });
 
 test('pie colors each slice and turns NULL into an empty slice', () => {
@@ -76,7 +89,8 @@ test('pie colors each slice and turns NULL into an empty slice', () => {
   expect(pie.data.datasets).toHaveLength(1);
   expect(pie.data.datasets[0]).toMatchObject({
     data: [1, 0, 3],
-    backgroundColor: ['#a1a1a1', '#a2a2a2', '#a3a3a3'],
+    // Few slices: the largest is the accent and the rest are paler by size.
+    backgroundColor: ['#b1b1b1', '#b2b2b2', '#111111'],
     borderColor: '#ffffff',
   });
 });
@@ -104,7 +118,7 @@ function points(count: number): ChartData {
 
 test('a line draws no dots and the tooltip follows the pointer', () => {
   const line = chartConfig(points(10), 'area', theme, noTip, rows);
-  expect(line.data.datasets[0]).toMatchObject({ pointRadius: 0, pointHoverRadius: 4.5 });
+  expect(line.data.datasets[0]).toMatchObject({ pointRadius: 0, pointHoverRadius: 5 });
   expect(line.options?.interaction).toMatchObject({ mode: 'index', intersect: false });
 });
 
@@ -117,11 +131,11 @@ test('x labels lie flat and are thinned evenly on line, area and bar charts', ()
   }
 });
 
-test('the value axis carries at most six labels on line, area and bar charts', () => {
+test('the value axis carries at most four labels on line, area and bar charts', () => {
   for (const type of ['line', 'area', 'bar'] as const) {
     const y = chartConfig(points(10), type, theme, noTip, rows).options?.scales?.y;
     // Gridlines are drawn at the labels, so they thin with them.
-    expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(6);
+    expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(4);
     expect(y?.grid?.display, type).not.toBe(false);
   }
 });
@@ -135,10 +149,10 @@ describe('a card one row tall leaves room for the plot and its x labels', () => 
     }
   });
 
-  test('at two rows the legend and six value labels stay', () => {
+  test('at two rows the legend and four value labels stay', () => {
     expect(chartRoom(2).legend).toBe(true);
     for (const type of ['line', 'area', 'bar'] as const) {
-      expect(chartConfig(points(10), type, theme, noTip, 2).options?.scales?.y?.ticks?.maxTicksLimit, type).toBe(6);
+      expect(chartConfig(points(10), type, theme, noTip, 2).options?.scales?.y?.ticks?.maxTicksLimit, type).toBe(4);
     }
   });
 });

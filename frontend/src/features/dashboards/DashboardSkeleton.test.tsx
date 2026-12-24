@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
@@ -7,7 +8,12 @@ import { DashboardSkeleton } from './DashboardSkeleton';
 import { TextCard } from './TextCards';
 
 test('the loading dashboard carries the tab strip, four names on a seam, above the board cells', () => {
-  const html = renderToStaticMarkup(<DashboardSkeleton />);
+  // The skeleton takes the organization's board shape from its settings.
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <DashboardSkeleton />
+    </QueryClientProvider>,
+  );
   expect(html).toContain(`aria-label="${t('state.loading')}"`);
   expect(html.split('role="status"').length - 1).toBe(1);
   const strip = html.indexOf('border-b border-seam');

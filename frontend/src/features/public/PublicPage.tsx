@@ -27,5 +27,5 @@ export function PublicPage() {
       </ErrorBoundary>
     );
   }
-  return <PublicShell>{body}</PublicShell>;
+  return <PublicShell layout={page.data?.layout}>{body}</PublicShell>;
 }

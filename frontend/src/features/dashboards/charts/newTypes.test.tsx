@@ -23,8 +23,10 @@ test('KPI series: the figure, the change in its tone, and the previous period na
     <KpiSeriesCard result={months} visual={{ x: 'month', y: ['revenue'], money: ['revenue'], kpi_mode: 'series' }} title="الإيرادات" rows={1} />,
   );
   expect(html).toContain('1,284,500');
-  expect(html).toContain(t('kpi.versus'));
-  expect(html).toContain('نوفمبر 2026');
+  // The comparison is a sentence: which way and by how much, then the figure it is against and its period.
+  expect(html).toContain('أعلى بـ<span dir="ltr" class="inline-block">12.4%</span>');
+  expect(html).toContain('1,142,700');
+  expect(html).toContain('في نوفمبر');
   expect(html).toContain('text-up');
   expect(html).toContain(t('money.riyal'));
 });
@@ -98,7 +100,7 @@ const cities = result(['city', 'orders', 'previous_orders'], [['الرياض', 3
 
 test('horizontal bars: a list of label and value, the comparison in prev, the legend and the footer total in a tall cell', () => {
   const html = renderToStaticMarkup(
-    <HBarChart result={cities} visual={{ x: 'city', y: ['orders', 'previous_orders'], money: [] }} title="الطلبات" rows={2} stamp={<span>stamp</span>} />,
+    <HBarChart result={cities} visual={{ x: 'city', y: ['orders', 'previous_orders'], money: [] }} title="الطلبات" rows={2} />,
   );
   expect(html).toContain('<ul');
   expect(html).toContain('الرياض');
@@ -107,14 +109,12 @@ test('horizontal bars: a list of label and value, the comparison in prev, the le
   expect(html).toContain('الأعلى الرياض 3,120، والأدنى تبوك 210');
   expect(html).toContain(`${t('chart.total')} `);
   expect(html).toContain('5,570');
-  expect(html).toContain('stamp');
 });
 
 test('horizontal bars in a one-row cell drop the footer', () => {
   const html = renderToStaticMarkup(
-    <HBarChart result={cities} visual={{ x: 'city', y: ['orders'], money: [] }} title="x" rows={1} stamp={<span>stamp</span>} />,
+    <HBarChart result={cities} visual={{ x: 'city', y: ['orders'], money: [] }} title="x" rows={1} />,
   );
-  expect(html).not.toContain('stamp');
   expect(html).not.toContain(t('chart.total'));
 });
 

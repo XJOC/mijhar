@@ -53,7 +53,7 @@ function Track({ share }: { share: number }) {
 
 function Count({ step, funnel, className = '' }: { step: FunnelStep; funnel: Funnel; className?: string }) {
   return (
-    <span dir="ltr" className={`font-mono text-figure whitespace-nowrap text-ink-2 ${STAGE_TEXT} ${className}`}>
+    <span dir="ltr" className={`font-figure text-figure whitespace-nowrap text-ink-2 ${STAGE_TEXT} ${className}`}>
       <Figure cell={step.cell} money={funnel.money} />
     </span>
   );
@@ -61,7 +61,7 @@ function Count({ step, funnel, className = '' }: { step: FunnelStep; funnel: Fun
 
 function ConversionText({ step, worst }: { step: FunnelStep; worst: boolean }) {
   return (
-    <span dir="ltr" className={`inline-flex items-center gap-0.75 font-mono text-mono-small ${worst ? 'text-down' : 'text-muted'}`}>
+    <span dir="ltr" className={`inline-flex items-center gap-0.75 font-figure text-figure-small ${worst ? 'text-down' : 'text-muted'}`}>
       {worst && <Triangle up={false} />}
       {step.conversion === null ? '–' : formatShare(step.conversion)}
     </span>
@@ -77,7 +77,7 @@ function Between({ step, worst }: { step: FunnelStep; worst: boolean }) {
       </svg>
       {worst && <Triangle up={false} />}
       <span>
-        <span dir="ltr" className={`font-mono ${worst ? '' : 'text-ink-2'}`}>
+        <span dir="ltr" className={`font-figure ${worst ? '' : 'text-ink-2'}`}>
           {step.conversion === null ? '–' : formatShare(step.conversion)}
         </span>{' '}
         {t(worst ? 'funnel.from_previous_worst' : 'funnel.from_previous')}
@@ -100,7 +100,7 @@ function RowStep({ step, index, funnel, layout, marks }: StepProps) {
           </span>
           {dense && index > 0 && <span className="flex min-w-15.5 justify-end"><ConversionText step={step} worst={worst} /></span>}
           <Count step={step} funnel={funnel} className={dense ? 'min-w-14 text-end @max-[320px]:hidden' : ''} />
-          <span dir="ltr" className={`min-w-13.5 text-end font-mono text-figure font-medium ${STAGE_TEXT}`}>
+          <span dir="ltr" className={`min-w-13.5 text-end font-figure text-figure font-medium ${STAGE_TEXT}`}>
             {formatShare(step.share)}
           </span>
         </div>
@@ -142,7 +142,7 @@ function AcrossStep({ step, index, funnel, marks }: Omit<StepProps, 'layout'>) {
       </span>
       <Count step={step} funnel={funnel} className="self-start" />
       <Track share={step.share} />
-      <span dir="ltr" className="self-start font-mono text-figure font-medium">
+      <span dir="ltr" className="self-start font-figure text-figure font-medium">
         {formatShare(step.share)}
       </span>
     </li>

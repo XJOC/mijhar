@@ -190,7 +190,7 @@ describe('the chip', () => {
     expect(renderChip(['2'])).toContain('font-mono');
     const labelled = renderChip(['2'], result(5));
     expect(text(labelled)).toContain('مدينة 2');
-    expect(labelled).not.toContain('font-mono text-figure');
+    expect(labelled).not.toContain('font-mono text-code');
   });
 
   it('warns under the bar when the cached list no longer has a value of the link', () => {

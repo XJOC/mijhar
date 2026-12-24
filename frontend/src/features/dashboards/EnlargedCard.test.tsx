@@ -41,7 +41,7 @@ function draw(layout: Layout, card: Partial<typeof widget> | { chart_type: 'hbar
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <EnlargedCard widget={{ ...widget, ...card }} layout={layout} run={run as never} actions={{}} info={{ id: 1, title: 'Sales', rows: false, off: false }} tools={tools} receipt={null} onClose={() => undefined} />
+        <EnlargedCard widget={{ ...widget, ...card }} layout={layout} run={run as never} actions={{}} info={{ id: 1, title: 'Sales', rows: false, off: false }} tools={tools} period={null} receipt={null} onClose={() => undefined} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

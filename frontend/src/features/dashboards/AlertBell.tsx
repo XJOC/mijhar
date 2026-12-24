@@ -10,7 +10,7 @@ import { bellState } from './alertLinks';
 import type { AlertTool } from './cardTools';
 import { fill } from './drill';
 import { useMenuFollowsButton } from './menuPlacement';
-import { BUTTON_ICON, LINK_ICON } from './toolStyles';
+import { CARD_TOOL } from './toolStyles';
 
 /** The bell's name: a card with alerts says its loudest state in words, so the mark is never the only signal. */
 export function bellLabel(tool: AlertTool): string {
@@ -43,16 +43,16 @@ export function AlertBell({ tool }: { tool: AlertTool }) {
 
   if (state === null) {
     return (
-      <Link to={tool.newTo} aria-label={tool.label} title={tool.label} className={LINK_ICON}>
-        <Icon name="bell" size={16} />
+      <Link to={tool.newTo} aria-label={tool.label} title={tool.label} data-tool="" className={CARD_TOOL}>
+        <Icon name="bell" size={18} />
       </Link>
     );
   }
   const label = bellLabel(tool);
   return (
     <>
-      <button ref={button} type="button" aria-label={label} title={label} aria-haspopup="menu" popoverTarget={menuId} className={`${BUTTON_ICON} text-ink-2`}>
-        <Icon name="bell" size={16} />
+      <button ref={button} type="button" aria-label={label} title={label} aria-haspopup="menu" popoverTarget={menuId} data-tool="" className={CARD_TOOL}>
+        <Icon name="bell" size={18} />
         <StateMark state={state} outlined className="absolute end-0 top-0" />
       </button>
       <div ref={menu} id={menuId} popover="auto" className="fixed inset-auto m-0 w-85 max-w-[calc(100vw-16px)] rounded-md border border-seam-strong bg-panel p-1 max-phone:inset-x-2 max-phone:bottom-2 max-phone:w-auto">

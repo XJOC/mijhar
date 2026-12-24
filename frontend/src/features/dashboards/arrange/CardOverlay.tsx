@@ -22,6 +22,8 @@ export interface OverlayProps {
   spaced: boolean;
   /** The blueprint view. */
   plan: boolean;
+  /** The card stands on the brand's colour. */
+  lead: boolean;
   onCorner: PointerEventHandler<HTMLSpanElement>;
 }
 
@@ -59,7 +61,7 @@ function Silhouette({ widget }: { widget: Widget }) {
 }
 
 function Blueprint({ widget, title, box, spaced }: Pick<OverlayProps, 'widget' | 'title' | 'box' | 'spaced'>) {
-  const frame = spaced ? 'rounded-md border border-seam' : 'outline-1 outline-seam';
+  const frame = spaced ? 'rounded-sheet' : 'outline-1 outline-seam';
   return (
     <div className={`absolute inset-0 flex flex-col gap-1 overflow-hidden bg-[color-mix(in_oklab,var(--color-panel)_85%,var(--color-bg))] px-3.5 pt-3 pb-3.5 ${frame}`}>
       <span className="truncate ps-5 text-title-card font-semibold">{title}</span>
@@ -103,17 +105,19 @@ function Corner({ on, onPointerDown }: { on: boolean; onPointerDown: PointerEven
   );
 }
 
-export function CardOverlay({ widget, title, box, state, resizing, spaced, plan, onCorner }: OverlayProps) {
+export function CardOverlay({ widget, title, box, state, resizing, spaced, plan, lead, onCorner }: OverlayProps) {
   const chosen = state === 'selected';
   const ring = spaced && chosen ? 'border border-accent' : WASH[state];
   return (
     <>
       {plan && <Blueprint widget={widget} title={title} box={box} spaced={spaced} />}
-      <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${spaced ? 'rounded-md' : ''} ${ring}`} />
-      <Grip on={chosen} />
-      {!box.heading && <Corner on={chosen} onPointerDown={onCorner} />}
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${spaced ? 'rounded-sheet' : ''} ${ring}`} />
+      <span className={lead && !plan ? 'on-field' : undefined}>
+        <Grip on={chosen} />
+        {!box.heading && <Corner on={chosen} onPointerDown={onCorner} />}
+      </span>
       {resizing && (
-        <span className="pointer-events-none absolute end-8 bottom-2 rounded-sm border border-seam-strong bg-panel-2 px-1.75 text-label-small font-medium text-ink">
+        <span className="pointer-events-none absolute end-8 bottom-2 rounded-xs border border-seam-strong bg-panel-2 px-1.75 text-label-small font-medium text-ink">
           {widthLabel(box.width)} × {box.height}
         </span>
       )}

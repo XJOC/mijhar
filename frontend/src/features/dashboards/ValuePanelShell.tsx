@@ -58,7 +58,7 @@ export function ValuePanelShell({ id, label, shape, onClose, children }: ValuePa
         aria-label={label}
         className={`absolute start-0 top-full z-30 mt-1.5 flex max-h-[min(500px,calc(100vh-170px))] flex-col rounded-md border border-seam-strong bg-panel max-phone:fixed max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:z-35 max-phone:mt-0 max-phone:max-h-[86vh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0 ${WIDTH[shape]} ${SHEET_HEIGHT[shape]}`}
       >
-        <div aria-hidden="true" className="mx-auto mt-2 mb-0.5 hidden h-1 w-9 shrink-0 rounded-sm bg-seam-strong max-phone:block" />
+        <div aria-hidden="true" className="mx-auto mt-2 mb-0.5 hidden h-1 w-9 shrink-0 rounded-xs bg-seam-strong max-phone:block" />
         <div className="hidden min-h-10 shrink-0 items-center justify-between ps-4 pe-2 max-phone:flex">
           <h2 className="text-title font-semibold">{label}</h2>
           <IconButton label={t('valuelist.close')} onClick={onClose} className="size-10">

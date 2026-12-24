@@ -61,7 +61,7 @@ function blockNode(block: Block, index: number): ReactNode {
         </li>
       ));
       return block.ordered ? (
-        <ol key={index} className={`mt-2 list-decimal first:mt-0 ${LIST} marker:font-mono marker:text-label`}>
+        <ol key={index} className={`mt-2 list-decimal first:mt-0 ${LIST} marker:font-figure marker:text-label`}>
           {items}
         </ol>
       ) : (

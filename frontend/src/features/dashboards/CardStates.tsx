@@ -57,7 +57,7 @@ export function CardSkeleton({ kind, bars, rows = 3 }: { kind: ChartType; bars: 
         <SkeletonBar className="w-14" />
         <SkeletonBar className="hidden w-16 @max-[292px]:block" />
         <span
-          className="block h-4 w-(--bar-inline) animate-pulse rounded-sm bg-skel @max-[292px]:col-span-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)"
+          className="block h-4 w-(--bar-inline) animate-pulse rounded-xs bg-skel @max-[292px]:col-span-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)"
           style={barStyle(value, BAR_LARGEST)}
         />
       </span>

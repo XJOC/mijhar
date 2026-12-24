@@ -21,7 +21,7 @@ it('takes the last point by date, whatever order the query returned', () => {
 
 it('names the day for a daily series', () => {
   const result: QueryResult = { columns: ['month', 'revenue'], rows: [['2026-12-05', 10], ['2026-12-06', 12]], truncated: false };
-  expect(headerPeriod('kpi', SERIES, result)).toBe('6 ديسمبر');
+  expect(headerPeriod('kpi', SERIES, result)).toBe('6 ديسمبر 2026');
 });
 
 it('shows the period of a series of one point too', () => {
@@ -36,4 +36,10 @@ it('has none before the result arrives, for a single-value KPI, for other types,
   expect(headerPeriod('gauge', SERIES, result)).toBeNull();
   const notDates: QueryResult = { columns: ['month', 'revenue'], rows: [['Riyadh', 5]], truncated: false };
   expect(headerPeriod('kpi', SERIES, notDates)).toBeNull();
+});
+
+it('adds the year a chart over months of one year leaves out of its labels, and nothing across two years', () => {
+  const visual: VisualConfig = { x: 'month', y: ['revenue'], money: [] };
+  expect(headerPeriod('bar', visual, months(['2026-11', 1], ['2026-12', 2]))).toBe('2026');
+  expect(headerPeriod('bar', visual, months(['2025-12', 1], ['2026-01', 2]))).toBeNull();
 });

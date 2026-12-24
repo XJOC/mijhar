@@ -27,7 +27,7 @@ function MarkedLabel({ row }: { row: ListRow }) {
 function Box({ checked }: { checked: boolean }) {
   return (
     <span
-      className={`grid size-4 shrink-0 place-items-center rounded-sm border transition-colors duration-150 ease-standard ${checked ? 'border-accent bg-accent text-on-accent' : 'border-seam-strong bg-bg'}`}
+      className={`grid size-4 shrink-0 place-items-center rounded-xs border transition-colors duration-150 ease-standard ${checked ? 'border-accent bg-accent text-on-accent' : 'border-seam-strong bg-bg'}`}
     >
       <Icon name="check" size={14} strokeWidth={3} className={checked ? '' : 'invisible'} />
     </span>

@@ -9,12 +9,11 @@ interface CellBox {
   height: number;
 }
 
-// The figure and the change line take this much of the body's height; a short
-// line under them needs 40px more.
-const FIGURE_BLOCK = 89;
-const COMPACT_ROOM = 40;
+// The figure and its comparison take this much of the body's height. What is left, with the cell's own foot that the
+// trend runs into, is a band worth drawing from here on.
+const FIGURE_BLOCK = 112;
+const COMPACT_ROOM = 8;
 const SIDE_WIDTH = 400;
-const COMPACT_WIDTH = 300;
 
 export function kpiLineMode({ rows, width, height }: CellBox): KpiLineMode {
   if (rows >= 2) {
@@ -23,23 +22,24 @@ export function kpiLineMode({ rows, width, height }: CellBox): KpiLineMode {
   if (width >= SIDE_WIDTH) {
     return 'side';
   }
-  return width >= COMPACT_WIDTH && height - FIGURE_BLOCK >= COMPACT_ROOM ? 'compact' : 'none';
+  return height - FIGURE_BLOCK >= COMPACT_ROOM ? 'compact' : 'none';
 }
 
 export interface TrendFrame {
   width: number;
   height: number;
-  padX: number;
-  padY: number;
-  /** From 120px tall the line shows its highest and lowest values on faint rules. */
-  rules: boolean;
+  /** From 70px tall the periods are named inside the trend, at its foot. */
+  named: boolean;
 }
 
-const TALL = 120;
+const NAMED_FROM = 70;
+// Pixels kept above the highest point, for its dot; and the share of the height the lowest point stands at, so the
+// trend always has a body. It has no axis: it shows the shape, and the figures say how much.
+const HEADROOM = 7;
+const LOWEST = 0.4;
 
 export function trendFrame(width: number, height: number): TrendFrame {
-  const tall = height >= TALL;
-  return { width, height, padX: 6, padY: tall ? 18 : 8, rules: tall };
+  return { width, height, named: height >= NAMED_FROM };
 }
 
 export interface TrendPoint {
@@ -48,7 +48,7 @@ export interface TrendPoint {
 }
 
 function xAt(frame: TrendFrame, index: number, count: number): number {
-  return frame.padX + (index * (frame.width - 2 * frame.padX)) / Math.max(count - 1, 1);
+  return (index * frame.width) / Math.max(count - 1, 1);
 }
 
 /** Points spread evenly from edge to edge (time is by order, not by date); a NULL has none. A flat series runs through the middle. */
@@ -56,13 +56,13 @@ export function trendPoints(values: readonly (number | null)[], frame: TrendFram
   const known = values.filter((value) => value !== null);
   const low = Math.min(...known);
   const high = Math.max(...known);
-  const inner = frame.height - 2 * frame.padY;
+  const inner = frame.height - HEADROOM;
   return values.map((value, index) => {
     if (value === null) {
       return null;
     }
     const share = high === low ? 0.5 : (value - low) / (high - low);
-    return { x: xAt(frame, index, values.length), y: frame.padY + inner * (1 - share) };
+    return { x: xAt(frame, index, values.length), y: HEADROOM + inner * (1 - LOWEST) * (1 - share) };
   });
 }
 
@@ -86,10 +86,45 @@ export function trendPath(points: readonly (TrendPoint | null)[]): string {
     .join('');
 }
 
+/** The same points as a body that stands on the frame's foot, one piece per run between gaps. */
+export function trendMass(points: readonly (TrendPoint | null)[], foot: number): string {
+  const runs: TrendPoint[][] = [[]];
+  for (const point of points) {
+    if (point === null) {
+      runs.push([]);
+    } else {
+      runs[runs.length - 1]?.push(point);
+    }
+  }
+  return runs
+    .map((run) => {
+      const [first] = run;
+      const last = run[run.length - 1];
+      return first === undefined || last === undefined ? '' : `${trendPath(run)}L${round(last.x)},${round(foot)}L${round(first.x)},${round(foot)}Z`;
+    })
+    .join('');
+}
+
+// Kept free between two names at the foot, in pixels.
+const NAME_APART = 30;
+
+/** The points named at the trend's foot: evenly apart, and only where the whole name fits inside. `name` is the widest name, in pixels. */
+export function namedPoints(count: number, frame: TrendFrame, name: number): number[] {
+  if (!frame.named) {
+    return [];
+  }
+  const room = name + NAME_APART;
+  const step = Math.max(1, Math.ceil((count - 1) / Math.max(1, Math.floor(frame.width / room))));
+  return Array.from({ length: count }, (_, index) => index).filter((index) => {
+    const x = xAt(frame, index, count);
+    return (count - 1 - index) % step === 0 && x >= room / 2 && x <= frame.width - room / 2;
+  });
+}
+
 /** The pointer at `x` marks that point against the one before it, so the first point is never the marked one. */
 export function markedPair(x: number, frame: TrendFrame, count: number): number {
-  const step = (frame.width - 2 * frame.padX) / Math.max(count - 1, 1);
-  return Math.min(Math.max(Math.round((x - frame.padX) / step), 1), count - 1);
+  const step = frame.width / Math.max(count - 1, 1);
+  return Math.min(Math.max(Math.round(x / step), 1), count - 1);
 }
 
 export interface TipPlacement {

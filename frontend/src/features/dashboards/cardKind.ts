@@ -37,15 +37,26 @@ export function databaseOf(widget: Pick<Widget, 'project_id'>): number {
   return widget.project_id ?? 0;
 }
 
+/** A board's first card that runs, in the board's order: null on a board with none. */
+export function firstCard(widgets: readonly Pick<Widget, 'id' | 'chart_type'>[]): number | null {
+  return widgets.find((widget) => !isTextCard(widget))?.id ?? null;
+}
+
+/**
+ * The number that leads a board: its first card that runs, when that card is a figure. It alone stands on the
+ * brand's colour, so the eye has one place to start, and whoever arranges the board chooses it by putting it first.
+ */
+export function leadCard(widgets: readonly Pick<Widget, 'id' | 'chart_type'>[]): number | null {
+  const first = firstCard(widgets);
+  return widgets.find((widget) => widget.id === first)?.chart_type === 'kpi' ? first : null;
+}
+
 /** The figure cards: a number leads and the cell is small, so they share the KPI's phone width and short states. */
 export function isKpiLike(type: Widget['chart_type']): type is 'kpi' | 'progress' | 'gauge' {
   return type === 'kpi' || type === 'progress' || type === 'gauge';
 }
 
-/**
- * Cards whose header is compact: the figure or the bars lead, the time moves
- * to the foot and the tools show on hover.
- */
+/** Cards whose title steps back, because the figure or the bars under it lead. */
 export function isCompactCard(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): boolean {
   return isKpiLike(type) || type === 'hbar' || drawsBarList(type, visual, result);
 }

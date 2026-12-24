@@ -124,18 +124,29 @@ export function columnDecimals(cells: readonly Cell[]): number | null {
   return places.length === 0 ? null : Math.max(...places);
 }
 
+// "رقم" at the start of a column's name, as in "رقم الطلب": a word to recognize, never one to show.
+const ARABIC_ID = /^\u0631\u0642\u0645(\s|$)/;
+
 /**
- * Identifier columns read as stored: `id` and names ending in `_id`. The
- * explorer adds its primary and foreign keys from the schema.
+ * Identifier columns read as stored: `id`, names ending in `_id`, and an Arabic
+ * name of a number that names something. The explorer adds its primary and
+ * foreign keys from the schema.
  */
 export function isIdColumn(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower === 'id' || lower.endsWith('_id');
+  const lower = name.trim().toLowerCase();
+  return lower === 'id' || lower.endsWith('_id') || ARABIC_ID.test(lower);
 }
 
 /** A ratio as an unsigned percentage with one decimal ("86.2%"): the share of a goal or of a funnel's first step. */
 export function formatShare(ratio: number): string {
   return `${(ratio * 100).toFixed(1)}%`;
+}
+
+const changeFormat = new Intl.NumberFormat(NUMBER_LOCALE, { style: 'percent', maximumFractionDigits: 1 });
+
+/** The size of a change without its sign ("2.3%"), where words beside it say which way it went. */
+export function formatChange(ratio: number): string {
+  return changeFormat.format(Math.abs(ratio));
 }
 
 /** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). */
@@ -165,6 +176,21 @@ export function formatAxisValue(value: number, axis: readonly number[]): string 
   return `${formatNumber(value / unit.size)} ${t(unit.key)}`;
 }
 
+// A mark's value is written in a unit from here on: below it, its digits are as short.
+const MARK_UNIT_FROM = 1e5;
+
+/**
+ * A value written on its own mark, in the unit of the largest beside it and with the three digits that matter
+ * ("413 ألف", "1.26 مليون"). The exact figure is in the tooltip and the table.
+ */
+export function formatMark(value: number, largest: number): string {
+  const unit = largest < MARK_UNIT_FROM ? undefined : AXIS_UNITS.find((one) => largest >= one.from);
+  const size = unit?.size ?? 1;
+  const digits = largest / size >= 100 ? 0 : largest / size >= 10 ? 1 : 2;
+  const text = formatNumber(Number((value / size).toFixed(digits)));
+  return unit === undefined || value === 0 ? text : `${text} ${t(unit.key)}`;
+}
+
 /**
  * A cell as a person reads it: numbers grouped, text as sent, NULL marked.
  * Every screen shows numbers through here; `raw` keeps an identifier as stored.
@@ -191,7 +217,8 @@ const DATE_PARTS = /^(\d{4})-(\d{2})(?:-(\d{2})(?:[ T](\d{2}:\d{2})(?::(\d{2}))?
 // The date is built in UTC and written in UTC, so no local time zone can move the day.
 const dayFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dayYearFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const monthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', timeZone: 'UTC' });
+const monthYearFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 interface DateLabel {
   date: Date;
@@ -222,10 +249,11 @@ function readDate(label: string): DateLabel | null {
 
 /**
  * Chart labels with each date written in Arabic, as DESIGN.md (Chart axes)
- * does: "6 نوفمبر", the year only when the dates span more than one, a month
- * as "نوفمبر 2026", and a time kept after its date. Dates that are all the
- * first of a month are months, however the query wrote them. Other labels
- * stay as they are. Tables, previews and CSV keep dates as returned.
+ * does: "6 نوفمبر" and "نوفمبر", the year only when the dates span more than
+ * one (`omittedYear` is what the card's header adds), and a time kept after
+ * its date. Dates that are all the first of a month are months, however the
+ * query wrote them; one month alone keeps its year. Other labels stay as they
+ * are.
  */
 export function formatDateLabels(labels: readonly string[]): string[] {
   const dates = labels.map(readDate);
@@ -234,6 +262,7 @@ export function formatDateLabels(labels: readonly string[]): string[] {
   const firstYear = dates.find((date) => date !== null)?.year;
   const spansYears = dates.some((date) => date !== null && date.year !== firstYear);
   const day = spansYears ? dayYearFormat : dayFormat;
+  const month = monthly && !spansYears ? monthFormat : monthYearFormat;
   // Adjacent samples often share a UTC day. Keep just its label for this axis.
   let lastDay: number | undefined;
   let written = '';
@@ -243,7 +272,7 @@ export function formatDateLabels(labels: readonly string[]): string[] {
       return label;
     }
     if (monthly || !parsed.hasDay) {
-      return monthFormat.format(parsed.date);
+      return month.format(parsed.date);
     }
     const stamp = parsed.date.getTime();
     if (stamp !== lastDay) {
@@ -252,4 +281,25 @@ export function formatDateLabels(labels: readonly string[]): string[] {
     }
     return parsed.time === null ? written : `${written} ${parsed.time}`;
   });
+}
+
+/** The one year that every date among a chart's labels is of, which `formatDateLabels` leaves out; null when it writes the years itself. */
+export function omittedYear(labels: readonly string[]): string | null {
+  const dates = labels.filter((label) => DATE_PARTS.test(label));
+  const year = dates[0]?.slice(0, 4);
+  const oneMonth = dates.length === 1 && dates[0]?.length === 7;
+  return year === undefined || oneMonth || dates.some((label) => !label.startsWith(year)) ? null : year;
+}
+
+/**
+ * A stored date as a reader's table writes it: "20 ديسمبر 2026", with its time after it ("21:56", its seconds only
+ * when they are not zero). Null for text that is not a date.
+ */
+export function writtenDate(text: string): string | null {
+  const parsed = readDate(text);
+  if (parsed === null) {
+    return null;
+  }
+  const date = (parsed.hasDay ? dayYearFormat : monthYearFormat).format(parsed.date);
+  return parsed.time === null ? date : `${date} ${parsed.time}`;
 }

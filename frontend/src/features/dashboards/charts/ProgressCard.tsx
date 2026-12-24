@@ -38,13 +38,13 @@ function Track({ progress }: { progress: Progress }) {
 
 function Goal({ progress }: { progress: Progress }) {
   return (
-    <span dir="ltr" className="font-mono">
+    <span dir="ltr" className="font-figure">
       <Figure cell={progress.goalCell} money={progress.money} />
     </span>
   );
 }
 
-// What "من <goal>" takes beside the figure, in ems of its own text: the word and the gap, then each mono character.
+// What "من <goal>" takes beside the figure, in ems of its own text: the word and the gap, then each character of the goal.
 const GOAL_WORD_EM = 2.9;
 const GOAL_CHAR_EM = 0.6;
 
@@ -77,7 +77,7 @@ function Foot({ progress }: { progress: Progress }) {
           <Triangle up />
           <span className="@max-[250px]:hidden">{t('progress.over_by')}</span>
           <span className="hidden @max-[250px]:inline">{t('progress.over_short')}</span>
-          <span dir="ltr" className="font-mono">
+          <span dir="ltr" className="font-figure">
             {formatShare(progress.overshoot)}
           </span>
         </span>
@@ -95,7 +95,7 @@ function Foot({ progress }: { progress: Progress }) {
   return (
     <p className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-muted">
       <span>
-        <b dir="ltr" className="font-mono font-medium text-ink">
+        <b dir="ltr" className="font-figure font-medium text-ink">
           {formatShare(progress.ratio)}
         </b>{' '}
         <FootGoal progress={progress} word="progress.of_goal" />
@@ -103,7 +103,7 @@ function Foot({ progress }: { progress: Progress }) {
       {progress.remaining !== null && (
         <span className="@max-[250px]:hidden">
           {t('progress.remaining')}{' '}
-          <span dir="ltr" className="font-mono">
+          <span dir="ltr" className="font-figure">
             <Value value={progress.remaining} money={progress.money} decimals={progress.decimals} />
           </span>
         </span>

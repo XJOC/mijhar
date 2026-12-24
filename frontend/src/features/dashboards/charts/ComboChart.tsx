@@ -119,7 +119,7 @@ function Body({ combo, rows, result, visual, title }: { combo: Combo; rows: numb
       <div ref={ref} dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
         <ChartCanvas key={look.key} config={config} label={comboText(combo)} activeIndex={marks.active ? active : undefined} />
         {marks.active && <CanvasMarks marks={marks} label={title} names={combo.data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
-        {tip !== null && <ChartTooltip tip={tip} data={combo.data} colors={colors} pie={false} dir={look.dir} squares={combo.kinds.map((kind) => kind === 'bar')} hint={marks.hint(tip.points[0]?.index ?? -1)} />}
+        {tip !== null && <ChartTooltip tip={tip} data={combo.data} colors={colors} pie={false} dir={look.theme.dir} squares={combo.kinds.map((kind) => kind === 'bar')} hint={marks.hint(tip.points[0]?.index ?? -1)} />}
       </div>
     </div>
   );

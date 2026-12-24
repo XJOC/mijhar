@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { ChartType } from '../../api/types';
-import { isCompactCard, isKpiLike } from './cardKind';
+import { isCompactCard, isKpiLike, leadCard } from './cardKind';
 
 const KPI_LIKE: readonly ChartType[] = ['kpi', 'progress', 'gauge'];
 
@@ -26,4 +26,13 @@ it('gives the figure cards and the horizontal bars the compact header, and table
 it('gives a single series of bars the compact header while it may draw as a list', () => {
   expect(isCompactCard('bar', { x: 'city', y: ['orders'], money: [] }, undefined)).toBe(true);
   expect(isCompactCard('bar', { x: 'city', y: ['orders', 'refunds'], money: [] }, undefined)).toBe(false);
+});
+
+it('lets the first card that runs lead the board when it is a figure, past any text before it', () => {
+  expect(leadCard([{ id: 1, chart_type: 'heading' }, { id: 2, chart_type: 'text' }, { id: 3, chart_type: 'kpi' }])).toBe(3);
+});
+
+it('gives no lead when a chart comes first, even with a figure after it', () => {
+  expect(leadCard([{ id: 1, chart_type: 'line' }, { id: 2, chart_type: 'kpi' }])).toBeNull();
+  expect(leadCard([{ id: 1, chart_type: 'text' }])).toBeNull();
 });

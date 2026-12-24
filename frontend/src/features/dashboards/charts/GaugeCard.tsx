@@ -63,7 +63,7 @@ function DialShapes({ gauge, geo, width }: DialProps) {
 function DialLabels({ gauge, geo, width }: DialProps) {
   const centre = { x: width / 2, y: geo.centreY };
   const ring = geo.radius + geo.stroke / 2 + RING_GAP;
-  const label = 'fill-muted font-mono text-mono-small';
+  const label = 'fill-muted font-figure text-figure-small';
   return (
     <>
       {geo.labelCuts &&
@@ -114,7 +114,7 @@ function Key({ gauge, beside }: { gauge: Gauge; beside: boolean }) {
           <li key={band.name} aria-current={current ? 'true' : undefined} className={`flex items-center gap-2 ${current ? 'font-medium text-ink' : ''}`}>
             <i aria-hidden="true" className={`size-2 rounded-hair ${current ? TONE_FILL[band.tone] : 'bg-prev'}`} />
             {t(band.name)}
-            <span dir="ltr" className={`font-mono text-mono-small ${beside ? 'ms-auto' : ''}`}>
+            <span dir="ltr" className={`font-figure text-figure-small ${beside ? 'ms-auto' : ''}`}>
               {formatNumber(band.from)}–{formatNumber(band.to)}
             </span>
           </li>

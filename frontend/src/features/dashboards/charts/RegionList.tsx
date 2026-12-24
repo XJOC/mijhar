@@ -17,12 +17,12 @@ function RegionRow({ value, map }: { value: RegionMap['ranked'][number]; map: Re
     <li data-row className="pb-2">
       <div className="flex min-w-0 items-baseline justify-between gap-1 text-label-small">
         <span className="truncate" title={value.name}>{value.name}</span>
-        <span dir="ltr" className="max-w-full truncate font-mono text-mono-small" title={value.figure}>
+        <span dir="ltr" className="max-w-full truncate font-figure text-figure-small" title={value.figure}>
           {map.money ? <Amount>{value.figure}</Amount> : value.figure}
         </span>
       </div>
-      <span aria-hidden="true" className="mt-1 block h-1.5 rounded-sm bg-panel-2">
-        <i className="block h-full rounded-sm bg-accent" style={{ marginInlineStart: offset, width }} />
+      <span aria-hidden="true" className="mt-1 block h-1.5 rounded-xs bg-panel-2">
+        <i className="block h-full rounded-xs bg-accent" style={{ marginInlineStart: offset, width }} />
       </span>
     </li>
   );

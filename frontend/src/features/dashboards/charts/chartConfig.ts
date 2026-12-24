@@ -5,20 +5,30 @@ import { drillOptions, type ChartDrill } from './chartDrill';
 import type { ChartData, PlotType, Series } from './chartData';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
+import { pieConfig } from './pieConfig';
+import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_GAP, WORD_LINE, wordWidth, type PlotFace, type PlotWords } from './plotFace';
+import { crosshair, DIMMED_ALPHA, dimOthers, litPoint } from './plotMarks';
+import { columnWords, endRoom, footNames, pointWords, writeOn } from './plotWords';
 import { htmlTooltip, type OnTip } from './tooltip';
 
-/** Colors and fonts read from tokens.css by the component, so this module stays free of the DOM. */
+/** Colors and fonts, which the component reads from tokens.css. */
 export interface ChartTheme extends Palette {
   /** The cell fill: pie slice borders and the ring around a hovered point. */
   panel: string;
   /** Axis labels: the muted text colour. */
   text: string;
+  /** The values written on the marks, and their colour on a mark in the accent. */
+  ink: string;
+  onAccent: string;
+  /** The marks beside the one that leads. */
+  pale: string;
   grid: string;
   /** The x axis line and the crosshair: the strong seam. */
   baseline: string;
   font: string;
   /** The label-small size in pixels, with the face's optical factor applied. */
   fontSize: number;
+  dir: Direction;
 }
 
 /** The direction of the page's text. Plots always run left to right; only their text follows this. */
@@ -26,8 +36,9 @@ export type Direction = 'rtl' | 'ltr';
 
 export type AxisType = 'line' | 'bar';
 
-// Area fill is the series color at 20% opacity, as #rrggbbaa.
+// Fills under a line, as the alpha of #rrggbbaa: 20% where several share the plot, 16% for the body a lone line stands on.
 const AREA_ALPHA = '33';
+const BODY_ALPHA = '29';
 
 /** What a chart draws besides its plot in a card of a given height. */
 export interface ChartRoom {
@@ -39,12 +50,13 @@ export interface ChartRoom {
 
 /**
  * Chart.js's default of 11 puts a label on every gridline of a narrow range
- * (148 to 158 thousand); six still lands on round steps. A card one row tall
- * (`rows`, its height in board rows) has room for the plot and its x labels
- * only, so it drops the legend and keeps three (DESIGN.md, Chart axes).
+ * (148 to 158 thousand); four still lands on round steps and leaves the eye to
+ * the marks. A card one row tall (`rows`, its height in board rows) has room
+ * for the plot and its x labels only, so it drops the legend and keeps three
+ * (DESIGN.md, Chart axes).
  */
 export function chartRoom(rows: number): ChartRoom {
-  return rows <= 1 ? { legend: false, valueLabels: 3 } : { legend: true, valueLabels: 6 };
+  return rows <= 1 ? { legend: false, valueLabels: 3 } : { legend: true, valueLabels: 4 };
 }
 
 /**
@@ -155,94 +167,33 @@ export function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/i.test(color) ? `${color}${alpha}` : color;
 }
 
-/** The 1px vertical line under the pointer on line and area charts (DESIGN.md, Line chart). */
-export function crosshair(color: string): Plugin<AxisType> {
-  return {
-    id: 'crosshair',
-    afterDatasetsDraw(chart) {
-      const active = chart.tooltip?.getActiveElements()[0];
-      if (active === undefined) {
-        return;
-      }
-      const { ctx, chartArea } = chart;
-      const x = Math.round(active.element.x) + 0.5;
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, chartArea.top);
-      ctx.lineTo(x, chartArea.bottom);
-      ctx.stroke();
-      ctx.restore();
-    },
-  };
+/** How heavy a line is, and what stands under it. */
+interface LineLook {
+  width: number;
+  fill: string | null;
 }
 
-// The mark that is not kept shows through at 55%: the veil is the panel colour at this alpha.
-export const DIMMED_ALPHA = '73';
-
-/**
- * Under the pointer, or at the lit mark when the pointer is away, one row of
- * bars stays whole and every other bar is veiled with the panel colour.
- */
-export function dimOthers(color: string, lit: number | null): Plugin<AxisType> {
-  return {
-    id: 'dimOthers',
-    afterDatasetDraw(chart, args) {
-      const keep = chart.tooltip?.getActiveElements()[0]?.index ?? lit;
-      if (keep === null || args.meta.type !== 'bar') {
-        return;
-      }
-      const { ctx } = chart;
-      ctx.save();
-      ctx.fillStyle = color;
-      args.meta.data.forEach((bar, index) => {
-        if (index !== keep) {
-          const { x, y, base, width } = bar.getProps(['x', 'y', 'base', 'width'], true);
-          ctx.beginPath();
-          ctx.roundRect(x - width / 2, Math.min(y, base), width, Math.abs(base - y), [3, 3, 0, 0]);
-          ctx.fill();
-        }
-      });
-      ctx.restore();
-    },
-  };
+/** Alone, a line stands on a pale body when it starts from zero, and an area is a solid one; beside others both stay light. */
+function lineLook(color: string, type: PlotType, alone: boolean, face: PlotFace): LineLook {
+  if (type === 'area') {
+    return alone ? { width: 0, fill: color } : { width: 2.5, fill: withAlpha(color, AREA_ALPHA) };
+  }
+  return { width: alone ? 3 : 2.5, fill: alone && face !== 'axes' ? withAlpha(color, BODY_ALPHA) : null };
 }
 
-/** The point a filter holds, kept as the 9px dot a hovered point shows. */
-function litPoint(color: string, ring: string, lit: number | null): Plugin<AxisType> {
-  return {
-    id: 'litPoint',
-    afterDatasetsDraw(chart) {
-      const point = lit === null ? undefined : chart.getDatasetMeta(0).data[lit];
-      if (point === undefined) {
-        return;
-      }
-      const { ctx } = chart;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, 4.5, 0, 2 * Math.PI);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = ring;
-      ctx.stroke();
-      ctx.restore();
-    },
-  };
-}
-
-export function lineDataset(series: Series, color: string, primary: boolean, type: PlotType, theme: ChartTheme): ChartDataset<'line'> {
+export function lineDataset(series: Series, color: string, theme: ChartTheme, { width, fill }: LineLook): ChartDataset<'line'> {
   return {
     type: 'line',
     label: series.name,
     data: series.values,
     borderColor: color,
-    borderWidth: primary ? 2 : 1.5,
-    backgroundColor: type === 'area' ? withAlpha(color, AREA_ALPHA) : color,
-    fill: type === 'area' ? 'origin' : false,
+    borderWidth: width,
+    borderJoinStyle: 'round',
+    borderCapStyle: 'round',
+    backgroundColor: fill ?? color,
+    fill: fill === null ? false : 'origin',
     pointRadius: 0,
-    pointHoverRadius: 4.5,
+    pointHoverRadius: 5,
     pointHoverBorderWidth: 2,
     pointHoverBackgroundColor: color,
     pointHoverBorderColor: theme.panel,
@@ -262,31 +213,80 @@ export function barDataset(series: Series, color: string): ChartDataset<'bar'> {
   };
 }
 
-function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom, drill?: ChartDrill): ChartConfiguration<AxisType> {
-  const font = { family: theme.font, size: theme.fontSize };
+/** The leading column in the series' colour and the rest pale, wide enough to be written on. */
+function writtenColumns(series: Series, color: string, theme: ChartTheme, words: PlotWords): ChartDataset<'bar'> {
+  const colors = series.values.map((_, index) => (index === words.leading ? color : theme.pale));
+  return {
+    ...barDataset(series, color),
+    backgroundColor: colors,
+    hoverBackgroundColor: colors,
+    maxBarThickness: THICKEST_COLUMN,
+    categoryPercentage: COLUMN_SHARE,
+    barPercentage: 1,
+  };
+}
+
+function datasetsFor(data: ChartData, type: PlotType, theme: ChartTheme, face: PlotFace, words: PlotWords | null): ChartDataset<AxisType>[] {
   const colors = plotColors(theme, data, type);
-  const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
+  return data.series.map((series, index): ChartDataset<AxisType> => {
     const color = colors[index] ?? theme.accent;
-    return type === 'bar' ? barDataset(series, color) : lineDataset(series, color, !isQuietSeries(data, index), type, theme);
+    if (words !== null && type === 'bar' && face !== 'axes') {
+      return writeOn(writtenColumns(series, color, theme, words), words);
+    }
+    if (type === 'bar') {
+      return barDataset(series, color);
+    }
+    const look = isQuietSeries(data, index) ? { width: 1.5, fill: null } : lineLook(color, type, words !== null, face);
+    const line = lineDataset(series, color, theme, look);
+    return words === null ? line : writeOn(line, words);
   });
+}
+
+/** From this width the last point's period is written under its value. */
+const END_NAMED_FROM = 420;
+
+/** What the words of a plot take around it: the values over flat columns, the peak above a line and the last value beside it. */
+function wordRoom(type: PlotType, theme: ChartTheme, face: PlotFace, words: PlotWords | null) {
+  const bottom = face === 'flat-under' || face === 'body-under' ? WORD_LINE : 0;
+  if (words === null || type === 'bar') {
+    return { top: face === 'flat' || face === 'flat-under' ? WORD_LINE : 0, bottom };
+  }
+  const measure = wordWidth(theme);
+  return ({ chart }: { chart: { width: number } }) => ({
+    top: WORD_LINE + 4,
+    bottom,
+    // The dot of a peak at the very start stays whole.
+    left: words.leading === 0 ? WORD_GAP : 0,
+    right: endRoom(words, measure, theme, chart.width >= END_NAMED_FROM),
+  });
+}
+
+function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom, face: PlotFace, drill?: ChartDrill): ChartConfiguration<AxisType> {
+  const font = { family: theme.font, size: theme.fontSize };
+  const words = plotWords(data, drill?.lit ?? null);
+  const written = face !== 'axes';
   return {
     type: type === 'bar' ? 'bar' : 'line',
-    data: { labels: data.labels, datasets },
+    data: { labels: data.labels, datasets: datasetsFor(data, type, theme, face, words) },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
+      layout: { padding: wordRoom(type, theme, face, words) },
       // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),
       // The legend is drawn above the plot by the card, in the page's own text.
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
-        x: { ticks: xTicks(theme, data), grid: { display: false }, border: { color: theme.baseline } },
-        // Bars and filled areas are read against zero; a line is read by its shape.
+        x: { display: !written, ticks: xTicks(theme, data), grid: { display: false }, border: { color: theme.baseline } },
+        // Bars and filled areas are read against zero; a line with an axis is read by its shape.
         y: {
+          display: !written,
           position: 'left',
-          beginAtZero: type !== 'line',
+          beginAtZero: written || type !== 'line',
+          // The highest mark reaches the top: nothing above it needs an axis step.
+          ...(written ? { max: Math.max(...data.series.flatMap((series) => series.values.map((value) => value ?? 0))) } : {}),
           ticks: {
             color: theme.text,
             font,
@@ -299,84 +299,28 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         },
       },
     },
-    plugins: axisPlugins(type, theme, drill),
+    plugins: axisPlugins(type, theme, face, words !== null, drill),
   };
 }
 
-/** Bars dim beside a hovered or lit one when they can be clicked; lines keep their crosshair and the lit dot. */
-function axisPlugins(type: PlotType, theme: ChartTheme, drill?: ChartDrill): Plugin<AxisType>[] {
+/** Bars dim beside a hovered or lit one when they can be clicked; lines keep their crosshair and the lit dot. Words come last. */
+function axisPlugins(type: PlotType, theme: ChartTheme, face: PlotFace, alone: boolean, drill?: ChartDrill): Plugin<AxisType>[] {
   if (type === 'bar') {
-    return drill === undefined ? [] : [dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill.lit)];
+    const dimmed = drill === undefined ? [] : [dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), face === 'axes' ? drill.lit : null)];
+    return face === 'axes' ? dimmed : [...dimmed, columnWords(theme, face)];
   }
-  return [crosshair(theme.baseline), ...(drill === undefined ? [] : [litPoint(theme.accent, theme.panel, drill.lit)])];
-}
-
-/** The share of the pie's radius left empty, where the total is written. */
-export const RING_CUTOUT = 0.62;
-
-/**
- * Tells the HTML total where the ring is. The names sit beside the canvas, not
- * in it, so the ring is centred in the canvas's parent; the variables still come
- * from the layout pass of Chart.js, which knows the ring's size and its border.
- */
-const ringMiddle: Plugin<'pie'> = {
-  id: 'ringMiddle',
-  afterLayout(chart) {
-    const { top, bottom, left, right } = chart.chartArea;
-    const host = chart.canvas.parentElement;
-    if (host === null) {
-      return;
-    }
-    host.style.setProperty('--ring-cy', `${(top + bottom) / 2}px`);
-    host.style.setProperty('--ring-d', `${Math.min(right - left, bottom - top) * RING_CUTOUT}px`);
-  },
-};
-
-// A slice beside the lit one shows through at 55%.
-const DIMMED_SLICE = '8c';
-
-function pieConfig(data: ChartData, theme: ChartTheme, onTip: OnTip, drill?: ChartDrill): ChartConfiguration<'pie'> {
-  const series = data.series[0];
-  const lit = drill?.lit ?? null;
-  return {
-    type: 'pie',
-    data: {
-      labels: data.shown,
-      datasets: [
-        {
-          label: series?.name,
-          // A pie has no gaps: a NULL slice has no size, and its label stays in the legend.
-          data: (series?.values ?? []).map((value) => value ?? 0),
-          backgroundColor: plotColors(theme, data, 'pie').map((color, index) => (lit === null || index === lit ? color : withAlpha(color, DIMMED_SLICE))),
-          borderColor: theme.panel,
-          borderWidth: 2,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      locale: NUMBER_LOCALE,
-      cutout: `${RING_CUTOUT * 100}%`,
-      ...drillOptions(drill, true),
-      plugins: {
-        // The names are drawn by the card as HTML, with each slice's share.
-        legend: { display: false },
-        tooltip: htmlTooltip(onTip, true),
-      },
-    },
-    plugins: [ringMiddle],
-  };
+  const names = face === 'axes' ? [] : [footNames(theme, face, type === 'area' ? theme.onAccent : theme.ink)];
+  const points = alone ? [pointWords(theme, END_NAMED_FROM)] : [];
+  return [...names, crosshair(theme.baseline), ...points, ...(drill === undefined ? [] : [litPoint(theme.accent, theme.panel, drill.lit)])];
 }
 
 export type PlotConfig = ChartConfiguration<AxisType> | ChartConfiguration<'pie'>;
 
 /**
  * The full Chart.js configuration for data already checked by `toChartData`,
- * in a card `rows` board rows tall. The tooltip is drawn by the card from what
- * `onTip` receives.
+ * in a card `rows` board rows tall and with the face its pixels allow. The
+ * tooltip is drawn by the card from what `onTip` receives.
  */
-export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, rows: number, drill?: ChartDrill): PlotConfig {
-  const room = chartRoom(rows);
-  return type === 'pie' ? pieConfig(data, theme, onTip, drill) : axisConfig(data, type, theme, onTip, room, drill);
+export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, rows: number, drill?: ChartDrill, face: PlotFace = 'axes'): PlotConfig {
+  return type === 'pie' ? pieConfig(data, theme, onTip, drill) : axisConfig(data, type, theme, onTip, chartRoom(rows), face, drill);
 }

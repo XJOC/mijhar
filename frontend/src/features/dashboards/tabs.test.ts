@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Tab, Widget } from '../../api/types';
-import { boardSegments, hasTabs, nextTabIndex, openTabLink, resolveOpenTab, runsQueries, tabWidgets, withOpenTab } from './tabs';
+import { boardSegments, hasTabs, nextTabIndex, openTabLink, resolveOpenTab, runningCards, tabWidgets, withOpenTab } from './tabs';
 
 const tabs: Tab[] = [
   { id: 11, name: 'نظرة عامة', position: 0 },
@@ -87,11 +87,11 @@ describe('tabWidgets', () => {
   });
 });
 
-describe('runsQueries', () => {
+describe('runningCards', () => {
   it('is true when at least one card runs a query, so a text-only tab shows no refresh', () => {
-    expect(runsQueries([card(1, 11, 'text'), card(2, 11, 'heading')])).toBe(false);
-    expect(runsQueries([card(1, 11, 'text'), card(2, 11, 'kpi')])).toBe(true);
-    expect(runsQueries([])).toBe(false);
+    expect(runningCards([card(1, 11, 'text'), card(2, 11, 'heading')])).toEqual([]);
+    expect(runningCards([card(1, 11, 'text'), card(2, 11, 'kpi')])).toEqual([2]);
+    expect(runningCards([])).toEqual([]);
   });
 });
 

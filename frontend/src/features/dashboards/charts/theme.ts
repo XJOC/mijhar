@@ -1,13 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
 import { useTheme, type Theme } from '../../../components/theme';
-import type { ChartTheme, Direction } from './chartConfig';
+import type { ChartTheme } from './chartConfig';
 
 export interface ChartLook {
   /** Which reading of the tokens this is; a new one means a new chart, whose plugins keep their colors. */
   key: string;
   theme: ChartTheme;
-  dir: Direction;
 }
 
 const LABEL_SMALL_PX = 13;
@@ -41,15 +40,19 @@ function readChartLook(mode: Theme, style: CSSStyleDeclaration): ChartLook {
       accent: read('--color-series-1'),
       prev: read('--color-prev'),
       slots: [1, 2, 3, 4, 5].map((slot) => read(`--color-series-${String(slot)}`)),
+      rest: [2, 3, 4, 5].map((slice) => read(`--color-slice-${String(slice)}`)),
       panel: read('--color-panel'),
       text: read('--color-muted'),
+      ink: read('--color-ink'),
+      onAccent: read('--color-on-accent'),
+      pale: read('--color-pale'),
       grid: read('--color-grid'),
       baseline: read('--color-seam-strong'),
       font: read('--font-ui'),
       // The label-small size; the canvas needs pixels, not the calc() of the token.
       fontSize: LABEL_SMALL_PX * (Number.parseFloat(read('--fs')) || 1),
+      dir: style.direction === 'rtl' ? 'rtl' : 'ltr',
     },
-    dir: style.direction === 'rtl' ? 'rtl' : 'ltr',
   };
 }
 

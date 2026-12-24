@@ -16,6 +16,11 @@ const theme: ChartTheme = {
   baseline: '#343943',
   font: 'sans-serif',
   fontSize: 13,
+  ink: '#666666',
+  onAccent: '#777777',
+  pale: '#888888',
+  dir: 'rtl',
+  rest: ['#b1b1b1', '#b2b2b2', '#b3b3b3', '#b4b4b4'],
 };
 
 function build(rows: Cell[][], visual: VisualConfig, height = 2, narrow = false) {

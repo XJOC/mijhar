@@ -31,7 +31,7 @@ function render(widget: QueryCard, settle: (client: QueryClient) => void = (clie
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <DrillContext value={drill}>
-          <PublicCard token={TOKEN} widget={widget} layout="seamed" />
+          <PublicCard token={TOKEN} widget={widget} layout="seamed" lead={false} />
         </DrillContext>
       </MemoryRouter>
     </QueryClientProvider>,

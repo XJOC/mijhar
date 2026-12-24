@@ -14,8 +14,10 @@ import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { MenuRow } from '../browse/RowMenu';
 import { newCardAddress } from '../create/newChoices';
+import { useShell } from '../workspace/shell';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
+import { BoardFreshness } from './BoardFreshness';
 import { NAMED_ACTION } from './cardTools';
 import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
@@ -64,7 +66,7 @@ function EditActions({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | 
   }
   return (
     <>
-      <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass('primary')} h-10 no-underline max-phone:hidden`}>
+      <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass('primary')} no-underline max-phone:hidden`}>
         <Icon name="build" />
         {t('board.edit')}
       </Link>
@@ -84,8 +86,8 @@ interface HeaderProps {
   applied: FilterValues;
   /** The open tab; null on a dashboard without tabs. */
   tab: Tab | null;
-  /** The cards on show run queries, so there is something to refresh. */
-  canRefresh: boolean;
+  /** The cards on show that run a query: there is something to refresh, and a time to tell. */
+  running: readonly number[];
   /** An arrangement was just saved, so the row says so. */
   saved: boolean;
   /** Opens arrange mode. */
@@ -128,7 +130,7 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy }: ActionsProps &
 
 /** Keep actions on the current board ahead of export and public sharing. */
 function HeaderActions(props: ActionsProps) {
-  const { dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen } = props;
+  const { dashboard, admin, tab, running, applied, saved, onArrange, exporter, shareOpen, onShareOpen } = props;
   const queryClient = useQueryClient();
   const copy = useCopyLink(tab);
   return (
@@ -153,7 +155,7 @@ function HeaderActions(props: ActionsProps) {
         )}
         <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />
         {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
-        {canRefresh && (
+        {running.length > 0 && (
           // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
           // are marked old and run again when their tab is next opened.
           <button
@@ -175,23 +177,31 @@ function HeaderActions(props: ActionsProps) {
 
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader(props: HeaderProps) {
-  const { dashboard, admin, tab, applied } = props;
+  const { dashboard, admin, tab, applied, running } = props;
+  const { columnShown } = useShell();
   const crumbs = useDashboardCrumbs(dashboard.id);
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
   return (
     <>
-      <Breadcrumbs items={crumbs} />
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+      {/* The open sidebar already shows where the dashboard sits; on a phone it is in a drawer. */}
+      <div className={`mb-2 ${columnShown ? 'hidden max-phone:block' : ''}`}>
+        <Breadcrumbs items={crumbs} />
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="min-w-0 text-board-title font-semibold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
-            <DashboardStar dashboard={dashboard} />
+            {/* A name on two lines keeps its star beside it. */}
+            <div className="flex min-w-0 items-center gap-x-3">
+              <h1 className="min-w-0 text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
+              <DashboardStar dashboard={dashboard} />
+            </div>
             {admin && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
-          {dashboard.description !== '' && (
-            <p className="mt-1 text-label text-muted text-pretty">{dashboard.description}</p>
-          )}
+          <p className="mt-1 flex flex-wrap gap-x-4 text-label text-muted empty:hidden">
+            {dashboard.description !== '' && <span className="text-pretty">{dashboard.description}</span>}
+            <BoardFreshness widgets={running} filters={applied} />
+          </p>
         </div>
         <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
       </div>

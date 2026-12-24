@@ -3,13 +3,9 @@ import type { CSSProperties } from 'react';
 import type { Better, Cell } from '../../../api/types';
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
-import { formatCell, formatFixed, formatPercent, isNumericCell } from './format';
+import { figureEm, splitFraction } from './figureWidth';
+import { formatCell, formatChange, formatFixed, formatPercent, isNumericCell } from './format';
 import { changeTone } from './kpi';
-
-// JetBrains Mono advances every figure character 0.6em; the riyal symbol and
-// its space take about one and a half characters more.
-const CHAR_EM = 0.6;
-const SYMBOL_CHARS = 1.5;
 
 // A figure that shares its line never shrinks below this to make room: what is beside it wraps instead.
 const SHARED_MIN_PX = 22;
@@ -19,9 +15,7 @@ const SHARED_MIN_PX = 22;
  * width (cqi), so a long amount shrinks instead of losing its start. A cell may
  * hold back `--figure-room` for what stands on the figure's line.
  */
-function fitToCell(text: string, money: boolean): CSSProperties {
-  const chars = text.length + (money ? SYMBOL_CHARS : 0);
-  const em = chars * CHAR_EM;
+function fitToCell(em: number): CSSProperties {
   const width = `min(100cqi, max(100cqi - var(--figure-room, 0px), ${(em * SHARED_MIN_PX).toFixed(0)}px))`;
   return { fontSize: `min(1em, calc(${width} / ${em.toFixed(2)}))` };
 }
@@ -31,13 +25,26 @@ function fitToCell(text: string, money: boolean): CSSProperties {
  * is not a footnote; on a board it stays the label size.
  */
 export const COMPARE_TEXT =
-  'text-label [--compare:max(var(--text-label),min(2.6cqi,calc(var(--figure-max,44px)*0.17)))] text-(length:--compare)';
+  'text-label [--compare:max(var(--text-label),min(2.2cqi,calc(var(--figure-max,64px)*0.115)))] text-(length:--compare)';
 
-/** A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. */
+/**
+ * A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. One that fills its cell
+ * writes a large amount's fraction small, so the eye takes the amount first.
+ */
 export function Figure({ cell, money, fit = false }: { cell: Cell; money: boolean; fit?: boolean }) {
   const text = formatCell(cell);
   const amount = money && isNumericCell(cell);
-  return <span style={fit ? fitToCell(text, amount) : undefined}>{amount ? <Amount>{text}</Amount> : text}</span>;
+  if (!fit) {
+    return <span>{amount ? <Amount>{text}</Amount> : text}</span>;
+  }
+  const [whole, fraction] = isNumericCell(cell) ? splitFraction(text) : [text, ''];
+  const written = (
+    <>
+      {whole}
+      {fraction !== '' && <span className="text-[length:0.46em] font-medium opacity-80">{fraction}</span>}
+    </>
+  );
+  return <span style={fitToCell(figureEm(whole, fraction, amount))}>{amount ? <Amount>{written}</Amount> : written}</span>;
 }
 
 /** A number a chart computed, with its column's digits after the point, as an amount when the column is. */
@@ -55,14 +62,15 @@ export function Triangle({ up }: { up: boolean }) {
 }
 
 /**
- * The KPI's big figure: mono, ink, muted when NULL. It grows with its container up to `--figure-max` (a board
- * cell's 44px unless a stage raises it); `--figure-align` centres it where it stands alone.
+ * The KPI's big figure: bold, ink, muted when NULL. It grows with its container up to `--figure-max` (a one-row
+ * cell's 64px unless a taller card or a stage raises it), so the figures of a row are one size;
+ * `--figure-align` centres it where it stands alone.
  */
 export function KpiFigure({ cell, money, centred = false }: { cell: Cell; money: boolean; centred?: boolean }) {
   return (
     <span
       dir="ltr"
-      className={`${centred ? 'self-center' : 'mt-2 [align-self:var(--figure-align,flex-start)] max-phone:mt-1'} font-mono text-[length:clamp(24px,15cqi,var(--figure-max,44px))] leading-[1.2] font-medium tracking-[-0.02em] ${cell === null ? 'text-muted' : ''}`}
+      className={`${centred ? 'self-center' : 'mt-2.5 [align-self:var(--figure-align,flex-start)] max-phone:mt-1'} font-figure text-[length:clamp(28px,20cqi,var(--figure-max,64px))] leading-[1.08] font-bold ${cell === null ? 'text-muted' : ''}`}
     >
       <Figure cell={cell} money={money} fit />
     </span>
@@ -70,6 +78,45 @@ export function KpiFigure({ cell, money, centred = false }: { cell: Cell; money:
 }
 
 const TONE_CLASS = { good: 'text-up', bad: 'text-down', flat: 'text-muted' } as const;
+
+interface CompareProps {
+  change: number;
+  better?: Better;
+  previous: Cell;
+  money: boolean;
+  /** The period the previous figure is of, when the card knows it. */
+  period?: string;
+}
+
+/**
+ * What the figure is measured against, as one sentence: "أعلى بـ2.8% من 245,285.91 في نوفمبر". The words say which
+ * way it moved, and their colour whether that is good news (`better`).
+ */
+export function KpiCompare({ change, better = 'up', previous, money, period }: CompareProps) {
+  const [before = '', after = ''] = t(change < 0 ? 'kpi.lower' : 'kpi.higher').split('{change}');
+  return (
+    <p className={`mt-2 text-muted text-pretty [text-align:var(--figure-text,start)] ${COMPARE_TEXT}`}>
+      {change === 0 ? (
+        t('kpi.unchanged')
+      ) : (
+        <>
+          <span className={`font-semibold ${TONE_CLASS[changeTone(change, better)]}`}>
+            {before}
+            <span dir="ltr" className="inline-block">
+              {formatChange(change)}
+            </span>
+            {after}
+          </span>{' '}
+          {t('kpi.than')}
+        </>
+      )}{' '}
+      <span dir="ltr" className="inline-block">
+        <Figure cell={previous} money={money} />
+      </span>
+      {period !== undefined && ` ${t('kpi.in')} ${period}`}
+    </p>
+  );
+}
 
 /**
  * A filled triangle and the signed change, coloured by whether the change is
@@ -79,7 +126,7 @@ const TONE_CLASS = { good: 'text-up', bad: 'text-down', flat: 'text-muted' } as 
 export function KpiChange({ change, better = 'up' }: { change: number; better?: Better }) {
   if (change === 0) {
     return (
-      <span dir="ltr" className="font-mono text-[length:1em] font-medium text-muted">
+      <span dir="ltr" className="font-figure text-[length:1em] font-medium text-muted">
         {formatPercent(change)}
       </span>
     );
@@ -90,7 +137,7 @@ export function KpiChange({ change, better = 'up' }: { change: number; better?: 
       dir="ltr"
       role="img"
       aria-label={`${t(up ? 'kpi.up' : 'kpi.down')} ${formatPercent(change)}`}
-      className={`inline-flex items-center gap-0.75 font-mono text-[length:1em] font-medium ${TONE_CLASS[changeTone(change, better)]}`}
+      className={`inline-flex items-center gap-0.75 font-figure text-[length:1em] font-medium ${TONE_CLASS[changeTone(change, better)]}`}
     >
       <Triangle up={up} />
       {formatPercent(change)}

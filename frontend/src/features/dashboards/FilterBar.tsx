@@ -106,7 +106,7 @@ export function FilterBar(props: FilterBarProps) {
       onSubmit={handleSubmit}
       aria-label={words('filters.title')}
       noValidate
-      className="mt-4 mb-3 flex min-w-0 max-w-full flex-wrap items-center gap-2 max-phone:gap-1.5 max-phone:[&>label]:basis-auto max-phone:[&>label>span]:truncate"
+      className="mt-3 mb-2 flex min-w-0 max-w-full flex-wrap items-center gap-2 group-data-split/bar:mb-3 max-phone:w-full"
     >
       {period !== null && (
         <PeriodChip

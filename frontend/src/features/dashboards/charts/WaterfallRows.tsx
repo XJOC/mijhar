@@ -26,7 +26,7 @@ function Bridge({ step, last, position }: { step: WaterfallStep; last: boolean; 
 
 export function StepFigure({ step, money }: { step: WaterfallStep; money: boolean }) {
   return (
-    <span dir="ltr" className={`inline-flex items-center justify-end gap-0.75 font-mono text-figure font-medium whitespace-nowrap ${INK[step.tone]}`}>
+    <span dir="ltr" className={`inline-flex items-center justify-end gap-0.75 font-figure text-figure font-medium whitespace-nowrap ${INK[step.tone]}`}>
       {step.tone !== 'total' && step.delta !== 0 && <Triangle up={step.delta > 0} />}
       {money ? <Amount>{step.text}</Amount> : step.text}
     </span>

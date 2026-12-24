@@ -130,7 +130,7 @@ export function MarkMenu({ request, applied, onChoose, onClose }: MarkMenuProps)
       <p className="mb-1 flex items-baseline justify-between gap-3 border-b border-seam px-3 pt-1.5 pb-2 text-control">
         <span className="min-w-0 truncate font-semibold text-ink">{target.value}</span>
         {figure !== null && (
-          <span dir="ltr" className="font-mono text-figure text-muted">
+          <span dir="ltr" className="font-figure text-figure text-muted">
             {figure}
           </span>
         )}

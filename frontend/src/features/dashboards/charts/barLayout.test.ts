@@ -68,7 +68,7 @@ test('beside its value the longest bar leaves room for the figure; under it the 
 });
 
 test('beside a long figure every bar gives up the same share, so lengths stay in proportion', () => {
-  const room = 'max(0px, min(76%, 100% - 14ch - 8px))';
+  const room = 'max(0px, min(76%, 100% - 14ch - 10px))';
   expect(inlineBar(200, 200, 14)).toBe(`calc(${room} * 1.0000)`);
   expect(inlineBar(50, 200, 14)).toBe(`calc(${room} * 0.2500)`);
   expect(inlineBar(null, 200, 14)).toBe(`calc(${room} * 0.0000)`);

@@ -53,7 +53,7 @@ export function ReportsMenuItem({ dashboard, applied, close }: ReportsMenuItemPr
         <Icon name="send" />
         <span className="flex-1">{t('admin.reports')}</span>
         {reports.isPending && <Icon name="refresh" size={14} className="animate-spin text-muted motion-reduce:animate-none" />}
-        {here.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full border border-seam bg-panel px-1.5 font-mono text-mono-small text-ink-2">{here.length}</span>}
+        {here.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full border border-seam bg-panel px-1.5 font-figure text-figure-small text-ink-2">{here.length}</span>}
       </button>
       {reports.isError && (
         <div role="alert" className="flex flex-col items-start gap-1 px-2.5 pb-1.5 text-label text-ink-2">

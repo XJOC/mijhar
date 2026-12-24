@@ -15,7 +15,7 @@ const SKELETON_COLUMNS = ['w-3/5', 'w-11/12', 'w-2/3', 'w-3/5', 'w-5/6', 'w-1/2'
 /** The panel's frame: a 6px seam-bordered box holding the table or a state, then the footer. */
 export function PanelFrame({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-md border border-seam bg-panel">
+    <div className="overflow-hidden rounded-sheet bg-panel">
       {children}
       {footer !== undefined && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-seam px-3.5 py-2 text-label text-muted">
@@ -54,7 +54,7 @@ interface RowsTableProps {
 /** The rows as the explorer draws them, without sorting: the order is the rows source's own. */
 export function RowsTable({ result, clicked, readAt }: RowsTableProps) {
   function renderCell(column: string, cell: Cell, raw: boolean) {
-    const text = <CellText cell={cell} raw={raw} />;
+    const text = <CellText cell={cell} raw={raw} words />;
     return column === clicked ? <span className="text-muted">{text}</span> : text;
   }
   return (
@@ -64,7 +64,7 @@ export function RowsTable({ result, clicked, readAt }: RowsTableProps) {
           <span>{rowsFooter(result.rows.length, result.truncated)}</span>
           <span>
             {t('rows.read_at')}{' '}
-            <time dateTime={new Date(readAt).toISOString()} dir="ltr" className="font-mono text-mono-small text-ink-2">
+            <time dateTime={new Date(readAt).toISOString()} dir="ltr" className="font-figure text-figure-small text-ink-2">
               {formatRunTime(readAt)}
             </time>
           </span>

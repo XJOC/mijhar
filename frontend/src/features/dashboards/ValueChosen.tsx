@@ -23,7 +23,7 @@ function Pick({ value, label, gone, onRemove }: { value: string; label: string |
       className={`flex min-h-control items-center gap-1 rounded-sm ps-2 pe-0.5 text-control hover:bg-panel-2 max-phone:min-h-8.5 max-phone:border max-phone:border-seam-strong max-phone:bg-panel max-phone:ps-2.5 ${gone ? 'items-start py-1 max-phone:items-center max-phone:py-0' : ''}`}
     >
       <span className="min-w-0 flex-1 max-phone:max-w-[52vw] max-phone:flex-none">
-        <span className={`block truncate ${asId ? 'font-mono text-figure' : ''}`}>{shown}</span>
+        <span className={`block truncate ${asId ? 'font-mono text-code' : ''}`}>{shown}</span>
         {gone && (
           <small className="flex items-center gap-1 text-label-small leading-snug text-warn">
             <Icon name="warn" size={14} />
@@ -48,7 +48,7 @@ export function ChosenPane({ values, labelOf, gone, changes, onRemove, onClear }
     >
       <h3 className="flex min-h-7.5 items-center justify-between ps-2 pe-1.5 text-label font-medium text-ink-2 max-phone:min-h-5.5 max-phone:basis-full max-phone:p-0">
         {t('valuelist.chosen')}
-        {values.length > 0 && <span className="font-mono text-mono-small font-normal text-muted">{formatNumber(values.length)}</span>}
+        {values.length > 0 && <span className="font-figure text-figure-small font-normal text-muted">{formatNumber(values.length)}</span>}
       </h3>
       {changes > 0 && (
         <p role="status" className="px-2 pb-1 text-label text-ink-2 max-phone:basis-full max-phone:p-0">

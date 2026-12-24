@@ -8,6 +8,7 @@ import { AlertBell } from './AlertBell';
 import { CardMenu } from './CardMenu';
 import type { CardTool } from './cardTools';
 import { formatRunTime } from './runTime';
+import { CARD_TOOL } from './toolStyles';
 
 interface WidgetHeaderProps {
   title: string;
@@ -18,8 +19,10 @@ interface WidgetHeaderProps {
   onEnlarge: () => void;
   /** The card shows a saved question, which a mark beside its title says. */
   saved?: boolean;
-  /** KPI and bar cells: the figure leads, so the time moves to the foot. */
+  /** Figure and bar cells: their row has no room for a title on two lines. */
   compact: boolean;
+  /** The card stands on the brand's colour. */
+  lead?: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
   databaseName: string | null;
   /** A KPI series' period ("ديسمبر 2026"), shown beside the title. */
@@ -27,28 +30,23 @@ interface WidgetHeaderProps {
 }
 
 /**
- * When the card's result arrived, as hh:mm:ss. In a header it gives way to
- * the title when the cell is narrow, so the title is never squeezed out.
+ * When a result arrived, as hh:mm:ss: on a page of one answer. A board says it once for all of its cards
+ * (`BoardFreshness`) and each card's menu says its own.
  */
-export function Freshness({ run, inHeader = false }: { run: UseQueryResult<QueryResult>; inHeader?: boolean }) {
+export function Freshness({ run }: { run: UseQueryResult<QueryResult> }) {
   if (!run.isSuccess) {
     return null;
   }
   return (
-    <span title={t('widget.last_run')} className={`inline-flex items-center gap-1 text-label-small whitespace-nowrap text-muted max-phone:hidden ${inHeader ? '@max-[340px]:hidden' : ''}`}>
+    <span title={t('widget.last_run')} className="inline-flex items-center gap-1 text-label-small whitespace-nowrap text-muted max-phone:hidden">
       <Icon name="clock" size={14} />
       <span className="sr-only">{t('widget.last_run')} </span>
-      <time dateTime={new Date(run.dataUpdatedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
+      <time dateTime={new Date(run.dataUpdatedAt).toISOString()} dir="ltr" className="font-figure text-figure-small">
         {formatRunTime(run.dataUpdatedAt)}
       </time>
     </span>
   );
 }
-
-// 28px drawn and 40px to touch, the extra being an invisible layer. Quiet, so a board of twenty cards
-// is not forty loud buttons.
-const ENLARGE =
-  'relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.5 hover:bg-panel-2 hover:text-ink max-phone:size-11 max-phone:after:hidden';
 
 interface ToolsProps {
   tools: CardTool[];
@@ -56,13 +54,15 @@ interface ToolsProps {
   inert: boolean;
   onEnlarge: (() => void) | undefined;
   title: string;
+  /** When the card's own result arrived, which its menu says. */
+  ranAt: number | undefined;
 }
 
 /**
  * The two buttons every card shows, after the bell of a card that has alerts. In a two-up phone cell they stand at the
  * card's foot, so nothing comes between the title and its figure.
  */
-function Tools({ tools, inert, onEnlarge, title }: ToolsProps) {
+function Tools({ tools, inert, onEnlarge, title, ranAt }: ToolsProps) {
   // A public card has nothing to act on.
   if (tools.length === 0 && onEnlarge === undefined) {
     return null;
@@ -74,10 +74,10 @@ function Tools({ tools, inert, onEnlarge, title }: ToolsProps) {
     <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:-my-2 max-phone:-me-3 max-phone:gap-0 max-phone:@max-[200px]:order-last max-phone:@max-[200px]:mt-auto max-phone:@max-[200px]:-mb-3 ${inert ? 'opacity-60' : ''}`}>
       {pinned && <AlertBell tool={bell} />}
       {/* Every card has one, so its name says which card; the tooltip stays the one word. */}
-      <button type="button" aria-label={t('board.enlarge_named').replace('{name}', title)} title={t('board.enlarge')} data-card-enlarge="" onClick={onEnlarge} className={ENLARGE}>
-        <Icon name="enlarge" size={16} />
+      <button type="button" aria-label={t('board.enlarge_named').replace('{name}', title)} title={t('board.enlarge')} data-card-enlarge="" data-tool="" onClick={onEnlarge} className={CARD_TOOL}>
+        <Icon name="enlarge" size={18} />
       </button>
-      <CardMenu tools={pinned ? tools.filter((tool) => tool.id !== 'alert') : tools} />
+      <CardMenu tools={pinned ? tools.filter((tool) => tool.id !== 'alert') : tools} ranAt={ranAt} />
     </div>
   );
 }
@@ -86,10 +86,10 @@ interface CardHeaderProps {
   title: string;
   headingId: string;
   truncated: boolean;
-  /** KPI and bar cells: the figure leads, so the time moves to the foot. */
+  /** Figure and bar cells: their row has no room for a title on two lines. */
   compact: boolean;
-  /** How fresh the result is, shown in the header unless the cell is compact. */
-  stamp: ReactNode;
+  /** What an editor's preview says of its result, where the cell has the room. */
+  stamp?: ReactNode;
   tools: CardTool[];
   inert?: boolean;
   /** Set on a board's cards, which open large. */
@@ -100,6 +100,9 @@ interface CardHeaderProps {
   period?: string | null;
   /** The card shows a saved question. */
   saved?: boolean;
+  /** The card stands on the brand's colour. */
+  lead?: boolean;
+  ranAt?: number | undefined;
 }
 
 /** What tells a saved question's card from a card of its own. */
@@ -117,7 +120,7 @@ function DatabaseTag({ name }: { name: string }) {
   return (
     <span
       title={`${t('widget.from_database')} ${name}`}
-      className="inline-flex h-5.5 max-w-32 shrink-0 items-center rounded-sm border border-seam px-2 text-label-small text-muted"
+      className="inline-flex h-5.5 max-w-32 shrink-0 items-center rounded-xs border border-seam px-2 text-label-small text-muted"
     >
       <span className="sr-only">{t('widget.from_database')} </span>
       <span className="truncate">{name}</span>
@@ -125,16 +128,17 @@ function DatabaseTag({ name }: { name: string }) {
   );
 }
 
-/** The title, how fresh and complete the result is, and the card's actions. */
-export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, onEnlarge, databaseName = null, period = null, saved = false }: CardHeaderProps) {
+/** The title, how complete the result is, and the card's actions. The title is quiet: what is under it is the answer. */
+export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, onEnlarge, databaseName = null, period = null, saved = false, lead = false, ranAt }: CardHeaderProps) {
   return (
-    <header className="flex min-h-tool items-center gap-2 @max-[200px]:flex-wrap max-phone:@max-[200px]:contents">
+    // On the brand's field the words are the field's own ink; the menus that open from the tools are not on it.
+    <header className={`flex min-h-tool items-center gap-2 @max-[200px]:flex-wrap max-phone:@max-[200px]:contents ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
       <h2
         id={headingId}
         title={title}
         // A figure card's row has no room for a second line, except on phones, where it grows. There two 44px
         // targets would leave a two-up title a word to a line, so they take a row of their own.
-        className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 max-phone:@max-[200px]:basis-auto max-phone:@max-[200px]:grow-0 max-phone:@max-[200px]:shrink-0 ${compact ? 'truncate font-medium text-ink-2 @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
+        className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 max-phone:@max-[200px]:basis-auto max-phone:@max-[200px]:grow-0 max-phone:@max-[200px]:shrink-0 font-medium text-ink-2 ${compact ? 'truncate @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2'}`}
       >
         {title}
       </h2>
@@ -143,27 +147,28 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
       {truncated && (
         <span
           title={t('table.truncated')}
-          className="inline-flex h-5.5 shrink-0 items-center rounded-sm border border-seam-strong px-2 text-label-small text-muted"
+          className="inline-flex h-5.5 shrink-0 items-center rounded-xs border border-seam-strong px-2 text-label-small text-muted"
         >
           {t('widget.truncated')}
         </span>
       )}
-      {!compact && stamp}
+      {stamp !== undefined && stamp !== null && <span className={compact ? 'ms-auto @max-[300px]:hidden' : 'contents'}>{stamp}</span>}
       {databaseName !== null && <DatabaseTag name={databaseName} />}
-      <Tools tools={tools} inert={inert} onEnlarge={onEnlarge} title={title} />
+      <Tools tools={tools} inert={inert} onEnlarge={onEnlarge} title={title} ranAt={ranAt} />
     </header>
   );
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, tools, onEnlarge, compact, databaseName, period = null, saved = false }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, tools, onEnlarge, compact, databaseName, period = null, saved = false, lead = false }: WidgetHeaderProps) {
   return (
     <CardHeader
       title={title}
       headingId={headingId}
       truncated={run.data?.truncated === true}
       compact={compact}
-      stamp={<Freshness run={run} inHeader />}
+      ranAt={run.isSuccess ? run.dataUpdatedAt : undefined}
+      lead={lead}
       tools={tools}
       onEnlarge={onEnlarge}
       databaseName={databaseName}

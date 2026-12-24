@@ -17,11 +17,11 @@ import { DrillProvider } from './DrillProvider';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { FilterBar } from './FilterBar';
 import { readFilterValues, writeFilterValues } from './filters';
-import { orderWidgets } from './grid';
+import { orderWidgets, pageBox } from './grid';
 import { TabBoard } from './TabBoard';
 import { EmptyTab, MissingTabNotice } from './TabNotices';
 import { useReturnFocus } from './rowsReturn';
-import { resolveOpenTab, runsQueries, TAB_PANEL_ID, tabButtonId, tabWidgets, withOpenTab } from './tabs';
+import { resolveOpenTab, runningCards, TAB_PANEL_ID, tabButtonId, tabWidgets, withOpenTab } from './tabs';
 import { TabStrip } from './TabStrip';
 import { useBoardLayout } from './useBoardLayout';
 import { useCardFocus } from './useCardFocus';
@@ -92,7 +92,7 @@ function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArr
   const [noticeClosed, setNoticeClosed] = useState(false);
   return (
     <>
-      <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
+      <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} running={runningCards(shown)} applied={applied} saved={saved} onArrange={onArrange} />
       <BoardBar title={dashboard.title}>
         {dashboard.filters.length > 0 && (
           <FilterBar
@@ -181,7 +181,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   return (
     <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
       <div className={arrange.arranging && !arrange.inline ? COLUMNS : 'contents'}>
-        <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 [&_[data-board]_*]:scroll-mt-(--bar-h) max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
+        <div className={`${pageBox(layout)} [&_[data-board]_*]:scroll-mt-(--bar-h)`}>
           {arrange.arranging ? (
             <ArrangeChunk
               // Another tab, other cards, or a reload after a conflict starts the visit over.

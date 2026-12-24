@@ -94,7 +94,7 @@ export default function ArrangeMode({ dashboard, tab, widgets, layout, store, as
 
   return (
     <>
-      <div className={inline ? 'sticky top-0 z-10 flow-root bg-bg max-phone:static' : 'contents'}>
+      <div className={inline ? 'sticky top-0 z-10 flow-root bg-page max-phone:static' : 'contents'}>
         <ArrangeTitle dashboard={dashboard} tab={tab} {...chrome} />
         {!showMap ? (
           <InlineToolbar

@@ -19,7 +19,7 @@ const sales = result(
 test('one series', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], shown: ['يناير 2024', 'فبراير 2024'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
+    data: { labels: ['2024-01', '2024-02'], shown: ['يناير', 'فبراير'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
   });
 });
 
@@ -28,7 +28,7 @@ test('several series in the order of y, numbers sent as text converted', () => {
     ok: true,
     data: {
       labels: ['2024-01', '2024-02'],
-      shown: ['يناير 2024', 'فبراير 2024'],
+      shown: ['يناير', 'فبراير'],
       series: [
         { name: 'revenue', values: [1500.5, 1800], money: false, decimals: 2 },
         { name: 'orders', values: [10, 12], money: false, decimals: null },
@@ -115,7 +115,7 @@ test('an empty result is empty once the configuration is valid', () => {
 test('pie takes one value column', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'pie')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], shown: ['يناير 2024', 'فبراير 2024'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
+    data: { labels: ['2024-01', '2024-02'], shown: ['يناير', 'فبراير'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
   });
   expect(toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [] }, 'pie')).toEqual({
     ok: false,

@@ -97,7 +97,7 @@ export interface CardToolState {
  * equal column with the icon over its word.
  */
 export const NAMED_ACTION =
-  'inline-flex h-10 shrink-0 items-center justify-center gap-1.75 whitespace-nowrap rounded-sm border border-transparent px-2.75 text-control font-medium text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-label';
+  'inline-flex h-10 shrink-0 items-center justify-center gap-1.75 whitespace-nowrap rounded-sm border border-transparent px-2.75 text-control font-medium text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-label';
 
 /** The card editor's address; the dashboard id tells the editor which board the card sits on. */
 export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): string {

@@ -35,6 +35,25 @@ export function barFigure(result: QueryResult, data: ChartData, row: number, at 
   return figureText(series, row);
 }
 
+// From here a fraction is detail beside a bar: the exact figure stays in the row's name, its title and the table.
+const WHOLE_FROM = 1000;
+
+/** A figure as a list writes it beside its bar: whole where the list's largest is in the thousands. */
+export function shortFigure(text: string | null, value: number | null, largest: number): string | null {
+  if (text === null || value === null || largest < WHOLE_FROM || Math.abs(value) < 10 || !text.includes('.')) {
+    return text;
+  }
+  return formatNumber(Math.round(value));
+}
+
+/** The row whose bar takes the colour: the lit one while a filter holds a mark, else the longest. The rest are pale. */
+export function leadingRow(values: readonly (number | null)[], lit: number | null): number {
+  if (lit !== null) {
+    return lit;
+  }
+  return values.reduce<number>((best, value, index) => ((value ?? -Infinity) > (values[best] ?? -Infinity) ? index : best), 0);
+}
+
 /** Bar lengths may be rounded to doubles, but the footer needs the original cells. */
 export function barTotal(result: QueryResult, data: ChartData): number | string {
   const [first] = data.series;

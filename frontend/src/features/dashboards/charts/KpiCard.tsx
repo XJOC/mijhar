@@ -1,8 +1,7 @@
 import type { Better, QueryResult } from '../../../api/types';
-import { t } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
 import { computeKpi } from './kpi';
-import { COMPARE_TEXT, Figure, KpiChange, KpiFigure } from './kpiParts';
+import { KpiCompare, KpiFigure } from './kpiParts';
 
 interface KpiCardProps {
   result: QueryResult;
@@ -21,18 +20,11 @@ export function KpiCard({ result, money, better = 'up' }: KpiCardProps) {
   }
   const { value, previous, change } = computed.kpi;
   return (
-    <div className="flex flex-col">
+    // On a board the figure stands at the foot of its card, so the figures of a row share one line. On phones the
+    // comparison of a two-up card may wrap, so there they share the line under the title.
+    <div className="mt-auto flex flex-col max-phone:mt-0 in-[.answer-stage]:mt-0">
       <KpiFigure cell={value} money={amount} />
-      {change !== null && (
-        <p className={`mt-1.5 flex flex-wrap items-center [justify-content:var(--figure-align,flex-start)] gap-x-2.5 gap-y-0.5 text-muted ${COMPARE_TEXT}`}>
-          <KpiChange change={change} better={better} />
-          <span>
-            {t('kpi.versus')} <span dir="ltr" className="font-mono">
-              <Figure cell={previous} money={amount} />
-            </span>
-          </span>
-        </p>
-      )}
+      {change !== null && <KpiCompare change={change} better={better} previous={previous} money={amount} />}
     </div>
   );
 }

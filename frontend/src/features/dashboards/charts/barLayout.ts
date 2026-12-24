@@ -46,7 +46,7 @@ const LONGEST_BAR: Record<BarRow, number> = { inline: 76, stacked: 100 };
  */
 export function inlineBar(value: number | null, largest: number, figure: number): string {
   const share = barWidth(value, largest, 'stacked') / 100;
-  return `calc(max(0px, min(${String(LONGEST_BAR.inline)}%, 100% - ${String(figure)}ch - 8px)) * ${share.toFixed(4)})`;
+  return `calc(max(0px, min(${String(LONGEST_BAR.inline)}%, 100% - ${String(figure)}ch - 10px)) * ${share.toFixed(4)})`;
 }
 
 /** A bar's width as a percentage of the space its row gives the bar. */

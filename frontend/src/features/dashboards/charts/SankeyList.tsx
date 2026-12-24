@@ -18,7 +18,7 @@ function FlowRow({ flow, max, money }: { flow: Flow; max: number; money: boolean
           <path d="m9 5 7 7-7 7" />
         </svg>
         <bdi className="truncate" title={flow.target.name}>{flow.target.name}</bdi>
-        <span dir="ltr" className="ms-auto shrink-0 font-mono text-figure text-ink">
+        <span dir="ltr" className="ms-auto shrink-0 font-figure text-figure text-ink">
           <Figure cell={flow.cell} money={money} />
         </span>
       </div>

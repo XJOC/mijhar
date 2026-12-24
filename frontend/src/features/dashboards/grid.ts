@@ -20,15 +20,37 @@ const ROW_SPAN_CLASS = ['row-span-1', 'row-span-2', 'row-span-3'] as const;
 const BOARD_BASE = 'grid grid-cols-24 auto-rows-(--board-row) phone:[[aria-busy=true]>&]:grid-cols-4 max-phone:grid-cols-2';
 
 /**
- * Seamed cells touch and the seam shows through a 1px gap; spaced cells sit
- * 12px apart, each with its own frame (DESIGN.md, Layout).
+ * Seamed, the board is part of the page's one sheet: it runs to both edges of
+ * the page and its cells share hairlines. Spaced, the cells are cards 16px
+ * apart on the frame's ground (DESIGN.md, Layout).
  */
 export function boardClass(layout: Layout, options?: { fit: boolean }): string {
   // Reading boards adapt to the space left by the sidebar. Editors and
   // loading placeholders use the full-size proportions at any desktop width.
   const grid = options === undefined ? BOARD_BASE : `${BOARD_BASE} @container/board`;
   const base = options?.fit === true ? `${grid} max-phone:auto-rows-[minmax(var(--board-row),auto)]` : grid;
-  return layout === 'spaced' ? `${base} gap-3` : `${base} gap-px overflow-hidden rounded-md border border-seam bg-panel`;
+  return layout === 'spaced' ? `${base} gap-4 max-phone:gap-3` : `${base} gap-px overflow-hidden border-y border-seam bg-panel -mx-(--page-x,0px)`;
+}
+
+/**
+ * The box a board's page scrolls in. Joined cells are parts of one white sheet that meets the frame, cards stand on
+ * the frame's ground; `--page-x` is its side padding, for a board that runs to both edges.
+ */
+export function pageBox(layout: Layout): string {
+  const shape = layout === 'spaced' ? '' : 'on-sheet phone:rounded-ss-sheet';
+  return `${shape} h-full min-w-0 overflow-auto bg-page [--page-x:24px] px-(--page-x) pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:[--page-x:14px] max-phone:pt-3.5`;
+}
+
+/** A cell's surface: a borderless card on the ground, or a part of the sheet that draws its hairline over the 1px gap. */
+export function cellFrame(layout: Layout): string {
+  return layout === 'spaced' ? 'rounded-sheet data-found:outline-0' : 'outline-1 outline-seam';
+}
+
+/** A cell's padding, and the same lengths as variables for a table or a trend that runs to the cell's edges. */
+export function cellRoom(layout: Layout): string {
+  return layout === 'spaced'
+    ? '[--cell-x:20px] [--cell-b:18px] px-(--cell-x) pt-3.5 pb-(--cell-b) max-phone:[--cell-x:16px]'
+    : '[--cell-x:24px] [--cell-b:18px] px-(--cell-x) pt-3.5 pb-(--cell-b) max-phone:[--cell-x:14px]';
 }
 
 /**

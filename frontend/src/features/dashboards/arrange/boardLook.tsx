@@ -4,6 +4,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Layout, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { cardListTitle } from '../../editor/cardLabels';
+import { leadCard } from '../cardKind';
 import { CardOverlay, type CardState } from './CardOverlay';
 import { COLUMNS, freeSlots, lastRow, readingOrder, type Box, type Cell } from './placement';
 import type { Session } from './session';
@@ -45,7 +46,7 @@ function frameClass(widget: Widget, state: CardState, plan: boolean): string {
   return `${FRAME}${text}${hidden}${faded}`;
 }
 
-function cardLook(input: LookInput, widget: Widget, box: Box, rank: number): CardLook {
+function cardLook(input: LookInput, widget: Widget, box: Box, rank: number, lead: boolean): CardLook {
   const { session, plan, layout, actions } = input;
   const state = stateOf(session, box.id);
   const title = cardListTitle(widget);
@@ -74,6 +75,7 @@ function cardLook(input: LookInput, widget: Widget, box: Box, rank: number): Car
         resizing={session.held?.how === 'resize' && session.held.id === box.id}
         spaced={layout === 'spaced'}
         plan={plan}
+        lead={lead}
         onCorner={(event) => actions.pressCorner(box.id, event)}
       />
     ),
@@ -86,7 +88,7 @@ const SLOT =
 
 /** Every free cell, and one empty row under the last card, so a card can be dropped at the end. */
 function Slots({ boxes, spaced, selected, onChoose }: { boxes: readonly Box[]; spaced: boolean; selected: boolean; onChoose: (cell: Cell) => void }) {
-  const shape = spaced ? 'after:inset-0 after:rounded-md' : 'after:inset-1.5 after:rounded-sm';
+  const shape = spaced ? 'rounded-sheet after:inset-0 after:rounded-sheet' : 'after:inset-1.5 after:rounded-sm';
   const aim = selected ? 'hover:after:border-accent hover:after:bg-accent/8' : '';
   return freeSlots(boxes).map((cell) => (
     <button
@@ -104,17 +106,17 @@ function Slots({ boxes, spaced, selected, onChoose }: { boxes: readonly Box[]; s
 
 /** The blueprint view's column numbers above the board and row numbers at its inline start. */
 function Rulers({ rows, spaced }: { rows: number; spaced: boolean }) {
-  const text = 'font-mono text-mono-small text-muted';
+  const text = 'font-figure text-figure-small text-muted';
   return (
     <>
-      <div aria-hidden="true" className={`col-start-2 row-start-1 grid grid-cols-24 items-end border-b border-seam pb-0.5 ${text} ${spaced ? 'gap-x-3' : 'gap-x-px'}`}>
+      <div aria-hidden="true" className={`col-start-2 row-start-1 grid grid-cols-24 items-end border-b border-seam pb-0.5 ${text} ${spaced ? 'gap-x-4' : 'gap-x-px'}`}>
         {Array.from({ length: COLUMNS }, (_, i) => i + 1).map((col) => (
           <span key={col} className="text-center">
             {col}
           </span>
         ))}
       </div>
-      <div aria-hidden="true" className={`col-start-1 row-start-2 grid auto-rows-(--board-row) border-e border-seam ${text} ${spaced ? 'gap-y-3' : 'gap-y-px'}`}>
+      <div aria-hidden="true" className={`col-start-1 row-start-2 grid auto-rows-(--board-row) border-e border-seam ${text} ${spaced ? 'gap-y-4' : 'gap-y-px'}`}>
         {Array.from({ length: rows }, (_, index) => (
           <span key={index} className="grid place-items-center">
             {index + 1}
@@ -126,7 +128,9 @@ function Rulers({ rows, spaced }: { rows: number; spaced: boolean }) {
 }
 
 function gridClass(layout: Layout, plan: boolean): string {
-  const shape = layout === 'spaced' ? 'gap-3' : 'gap-px overflow-hidden rounded-md border border-seam bg-seam';
+  // Joined cells run to the page's edges, as they do outside this mode, unless the rulers stand there.
+  const joined = `gap-px overflow-hidden border-y border-seam bg-panel ${plan ? '' : '-mx-(--page-x,0px)'}`;
+  const shape = layout === 'spaced' ? 'gap-4' : joined;
   return `relative grid grid-cols-24 auto-rows-(--board-row) max-phone:hidden ${shape} ${plan ? 'col-start-2 row-start-2' : ''}`;
 }
 
@@ -134,10 +138,11 @@ export function buildLook(input: LookInput): BoardLook {
   const { session, widgets, plan, layout, actions, settled } = input;
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
   const ranks = new Map(readingOrder(session.boxes).map((box, index) => [box.id, index]));
+  const lead = leadCard(widgets);
   const looks = new Map(
     session.boxes.flatMap((box) => {
       const widget = byId.get(box.id);
-      return widget === undefined ? [] : [[box.id, cardLook(input, widget, box, ranks.get(box.id) ?? 0)] as const];
+      return widget === undefined ? [] : [[box.id, cardLook(input, widget, box, ranks.get(box.id) ?? 0, box.id === lead)] as const];
     }),
   );
   const spaced = layout === 'spaced';

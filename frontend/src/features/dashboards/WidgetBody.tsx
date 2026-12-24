@@ -28,8 +28,6 @@ interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
   widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'width' | 'height'>;
   result: QueryResult;
-  /** When the result arrived, for a bar list's footer. */
-  stamp?: ReactNode;
 }
 
 /** The new card's code arrives on demand: until it does, the card shows placeholders in its own shape. */
@@ -38,7 +36,7 @@ function Loaded({ kind, children }: { kind: ChartType; children: ReactNode }) {
 }
 
 /** The drawing for the widget's chart type. The card has already handled an empty result. */
-export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
+export function WidgetBody({ widget, result }: WidgetBodyProps) {
   const { chart_type: type, visual_config: visual, title, width: cols, height: rows } = widget;
   switch (type) {
     case 'kpi':
@@ -73,7 +71,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
     case 'hbar':
       return (
         <Loaded kind={type}>
-          <HBarChart result={result} visual={visual} title={title} rows={rows} stamp={stamp} />
+          <HBarChart result={result} visual={visual} title={title} rows={rows} />
         </Loaded>
       );
     case 'funnel':
@@ -86,6 +84,6 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
     case 'bar':
     case 'area':
     case 'pie':
-      return <ResultChart result={result} visual={visual} type={type} label={title} cols={cols} rows={rows} stamp={stamp} />;
+      return <ResultChart result={result} visual={visual} type={type} label={title} cols={cols} rows={rows} />;
   }
 }

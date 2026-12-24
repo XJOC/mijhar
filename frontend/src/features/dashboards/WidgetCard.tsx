@@ -7,19 +7,19 @@ import { t } from '../../i18n';
 import { LazySaveAsQuestion } from '../questions/lazyDialogs';
 import { newAlertPath } from './alertLinks';
 import { CardBody, type CardFace } from './CardBody';
-import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
+import { isCompactCard, type QueryWidget } from './cardKind';
 import { CardReceipt } from './CardReceipt';
 import type { CardActions } from './CardStates';
 import { cardTools, type CardToolState } from './cardTools';
 import { CardContext, type CardInfo } from './drillContext';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import type { Cell } from './arrange/placement';
-import { growsOnPhone, placedProps, rowSpanClass, spanClass } from './grid';
+import { cellFrame, cellRoom, growsOnPhone, placedProps, rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
 import { useCardExport } from './useCardExport';
 import { FOUND_RING } from './useCardFocus';
 import { useWidgetRun } from './useWidgetRun';
-import { Freshness, WidgetHeader } from './WidgetHeader';
+import { WidgetHeader } from './WidgetHeader';
 
 // The large view loads the first time someone opens a card.
 const EnlargedCard = lazy(() => import('./EnlargedCard'));
@@ -33,11 +33,8 @@ interface WidgetCardProps {
   databaseName: string | null;
   /** The card's saved cell on an arranged tab. */
   place?: Cell | undefined;
-}
-
-/** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
-export function cellFrame(layout: Layout): string {
-  return layout === 'spaced' ? 'rounded-sheet border border-seam data-found:outline-0' : 'outline-1 outline-seam';
+  /** The number that leads the board, on the brand's colour. */
+  lead?: boolean;
 }
 
 interface CardCellProps {
@@ -53,35 +50,36 @@ interface CardCellProps {
   receipt?: ReactNode;
   /** The card's saved cell on an arranged tab; without one it flows. */
   place?: Cell | undefined;
+  lead?: boolean;
 }
 
+// How large a figure may grow in a cell of one, two or three rows (`--figure-max`); one row is the drawing's own default.
+const FIGURE_ROOM = ['', '', 'phone:[--figure-max:176px]', 'phone:[--figure-max:200px]'] as const;
+
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
-export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place }: CardCellProps) {
+export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place, lead = false }: CardCellProps) {
   const headingId = useId();
   const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
   const placed = placedProps(place);
+  const table = widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0;
 
   return (
     <section
       aria-labelledby={headingId}
       data-card={widget.id}
+      data-lead={lead ? '' : undefined}
       style={placed.style}
-      className={`${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-4 pt-3 pb-3.5 max-phone:px-3 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`group/card ${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${FIGURE_ROOM[widget.height] ?? ''} ${cellRoom(layout)} ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
-      {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
-          taller than the card scrolls inside it. */}
-      <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-4 -mb-3.5 mt-2.5 max-phone:-mx-3' : 'mt-1 overflow-auto'}`}>
+      {/* The body reaches the cell's edges: a table with rows fills it and scrolls itself, a trend runs to its foot,
+          and other content taller than the card scrolls inside it. */}
+      <div className={`-mx-(--cell-x) -mb-(--cell-b) flex min-h-0 flex-1 flex-col ${lead ? 'on-field' : ''} ${table ? 'mt-2.5' : 'overflow-auto px-(--cell-x) pt-1 pb-(--cell-b)'}`}>
         <CardContext value={info}>
           <CardBody widget={widget} run={run} actions={actions} />
         </CardContext>
       </div>
-      {isKpiLike(widget.chart_type) && run.isSuccess && (
-        <div className="mt-2 text-label max-phone:hidden">
-          <Freshness run={run} />
-        </div>
-      )}
     </section>
   );
 }
@@ -121,11 +119,12 @@ function toolsOf(widget: QueryWidget, filters: FilterValues, actions: CardAction
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, databaseName, place }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions, databaseName, place, lead = false }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const download = useCardExport(widget, filters);
   const off = widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
+  const period = useMemo(() => headerPeriod(widget.chart_type, widget.visual_config, run.data), [widget.chart_type, widget.visual_config, run.data]);
   const [saving, setSaving] = useState(false);
   const [large, setLarge] = useState(false);
   const tools = toolsOf(widget, filters, actions, run, download, () => setSaving(true));
@@ -139,8 +138,10 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
       actions={actions}
       info={info}
       place={place}
+      lead={lead}
       header={(headingId, compact) => (
         <WidgetHeader
+          lead={lead}
           title={widget.title}
           headingId={headingId}
           run={run}
@@ -149,7 +150,7 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           saved={widget.question !== undefined && widget.question !== null}
           compact={compact}
           databaseName={databaseName}
-          period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
+          period={period}
         />
       )}
       receipt={
@@ -159,7 +160,7 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           {large && (
             <ErrorBoundary fallback={() => <FailureNotice message={t('dashboard.load_failed')} onRetry={() => window.location.reload()} />}>
               <Suspense fallback={null}>
-                <EnlargedCard widget={widget} layout={layout} run={run} actions={actions} info={info} tools={tools} receipt={receipt} onClose={() => setLarge(false)} />
+                <EnlargedCard widget={widget} layout={layout} run={run} actions={actions} info={info} tools={tools} period={period} receipt={receipt} onClose={() => setLarge(false)} />
               </Suspense>
             </ErrorBoundary>
           )}

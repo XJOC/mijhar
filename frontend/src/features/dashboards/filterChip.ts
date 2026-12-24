@@ -1,3 +1,11 @@
-// DESIGN.md, Filter select: a 36px panel chip, the muted field name, then the value.
+// DESIGN.md, Filter select: a 44px chip, the muted field name, then the value, which is what a glance looks for.
 export const CHIP =
-  'relative flex h-field min-w-0 items-center gap-1.5 rounded-md border border-seam bg-panel ps-2.75 pe-2.25 text-control whitespace-nowrap max-phone:h-11 max-phone:flex-1';
+  'relative flex h-field min-w-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-3.5 pe-3 text-control whitespace-nowrap';
+
+/** A dashboard's own filter: taller on phones, where its name stands over its value (`ChipWords`). */
+export const FILTER_CHIP = `${CHIP} max-phone:h-13`;
+
+/** On phones two filters share a row, and one left over takes the whole of it. */
+export const FILTER_PLACE = 'min-w-0 max-phone:flex-[1_1_calc(50%-0.25rem)]';
+
+export const CHIP_VALUE = 'min-w-0 max-w-full truncate font-semibold';

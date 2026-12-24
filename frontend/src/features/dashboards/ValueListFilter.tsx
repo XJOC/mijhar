@@ -6,7 +6,8 @@ import { plural, t } from '../../i18n';
 import { joinList } from '../../i18n/list';
 import { formatNumber } from './charts/format';
 import { useSubjectText } from '../questions/words';
-import { CHIP } from './filterChip';
+import { ChipWords } from './ChipWords';
+import { CHIP_VALUE, FILTER_CHIP, FILTER_PLACE } from './filterChip';
 import { useFilterValues, wantsValues, type FilterOwner } from './useFilterValues';
 import { goneValues, chipSummary, type ChipSummary } from './valueSelection';
 
@@ -26,7 +27,7 @@ function SummaryText({ summary }: { summary: ChipSummary }) {
     case 'all':
       return t('filters.all');
     case 'one':
-      return summary.mono ? <span className="font-mono text-figure">{summary.text}</span> : summary.text;
+      return summary.mono ? <span className="font-mono text-code">{summary.text}</span> : summary.text;
     case 'two':
       return joinList([summary.first, summary.second]);
     case 'count':
@@ -86,12 +87,13 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
       aria-controls={open ? panelId : undefined}
       onClick={onToggle}
       onKeyDown={onKeyDown}
-      className={`${CHIP} w-full max-w-80 hover:border-seam-strong aria-expanded:border-accent`}
+      className={`${FILTER_CHIP} w-full max-w-80 text-start hover:bg-panel-2 aria-expanded:border-accent max-phone:max-w-none`}
     >
-      <span className="text-muted">{label}</span>
-      <span className="min-w-0 truncate">
-        <SummaryText summary={summary} />
-      </span>
+      <ChipWords name={label}>
+        <span className={CHIP_VALUE}>
+          <SummaryText summary={summary} />
+        </span>
+      </ChipWords>
       {warn && <Icon name="warn" size={16} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
       <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
     </button>
@@ -156,7 +158,7 @@ export function ValueListFilter({ owner, filter, value, onApply }: ValueListFilt
 
   return (
     <>
-      <div ref={root} className="relative max-phone:min-w-0 max-phone:flex-[1_1_calc(50%-0.375rem)]">
+      <div ref={root} className={`relative ${FILTER_PLACE}`}>
         <ChipButton
           chipRef={chip}
           label={filter.label}

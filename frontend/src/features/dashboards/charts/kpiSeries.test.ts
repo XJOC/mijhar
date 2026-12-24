@@ -31,8 +31,8 @@ test('a date column and a value column compare the last row with the one before'
   const one = series(months);
   expect(one.last.label).toBe('2026-12');
   expect(one.previous?.label).toBe('2026-11');
-  expect(one.last.shown).toBe('ديسمبر 2026');
-  expect(one.previous?.shown).toBe('نوفمبر 2026');
+  expect(one.last.shown).toBe('ديسمبر');
+  expect(one.previous?.shown).toBe('نوفمبر');
   expect(one.change).toBeCloseTo((1284500 - 1142700) / 1142700);
   expect(one.points).toHaveLength(3);
 });

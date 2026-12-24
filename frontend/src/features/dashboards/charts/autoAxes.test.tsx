@@ -15,7 +15,7 @@ import { ResultChart } from './ResultChart';
 
 // The canvas reads its colours and the page direction from the document.
 beforeEach(() => {
-  vi.stubGlobal('document', { documentElement: { dataset: {} } });
+  vi.stubGlobal('document', { documentElement: { dataset: {} }, createElement: () => ({ getContext: () => null }) });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#888888', direction: 'rtl' }));
 });
 afterEach(() => vi.unstubAllGlobals());

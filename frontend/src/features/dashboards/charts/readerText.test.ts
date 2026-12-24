@@ -27,7 +27,7 @@ test('KPI series: the figure, the change against the period before, whether it i
   const visual: VisualConfig = { x: 'month', y: ['revenue'], money: ['revenue'], kpi_mode: 'series' };
   const { series } = ok(computeKpiSeries(result(['month', 'revenue'], rows), visual));
   expect(kpiSeriesText('الإيرادات الشهرية', series, 'up')).toBe(
-    'الإيرادات الشهرية: 1,284,500 ريال في ديسمبر 2026، ارتفاع 12.4% عن نوفمبر 2026 (1,142,700)، وهو اتجاه جيد. السلسلة 12 فترة من يناير 2026 إلى ديسمبر 2026.',
+    'الإيرادات الشهرية: 1,284,500 ريال في ديسمبر، ارتفاع 12.4% عن نوفمبر (1,142,700)، وهو اتجاه جيد. السلسلة 12 فترة من يناير إلى ديسمبر.',
   );
   expect(kpiSeriesText('الإيرادات الشهرية', series, 'down')).toContain('وهو اتجاه غير مرغوب');
 });
@@ -36,10 +36,10 @@ test('KPI series: a fall, a flat change, and one period alone', () => {
   const visual: VisualConfig = { x: 'month', y: ['rate'], money: [], kpi_mode: 'series' };
   const fall = ok(computeKpiSeries(result(['month', 'rate'], [['2026-11', 5], ['2026-12', 4]]), visual)).series;
   expect(kpiSeriesText('نسبة الإرجاع', fall, 'down')).toBe(
-    'نسبة الإرجاع: 4 في ديسمبر 2026، انخفاض 20.0% عن نوفمبر 2026 (5)، وهو اتجاه جيد. السلسلة فترتان من نوفمبر 2026 إلى ديسمبر 2026.',
+    'نسبة الإرجاع: 4 في ديسمبر، انخفاض 20.0% عن نوفمبر (5)، وهو اتجاه جيد. السلسلة فترتان من نوفمبر إلى ديسمبر.',
   );
   const flat = ok(computeKpiSeries(result(['month', 'rate'], [['2026-11', 5], ['2026-12', 5]]), visual)).series;
-  expect(kpiSeriesText('نسبة الإرجاع', flat, 'up')).toContain('بلا تغيّر عن نوفمبر 2026 (5)');
+  expect(kpiSeriesText('نسبة الإرجاع', flat, 'up')).toContain('بلا تغيّر عن نوفمبر (5)');
   const alone = ok(computeKpiSeries(result(['month', 'rate'], [['2026-12', 5]]), visual)).series;
   expect(kpiSeriesText('نسبة الإرجاع', alone, 'up')).toBe('نسبة الإرجاع: 5 في ديسمبر 2026.');
 });

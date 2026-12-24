@@ -2,66 +2,49 @@ import { useState, type PointerEvent } from 'react';
 
 import type { Better } from '../../../api/types';
 import { t } from '../../../i18n';
-import { formatFixed } from './format';
 import { changeRatio } from './kpi';
 import type { KpiSeries } from './kpiSeries';
 import { Figure, KpiChange } from './kpiParts';
+import { wordWidth } from './plotFace';
 import { useChartLook } from './theme';
-import { markedPair, tipPlacement, trendFrame, trendPath, trendPoints, type TrendFrame, type TrendPoint } from './trend';
+import { markedPair, namedPoints, tipPlacement, trendFrame, trendMass, trendPath, trendPoints, type TrendFrame, type TrendPoint } from './trend';
 import { useSize } from './useSize';
 
 interface DrawingProps {
   series: KpiSeries;
   frame: TrendFrame;
   points: (TrendPoint | null)[];
-  /** The index of the marked point; the last one at rest. */
-  marked: number;
+  /** The index of the point under the pointer; null at rest. */
+  marked: number | null;
 }
 
-/** The two compared points: the marked one filled, the one before hollow, joined by a dashed rule at the earlier height. */
-function Pair({ points, marked }: Pick<DrawingProps, 'points' | 'marked'>) {
+/** Under the pointer, the point it is on filled and the one before hollow, joined by a dashed rule at the earlier height. */
+function Pair({ points, marked }: { points: DrawingProps['points']; marked: number }) {
   const now = points[marked] ?? null;
   const before = points[marked - 1] ?? null;
-  const last = points[points.length - 1] ?? null;
   return (
     <>
       {now !== null && before !== null && <line x1={before.x} x2={now.x} y1={before.y} y2={before.y} className="stroke-prev" strokeDasharray="2 3" />}
       {before !== null && <circle cx={before.x} cy={before.y} r={3.5} className="fill-panel stroke-prev" strokeWidth={1.75} />}
-      {last !== null && marked !== points.length - 1 && <circle cx={last.x} cy={last.y} r={3} className="fill-series-1" />}
-      {now !== null && <circle cx={now.x} cy={now.y} r={4.5} className="fill-series-1 stroke-panel" strokeWidth={2} />}
+      {now !== null && <circle cx={now.x} cy={now.y} r={5} className="fill-series-1 stroke-panel" strokeWidth={2} />}
     </>
   );
 }
 
-/** From 120px tall, faint rules at the highest and lowest values with those values at the left. */
-function Rules({ series, frame, points }: Omit<DrawingProps, 'marked'>) {
-  const known = points.flatMap((point, index) => (point === null ? [] : [{ point, value: series.points[index]?.value ?? 0 }]));
-  const top = known.reduce((best, one) => (one.value > best.value ? one : best), known[0] ?? { point: { x: 0, y: 0 }, value: 0 });
-  const bottom = known.reduce((best, one) => (one.value < best.value ? one : best), top);
-  return (
-    <>
-      {[
-        { one: top, dy: -5 },
-        { one: bottom, dy: 13 },
-      ].map(({ one, dy }) => (
-        <g key={dy}>
-          <line x1={frame.padX} x2={frame.width - frame.padX} y1={one.point.y} y2={one.point.y} className="stroke-grid" />
-          <text x={frame.padX} y={one.point.y + dy} className="fill-muted font-mono text-mono-small">
-            {formatFixed(one.value, series.decimals)}
-          </text>
-        </g>
-      ))}
-    </>
-  );
-}
-
-function TrendDrawing(props: DrawingProps) {
-  const { frame, points, marked } = props;
+function TrendDrawing({ series, frame, points, marked }: DrawingProps) {
+  const measure = wordWidth(useChartLook().theme);
+  const widest = frame.named ? Math.max(...series.points.map((point) => measure(point.shown, false))) : 0;
   return (
     <svg width={frame.width} height={frame.height} aria-hidden="true" className="absolute inset-0 overflow-visible">
-      {frame.rules && points.some((point) => point !== null) && <Rules series={props.series} frame={frame} points={points} />}
-      <path d={trendPath(points)} fill="none" className="stroke-series-1" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
-      <Pair points={points} marked={marked} />
+      <path d={trendMass(points, frame.height)} className="fill-series-1/16 in-[[data-lead],[data-figure]]:fill-pale" />
+      {/* On the brand's field the body is enough; on a plain card its edge is the series' colour. */}
+      <path d={trendPath(points)} fill="none" className="stroke-series-1 in-[[data-lead],[data-figure]]:hidden" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      {namedPoints(points.length, frame, widest).map((index) => (
+        <text key={index} x={(index * frame.width) / Math.max(points.length - 1, 1)} y={frame.height - 14} textAnchor="middle" className="fill-ink-2 text-label-small">
+          {series.points[index]?.shown}
+        </text>
+      ))}
+      {marked !== null && <Pair points={points} marked={marked} />}
     </svg>
   );
 }
@@ -76,7 +59,7 @@ interface TipProps {
 
 /** Both values and the change, beside the compared pair and never over it. */
 function TrendTip({ series, better, frame, points, marked }: TipProps) {
-  const { dir } = useChartLook();
+  const { dir } = useChartLook().theme;
   const now = series.points[marked];
   const before = series.points[marked - 1];
   const nowAt = points[marked];
@@ -95,12 +78,12 @@ function TrendTip({ series, better, frame, points, marked }: TipProps) {
       <div dir={dir} className="flex flex-col gap-1">
         <p className="text-muted">{now.shown}</p>
         <p className="flex items-center justify-between gap-4 text-ink">
-          <span dir="ltr" className="font-mono text-figure"><Figure cell={now.cell} money={series.money} /></span>
+          <span dir="ltr" className="font-figure text-figure font-semibold"><Figure cell={now.cell} money={series.money} /></span>
           {change !== null && <KpiChange change={change} better={better} />}
         </p>
         <p className="flex items-center justify-between gap-4 text-muted">
           <span>{t('kpi.versus')} {before.shown}</span>
-          <span dir="ltr" className="font-mono text-figure"><Figure cell={before.cell} money={series.money} /></span>
+          <span dir="ltr" className="font-figure text-figure"><Figure cell={before.cell} money={series.money} /></span>
         </p>
       </div>
     </div>
@@ -115,9 +98,9 @@ interface TrendLineProps {
 }
 
 /**
- * The whole series as a 1.75px accent line with no axes, in an LTR box so
- * time runs left to right. The last point and the one before it are marked;
- * hovering moves the pair (charts.md, "KPI over a time series").
+ * The whole series as a body with no axes, in an LTR box so time runs left to
+ * right. It is context for the figure, so it carries no marks at rest;
+ * hovering marks a point and the one before it (charts.md, "KPI over a time series").
  */
 export function TrendLine({ series, better, label }: TrendLineProps) {
   const { ref, size } = useSize<HTMLDivElement>();
@@ -125,7 +108,6 @@ export function TrendLine({ series, better, label }: TrendLineProps) {
   const count = series.points.length;
   const frame = size === null ? null : trendFrame(size.width, size.height);
   const points = frame === null ? [] : trendPoints(series.points.map((point) => point.value), frame);
-  const marked = hovered ?? count - 1;
   function onMove(event: PointerEvent<HTMLDivElement>) {
     if (frame !== null) {
       setHovered(markedPair(event.clientX - event.currentTarget.getBoundingClientRect().left, frame, count));
@@ -139,10 +121,10 @@ export function TrendLine({ series, better, label }: TrendLineProps) {
       aria-label={label}
       onPointerMove={onMove}
       onPointerLeave={() => setHovered(null)}
-      className="relative min-h-10 min-w-0 flex-1"
+      className="relative min-h-6 min-w-0 flex-1"
     >
-      {frame !== null && <TrendDrawing series={series} frame={frame} points={points} marked={marked} />}
-      {frame !== null && hovered !== null && <TrendTip series={series} better={better} frame={frame} points={points} marked={marked} />}
+      {frame !== null && <TrendDrawing series={series} frame={frame} points={points} marked={hovered} />}
+      {frame !== null && hovered !== null && <TrendTip series={series} better={better} frame={frame} points={points} marked={hovered} />}
     </div>
   );
 }

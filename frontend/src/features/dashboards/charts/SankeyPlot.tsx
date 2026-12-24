@@ -75,7 +75,7 @@ function Label({ box, layout, money }: { box: NodeBox; layout: SankeyLayout; mon
     >
       <bdi className="block truncate">{node.name}</bdi>
       {height >= 26 && (
-        <span className="block truncate font-mono text-mono-small text-muted">
+        <span className="block truncate font-figure text-figure-small text-muted">
           <bdi dir="ltr"><Figure cell={nodeValue(node)} money={money} /></bdi>
         </span>
       )}
@@ -95,7 +95,7 @@ function NodeTip({ box, hint, money }: { box: NodeBox; hint: string | null; mone
           <span>{t('sankey.incoming')} <bdi dir="ltr"><Figure cell={input} money={money} /></bdi></span>
           <span>{t('sankey.outgoing')} <bdi dir="ltr"><Figure cell={output} money={money} /></bdi></span>
         </>
-      ) : <bdi dir="ltr" className="font-mono"><Figure cell={nodeValue(node)} money={money} /></bdi>}
+      ) : <bdi dir="ltr" className="font-figure"><Figure cell={nodeValue(node)} money={money} /></bdi>}
       {hint && <span className="border-t border-seam pt-1.5 text-label-small text-muted">{hint}</span>}
     </>
   );
@@ -107,7 +107,7 @@ function FlowTip({ ribbon, money }: { ribbon: Ribbon; money: boolean }) {
   return (
     <>
       <span>{fill(t('sankey.between'), { from: source.name, to: target.name })}</span>
-      <bdi dir="ltr" className="font-mono"><Figure cell={cell} money={money} /></bdi>
+      <bdi dir="ltr" className="font-figure"><Figure cell={cell} money={money} /></bdi>
       <span className="text-label-small text-muted">{fill(t('sankey.share'), { share })}</span>
     </>
   );

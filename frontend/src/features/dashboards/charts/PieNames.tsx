@@ -58,7 +58,7 @@ function useVisibleRow(current: number | null, pinned: boolean) {
 
 function rowStyle(pinned: boolean, active: boolean, long: boolean) {
   const place = pinned ? 'phone:sticky phone:bottom-0 phone:z-10 phone:bg-panel' : '';
-  const highlight = active ? 'rounded-sm bg-panel-2! text-ink [&>button]:hover:bg-transparent!' : '';
+  const highlight = active ? 'rounded-xs bg-panel-2! text-ink [&>button]:hover:bg-transparent!' : '';
   return `${place} ${highlight} ${long ? 'max-phone:col-span-2' : ''}`;
 }
 
@@ -94,8 +94,8 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures, ot
           <span className="min-w-0 flex-1 truncate max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:wrap-anywhere" title={name}>
             {name}
           </span>
-          {(short || stage) && <span dir="ltr" className={`min-w-[4ch] shrink-0 text-end font-mono text-mono-small text-ink in-[.answer-stage]:text-[length:1em] ${stage ? '' : 'max-phone:hidden'}`}>{figures[index]}</span>}
-          <span className="w-[6.5ch] shrink-0 text-end font-mono text-muted max-phone:w-auto">
+          {(short || stage) && <span dir="ltr" className={`min-w-[4ch] shrink-0 text-end font-figure font-semibold text-ink ${stage ? '' : 'max-phone:hidden'}`}>{figures[index]}</span>}
+          <span className="w-[6.5ch] shrink-0 text-end font-figure text-muted max-phone:w-auto">
             <bdi dir="ltr">{shares[index]}</bdi>
           </span>
         </li>

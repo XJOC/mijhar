@@ -74,7 +74,7 @@ function useTipPosition(tip: ChartTip) {
 
 /**
  * The raised panel beside the crosshair: the x label, then each series with
- * its swatch and value in mono. Its text runs in the page's direction.
+ * its swatch and value. Its text runs in the page's direction.
  */
 export function ChartTooltip(props: ChartTooltipProps) {
   const { tip, data, dir } = props;
@@ -94,10 +94,10 @@ export function ChartTooltip(props: ChartTooltipProps) {
         <p key={index} className="flex items-center gap-1.5 text-label text-ink-2">
           <span aria-hidden="true" className={`shrink-0 rounded-hair ${row.square ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: row.color }} />
           <span className="min-w-0 truncate">{row.name}</span>
-          <span dir="ltr" className="ms-auto ps-3 font-mono text-figure text-ink">
+          <span dir="ltr" className="ms-auto ps-3 font-figure text-figure text-ink">
             <TipValue row={row} />
           </span>
-          {share && <span dir="ltr" className="font-mono text-muted">{share}</span>}
+          {share && <span dir="ltr" className="font-figure text-muted">{share}</span>}
         </p>
       ))}
       {props.hint !== undefined && props.hint !== null && <p className="border-t border-seam pt-1.5 text-label-small whitespace-normal text-muted wrap-anywhere">{props.hint}</p>}

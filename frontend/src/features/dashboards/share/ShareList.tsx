@@ -35,7 +35,7 @@ function LinkRow({ link, labelOf, onRevoked }: RowProps) {
         <div className="flex flex-col gap-2 border-b border-seam py-3 first:pt-0">
           <div className="flex flex-wrap gap-1.5">{frozen.length === 0 ? <span className="text-label text-muted">{t('share.no_frozen')}</span> : <FilterChips filters={frozen} />}</div>
           <p className="text-label text-muted">
-            {fill(t('share.row_by'), { name: link.created_by_name, date: created })} <span className="font-mono text-mono-small">{clockWords(parseServerTime(link.created_at))}</span> · {opened}
+            {fill(t('share.row_by'), { name: link.created_by_name, date: created })} <span className="font-figure text-figure-small">{clockWords(parseServerTime(link.created_at))}</span> · {opened}
           </p>
           {revoke.asking ? (
             <RevokeConfirm pending={revoke.pending} failed={revoke.failed} onConfirm={revoke.confirm} onUndo={revoke.undo} />

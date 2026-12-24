@@ -67,7 +67,7 @@ function MapHead({ rows }: { rows: number }) {
 export function BoardMap({ widgets, session, actions }: { widgets: readonly Widget[]; session: Session; actions: MapActions }) {
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
   const rows = lastRow(session.boxes);
-  const ruler = 'font-mono text-mono-small text-muted';
+  const ruler = 'font-figure text-figure-small text-muted';
   return (
     <>
       <MapHead rows={rows} />

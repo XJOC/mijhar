@@ -3,7 +3,8 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t, type MessageKey } from '../../i18n';
-import { CHIP } from './filterChip';
+import { ChipWords } from './ChipWords';
+import { CHIP_VALUE, FILTER_CHIP, FILTER_PLACE } from './filterChip';
 import { describePeriod, formatSpan, PRESETS, readPeriod, resolveDate, type PeriodState } from './period';
 
 interface PeriodChipProps {
@@ -25,7 +26,7 @@ export function checkDates(from: string, to: string): MessageKey | null {
 const ROW =
   'flex w-full flex-col items-start rounded-sm px-2.5 py-1.75 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-checked:bg-accent-wash aria-checked:font-medium aria-checked:text-ink max-phone:min-h-12 max-phone:justify-center';
 const DATE_INPUT =
-  'h-field w-full rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink focus:border-accent focus:outline-none';
+  'h-field w-full rounded-md border border-seam bg-bg px-2.5 font-figure text-figure text-ink focus:border-accent focus:outline-none';
 
 function PresetRows({ state, today, onPick }: { state: PeriodState; today: Date; onPick: (index: number) => void }) {
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
@@ -208,7 +209,8 @@ export function PeriodChip({ from, to, onApply }: PeriodChipProps) {
   const { name, dates } = describePeriod(state, today);
 
   return (
-    <div ref={root} className="relative max-phone:w-full">
+    // Two dates picked by hand are longer than half a phone's row.
+    <div ref={root} className={`relative ${state.kind === 'custom' ? 'max-phone:w-full' : FILTER_PLACE}`}>
       <button
         ref={button}
         type="button"
@@ -216,11 +218,12 @@ export function PeriodChip({ from, to, onApply }: PeriodChipProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className={`${CHIP} w-full hover:border-seam-strong aria-expanded:border-accent`}
+        className={`${FILTER_CHIP} w-full text-start hover:bg-panel-2 aria-expanded:border-accent`}
       >
-        <span className="text-muted">{t('period.label')}</span>
-        <span className="truncate">{name}</span>
-        {dates !== '' && <span className="truncate text-muted max-phone:hidden">{dates}</span>}
+        <ChipWords name={t('period.label')}>
+          <span className={CHIP_VALUE}>{name}</span>
+          {dates !== '' && <span className="truncate text-muted max-phone:hidden">{dates}</span>}
+        </ChipWords>
         <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
       </button>
       {open && (

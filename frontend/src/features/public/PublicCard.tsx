@@ -6,7 +6,7 @@ import type { CardActions } from '../dashboards/CardStates';
 import type { CardInfo } from '../dashboards/drillContext';
 import { headerPeriod } from '../dashboards/headerPeriod';
 import { CardCell } from '../dashboards/WidgetCard';
-import { CardHeader, Freshness } from '../dashboards/WidgetHeader';
+import { CardHeader } from '../dashboards/WidgetHeader';
 import { publicErrorMessage } from './publicErrors';
 import { usePublicRun } from './usePublicRun';
 
@@ -20,12 +20,15 @@ interface PublicCardProps {
   layout: Layout;
   /** The card's saved cell on an arranged tab. */
   place?: Cell | undefined;
+  /** The number that leads the board, on the brand's colour. */
+  lead: boolean;
 }
 
-export function PublicCard({ token, widget, layout, place }: PublicCardProps) {
+export function PublicCard({ token, widget, layout, place, lead }: PublicCardProps) {
   const run = usePublicRun(token, widget.id);
   // `off` turns every mark into plain drawing: no filter, no rows menu, no pointer.
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: false, off: true }), [widget.id, widget.title]);
+  const period = useMemo(() => headerPeriod(widget.chart_type, widget.visual_config, run.data), [widget.chart_type, widget.visual_config, run.data]);
   return (
     <CardCell
       widget={widget}
@@ -34,15 +37,16 @@ export function PublicCard({ token, widget, layout, place }: PublicCardProps) {
       actions={PUBLIC_ACTIONS}
       info={info}
       place={place}
+      lead={lead}
       header={(headingId, compact) => (
         <CardHeader
           title={widget.title}
           headingId={headingId}
           truncated={run.data?.truncated === true}
           compact={compact}
-          stamp={<Freshness run={run} inHeader />}
+          lead={lead}
           tools={[]}
-          period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
+          period={period}
         />
       )}
     />

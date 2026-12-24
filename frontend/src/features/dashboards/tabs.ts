@@ -48,9 +48,9 @@ export function tabWidgets<W extends Pick<Widget, 'tab_id'>>(widgets: readonly W
   return tab === null ? [...widgets] : widgets.filter((widget) => widget.tab_id === tab.id);
 }
 
-/** Whether any card of the list runs a query: a text-only tab has nothing to refresh. */
-export function runsQueries(widgets: readonly Widget[]): boolean {
-  return widgets.some((widget) => !isTextCard(widget));
+/** The cards of the list that run a query: a text-only tab has nothing to refresh. */
+export function runningCards(widgets: readonly Widget[]): number[] {
+  return widgets.filter((widget) => !isTextCard(widget)).map((widget) => widget.id);
 }
 
 export type Segment<W extends Pick<Widget, 'chart_type'> = Widget> = { kind: 'heading'; widget: W } | { kind: 'cards'; widgets: W[] };

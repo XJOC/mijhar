@@ -31,7 +31,7 @@ function labelText(step: WaterfallStep, slot: number, measure: (s: string) => nu
 }
 
 /** Draw bridges at the actual running balance: a negative change starts at the higher edge. */
-function bridge(steps: WaterfallStep[], theme: ChartTheme, colors: string[], mono: string): Plugin<AxisType> {
+function bridge(steps: WaterfallStep[], theme: ChartTheme, colors: string[], face: string): Plugin<AxisType> {
   return {
     id: 'waterfallBridge',
     beforeDatasetsDraw({ ctx, scales, chartArea: area }) {
@@ -53,7 +53,7 @@ function bridge(steps: WaterfallStep[], theme: ChartTheme, colors: string[], mon
       const slot = area.width / steps.length;
       ctx.save();
       ctx.direction = 'ltr';
-      ctx.font = `500 ${String(theme.fontSize)}px ${mono}`;
+      ctx.font = `500 ${String(theme.fontSize)}px ${face}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       const measure = (value: string) => ctx.measureText(value).width;
@@ -115,7 +115,7 @@ function configFor({ chart, rows, marks }: Props, theme: ChartTheme, onTip: OnTi
       ticks.autoSkipPadding = 6;
     }
     config.options = { ...config.options, animation: false, layout: { padding: { top: theme.fontSize * 2 + 8 } } };
-    config.plugins?.push(bridge(steps, theme, colors, style.getPropertyValue('--font-mono')));
+    config.plugins?.push(bridge(steps, theme, colors, style.getPropertyValue('--font-figure').trim()));
   }
   return config;
 }
@@ -139,7 +139,7 @@ function Tip({ tip, step, money, hint }: { tip: ChartTip; step: WaterfallStep; m
       {step.tone !== 'total' && (
         <p className="flex gap-2">
           {t('waterfall.after')}
-          <span dir="ltr" className="ms-auto font-mono">{money ? <Amount>{step.balance}</Amount> : step.balance}</span>
+          <span dir="ltr" className="ms-auto font-figure">{money ? <Amount>{step.balance}</Amount> : step.balance}</span>
         </p>
       )}
       {hint !== null && <p className="border-t border-seam pt-1.5 text-label-small text-muted">{hint}</p>}

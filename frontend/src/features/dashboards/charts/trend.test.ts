@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { kpiLineMode, markedPair, tipPlacement, trendFrame, trendPath, trendPoints } from './trend';
+import { kpiLineMode, markedPair, namedPoints, tipPlacement, trendFrame, trendMass, trendPath, trendPoints } from './trend';
 
 test('the line sits beside the figure in a wide one-row cell, under it when the cell is taller', () => {
   expect(kpiLineMode({ rows: 1, width: 400, height: 150 })).toBe('side');
@@ -8,40 +8,44 @@ test('the line sits beside the figure in a wide one-row cell, under it when the 
   expect(kpiLineMode({ rows: 3, width: 800, height: 520 })).toBe('below');
 });
 
-test('a one-row cell 300 to 400px wide with 40px or more to spare takes a short line under the figure', () => {
-  expect(kpiLineMode({ rows: 1, width: 399, height: 89 + 40 })).toBe('compact');
-  expect(kpiLineMode({ rows: 1, width: 300, height: 89 + 40 })).toBe('compact');
-  expect(kpiLineMode({ rows: 1, width: 399, height: 89 + 39 })).toBe('none');
+test('a narrower one-row cell takes a band under the figure once it is 120px tall', () => {
+  for (const width of [180, 299, 399]) {
+    expect(kpiLineMode({ rows: 1, width, height: 120 })).toBe('compact');
+    expect(kpiLineMode({ rows: 1, width, height: 119 })).toBe('none');
+  }
 });
 
-test('a narrow one-row cell has no line', () => {
-  expect(kpiLineMode({ rows: 1, width: 299, height: 200 })).toBe('none');
-  expect(kpiLineMode({ rows: 1, width: 180, height: 150 })).toBe('none');
+test('the periods are named inside the trend from 70px tall', () => {
+  expect(trendFrame(300, 69)).toEqual({ width: 300, height: 69, named: false });
+  expect(trendFrame(300, 70)).toEqual({ width: 300, height: 70, named: true });
 });
 
-test('the frame keeps 6px at each side, and more room above and below once it is 120px tall', () => {
-  expect(trendFrame(300, 80)).toEqual({ width: 300, height: 80, padX: 6, padY: 8, rules: false });
-  expect(trendFrame(300, 120)).toEqual({ width: 300, height: 120, padX: 6, padY: 18, rules: true });
+test('points run from edge to edge, the highest near the top and the lowest at 40% of the height, so a body stays under it', () => {
+  const points = trendPoints([10, 30, 20], trendFrame(106, 107));
+  expect(points.map((point) => point?.x)).toEqual([0, 53, 106]);
+  // 7px are kept above the highest point for its dot.
+  expect(points.map((point) => point?.y)).toEqual([67, 7, 37]);
 });
 
-test('points run from edge to edge, the lowest value at the bottom and the highest at the top', () => {
-  const frame = trendFrame(106, 100);
-  const points = trendPoints([10, 30, 20], frame);
-  expect(points.map((point) => point?.x)).toEqual([6, 53, 100]);
-  expect(points[0]?.y).toBe(92);
-  expect(points[1]?.y).toBe(8);
-  expect(points[2]?.y).toBe(50);
-});
-
-test('a flat series draws through the middle', () => {
-  const points = trendPoints([5, 5, 5], trendFrame(106, 100));
-  expect(points.map((point) => point?.y)).toEqual([50, 50, 50]);
+test('a flat series draws through the middle of that band', () => {
+  const points = trendPoints([5, 5, 5], trendFrame(106, 107));
+  expect(points.map((point) => point?.y)).toEqual([37, 37, 37]);
 });
 
 test('a NULL leaves a gap: the path lifts the pen and starts again', () => {
-  const frame = trendFrame(106, 100);
+  const frame = trendFrame(106, 107);
   expect(trendPath(trendPoints([10, null, 30, 20], frame))).toMatch(/^M[^M]+M[^M]+L[^M]+$/);
-  expect(trendPath(trendPoints([10, 30], frame))).toBe('M6,92L100,8');
+  expect(trendPath(trendPoints([10, 30], frame))).toBe('M0,67L106,7');
+});
+
+test('the body under the line stands on the foot, one piece for each run between gaps', () => {
+  const points = trendPoints([10, 30, null, 10, 30], trendFrame(100, 107));
+  expect(trendMass(points, 107)).toBe('M0,67L25,7L25,107L0,107ZM75,67L100,7L100,107L75,107Z');
+});
+
+test('names at the foot are evenly apart, counted from the last, and only where the whole name fits', () => {
+  expect(namedPoints(12, trendFrame(600, 100), 40)).toEqual([1, 3, 5, 7, 9]);
+  expect(namedPoints(12, trendFrame(600, 60), 40)).toEqual([]);
 });
 
 test('the pointer marks the point under it against the one before, never the first alone', () => {

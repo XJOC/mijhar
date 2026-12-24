@@ -27,7 +27,7 @@ function fadeClass({ start, end }: StripEdges): string {
 }
 
 const TAB =
-  'inline-flex h-10 max-w-[26ch] flex-none items-center px-0.5 text-control whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:font-medium aria-selected:text-ink focus-visible:rounded-sm focus-visible:-outline-offset-2 max-phone:h-11 max-phone:max-w-[22ch] max-phone:text-body';
+  'inline-flex h-10 max-w-[26ch] flex-none items-center px-0.5 text-control whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:font-semibold aria-selected:text-ink focus-visible:rounded-sm focus-visible:-outline-offset-2 max-phone:h-11 max-phone:max-w-[22ch] max-phone:text-body';
 
 const ALL_TABS_TRIGGER =
   'inline-flex h-control items-center gap-1.5 rounded-sm ps-2.5 pe-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink';
@@ -53,7 +53,7 @@ function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
         trigger={
           <>
             <span className="max-phone:hidden">{t('tabs.all')}</span>
-            <span className="font-mono text-mono-small text-muted">{tabs.length}</span>
+            <span className="font-figure text-figure-small text-muted">{tabs.length}</span>
             <Icon name="chevronDown" size={16} />
           </>
         }
@@ -110,7 +110,7 @@ export function TabStrip({ tabs, openId, onOpen, className = '' }: StripProps) {
   const scrollToOpen = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
   return (
-    <div className={`relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-bg max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5 ${className}`}>
+    <div className={`relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-page max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5 ${className}`}>
       <div
         ref={list}
         role="tablist"

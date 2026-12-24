@@ -8,6 +8,8 @@ import { AlertRows } from './AlertRows';
 import { bellState } from './alertLinks';
 import type { ActionTool, AlertTool, CardTool, DownloadTool, FormatChoice } from './cardTools';
 import { placeMenu, useMenuFollowsButton } from './menuPlacement';
+import { formatRunTime } from './runTime';
+import { CARD_TOOL } from './toolStyles';
 
 // One 44px row per tool; links take the menu's ink rather than the link colour.
 const ROW =
@@ -114,7 +116,7 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
  * layer, so the cell's clipping cannot cut it, and the browser closes it on
  * Escape and on a click outside. Focus goes back to the button when it closes.
  */
-export function CardMenu({ tools }: { tools: CardTool[] }) {
+export function CardMenu({ tools, ranAt }: { tools: CardTool[]; /** When the card's result arrived, said at the menu's foot. */ ranAt?: number | undefined }) {
   const menuId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -140,16 +142,16 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
 
   return (
     <>
-      {/* 26px drawn, 40px to touch: the extra 7px each side is an invisible layer. */}
       <button
         ref={button}
         type="button"
         aria-label={t('widget.menu')}
         title={t('widget.menu')}
         popoverTarget={menuId}
-        className="relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.75 hover:bg-panel-2 hover:text-ink max-phone:size-11 max-phone:after:hidden"
+        data-tool=""
+        className={CARD_TOOL}
       >
-        <Icon name="more" size={16} />
+        <Icon name="more" size={18} />
         {bell !== undefined && bellState(bell.summary) !== null && <StateMark state={bellState(bell.summary) ?? 'ok'} outlined className="absolute end-0 top-0" />}
       </button>
       <div
@@ -161,6 +163,11 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         {tools.map((tool) => (
           <ToolRow key={tool.id} tool={tool} onChoose={choose} onChooseFormat={chooseFormat} />
         ))}
+        {ranAt !== undefined && (
+          <p className="mt-1 border-t border-seam px-3 pt-2 pb-1.5 text-label text-muted">
+            {t('widget.last_run')} <time dateTime={new Date(ranAt).toISOString()} dir="ltr">{formatRunTime(ranAt)}</time>
+          </p>
+        )}
       </div>
     </>
   );

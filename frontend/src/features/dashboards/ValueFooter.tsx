@@ -27,7 +27,7 @@ export function ValueFooter({ list, matches, fetchedAt, children }: ValueFooterP
           <>
             {t('list.comma')}{' '}
             {t('valuelist.fetched')}{' '}
-            <time dateTime={new Date(fetchedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
+            <time dateTime={new Date(fetchedAt).toISOString()} dir="ltr" className="font-figure text-figure-small">
               {formatRunTime(fetchedAt)}
             </time>
           </>

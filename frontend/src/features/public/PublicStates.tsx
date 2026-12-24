@@ -4,7 +4,7 @@ import { Button, buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { boardClass } from '../dashboards/grid';
+import { boardClass, cellFrame, cellRoom } from '../dashboards/grid';
 import { ShareIcon } from './shareIcons';
 
 const CELLS = ['col-span-1 max-phone:col-span-2', 'col-span-1 max-phone:col-span-2', 'col-span-1 max-phone:col-span-2', 'col-span-1 max-phone:col-span-2', 'col-span-4 max-phone:col-span-2'] as const;
@@ -25,9 +25,10 @@ export function PublicSkeleton() {
           <SkeletonBar key={width} className={width} />
         ))}
       </div>
-      <div className={`mt-3.5 ${boardClass('seamed')}`}>
+      {/* The shape comes with the data; cards of their own need no sheet under them. */}
+      <div className={`mt-3.5 ${boardClass('spaced')}`}>
         {CELLS.map((span, index) => (
-          <div key={index} className={`flex flex-col gap-3 bg-panel px-3.5 pt-3 pb-3.5 ${span}`}>
+          <div key={index} className={`flex flex-col gap-3 bg-panel ${cellRoom('spaced')} ${cellFrame('spaced')} ${span}`}>
             <SkeletonBar className="w-2/5" />
             <SkeletonBar className="h-full min-h-0 flex-1" />
           </div>
@@ -41,7 +42,7 @@ export function PublicSkeleton() {
 function Notice({ glyph, title, children, actions }: { glyph: ReactNode; title: string; children: string; actions: ReactNode }) {
   return (
     <div className="flex justify-center py-16 max-phone:py-8">
-      <div role="alert" className="flex w-110 max-w-full flex-col items-start gap-3 rounded-md border border-seam bg-panel p-6">
+      <div role="alert" className="flex w-110 max-w-full flex-col items-start gap-3 rounded-sheet bg-panel p-6">
         {glyph}
         <h1 className="text-headline font-semibold">{title}</h1>
         <p className="text-control text-ink-2 text-pretty">{children}</p>

@@ -103,7 +103,7 @@ function PhoneList({ widgets, session, onPick }: Pick<PanelProps, 'widgets' | 's
   );
 }
 
-const KEY = 'rounded-sm border border-seam-strong px-1.25 font-mono text-mono-small whitespace-nowrap text-ink-2';
+const KEY = 'rounded-xs border border-seam-strong px-1.25 font-mono text-mono-small whitespace-nowrap text-ink-2';
 
 function Keys() {
   const rows = [

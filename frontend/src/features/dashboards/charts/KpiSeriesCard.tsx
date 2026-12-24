@@ -1,7 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
-import { t } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
-import { COMPARE_TEXT, Figure, KpiChange, KpiFigure } from './kpiParts';
+import { KpiCompare, KpiFigure } from './kpiParts';
 import { computeKpiSeries, type KpiSeries } from './kpiSeries';
 import { kpiSeriesText } from './readerText';
 import { kpiLineMode } from './trend';
@@ -17,33 +16,15 @@ interface KpiSeriesCardProps {
   rows: number;
 }
 
-/** The figure, and under it the change against the period before and that period's own figure. */
+/** The figure, and under it how it stands against the period before. */
 function FigureBlock({ series, better }: { series: KpiSeries; better: 'up' | 'down' }) {
   const { last, previous, change } = series;
   return (
     <div className="flex min-w-0 flex-col">
       <KpiFigure cell={last.cell} money={series.money} />
       {previous !== null && change !== null && (
-        <p className={`mt-1.5 flex flex-wrap items-center [justify-content:var(--figure-align,flex-start)] gap-x-2.5 gap-y-0.5 text-muted ${COMPARE_TEXT}`}>
-          <KpiChange change={change} better={better} />
-          <span>
-            {t('kpi.versus')}{' '}
-            <span dir="ltr" className="font-mono">
-              <Figure cell={previous.cell} money={series.money} />
-            </span>{' '}
-            {t('kpi.in')} {previous.shown}
-          </span>
-        </p>
+        <KpiCompare change={change} better={better} previous={previous.cell} money={series.money} period={previous.shown} />
       )}
-    </div>
-  );
-}
-
-function Ends({ series }: { series: KpiSeries }) {
-  return (
-    <div dir="ltr" className="mt-1 flex shrink-0 justify-between text-label-small text-muted">
-      <span>{series.points[0]?.shown}</span>
-      <span>{series.last.shown}</span>
     </div>
   );
 }
@@ -54,19 +35,19 @@ function Body({ series, better, label, rows }: { series: KpiSeries; better: 'up'
   const line = <TrendLine series={series} better={better} label={label} />;
   const figure = <FigureBlock series={series} better={better} />;
   let content = figure;
+  // The trend runs to the cell's edges and foot, so it reads as the ground the figure stands on.
   if (mode === 'side') {
     content = (
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(184px,max-content)_minmax(0,1fr)] gap-5">
         {figure}
-        <div className="flex min-h-0 flex-col">{line}</div>
+        <div className="-me-(--cell-x,0px) -mb-(--cell-b,0px) flex min-h-0 flex-col">{line}</div>
       </div>
     );
   } else if (mode === 'compact' || mode === 'below') {
     content = (
       <>
         {figure}
-        <div className="mt-2.5 flex min-h-0 flex-1 flex-col">{line}</div>
-        {mode === 'below' && <Ends series={series} />}
+        <div className={`-mx-(--cell-x,0px) -mb-(--cell-b,0px) flex min-h-0 flex-1 flex-col ${mode === 'below' ? 'mt-5' : 'mt-2'}`}>{line}</div>
       </>
     );
   }

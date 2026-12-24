@@ -19,7 +19,7 @@ export function ChartProblemView({ problem }: ChartProblemViewProps) {
       {problem.kind === 'missing_column' && (
         <>
           {' '}
-          <code dir="ltr" className="font-mono text-figure text-muted">
+          <code dir="ltr" className="font-mono text-code text-muted">
             {problem.column}
           </code>
         </>

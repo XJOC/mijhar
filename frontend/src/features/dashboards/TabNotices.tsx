@@ -24,7 +24,7 @@ export function MissingTabNotice({ onClose }: { onClose: () => void }) {
 /** A tab with no cards: what that means and, for whoever may add one, the way to the first. */
 export function EmptyTab({ dashboardId, tab, editable }: { dashboardId: number; tab: Tab; editable: boolean }) {
   return (
-    <div className="flex min-h-72.5 flex-col items-start justify-center gap-3 rounded-md border border-seam bg-panel px-7 py-6">
+    <div className="flex min-h-72.5 flex-col items-start justify-center gap-3 rounded-sheet bg-panel px-7 py-6">
       <h2 className="text-title font-semibold">{t('tabs.empty_title')}</h2>
       <p className="max-w-[56ch] text-control text-ink-2">{t(editable ? 'tabs.empty_admin' : 'tabs.empty_viewer')}</p>
       {editable && (

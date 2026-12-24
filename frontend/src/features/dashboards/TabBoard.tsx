@@ -6,7 +6,7 @@ import { questionPath } from '../questions/path';
 import { CardFrame } from './arrange/BoardHost';
 import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';
-import { cardOf } from './cardKind';
+import { cardOf, leadCard } from './cardKind';
 import { cardEditorPath } from './cardTools';
 import { boardClass, boardPlaces, growsOnPhone } from './grid';
 import { boardSegments } from './tabs';
@@ -48,11 +48,12 @@ interface BoardCardProps {
   savable: boolean;
   databaseName: string | null;
   place: Cell | undefined;
+  lead: boolean;
 }
 
 /** One card. Memoized, so a card moved in arrange mode is not drawn again: only its frame is. */
 const BoardCard = memo(function BoardCard(props: BoardCardProps) {
-  const { widget, width, height, layout, filters, onClearFilters, editTo, locked, questionTo, savable, databaseName, place } = props;
+  const { widget, width, height, layout, filters, onClearFilters, editTo, locked, questionTo, savable, databaseName, place, lead } = props;
   const sized = useMemo(
     () => (widget.width === width && widget.height === height ? widget : { ...widget, width, height }),
     [widget, width, height],
@@ -61,7 +62,7 @@ const BoardCard = memo(function BoardCard(props: BoardCardProps) {
   return card.kind === 'text' ? (
     <TextCard widget={card.widget} layout={layout} editTo={editTo} place={place} />
   ) : (
-    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} databaseName={databaseName} place={place} />
+    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} databaseName={databaseName} place={place} lead={lead} />
   );
 });
 
@@ -100,6 +101,7 @@ function CardRun({ widgets, className, store, render }: { widgets: readonly Widg
  */
 export function TabBoard({ widgets, layout, filters, onClearFilters, admin, editable, savable, databaseName, store }: TabBoardProps) {
   const places = boardPlaces(widgets);
+  const lead = leadCard(widgets);
   const draw = (widget: Widget) => (
     <CardFrame key={widget.id} store={store} id={widget.id}>
       {(look) => (
@@ -118,6 +120,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, edit
           // The project is an admin's concern; a viewer sees the card as part of the board.
           databaseName={admin ? databaseName(widget.project_id) : null}
           place={places.get(widget.id)}
+          lead={widget.id === lead}
         />
       )}
     </CardFrame>

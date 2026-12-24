@@ -7,7 +7,8 @@ import { Icon } from '../../components/icons';
 import { Popover } from '../../components/Popover';
 import { plural, t } from '../../i18n';
 import { formatNumber } from './charts/format';
-import { CHIP } from './filterChip';
+import { ChipWords } from './ChipWords';
+import { CHIP_VALUE, FILTER_CHIP, FILTER_PLACE } from './filterChip';
 import { splitValues } from './filters';
 import { resolveDate } from './period';
 
@@ -17,18 +18,20 @@ interface FilterFieldProps {
   onChange: (value: string[]) => void;
 }
 
-const BARE_CONTROL = 'min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted';
+// On phones the control reaches up under its name, so a touch anywhere in the chip is a touch on it.
+const BARE_CONTROL =
+  'min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted max-phone:-mt-4.5 max-phone:w-full max-phone:flex-none max-phone:pt-4.5';
 
 // Numbers and dates read left to right even on an Arabic page.
 function inputDir(filter: DashboardFilter): 'ltr' | undefined {
   return filter.kind === 'text' ? undefined : 'ltr';
 }
 
-function Chip({ label, children }: { label: string; children: ReactNode }) {
+function Chip({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <label className={`${CHIP} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
-      <span className="text-muted">{label}</span>
-      {children}
+    <label className={`${FILTER_CHIP} ${FILTER_PLACE} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
+      <ChipWords name={label}>{children}</ChipWords>
+      {icon}
     </label>
   );
 }
@@ -54,11 +57,13 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
   return (
     <Popover
       sheet
-      triggerClassName={`${CHIP} hover:bg-panel-2`}
+      className={FILTER_PLACE}
+      triggerClassName={`${FILTER_CHIP} w-full text-start hover:bg-panel-2`}
       trigger={
         <>
-          <span className="text-muted">{filter.label}</span>
-          <span className="truncate">{choiceSummary(value)}</span>
+          <ChipWords name={filter.label}>
+            <span className={CHIP_VALUE}>{choiceSummary(value)}</span>
+          </ChipWords>
           <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
         </>
       }
@@ -92,11 +97,11 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
 
 function ChoiceSelect({ filter, value, onChange }: FilterFieldProps) {
   return (
-    <Chip label={filter.label}>
+    <Chip label={filter.label} icon={<Icon name="chevronDown" size={16} className="pointer-events-none absolute end-2.25 text-muted" />}>
       <select
         value={value[0] ?? ''}
         onChange={(event) => onChange(event.target.value === '' ? [] : [event.target.value])}
-        className={`${BARE_CONTROL} cursor-pointer appearance-none pe-5`}
+        className={`${BARE_CONTROL} field-sizing-content cursor-pointer appearance-none pe-5`}
       >
         <option value="">{t('filters.all')}</option>
         {filter.allowed_values.map((choice) => (
@@ -105,7 +110,6 @@ function ChoiceSelect({ filter, value, onChange }: FilterFieldProps) {
           </option>
         ))}
       </select>
-      <Icon name="chevronDown" size={16} className="pointer-events-none absolute end-2.25 text-muted" />
     </Chip>
   );
 }
@@ -140,7 +144,7 @@ function SingleInput({ filter, value, onChange }: FilterFieldProps) {
         dir={inputDir(filter)}
         value={shown}
         onChange={(event) => onChange([event.target.value])}
-        className={`${BARE_CONTROL} w-36 ${filter.kind === 'text' ? '' : 'font-mono text-figure'}`}
+        className={`${BARE_CONTROL} w-36 ${filter.kind === 'text' ? '' : 'font-figure text-figure'}`}
       />
     </Chip>
   );

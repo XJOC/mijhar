@@ -5,9 +5,8 @@ import type { Layout, Widget } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import type { Cell } from './arrange/placement';
-import { placedProps, rowSpanClass, spanClass } from './grid';
+import { cellFrame, cellRoom, placedProps, rowSpanClass, spanClass } from './grid';
 import { RichText } from './RichText';
-import { cellFrame } from './WidgetCard';
 
 interface TextCardProps {
   /** What the cell draws; the editor's preview passes its unsaved card. */
@@ -33,7 +32,7 @@ export function TextCard({ widget, layout, editTo, ref, place }: TextCardProps) 
       ref={ref}
       aria-label={t('text_card.label')}
       style={placed.style}
-      className={`${placed.className} relative min-h-0 min-w-0 overflow-auto max-phone:overflow-visible bg-panel px-4 pt-3.5 pb-4 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`${placed.className} relative min-h-0 min-w-0 overflow-auto max-phone:overflow-visible bg-panel ${cellRoom(layout)} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {editTo !== undefined && (
         <Link data-card-tools="" to={editTo} aria-label={t('text_card.edit')} title={t('text_card.edit')} className={EDIT_ACTION}>

@@ -1,11 +1,12 @@
 import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 
 import type { ChartData } from './chartData';
-import { barDataset, chartRoom, crosshair, DIMMED_ALPHA, dimOthers, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
+import { barDataset, chartRoom, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
 import { drillOptions, type ChartDrill } from './chartDrill';
 import { axisBounds, type Combo } from './combo';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
+import { crosshair, DIMMED_ALPHA, dimOthers } from './plotMarks';
 import { htmlTooltip, type OnTip } from './tooltip';
 
 // A plot narrower than this shows only its first and last time labels (charts.md, "Bars with a line").
@@ -15,8 +16,8 @@ export const NARROW_PLOT = 260;
 const BARS_FIRST = 2;
 const LINES_LAST = 1;
 
-// A line over a bar gets this much of the panel colour around its 2px stroke.
-const HALO_WIDTH = 5;
+// A line over a bar gets this much of the panel colour around its stroke.
+const HALO_WIDTH = 6;
 
 /** A panel-coloured stroke under each line, so it reads where it crosses a bar. */
 function halo(color: string): Plugin<AxisType> {
@@ -100,7 +101,7 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
     if (kinds[index] === 'bar') {
       return { ...barDataset(series, color), order: BARS_FIRST, hoverBackgroundColor: color, yAxisID: 'y' };
     }
-    return { ...lineDataset(series, color, true, 'line', theme), order: LINES_LAST, yAxisID: secondAxis ? 'y1' : 'y' };
+    return { ...lineDataset(series, color, theme, { width: 2.5, fill: null }), order: LINES_LAST, yAxisID: secondAxis ? 'y1' : 'y' };
   });
   const ticks = xTicks(theme, data);
   return {

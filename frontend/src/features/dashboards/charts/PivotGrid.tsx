@@ -63,7 +63,7 @@ function Header({ pivot, row, column, totals, money }: Props) {
 function Footer({ pivot, totals, money }: Props) {
   if (!totals.cols) return null;
   return (
-    <tfoot className="sticky bottom-0 z-2 bg-panel font-mono font-semibold">
+    <tfoot className="sticky bottom-0 z-2 bg-panel font-figure font-semibold">
       <tr aria-rowindex={pivot.rows.length + 3}>
         <th scope="row" className={`${FIRST} font-sans`}>{t('pivot.total')}</th>
         {pivot.cols.map((col, i) => <td className={CELL} key={col}>{number(pivot.sums[i] ?? null)}</td>)}
@@ -108,8 +108,8 @@ export function PivotGrid(props: Props) {
             return (
               <tr key={label} aria-rowindex={at + 3} className="hover:[&>*]:bg-panel-2">
                 <th scope="row" className={FIRST}><Label marks={marks} name={label} index={at} /></th>
-                {pivot.cols.map((col, j) => <td key={col} className={`${CELL} font-mono`}>{number(pivot.cells[at]?.[j] ?? null)}</td>)}
-                {totals.rows && <td className={`${CELL} ${LAST} font-mono`}>{number(pivot.totals[at] ?? null)}</td>}
+                {pivot.cols.map((col, j) => <td key={col} className={`${CELL} font-figure`}>{number(pivot.cells[at]?.[j] ?? null)}</td>)}
+                {totals.rows && <td className={`${CELL} ${LAST} font-figure`}>{number(pivot.totals[at] ?? null)}</td>}
               </tr>
             );
           })}

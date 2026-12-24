@@ -28,7 +28,7 @@ export function PublicContent({ token, dashboard }: { token: string; dashboard: 
     shown.length === 0 ? <EmptyState message={t(tab === null ? 'dashboard.no_widgets' : 'tabs.empty_viewer')} /> : <PublicBoard token={token} widgets={shown} layout={dashboard.layout} />;
   return (
     <>
-      <h1 className="text-headline font-semibold text-balance">{dashboard.title}</h1>
+      <h1 className="text-board-title font-bold text-balance max-phone:text-headline">{dashboard.title}</h1>
       {dashboard.description !== '' && <p className="mt-0.5 text-control text-muted text-pretty">{dashboard.description}</p>}
       <FrozenFiltersLine filters={filters} />
       {filters.length === 0 && <div className="h-4.5" />}

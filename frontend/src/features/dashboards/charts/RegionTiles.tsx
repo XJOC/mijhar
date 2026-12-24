@@ -41,7 +41,7 @@ function Tile({ tile, index, marks, money, showValue, theme, colors }: TileProps
     >
       {marks.target(index) === null && <span className="sr-only">{label}</span>}
       <span aria-hidden="true" className="w-full truncate text-label-small font-medium">{short}</span>
-      <span aria-hidden="true" dir="ltr" className={`max-w-full truncate font-mono text-mono-small ${value && !showValue ? 'hidden max-phone:block' : ''}`}>
+      <span aria-hidden="true" dir="ltr" className={`max-w-full truncate font-figure text-figure-small ${value && !showValue ? 'hidden max-phone:block' : ''}`}>
         {value === null ? '—' : money ? <Amount>{value.figure}</Amount> : value.figure}
       </span>
       {value && <MarkButton marks={marks} index={index} name={name} figure={figure} />}
@@ -53,7 +53,7 @@ function Key({ map, colors }: { map: RegionMap; colors: string[] }) {
   const high = map.ranked[0];
   const low = map.ranked.at(-1);
   const figure = (text: string | undefined) => (
-    <bdi dir="ltr" className="max-w-full truncate font-mono text-mono-small">
+    <bdi dir="ltr" className="max-w-full truncate font-figure text-figure-small">
       {map.money ? <Amount>{text}</Amount> : text}
     </bdi>
   );

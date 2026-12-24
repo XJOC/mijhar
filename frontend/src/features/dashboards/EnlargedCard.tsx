@@ -27,6 +27,8 @@ interface EnlargedCardProps {
   actions: CardActions;
   info: CardInfo;
   tools: CardTool[];
+  /** What the board's header says after the title. */
+  period: string | null;
   /** How a download went. */
   receipt: ReactNode;
   onClose: () => void;
@@ -57,7 +59,7 @@ function StageDrill({ dashboardId, children }: { dashboardId: number; children: 
 function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void }) {
   const rare = tools.filter((tool) => tool.id === 'save' || tool.id === 'alert' || tool.id === 'locked');
   return (
-    <div role="group" aria-label={t('widget.actions')} className="flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col max-phone:items-stretch">
+    <div role="group" aria-label={t('widget.actions')} className="flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(min-content,1fr)] max-phone:grid-flow-col max-phone:items-stretch">
       {tools.map((tool) => {
         if (tool.id === 'edit' || tool.id === 'question') {
           return (
@@ -93,24 +95,26 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
   );
 }
 
-/** The answer itself, on the stage: a single figure alone takes the wash and stands in the middle. */
+/** The answer itself, on the stage. A number stands on the brand's colour, in the middle when nothing is drawn under it. */
 function Stage({ widget, layout, run, actions, info, view }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { view: View }) {
-  const figure = isLoneFigure(widget) && run.isSuccess && run.data.rows.length > 0;
-  const table = view === 'table' && run.isSuccess && run.data.rows.length > 0;
+  const answered = run.isSuccess && run.data.rows.length > 0;
+  const table = view === 'table' && answered;
+  const figure = widget.chart_type === 'kpi' && answered && !table;
   return (
     <div
       data-shape={layout}
       data-figure={figure ? '' : undefined}
-      className={`answer-stage @container flex min-h-0 flex-1 flex-col overflow-hidden ${figure ? '' : 'bg-panel'} ${layout === 'spaced' ? 'mx-6 mb-6 max-phone:mx-3 max-phone:mb-3' : 'border-t border-seam'}`}
+      className={`answer-stage flex min-h-0 flex-1 flex-col overflow-hidden ${figure ? '' : 'bg-panel'} ${layout === 'spaced' ? 'mx-6 mb-6 max-phone:mx-3 max-phone:mb-3' : 'border-t border-seam'}`}
     >
-      <div className={`flex min-h-0 flex-1 flex-col overflow-auto ${table || widget.chart_type === 'table' ? '' : 'px-6 py-5 max-phone:px-3.5'}`}>
+      {/* The container is the room inside the padding, which is what a figure has to fit. */}
+      <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${table || widget.chart_type === 'table' ? '' : 'px-(--cell-x) pt-5 pb-(--cell-b)'}`}>
         <CardContext value={info}>
           {/* The same drawing as on the board, given the room of the widest and tallest card. */}
-          <div className={figure ? 'my-auto flex flex-col items-center [&_p]:justify-center [&>div]:items-center [&>div>span]:self-center' : 'flex min-h-0 flex-1 flex-col'}>
+          <div className={figure && isLoneFigure(widget) ? 'my-auto flex flex-col items-center [&_p]:justify-center [&>div]:items-center [&>div>span]:self-center' : 'flex min-h-0 flex-1 flex-col'}>
             {table ? (
               <MarkTable result={run.data} columns={widget.visual_config.table_columns} money={widget.visual_config.money} category={widget.visual_config.x} />
             ) : (
-              <CardBody widget={{ ...widget, width: 24, height: 3 }} run={run} actions={actions} stamped={false} />
+              <CardBody widget={{ ...widget, width: 24, height: 3 }} run={run} actions={actions} />
             )}
           </div>
         </CardContext>
@@ -149,7 +153,7 @@ function useLeave(dialog: RefObject<HTMLDialogElement | null>, onClose: () => vo
  * One card over the whole window (DESIGN.md, Enlarged card): its title, the applied filters in words and its
  * actions, around the result the board already holds. It sends no query of its own.
  */
-export default function EnlargedCard({ widget, layout, run, actions, info, tools, receipt, onClose }: EnlargedCardProps) {
+export default function EnlargedCard({ widget, layout, run, actions, info, tools, period, receipt, onClose }: EnlargedCardProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [view, setView] = useState<View>('chart');
@@ -171,9 +175,12 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
     >
       <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 px-6 pt-4.5 pb-3 max-phone:px-3.5 max-phone:pt-3">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-board-title font-semibold text-balance wrap-anywhere max-phone:text-headline">
-            {widget.title}
-          </h2>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 id={titleId} className="text-board-title font-bold text-balance wrap-anywhere max-phone:text-headline">
+              {widget.title}
+            </h2>
+            {period !== null && <span className="text-title text-muted">{period}</span>}
+          </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-label text-muted">
             <span>{filtersSummary(filters, applied)}</span>
             <Freshness run={run} />
