@@ -94,7 +94,6 @@ test('has the toolbar, the kind toggle for a new card, and the marks allowed', (
     expect(html).toContain(`aria-label="${t(label)}"`);
   }
   expect(html).toContain('<textarea');
-  expect(html).toContain('dir="auto"');
   expect(html).toContain(t('text_editor.formats'));
   expect(html).toContain('aria-pressed="true"');
 });
@@ -125,6 +124,14 @@ test('an existing text card opens with its text, its size and its tab, and no ki
   expect(html).toContain('### كيف تُحسب');
   expect(html).toMatch(/<option value="11" selected="">نظرة عامة<\/option>/);
   expect(html).not.toContain(`aria-label="${t('text_editor.kind')}"`);
+});
+
+test('the writing decides its own direction, and the hint of an empty field reads with the page', () => {
+  const area = (html: string) => /<textarea[^>]*>/.exec(html)?.[0];
+  expect(area(render('/cards/3/edit?dashboard=3'))).toContain('dir="auto"');
+  const empty = area(render('/dashboards/3/cards/new?kind=text'));
+  expect(empty).toContain('placeholder=');
+  expect(empty).not.toContain('dir=');
 });
 
 test('previews the card beside the cards of its row, by title only', () => {

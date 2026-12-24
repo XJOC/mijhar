@@ -9,7 +9,7 @@ import { fittingTypes } from './rareAxes';
 
 // A tile grows a line taller when a translated name is wider than its cell, so no name is cut or spills.
 const TILE =
-  'relative flex min-h-12.5 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-center text-balance border border-seam bg-panel text-label text-ink-2 transition-colors duration-150 ease-standard hover:border-seam-strong hover:text-ink aria-pressed:border-accent aria-pressed:bg-accent-wash aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-accent)]';
+  'relative flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 rounded-sm px-1 py-1.5 text-center text-label text-balance text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink aria-pressed:bg-nav-on aria-pressed:font-semibold aria-pressed:text-ink';
 
 interface Props {
   value: ChartType;
@@ -20,7 +20,7 @@ interface Props {
 export function TypeTiles({ value, onChange, result = null }: Props) {
   const fits: ChartType[] = useMemo(() => fittingTypes(result), [result]);
   return (
-    <div role="group" aria-label={t('widgets.chart_type')} className="grid grid-cols-3 gap-1.5">
+    <div role="group" aria-label={t('widgets.chart_type')} className="grid grid-cols-3 gap-1">
       {CHART_TYPES.map((type) => (
         <button key={type} type="button" aria-pressed={value === type} onClick={() => onChange(type)} className={TILE}>
           {fits.includes(type) && (

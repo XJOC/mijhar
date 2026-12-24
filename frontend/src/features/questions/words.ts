@@ -11,7 +11,6 @@ const QUESTION: Partial<Record<MessageKey, MessageKey>> = {
   'widgets.name': 'question.name',
   'widgets.save': 'question.save',
   'widgets.new_title': 'question.new_title',
-  'editor.settings': 'question.settings',
   'editor.source_tabs': 'question.source_tabs',
   'editor.sql_tab': 'question.sql_tab',
   'editor.card_not_run': 'question.card_not_run',

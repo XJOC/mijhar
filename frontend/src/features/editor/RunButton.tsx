@@ -9,7 +9,7 @@ interface RunButtonProps {
   onRun: () => void;
   pending: boolean;
   primary: boolean;
-  /** The run bar shows the keyboard shortcut; the phone's size line has no keyboard to name. */
+  /** Names the key that runs it, where there is a keyboard. */
   shortcut?: boolean;
   className?: string;
   /** Another verb than the card's "run", such as a filter's "preview values". */
@@ -26,7 +26,7 @@ export function RunButton({ onRun, pending, primary, shortcut = false, className
       {shortcut && (
         <kbd
           dir="ltr"
-          className={`rounded-xs border px-1.25 font-mono text-mono-small font-normal ${primary ? 'border-on-accent/35 text-on-accent' : 'border-seam-strong text-muted'}`}
+          className={`rounded-xs border px-1.25 pointer-coarse:hidden font-mono text-mono-small font-normal ${primary ? 'border-on-accent/35 text-on-accent' : 'border-seam-strong text-muted'}`}
         >
           {SHORTCUT}
         </kbd>

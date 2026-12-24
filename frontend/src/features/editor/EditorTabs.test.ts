@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { steppedTab, type SourceTab } from './SourceTabs';
+import { steppedTab } from './EditorTabs';
 
-const TABS: SourceTab[] = ['sql', 'extra', 'rows'];
+const TABS = ['sql', 'extra', 'rows'] as const;
 
-describe('the keys of the query tabs', () => {
+describe('the keys of an editor’s tabs', () => {
   it('move with the reading direction and wrap at the ends', () => {
     expect(steppedTab(TABS, 'sql', 'ArrowLeft', true)).toBe('extra');
     expect(steppedTab(TABS, 'sql', 'ArrowRight', true)).toBe('rows');

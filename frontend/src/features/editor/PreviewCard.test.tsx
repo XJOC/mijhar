@@ -36,7 +36,7 @@ const timedOut: Preview = {
   ranSql: 'SELECT 1',
 };
 
-test('the preview card and the run bar give the Arabic cause without the machine code', () => {
+test('the preview card and the query under it give the Arabic cause without the machine code', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
       <PreviewCard lead={false} form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
@@ -45,10 +45,8 @@ test('the preview card and the run bar give the Arabic cause without the machine
         onSql={() => undefined}
         filterNames={[]}
         schema={undefined}
-        preview={timedOut}
+        error={timedOut.error}
         onRun={() => undefined}
-        runPrimary
-        sqlNewerThanRun={false}
       />
     </MemoryRouter>,
   );
@@ -77,6 +75,16 @@ test('a failed question says why on its stage, with one way to run again', () =>
   expect(html).toContain(t('errors.query_timeout'));
   expect(html).not.toContain(t('editor.card_failed'));
   expect(html.match(/<button/g)).toHaveLength(1);
+});
+
+test('running again leads on the builder’s stage, and follows the run that stands over SQL', () => {
+  const retry = (builder?: 'ready') => renderToStaticMarkup(
+    <MemoryRouter>
+      <PreviewBody form={form} preview={timedOut} filtered={false} onRun={() => undefined} builder={builder} stage />
+    </MemoryRouter>,
+  ).match(/<button[^>]*class="([^"]*)"/)?.[1];
+  expect(retry('ready')).toContain('border-ink bg-ink');
+  expect(retry()).not.toContain('border-ink bg-ink');
 });
 
 test('a failed builder card does not send the reader to a query it does not show', () => {
@@ -108,7 +116,7 @@ async function previewCard(result: QueryResult | null, stale = false, draft = se
   const preview: Preview = { ...timedOut, result, lastGood: { result: verified, at: 100 }, error: null, ...extra };
   const stream = await renderToReadableStream(
     <MemoryRouter>
-      <PreviewCard lead={false} form={draft} preview={preview} layout="seamed" filtered={false} stale={stale} onRun={() => undefined} />
+      <PreviewCard lead={false} form={draft} preview={preview} layout="seamed" filtered={false} stale={stale} onRun={() => undefined} builder="ready" />
     </MemoryRouter>,
   );
   await stream.allReady;

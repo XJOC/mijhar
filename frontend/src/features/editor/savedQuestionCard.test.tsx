@@ -62,10 +62,10 @@ function render(path: string, open: boolean): string {
 describe('a saved question’s card', () => {
   it('leaves the card editor for the question, or says why it cannot', () => {
     // Moving on draws nothing here; the card editor must not draw either.
-    expect(render('/cards/9/edit?dashboard=3', true)).not.toContain(t('editor.settings'));
+    expect(render('/cards/9/edit?dashboard=3', true)).not.toContain('<form');
     const hidden = render('/cards/9/edit?dashboard=3', false);
     expect(hidden).toContain(t('question.card_hidden'));
-    expect(hidden).not.toContain(t('editor.settings'));
+    expect(hidden).not.toContain('<form');
   });
 
   it('is listed as a saved question that leads to its page', () => {

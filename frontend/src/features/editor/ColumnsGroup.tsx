@@ -5,7 +5,7 @@ import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { readsAxes } from '../dashboards/charts/axes';
-import { Amounts, AxisSelect, ColumnChecks, columnLabeller, Group, HEADING, HINT } from './columnControls';
+import { Amounts, AxisSelect, ColumnChecks, columnLabeller, HINT, SettingsGroup } from './columnControls';
 import { ComboColumns } from './ComboColumns';
 import { FunnelColumns } from './FunnelColumns';
 import { GaugeColumns } from './GaugeColumns';
@@ -38,7 +38,6 @@ function PlainColumns({ type, visual, result, label, onVisual }: TypeColumnsProp
   if (!needsAxes(type)) {
     return (
       <>
-        <h2 className={HEADING}>{t('editor.columns')}</h2>
         <p className={HINT}>{t('editor.table_rule')}</p>
         {amounts}
       </>
@@ -71,12 +70,7 @@ function PlainColumns({ type, visual, result, label, onVisual }: TypeColumnsProp
 type ColumnsOfProps = Omit<TypeColumnsProps, 'result'> & ColumnSources & { type: ChartType; result: QueryResult | null };
 
 function NeedsRun() {
-  return (
-    <>
-      <h2 className={HEADING}>{t('editor.columns')}</h2>
-      <p className={HINT}>{t('editor.columns_need_run')}</p>
-    </>
-  );
+  return <p className={HINT}>{t('editor.columns_need_run')}</p>;
 }
 
 /**
@@ -136,7 +130,7 @@ export function ColumnsGroup({ type, visual, result, onVisual, builder, periodSo
   const savedAxes =
     result !== null && !usesBuilderSummary(visual) && readsAxes(type, visual) && (visual.x !== null || visual.y.length > 0);
   return (
-    <Group>
+    <SettingsGroup title={t('editor.columns')} live>
       <ColumnsOf
         type={type}
         builder={builder}
@@ -151,6 +145,6 @@ export function ColumnsGroup({ type, visual, result, onVisual, builder, periodSo
           {t('editor.reset_axes')}
         </Button>
       )}
-    </Group>
+    </SettingsGroup>
   );
 }

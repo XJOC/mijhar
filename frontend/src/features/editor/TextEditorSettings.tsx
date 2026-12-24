@@ -1,7 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { Tab, TextCardType } from '../../api/types';
 import { t } from '../../i18n';
+import { DESK_SIDE } from '../builder/DeskFrame';
+import { SETTINGS_SELECT, SettingsGroup } from './columnControls';
+import { ChoiceSegmented } from './fieldControls';
 import { HEIGHT_LABEL } from './layoutInput';
 import { Segmented } from './Segmented';
 import type { TextForm } from './textCardInput';
@@ -17,48 +20,19 @@ interface TextEditorSettingsProps {
   tabs: readonly Tab[];
 }
 
-/** One group of the column under a 13px ink-2 heading, with a seam below. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3 last:border-b-0">
-      <h2 className="text-label font-medium text-ink-2">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-const KINDS: readonly { kind: TextCardType; label: 'text_editor.kind_text' | 'text_editor.kind_heading' }[] = [
-  { kind: 'text', label: 'text_editor.kind_text' },
-  { kind: 'heading', label: 'text_editor.kind_heading' },
+const KINDS: readonly { value: TextCardType; label: 'text_editor.kind_text' | 'text_editor.kind_heading' }[] = [
+  { value: 'text', label: 'text_editor.kind_text' },
+  { value: 'heading', label: 'text_editor.kind_heading' },
 ];
 
-const KIND_BUTTON =
-  'h-option flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
-
-function KindToggle({ kind, onChange }: { kind: TextCardType; onChange: (kind: TextCardType) => void }) {
-  return (
-    <div role="group" aria-label={t('text_editor.kind')} className="flex gap-0.5 rounded-md border border-seam bg-bg p-0.75">
-      {KINDS.map((item) => (
-        <button key={item.kind} type="button" aria-pressed={kind === item.kind} onClick={() => onChange(item.kind)} className={KIND_BUTTON}>
-          {t(item.label)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function TabGroup({ form, onForm, tabs }: Pick<TextEditorSettingsProps, 'form' | 'onForm' | 'tabs'>) {
-  const id = useId();
   return (
-    <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
-      <label htmlFor={id} className="text-label font-medium text-ink-2">
-        {t('tabs.card_tab')}
-      </label>
+    <SettingsGroup title={t('tabs.card_tab')}>
       <select
-        id={id}
+        aria-label={t('tabs.card_tab')}
         value={form.tab_id ?? ''}
         onChange={(event) => onForm({ ...form, tab_id: Number(event.target.value) })}
-        className="h-field w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink focus:border-accent focus:outline-none"
+        className={SETTINGS_SELECT}
       >
         {tabs.map((tab) => (
           <option key={tab.id} value={tab.id}>
@@ -66,7 +40,7 @@ function TabGroup({ form, onForm, tabs }: Pick<TextEditorSettingsProps, 'form' |
           </option>
         ))}
       </select>
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -97,21 +71,18 @@ function Formats() {
   );
 }
 
-/** The fixed column at inline-start: kind, tab, size, and the marks a text may use. */
+/** Beside the text: its kind, its tab, its size, and the marks it may use. On phones under the card it changes. */
 export function TextEditorSettings({ form, onForm, isNew, tabs }: TextEditorSettingsProps) {
   const text = form.kind === 'text';
   return (
-    <aside
-      aria-label={t('text_editor.settings')}
-      className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
-    >
+    <aside aria-label={t('text_editor.settings')} className={`${DESK_SIDE} overflow-auto pt-1.5 max-phone:order-last max-phone:overflow-visible max-phone:border-t max-phone:border-seam`}>
       {isNew && (
-        <Group title={t('text_editor.kind')}>
-          <KindToggle kind={form.kind} onChange={(kind) => onForm({ ...form, kind })} />
-        </Group>
+        <SettingsGroup title={t('text_editor.kind')}>
+          <ChoiceSegmented label={t('text_editor.kind')} value={form.kind} options={KINDS} onChange={(kind) => onForm({ ...form, kind })} />
+        </SettingsGroup>
       )}
       {tabs.length > 0 && <TabGroup form={form} onForm={onForm} tabs={tabs} />}
-      <Group title={t('editor.size')}>
+      <SettingsGroup title={t('editor.size')}>
         {text ? (
           <>
             <WidthPicker value={form.width} onChange={(width) => onForm({ ...form, width })} />
@@ -126,11 +97,11 @@ export function TextEditorSettings({ form, onForm, isNew, tabs }: TextEditorSett
         ) : (
           <p className="text-label text-muted">{t('text_editor.heading_size')}</p>
         )}
-      </Group>
+      </SettingsGroup>
       {text && (
-        <Group title={t('text_editor.formats')}>
+        <SettingsGroup title={t('text_editor.formats')}>
           <Formats />
-        </Group>
+        </SettingsGroup>
       )}
     </aside>
   );

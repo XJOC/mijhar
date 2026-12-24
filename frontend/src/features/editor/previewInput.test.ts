@@ -165,10 +165,7 @@ function draftMarkup(saved: WidgetForm, question = false, looks = false) {
     const save = { run: () => undefined, pending: false, error: null };
     const host = { filters, saved: { ...saved, title: 'Orders' }, backTo: '/', runPath: null, save };
     const draft = useCardDraft(host, saved.project_id, { builder: true, table: null, needsDashboard: false }, looks ? 'looks' : 'admin');
-    const settings = createElement(SettingsColumn, {
-      ...draft, result: draft.preview.result, onValues: draft.setValues, onRun: draft.run,
-      onForm: draft.setForm, onDatabase: draft.setDatabase, databases, clicks: true, sized: !question,
-    });
+    const settings = createElement(SettingsColumn, { draft, databases, clicks: true, sized: !question });
     return createElement('section', {
       'data-hold': draft.status.saveDisabled, 'data-limited': draft.builder.limited, 'data-run': draft.builder.runnable,
     }, draft.status.note, settings);

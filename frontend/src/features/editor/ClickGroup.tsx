@@ -7,6 +7,7 @@ import { fill } from '../dashboards/drill';
 import { useSubject, useSubjectText } from '../questions/words';
 import { routePlace } from '../workspace/currentProject';
 import { BoardLinkEditor } from './BoardLinkEditor';
+import { SettingsGroup } from './columnControls';
 import { shownAxes, usesBuilderSummary } from './previewInput';
 import { clickAllowed, connectionLine, hasMarks, withClick } from './rowsSource';
 import type { CardAccess } from './useBuilderCard';
@@ -45,8 +46,7 @@ function ClickSettings({ access, type, visual, onVisual, result, filters, hasRow
   const line = connectionLine(column, filters);
   const hint = disabled ? 'build.other_database' : sourceId === null ? 'editor.click_hint' : 'linkDraft.offHint';
   return (
-    <section className="flex min-w-0 flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3 wrap-anywhere last:border-b-0">
-      <h2 className="text-label font-medium text-ink-2">{t('editor.click_group')}</h2>
+    <SettingsGroup title={t('editor.click_group')}>
       <div className="[&>label]:min-h-11">
         <Checkbox label={words('editor.click_label')} checked={allowed} disabled={disabled} onChange={(on) => onVisual(withClick(visual, on))} />
       </div>
@@ -59,6 +59,6 @@ function ClickSettings({ access, type, visual, onVisual, result, filters, hasRow
         <BoardLinkEditor sourceId={sourceId} visual={visual} onVisual={onVisual} column={column}
           result={result} table={type === 'table'} filters={filters} />
       )}
-    </section>
+    </SettingsGroup>
   );
 }

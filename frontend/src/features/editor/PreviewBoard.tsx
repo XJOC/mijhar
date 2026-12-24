@@ -5,7 +5,7 @@ import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { isKpiLike } from '../dashboards/cardKind';
-import { boardClass, cellFrame, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { boardClass, cellFrame, cellRoom, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
 import { COLUMNS, THIRD } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
@@ -13,24 +13,29 @@ import { arrangedRow, editedRow, type RowCell } from './boardRow';
 import { BOARD_ROW, useRowUnit } from './useRowUnit';
 import type { WidgetForm } from './widgetInput';
 
-/** A card that shares the row, drawn as a dim cell with its title only. */
 interface GhostCellProps {
-  cell: Widget;
+  title: string;
+  /** What it draws, which decides its share of a narrow board. */
+  type?: Widget['chart_type'];
   width: number;
   layout: Layout;
   /** The edited card's height: the ghost shows the row, not the neighbour's own height. */
   height: number;
+  /** A phone's board is one column, where a neighbour in the row says nothing. */
+  onPhone?: boolean;
 }
 
-function GhostCell({ cell, width, layout, height }: GhostCellProps) {
+/** A card that shares the row, drawn as a dim cell with its title and two faint bars. */
+export function GhostCell({ title, type = 'table', width, layout, height, onPhone = false }: GhostCellProps) {
   return (
     <div
       aria-hidden="true"
-      className={`flex min-w-0 flex-col overflow-hidden bg-panel/60 px-5 pt-3.5 pb-4.5 max-phone:hidden ${cellFrame(layout)} ${spanClass(width, cell.chart_type)} ${rowSpanClass(height)}`}
+      className={`flex min-w-0 flex-col overflow-hidden bg-panel/60 ${onPhone ? '' : 'max-phone:hidden'} ${cellRoom(layout)} ${cellFrame(layout)} ${spanClass(width, type)} ${rowSpanClass(height)}`}
     >
-      <span className="truncate text-title-card font-medium text-muted">{cell.title}</span>
-      <span className="mt-3.5 block h-2.5 w-7/10 rounded-xs bg-skel opacity-70" />
-      <span className="mt-3.5 block h-2.5 w-9/20 rounded-xs bg-skel opacity-70" />
+      {/* Whole in a low row, where the bars are what is cut. */}
+      <span className="shrink-0 truncate text-title-card font-medium text-muted">{title}</span>
+      <span className="mt-3.5 block h-2.5 w-7/10 shrink-0 rounded-xs bg-skel opacity-70" />
+      <span className="mt-3.5 block h-2.5 w-9/20 shrink-0 rounded-xs bg-skel opacity-70" />
     </div>
   );
 }
@@ -104,7 +109,7 @@ export function PreviewBoard({ dashboard, widgetId, form, card, needsDashboard =
           return cell.widget === null ? (
             <Fragment key="edited">{card}</Fragment>
           ) : (
-            <GhostCell key={cell.widget.id} cell={cell.widget} width={cell.width} layout={layout} height={form.height} />
+            <GhostCell key={cell.widget.id} title={cell.widget.title} type={cell.widget.chart_type} width={cell.width} layout={layout} height={form.height} />
           );
         })}
       </div>

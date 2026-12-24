@@ -200,7 +200,7 @@ test('a new card on a MySQL project opens in the question builder, asking which 
   const html = render('/dashboards/3/cards/new');
   expect(html).toContain(t('builder.pick_table'));
   expect(html).toContain(t('editor.database'));
-  expect(html).not.toContain('grid-cols-[320px_minmax(0,1fr)]');
+  expect(html).not.toContain(t('editor.find_column'));
   expect(html).not.toContain(t('editor.sql_label'));
 });
 

@@ -15,10 +15,18 @@ export function nameFace(column: string, shown: string): string {
   return shown.startsWith(column) ? 'font-mono text-code' : '';
 }
 
-/** The group's frame: a seam below, live so a screen reader hears the lists change after a run. */
-export function Group({ children }: { children: ReactNode }) {
+interface SettingsGroupProps {
+  title: string;
+  /** Its lists change after a run, and a screen reader hears that they did. */
+  live?: boolean;
+  children: ReactNode;
+}
+
+/** One group of the settings beside what is edited: its name, then its controls. Room alone parts it from the next. */
+export function SettingsGroup({ title, live = false, children }: SettingsGroupProps) {
   return (
-    <section aria-live="polite" className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
+    <section aria-live={live ? 'polite' : undefined} className="flex min-w-0 flex-col gap-2 px-4 pt-2.5 pb-4 wrap-anywhere">
+      <h4 className="text-control font-bold">{title}</h4>
       {children}
     </section>
   );

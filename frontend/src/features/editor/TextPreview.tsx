@@ -3,29 +3,16 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
-import { boardClass, cellFrame, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { boardClass, columnSpan, isArranged, orderWidgets } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
 import { COLUMNS, HALF } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { arrangedRow, editedRow } from './boardRow';
 import { cardListTitle } from './cardLabels';
+import { GhostCell } from './PreviewBoard';
 import type { TextForm } from './textCardInput';
 import { useRowUnit } from './useRowUnit';
-
-/** A neighbour in the edited card's row: a dimmed cell with its title and two faint bars. */
-function Ghost({ title, width, height, layout, onPhone = false }: { title: string; width: number; height: number; layout: Layout; onPhone?: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`flex min-w-0 flex-col overflow-hidden bg-panel/60 px-5 pt-3.5 pb-4.5 ${onPhone ? '' : 'max-phone:hidden'} ${cellFrame(layout)} ${spanClass(width, 'table')} ${rowSpanClass(height)}`}
-    >
-      <span className="truncate text-title-card font-medium text-muted">{title}</span>
-      <span className="mt-3.5 block h-2.5 w-7/10 rounded-xs bg-skel opacity-70" />
-      <span className="mt-3.5 block h-2.5 w-9/20 rounded-xs bg-skel opacity-70" />
-    </div>
-  );
-}
 
 /** The cards that share the edited card's board: the segment it sits in, or the last one for a new card. */
 function neighboursOf(cards: readonly Widget[], widgetId: number | null): Widget[] {
@@ -103,7 +90,7 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
   const preview = { width: form.width, height: form.height, body, chart_type: 'text' } as const;
 
   return (
-    <section aria-label={t('text_editor.preview')} className="flex flex-col gap-2.5 px-6 pt-3 pb-6 max-sheet:px-4.5 max-phone:order-2 max-phone:px-3.5 max-phone:pb-4">
+    <section aria-label={t('text_editor.preview')} className="flex flex-col gap-2.5 px-(--page-x) pt-2 pb-6 [--page-x:24px] max-phone:[--page-x:16px]">
       <p className="text-label text-muted">
         <WhereLine form={form} tabName={tab?.name ?? null} beside={beside} overflows={text && overflows} />
       </p>
@@ -116,7 +103,7 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
             return item.widget === null ? (
               <TextCard key="edited" ref={cell} widget={{ ...preview, width: form.width }} layout={layout} editTo={undefined} />
             ) : (
-              <Ghost key={item.widget.id} title={cardListTitle(item.widget)} width={item.width} height={form.height} layout={layout} />
+              <GhostCell key={item.widget.id} title={cardListTitle(item.widget)} width={item.width} height={form.height} layout={layout} />
             );
           })
         ) : (
@@ -133,12 +120,12 @@ function HeadingGhosts({ layout, text, titles }: { layout: Layout; text: string;
   return (
     <>
       <div style={style} className={boardClass(layout)}>
-        <Ghost title={titles[0] ?? ''} width={HALF} height={1} layout={layout} onPhone />
-        <Ghost title={titles[1] ?? ''} width={HALF} height={1} layout={layout} onPhone />
+        <GhostCell title={titles[0] ?? ''} width={HALF} height={1} layout={layout} onPhone />
+        <GhostCell title={titles[1] ?? ''} width={HALF} height={1} layout={layout} onPhone />
       </div>
       <HeadingCard text={text.trim() === '' ? t('text_editor.preview_heading_empty') : text} ghost={text.trim() === ''} />
       <div style={style} className={boardClass(layout)}>
-        <Ghost title={titles[2] ?? ''} width={COLUMNS} height={1} layout={layout} onPhone />
+        <GhostCell title={titles[2] ?? ''} width={COLUMNS} height={1} layout={layout} onPhone />
       </div>
     </>
   );

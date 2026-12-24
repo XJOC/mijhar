@@ -137,6 +137,9 @@ const editorTheme = EditorView.theme({
     border: '1px solid var(--color-seam-strong)',
     borderRadius: 'var(--radius-md)',
   },
+  // The library sets its list in the browser's own monospace.
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', fontSize: 'var(--text-code)' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '4px 10px' },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {
     backgroundColor: 'var(--color-accent)',
     color: 'var(--color-on-accent)',
@@ -172,6 +175,8 @@ export function sqlEditorExtensions(labelId: string, data: EditorData): Extensio
     sql({ dialect: MySQL, upperCaseKeywords: true }),
     // The override replaces lang-sql's own sources, so each is listed here.
     autocompletion({
+      // The library draws a kind as an emoji.
+      icons: false,
       override: [
         filterNameSource(data.filterNames),
         outsideVariables(keywordCompletionSource(MySQL, true)),

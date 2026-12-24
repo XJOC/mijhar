@@ -16,7 +16,10 @@ const TOOLS: readonly { action: FormatAction; glyph: IconName; label: MessageKey
 ];
 
 const FIELD =
-  'w-full rounded-md border border-seam bg-bg px-3.5 text-ink transition-colors duration-150 ease-standard placeholder:text-muted focus:border-accent focus:outline-none';
+  'w-full rounded-md border border-seam-strong bg-panel px-3.5 text-ink transition-colors duration-150 ease-standard placeholder:text-muted';
+
+/** The writing decides its own direction. An empty field takes the page's, or its hint would read from the wrong side. */
+const directionOf = (text: string) => (text === '' ? undefined : 'auto');
 
 interface WriterProps {
   form: TextForm;
@@ -49,7 +52,9 @@ function Foot({ form }: { form: TextForm }) {
   );
 }
 
-/** The text field and the toolbar that marks what is selected in it. */
+const LABEL = 'text-control font-semibold';
+
+/** The text field, under its name and the tools that mark what is selected in it. */
 function TextArea({ form, onForm, labelId }: WriterProps & { labelId: string }) {
   const area = useRef<HTMLTextAreaElement>(null);
   // The new selection waits for the render that carries the new text.
@@ -76,26 +81,27 @@ function TextArea({ form, onForm, labelId }: WriterProps & { labelId: string }) 
 
   return (
     <>
-      <div role="toolbar" aria-label={t('text_editor.toolbar')} className="flex gap-0.5 self-start rounded-md border border-seam bg-bg p-0.5">
-        {TOOLS.map((tool) => (
-          <span key={tool.action} className="flex gap-0.5">
-            {tool.gapBefore === true && <span aria-hidden="true" className="mx-0.5 my-1 w-px bg-seam" />}
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id={labelId} className={LABEL}>{t('text_editor.text_label')}</h2>
+        <div role="toolbar" aria-label={t('text_editor.toolbar')} className="-me-2.5 flex gap-0.5">
+          {TOOLS.map((tool) => (
             <button
+              key={tool.action}
               type="button"
               aria-label={t(tool.label)}
               title={t(tool.label)}
               onClick={() => format(tool.action)}
-              className="grid size-option place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
+              className={`grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink ${tool.gapBefore === true ? 'ms-2' : ''}`}
             >
               <Icon name={tool.glyph} />
             </button>
-          </span>
-        ))}
+          ))}
+        </div>
       </div>
       <textarea
         ref={area}
         aria-labelledby={labelId}
-        dir="auto"
+        dir={directionOf(form.text)}
         value={form.text}
         placeholder={t('text_editor.text_placeholder')}
         onChange={(event) => onForm({ ...form, text: event.target.value })}
@@ -109,23 +115,22 @@ function TextArea({ form, onForm, labelId }: WriterProps & { labelId: string }) 
 /** The writing area: a text with its toolbar, or a heading in a single line. */
 export function TextEditorWriter({ form, onForm }: WriterProps) {
   const labelId = useId();
-  const text = form.kind === 'text';
   return (
-    <section className="flex flex-col gap-2 border-b border-seam px-6 pt-3 pb-3.5 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">
-      <h2 id={labelId} className="text-label font-medium text-ink-2">
-        {text ? t('text_editor.text_label') : t('text_editor.heading_label')}
-      </h2>
-      {text ? (
+    <section className="flex shrink-0 flex-col gap-2 px-6 pt-2 pb-3 max-phone:px-4">
+      {form.kind === 'text' ? (
         <TextArea form={form} onForm={onForm} labelId={labelId} />
       ) : (
-        <input
-          aria-labelledby={labelId}
-          dir="auto"
-          value={form.heading}
-          placeholder={t('text_editor.heading_placeholder')}
-          onChange={(event) => onForm({ ...form, heading: normalizeHeading(event.target.value) })}
-          className={`${FIELD} h-12 text-title font-semibold`}
-        />
+        <>
+          <h2 id={labelId} className={LABEL}>{t('text_editor.heading_label')}</h2>
+          <input
+            aria-labelledby={labelId}
+            dir={directionOf(form.heading)}
+            value={form.heading}
+            placeholder={t('text_editor.heading_placeholder')}
+            onChange={(event) => onForm({ ...form, heading: normalizeHeading(event.target.value) })}
+            className={`${FIELD} h-12 text-title font-semibold`}
+          />
+        </>
       )}
       <Foot form={form} />
     </section>

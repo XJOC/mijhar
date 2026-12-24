@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import type { ChartType, DashboardFilter, QueryResult, VisualConfig, WorkspaceDashboard, WorkspaceTree } from '../../api/types';
+import type { ChartType, DashboardFilter, QueryResult, VisualConfig, Widget, WorkspaceDashboard, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { boardLinkValues } from '../dashboards/boardLink';
 import { peekQueryKey } from '../dashboards/useDashboard';
@@ -184,10 +184,16 @@ it('lets preview filters wrap by content on phones even before choosing a destin
     filters: [month, channel, { ...city, allowed_values: ['جدة', 'الرياض'] }],
     can_build: true, lock: null, delete_lock: null, filters_locked: false,
   };
+  // A value is tried only for a filter the query names.
+  const sql_query = [month, channel, city].map((filter) => `SELECT {{${filter.name}}}`).join(' UNION ');
+  const named: Widget = {
+    id: 9, dashboard_id: 41, tab_id: null, title: 'Orders', chart_type: 'table', body: null, sql_query, visual_config: { x: null, y: [], money: [] },
+    position: 0, width: 2, height: 2, col: null, row: null, project_id: 1,
+  };
   const html = renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/dashboards/41/cards/new']}>
-        <CardEditor dashboard={dashboard} widget={null} access="admin"
+      <MemoryRouter initialEntries={['/cards/9/edit?dashboard=41']}>
+        <CardEditor dashboard={dashboard} widget={named} access="admin"
           databaseId={1} databases={[{ id: 1, name: 'Orders', kind: 'sqlite', is_active: true }]}
           entry={{ builder: false, table: null, needsDashboard: false }} />
       </MemoryRouter>

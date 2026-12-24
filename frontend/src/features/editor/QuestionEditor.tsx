@@ -5,7 +5,6 @@ import { runPath } from '../../api/questions';
 import { plural, t } from '../../i18n';
 import { CatalogFolderContext } from '../catalog/catalogFolder';
 import { formatNumber } from '../dashboards/charts/format';
-import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { questionPath } from '../questions/path';
 import { SaveError } from '../questions/SaveError';
 import type { FolderPath } from '../workspace/treeModel';
@@ -13,9 +12,8 @@ import { EditorHeader } from './EditorHeader';
 import { toFilters } from './filterInput';
 import { previewLeads } from './FiltersSection';
 import { FolderPick } from './FolderPick';
-import { questionContent, questionSize, toQuestionBody } from './questionInput';
+import { questionContent, toQuestionBody } from './questionInput';
 import { QuestionFilters } from './QuestionFilters';
-import { QuestionPreview } from './QuestionPreview';
 import { SaveQuestionDialog } from './SaveQuestionDialog';
 import type { SourceTab } from './SourceTabs';
 import type { CardAccess } from './useBuilderCard';
@@ -124,7 +122,6 @@ function QuestionEditorHeader({ question, folders, state, leads }: HeaderProps) 
 /** The question's editor: the shared workbench with the question's folder and filters, and no size. */
 export function QuestionEditor(props: QuestionEditorProps) {
   const { question, folders, databases } = props;
-  const layout = useBoardLayout();
   const state = useQuestionDraft(props);
   const { draft, filters, folderId, setFolderId, tab, setTab, looks } = state;
   const leads = valuesLead(tab, filters);
@@ -149,12 +146,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
         count: filters.drafts.length,
         panel: <QuestionFilters filters={filters} projectId={draft.form.project_id} previewPrimary={leads} queryLocked={draft.builder.limited} />,
       }}
-      preview={{
-        size: questionSize(draft.form.chart_type),
-        bare: true,
-        leads: true,
-        render: (card) => <QuestionPreview card={card} layout={layout} />,
-      }}
+      preview={null}
     />
   );
   return <CatalogFolderContext value={place}>{editor}</CatalogFolderContext>;

@@ -4,17 +4,21 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { apiSend } from '../../api/client';
 import type { DashboardView, TextCardType, Widget } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
-import { Button, buttonClass } from '../../components/Button';
+import { Button } from '../../components/Button';
 import { NotFound } from '../../components/ErrorState';
 import { RequestError } from '../../components/form';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
+import '../builder/builder.css';
+import { DeskFrame } from '../builder/DeskFrame';
 import { settleSize } from '../dashboards/arrange/resize';
 import { isTextCard } from '../dashboards/cardKind';
+import { LINE_ACTION } from '../dashboards/cardTools';
 import { PagePadding } from '../dashboards/PagePadding';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
+import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { dashboardQueryKey, useDashboard } from '../dashboards/useDashboard';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
@@ -60,6 +64,30 @@ function useSaveText(dashboard: DashboardView, widget: Widget | null) {
   );
 }
 
+interface SaveBarProps {
+  status: ReturnType<typeof textEditorStatus>;
+  save: ReturnType<typeof useSaveText>;
+  back: string;
+}
+
+/** What stands between the text and its save, the way back, and the save. On a phone they stay under the thumb. */
+function SaveBar({ status, save, back }: SaveBarProps) {
+  return (
+    <div className="flex items-center gap-1 max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-4 max-phone:py-2.5">
+      <span role="status" className={`me-1.5 text-control max-phone:flex-1 ${status.noteWarn ? 'text-warn' : 'text-muted'}`}>
+        {t(status.note)}
+      </span>
+      <RequestError error={save.error} />
+      <Link to={back} className={LINE_ACTION}>
+        {t('action.cancel')}
+      </Link>
+      <Button type="submit" variant={status.primary ? 'primary' : 'secondary'} disabled={status.saveDisabled || save.isPending} className="ms-1 max-phone:h-11">
+        {save.isPending ? t('form.saving') : t('widgets.save')}
+      </Button>
+    </div>
+  );
+}
+
 interface TextEditorProps {
   dashboard: DashboardView;
   /** null for a new card. */
@@ -70,9 +98,10 @@ interface TextEditorProps {
   tabParam: string | null;
 }
 
-/** The text and heading editor: the card editor's workbench without a project, SQL, or run. */
+/** The text and heading editor: the desk with a text in the question's place, and no database, SQL or run. */
 function TextEditor({ dashboard, widget, kind, tabParam }: TextEditorProps) {
   const navigate = useNavigate();
+  const shape = useBoardLayout();
   const crumbs = useDashboardCrumbs(dashboard.id).slice(-1);
   const [saved] = useState<TextForm>(() => {
     if (widget !== null && isTextCard(widget)) {
@@ -86,6 +115,16 @@ function TextEditor({ dashboard, widget, kind, tabParam }: TextEditorProps) {
   const back = `/dashboards/${String(dashboard.id)}/edit${form.tab_id === null ? '' : `?${TAB_PARAM}=${String(form.tab_id)}`}`;
   const headline = HEADLINE[form.kind][widget === null ? 'new' : 'edit'];
 
+  const head = (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-6 pt-3 pb-1 max-phone:px-4 max-phone:pt-2.5">
+      <div className="min-w-0 flex-1">
+        <Breadcrumbs items={[...crumbs, { label: dashboard.title, to: back }]} />
+        <h1 className="mt-0.5 text-headline font-bold">{t(headline)}</h1>
+      </div>
+      <SaveBar status={status} save={save} back={back} />
+    </div>
+  );
+
   return (
     <form
       noValidate
@@ -95,33 +134,12 @@ function TextEditor({ dashboard, widget, kind, tabParam }: TextEditorProps) {
           save.mutate(form, { onSuccess: () => void navigate(back) });
         }
       }}
-      className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:block max-phone:h-auto max-phone:pb-16"
+      className="builder-workbench flex h-full flex-col *:min-h-0 *:flex-1 max-phone:h-auto max-phone:pb-16"
     >
-      <div className="flex items-end justify-between gap-6 border-b border-seam px-6 pt-2.5 pb-3 max-phone:px-3.5 max-phone:py-3">
-        <div className="min-w-0 flex-1">
-          <Breadcrumbs items={[...crumbs, { label: dashboard.title, to: back }]} />
-          <h1 className="mt-0.5 text-headline font-semibold">{t(headline)}</h1>
-        </div>
-        <div className="flex items-center gap-2 max-phone:fixed max-phone:start-0 max-phone:end-0 max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
-          <span role="status" className={`me-1.5 text-label max-phone:flex-1 ${status.noteWarn ? 'text-warn' : 'text-muted'}`}>
-            {t(status.note)}
-          </span>
-          <RequestError error={save.error} />
-          <Link to={back} className={`${buttonClass()} no-underline max-phone:h-10`}>
-            {t('action.cancel')}
-          </Link>
-          <Button type="submit" variant={status.primary ? 'primary' : 'secondary'} disabled={status.saveDisabled || save.isPending} className="max-phone:h-10">
-            {save.isPending ? t('form.saving') : t('widgets.save')}
-          </Button>
-        </div>
-      </div>
-      <div className="grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col">
-        <TextEditorSettings form={form} onForm={setForm} isNew={widget === null} tabs={dashboard.tabs} />
-        <div className="flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents">
-          <TextEditorWriter form={form} onForm={setForm} />
-          <TextPreview dashboard={dashboard} widgetId={widget?.id ?? null} form={form} />
-        </div>
-      </div>
+      <DeskFrame shape={shape} head={head} side={<TextEditorSettings form={form} onForm={setForm} isNew={widget === null} tabs={dashboard.tabs} />}>
+        <TextEditorWriter form={form} onForm={setForm} />
+        <TextPreview dashboard={dashboard} widgetId={widget?.id ?? null} form={form} />
+      </DeskFrame>
     </form>
   );
 }

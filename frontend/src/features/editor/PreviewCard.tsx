@@ -63,7 +63,8 @@ export function PreviewCard({ layout, lead, stale, capped = false, ...body }: Pr
         compact={compact}
         period={compared ? null : headerPeriod(form.chart_type, form.visual_config, result ?? undefined)}
         lead={lead}
-        stamp={shownAt === null ? null : <Stamp at={shownAt} stale={stale} capped={capped} />}
+        // Over SQL its run stands above and says when; the builder's preview runs by itself, so its card does.
+        stamp={shownAt === null || builder === undefined ? null : <Stamp at={shownAt} stale={stale} capped={capped} />}
         // A preview's card does nothing, and tools that take the title's room would only push it to two lines.
         tools={[]}
         inert

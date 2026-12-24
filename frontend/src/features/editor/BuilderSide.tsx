@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { Schema } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -12,7 +12,7 @@ import { useSubjectText } from '../questions/words';
 import { useResultTools, type ResultEntry } from '../results/useResultTools';
 import { CHART_TYPE_LABEL } from './chartTypes';
 import { DeskAnswer } from './DeskAnswer';
-import type { PreviewFrame } from './PreviewArea';
+import type { PreviewFrame } from './FramedCard';
 import { rowsOffered, SourceDrawer, type SourceExtra, type SourceTab } from './SourceTabs';
 import type { BuilderCard } from './useBuilderCard';
 import type { CardDraft } from './useCardDraft';
@@ -31,9 +31,10 @@ export interface BuilderDeskProps {
   onTab: (tab: SourceTab) => void;
   extra?: SourceExtra | undefined;
   database: ReactNode;
-  /** The display settings. */
+  /** The display settings, and where in them the table's own are drawn; null while they are shut. */
   display: ReactNode;
-  frame: PreviewFrame;
+  slot: HTMLElement | null;
+  frame: PreviewFrame | null;
 }
 
 /**
@@ -55,15 +56,13 @@ const NO_CONTROLS: DeskControls = { settings: { open: false, toggle: () => undef
 
 /** The desk over the card's question, with the editor's parts in its slots. */
 export function BuilderDesk(props: BuilderDeskProps) {
-  const { draft, head, database, runPrimary, frame } = props;
+  const { draft, head, database, runPrimary, frame, slot } = props;
   const { builder, form } = draft;
   const shape = useBoardLayout();
   // Held here, over what a new run mounts again, so a download outlives the preview it was started from.
   const tools = useResultTools({ result: draft.preview.result, files: draft.preview.files, title: draft.name, visual: form.visual_config, origin: moreButton });
   // The answer to a comparison of periods is worked out from the rows, which are single days.
   const entries = useEntries(props, hasPeriod(form, draft.preview.result) ? [] : tools.entries);
-  // Where the table's "التسميات والعرض" is drawn: under the display settings, wherever they are open.
-  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const def = builder.def;
   if (def === null) return null;
   const answer = (desk: DeskControls) => <DeskAnswer draft={draft} runPrimary={runPrimary} frame={frame} desk={desk} slot={slot} notice={tools.notice} />;
@@ -93,7 +92,7 @@ export function BuilderDesk(props: BuilderDeskProps) {
         shape={shape}
         head={head}
         database={database}
-        display={<>{props.display}<div ref={setSlot} className="border-t border-seam px-4 py-2 empty:hidden" /></>}
+        display={props.display}
         drawer={<SourceDrawer draft={draft} schema={props.schema} tab={props.tab} onTab={props.onTab} extra={props.extra} />}
         entries={entries}
         answer={answer}
