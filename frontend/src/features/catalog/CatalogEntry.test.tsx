@@ -141,7 +141,9 @@ test('the folder choice starts in the requested context and never switches a ref
   expect(html).toContain('Packing');
   expect(html).toContain('Shipping');
   expect(html).not.toContain('Restricted');
-  expect(html.indexOf('<select')).toBeLessThan(html.indexOf('href="/catalog'));
+  // The choice stands on the line of the way that needs it, and nowhere else.
+  expect(html.match(/<select/g)).toHaveLength(1);
+  expect(html.slice(html.indexOf('href="/catalog')).split('</div>')[0]).toContain('<select');
   expect(render('/questions/new?folder=6', author, start('question', 6), workspace)).not.toContain('/catalog');
   expect(render('/questions/new', author, start('question', 3), workspace)).toContain('href="/catalog?project=2&amp;folder=3"');
 });

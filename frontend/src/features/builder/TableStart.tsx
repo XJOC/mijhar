@@ -133,13 +133,10 @@ function TableRows({ rows, shape, onPick, searching }: { rows: StartRow[]; shape
   );
 }
 
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-8">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h3 className="text-title font-bold">{title}</h3>
-        {aside}
-      </div>
+      <h3 className="mb-3 text-title font-bold">{title}</h3>
       <div className="flex flex-wrap gap-2.5">{children}</div>
     </section>
   );
@@ -178,11 +175,12 @@ function useCatalogWay() {
 }
 
 /** One way to start and what comes of it: two of them keep a tie to what they start from, in different ways. */
-function Way({ children, note }: { children: ReactNode; note: string }) {
+function Way({ children, note, choice }: { children: ReactNode; note: string; choice?: ReactNode }) {
   return (
-    <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1">
+    <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1.5">
       {children}
-      <p className="min-w-0 flex-[1_1_18rem] text-control text-ink-2 text-pretty">{note}</p>
+      <p className="min-w-0 text-control text-ink-2 text-pretty max-phone:basis-full">{note}</p>
+      {choice}
     </div>
   );
 }
@@ -195,12 +193,13 @@ function OtherWays({ onSql }: { onSql: (() => void) | undefined }) {
   if (catalog === null) {
     return <Section title={t('shelf.other_ways')}><FromQuestion className={WAY} />{sql}</Section>;
   }
+  // The catalog keeps its questions in a folder, so the choice stands on the line of the way that needs it.
+  const folder = catalog.folders.length > 1 && <FolderPick folders={catalog.folders} value={catalog.folderId} onChange={catalog.onFolder} />;
   return (
-    // The catalog keeps its questions in a folder, so the choice stands before the way that needs it.
-    <Section title={t('shelf.other_ways')} aside={catalog.folders.length > 1 && <FolderPick folders={catalog.folders} value={catalog.folderId} onChange={catalog.onFolder} />}>
+    <Section title={t('shelf.other_ways')}>
       <Way note={t('catalogHome.copy')}><FromQuestion className={WAY} /></Way>
-      <Way note={t('catalogHome.follow')}>
-        <Link to={catalog.to} state={origin} className={`${WAY} no-underline`}><Icon name="link" />{t('catalogHome.fromCatalog')}</Link>
+      <Way note={t('catalogHome.follow')} choice={folder}>
+        <Link to={catalog.to} state={origin} className={`${WAY} text-ink no-underline`}><Icon name="link" />{t('catalogHome.fromCatalog')}</Link>
       </Way>
       {sql}
     </Section>
