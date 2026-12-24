@@ -17,7 +17,7 @@ export function Dot({ tone, className = '', children }: { tone: Tone; className?
 // A run of digits with what holds it together: "5,000", "09:12", "1–50".
 const DIGITS = /(\d(?:[\d,.:–]*\d)?)/;
 
-/** A sentence with its figures in mono, each reading left to right. Not for names, which keep their own face. */
+/** A sentence with its figures in the figures' face, each reading left to right. Not for names, which keep their own face. */
 export function Figures({ text, small = false }: { text: string; small?: boolean }) {
   return (
     <>
@@ -25,7 +25,7 @@ export function Figures({ text, small = false }: { text: string; small?: boolean
         index % 2 === 0 ? (
           piece
         ) : (
-          <span key={`${String(index)}-${piece}`} dir="ltr" className={`font-mono ${small ? 'text-mono-small' : 'text-figure'}`}>
+          <span key={`${String(index)}-${piece}`} dir="ltr" className={`font-figure ${small ? 'text-figure-small' : 'text-figure'}`}>
             {piece}
           </span>
         ),

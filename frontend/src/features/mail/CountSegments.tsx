@@ -7,7 +7,7 @@ interface CountSegmentsProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** A segmented control over a list's filters, each with its count in mono; it spans a phone's width. */
+/** A segmented control over a list's filters, each with its count; it spans a phone's width. */
 export function CountSegments<T extends string>({ label, options, value, onChange }: CountSegmentsProps<T>) {
   return (
     <div role="group" aria-label={label} className="flex rounded-md border border-seam bg-panel p-0.75 max-phone:w-full">
@@ -20,7 +20,7 @@ export function CountSegments<T extends string>({ label, options, value, onChang
           className="inline-flex h-option items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-field max-phone:flex-1 max-phone:justify-center"
         >
           {option.label}
-          <span className="font-mono text-mono-small">{formatNumber(option.count)}</span>
+          <span className="font-figure text-figure-small">{formatNumber(option.count)}</span>
         </button>
       ))}
     </div>

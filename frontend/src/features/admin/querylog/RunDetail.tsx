@@ -31,7 +31,7 @@ function source(run: LogRun): string {
 }
 
 function figures(run: LogRun) {
-  const mono = (text: string) => <Figures text={text} small />;
+  const figured = (text: string) => <Figures text={text} small />;
   const who = (
     <>
       {actorName(run)}
@@ -43,14 +43,14 @@ function figures(run: LogRun) {
     </>
   );
   return [
-    [t('querylog.meta.time'), mono(fullTime(run.created_at))],
+    [t('querylog.meta.time'), figured(fullTime(run.created_at))],
     [t('querylog.meta.source'), source(run)],
     [t('querylog.meta.user'), who],
     [t('querylog.meta.database'), run.project.name],
-    [t('querylog.meta.duration'), mono(fill(t('querylog.seconds'), { time: seconds(run.duration_ms) }))],
-    [t('querylog.meta.rows'), mono(formatNumber(run.row_count))],
-    [t('querylog.meta.limit'), mono(fill(t('querylog.seconds'), { time: shortSeconds(run.project.query_timeout_ms) }))],
-    [t('querylog.meta.id'), <span key="id" className="font-mono text-figure">{run.id}</span>],
+    [t('querylog.meta.duration'), figured(fill(t('querylog.seconds'), { time: seconds(run.duration_ms) }))],
+    [t('querylog.meta.rows'), figured(formatNumber(run.row_count))],
+    [t('querylog.meta.limit'), figured(fill(t('querylog.seconds'), { time: shortSeconds(run.project.query_timeout_ms) }))],
+    [t('querylog.meta.id'), <span key="id" className="font-mono text-code">{run.id}</span>],
   ] as const;
 }
 

@@ -38,7 +38,7 @@ function ColumnFields({ card, draft, onChange }: { card: CardRef; draft: AlertDr
               ))}
             </select>
           ) : (
-            <input {...props} dir="ltr" value={draft.column} autoComplete="off" onChange={(event) => onChange({ column: event.target.value })} className={`${inputClass} font-mono text-figure`} />
+            <input {...props} dir="ltr" value={draft.column} autoComplete="off" onChange={(event) => onChange({ column: event.target.value })} className={`${inputClass} font-mono text-code`} />
           )
         }
       </Field>
@@ -81,7 +81,7 @@ export function ConditionGroup({ card, draft, onChange }: ConditionGroupProps) {
               value={draft.limit}
               onChange={(event) => onChange({ limit: event.target.value })}
               onBlur={() => onChange({ limit: groupLimit(draft.limit) })}
-              className={`${inputClass} text-end font-mono text-figure`}
+              className={`${inputClass} text-end font-figure text-figure`}
             />
           )}
         </Field>

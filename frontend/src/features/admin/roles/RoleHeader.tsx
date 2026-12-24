@@ -59,7 +59,7 @@ export function RoleHeader({ name, error, inputRef, onName, note, ...actions }: 
             onChange={(event) => onName(event.target.value)}
             className="h-10.5 min-w-0 flex-[0_1_380px] rounded-md border border-seam bg-panel px-2.5 text-headline font-semibold text-ellipsis text-ink outline-none placeholder:font-medium placeholder:text-muted hover:border-seam-strong focus:border-accent focus:bg-bg aria-[invalid=true]:border-down max-phone:h-11 max-phone:flex-auto max-[320px]:w-full"
           />
-          <span className="shrink-0 font-mono text-mono-small whitespace-nowrap text-muted">
+          <span className="shrink-0 font-figure text-figure-small whitespace-nowrap text-muted">
             <bdi dir="ltr">{`${String(name.length)}/${String(MAX_ROLE_NAME)}`}</bdi>
           </span>
         </div>

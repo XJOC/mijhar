@@ -63,7 +63,7 @@ function Details({ logo, hasLight, slot }: { slot: Slot; logo: DraftLogo | null;
           {picked.file.name}
         </span>
       )}
-      <span dir="ltr" className="font-mono text-mono-small text-muted rtl:text-end">
+      <span dir="ltr" className="font-figure text-figure-small text-muted rtl:text-end">
         {size}
       </span>
     </>

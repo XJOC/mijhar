@@ -63,7 +63,7 @@ function DateInput({ label, value, onChange }: { label: string; value: string; o
       <label htmlFor={id} className="text-label text-muted">
         {label}
       </label>
-      <input id={id} type="date" dir="ltr" value={value} onChange={(event) => onChange(event.target.value)} className={`${inputClass} font-mono`} />
+      <input id={id} type="date" dir="ltr" value={value} onChange={(event) => onChange(event.target.value)} className={`${inputClass} font-figure`} />
     </div>
   );
 }

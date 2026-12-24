@@ -13,10 +13,11 @@ export const authInputClass =
   'h-10 w-full rounded-md border border-seam bg-bg px-2.75 text-body text-ink transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down read-only:text-muted';
 
 export const authButtonClass =
-  'inline-flex h-10 w-full items-center justify-center gap-1.75 rounded-sm border border-accent bg-accent px-3.5 text-control font-medium text-on-accent transition-colors duration-150 ease-standard hover:bg-accent-hover aria-disabled:cursor-default aria-disabled:border-seam aria-disabled:bg-panel-2 aria-disabled:text-muted';
+  // A page with no answers, so its one action carries the brand's colour.
+  'inline-flex h-field w-full items-center justify-center gap-1.75 rounded-sm border border-accent bg-accent px-3.5 text-control font-medium text-on-accent transition-colors duration-150 ease-standard hover:bg-accent-hover aria-disabled:cursor-default aria-disabled:border-seam aria-disabled:bg-panel-2 aria-disabled:text-muted';
 
 export const authSecondaryButtonClass =
-  'inline-flex h-10 w-full items-center justify-center gap-1.75 rounded-sm border border-seam-strong px-3.5 text-control font-medium text-ink no-underline transition-colors duration-150 ease-standard hover:bg-panel-2';
+  'inline-flex h-field w-full items-center justify-center gap-1.75 rounded-sm border border-seam-strong px-3.5 text-control font-medium text-ink no-underline transition-colors duration-150 ease-standard hover:bg-panel-2';
 
 export function PathIcon({ d, size = 16 }: { d: string; size?: number }) {
   return (
@@ -61,7 +62,7 @@ interface AuthCardProps {
 export function AuthCard({ title, subtitle, children }: AuthCardProps) {
   const theme = useTheme();
   return (
-    <div className="flex w-full max-w-100 flex-col gap-4.5 rounded-md border border-seam bg-panel p-5 phone:p-7">
+    <div className="flex w-full max-w-100 flex-col gap-4.5 rounded-sheet bg-panel p-5 phone:p-7">
       <div className="flex min-w-0 items-center text-headline font-semibold">
         <IdentityBrand size="login" theme={theme} />
       </div>
@@ -76,7 +77,7 @@ export function AuthCard({ title, subtitle, children }: AuthCardProps) {
 
 export function AuthCardSkeleton() {
   return (
-    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="flex w-full max-w-100 flex-col gap-4 rounded-md border border-seam bg-panel p-5 phone:p-7">
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="flex w-full max-w-100 flex-col gap-4 rounded-sheet bg-panel p-5 phone:p-7">
       <SkeletonBar className="h-7.5 w-1/3" />
       <SkeletonBar className="h-5 w-2/3" />
       <SkeletonBar className="h-10 w-full" />
@@ -153,7 +154,7 @@ export function FieldShell({ id, label, labelAction, hint, error, counter, child
           {hint !== undefined && <span className="text-muted">{hint}</span>}
         </span>
         {counter !== undefined && (
-          <span dir="ltr" className="shrink-0 font-mono text-mono-small text-muted">
+          <span dir="ltr" className="shrink-0 font-figure text-figure-small text-muted">
             {counter}
           </span>
         )}

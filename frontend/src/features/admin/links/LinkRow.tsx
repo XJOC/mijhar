@@ -96,7 +96,7 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
         </td>
         <td className={`${cell} whitespace-nowrap`}>{link.created_by_name}</td>
         <td className={`${cell} whitespace-nowrap`}>
-          {day} <span className="font-mono text-mono-small">{clockWords(created)}</span>
+          {day} <span className="font-figure text-figure-small">{clockWords(created)}</span>
           <span className="block text-label text-muted">{ageWords(created, now)}</span>
         </td>
         <td className={`${cell} text-label`}>

@@ -81,7 +81,7 @@ interface MenuOptionProps {
 }
 
 function Box({ kind, checked }: { kind: 'checkbox' | 'radio'; checked: boolean }) {
-  const shape = kind === 'checkbox' ? 'rounded-sm' : 'rounded-full';
+  const shape = kind === 'checkbox' ? 'rounded-xs' : 'rounded-full';
   const filled = kind === 'checkbox' ? 'border-accent bg-accent text-on-accent' : 'border-5 border-accent';
   return (
     <span aria-hidden="true" className={`grid size-4 place-items-center border ${shape} ${checked ? filled : 'border-seam-strong'}`}>
@@ -105,7 +105,7 @@ export function MenuOption({ kind, checked, label, runs, help, tone, autoFocus =
         {tone === undefined ? <span className="w-full truncate">{label}</span> : <Dot tone={tone}>{label}</Dot>}
         {help !== undefined && <span className="w-full truncate text-label-small text-muted">{help}</span>}
       </span>
-      <span className="font-mono text-mono-small text-muted">{runs === null ? '' : formatNumber(runs)}</span>
+      <span className="font-figure text-figure-small text-muted">{runs === null ? '' : formatNumber(runs)}</span>
     </button>
   );
 }

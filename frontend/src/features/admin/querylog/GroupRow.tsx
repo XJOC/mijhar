@@ -32,11 +32,11 @@ function Figured({ group, duration }: { group: LogGroup; duration: string }) {
   return (
     <>
       <div role="gridcell" className={`${CELL} justify-items-end text-end`}>
-        <span className="font-mono text-figure text-ink @max-[640px]:hidden">{formatNumber(group.runs)}</span>
+        <span className="font-figure text-figure text-ink @max-[640px]:hidden">{formatNumber(group.runs)}</span>
         <span className="text-label-small whitespace-nowrap text-muted @max-[640px]:hidden">{group.failed > 0 && <Figures text={fill(t('querylog.failed_n'), { count: formatNumber(group.failed) })} small />}</span>
       </div>
       <div role="gridcell" className={`${CELL} justify-items-end text-end`}>
-        <span className="font-mono text-figure text-ink-2 @max-[640px]:hidden">{duration}</span>
+        <span className="font-figure text-figure text-ink-2 @max-[640px]:hidden">{duration}</span>
         <span className="text-label-small whitespace-nowrap text-muted @max-[640px]:hidden">
           <Figures text={fill(t('querylog.longest'), { time: seconds(group.max_ms) })} small />
         </span>

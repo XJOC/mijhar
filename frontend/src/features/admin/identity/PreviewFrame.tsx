@@ -1,6 +1,8 @@
 import type { Layout } from '../../../api/types';
+import { buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
+import { authButtonClass } from '../../auth/authUi';
 import { BrandGlyph, BrandLockup } from '../../identity/BrandLockup';
 import { displayName, isMijhar, logoFor, type BrandParts } from '../../identity/brand';
 import type { ThemeName } from '../../identity/derive';
@@ -61,11 +63,11 @@ function Tab({ draft, verdict, name }: Pick<FrameProps, 'draft' | 'verdict'> & {
 function Login({ parts }: { parts: BrandParts }) {
   return (
     <div className="flex min-h-105 flex-col items-center justify-center gap-4 p-6">
-      <div className="flex w-full max-w-75 flex-col gap-4 rounded-md border border-seam bg-panel p-5">
+      <div className="flex w-full max-w-75 flex-col gap-4 rounded-sheet bg-panel p-5">
         <div className="flex min-w-0 items-center text-headline font-semibold">
           <BrandLockup parts={parts} size="login" />
         </div>
-        <span className="inline-flex h-9 items-center justify-center rounded-sm bg-accent text-control font-medium text-on-accent">{t('login.submit')}</span>
+        <span className={authButtonClass}>{t('login.submit')}</span>
       </div>
       <p className="text-label-small text-muted">{t('workspace.credit')}</p>
     </div>
@@ -76,7 +78,7 @@ function Board({ parts, initial, theme, draft, layout, verdict }: FrameProps & {
   const series = seriesFor(theme, draft.mode, verdict.tokens, verdict.fills, chartSlots(THEMES, theme));
   return (
     <>
-      <div className="flex h-12 items-center gap-2.5 border-b border-seam px-3">
+      <div className="flex h-12 items-center gap-2.5 px-3">
         <span className="flex min-w-0 items-center text-title font-semibold">
           <BrandLockup parts={parts} size="bar" />
         </span>
@@ -84,15 +86,16 @@ function Board({ parts, initial, theme, draft, layout, verdict }: FrameProps & {
           {initial}
         </span>
       </div>
-      <div className="px-3.5 pt-3">
-        <div className="mt-0.5 mb-3 flex items-center gap-2">
-          <span className="text-title font-semibold">{t('identity.sample_title')}</span>
-          <span className="inline-flex h-5.5 items-center rounded-sm border border-seam-strong px-2 text-label-small whitespace-nowrap text-muted">{t('identity.sample_tag')}</span>
+      {/* Joined cells are parts of one sheet; cards stand on the frame's ground. */}
+      <div className={`px-3.5 pt-3 ${layout === 'seamed' ? 'bg-panel' : ''}`}>
+        <div className="mb-3 flex items-center gap-2">
+          <span className="text-title font-bold">{t('identity.sample_title')}</span>
+          <span className="inline-flex h-5.5 items-center rounded-xs border border-seam-strong px-2 text-label-small whitespace-nowrap text-muted">{t('identity.sample_tag')}</span>
         </div>
         <PreviewBoard series={series} layout={layout} />
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-seam py-2.5 text-label">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-label">
           <span className="text-label-small text-muted">{t('identity.sample_caption')}</span>
-          <span className="inline-flex h-7.5 items-center rounded-sm bg-accent px-2.75 font-medium text-on-accent">{t('identity.sample_button')}</span>
+          <span className={buttonClass('primary')}>{t('identity.sample_button')}</span>
           <span className="text-accent-text">{t('identity.sample_link')}</span>
         </div>
       </div>

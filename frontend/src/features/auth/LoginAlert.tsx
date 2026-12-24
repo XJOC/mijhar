@@ -42,7 +42,7 @@ export function LockAlert({ seconds, onExpire }: LockAlertProps) {
       title={
         <>
           {t('login.locked')}{' '}
-          <span aria-hidden="true" dir="ltr" className="inline-block font-mono font-medium">
+          <span aria-hidden="true" dir="ltr" className="inline-block font-figure font-medium">
             {formatCountdown(left)}
           </span>
           {/* Whole minutes, written once: the ticking clock is hidden so nothing re-announces each second. */}

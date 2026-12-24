@@ -20,7 +20,7 @@ function Section({ title, count, children }: { title: string; count?: string; ch
     <section className="bg-panel px-3.5 pt-3 pb-3.5">
       <h2 className="flex items-baseline justify-between gap-2 text-control font-semibold">
         {title}
-        {count !== undefined && <span className="font-mono text-mono-small font-normal text-muted">{count}</span>}
+        {count !== undefined && <span className="font-figure text-figure-small font-normal text-muted">{count}</span>}
       </h2>
       {children}
     </section>
@@ -100,7 +100,7 @@ function Holders({ holders }: { holders: readonly User[] }) {
               <Link to={`/settings/people?focus=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2">
                 {user.name === '' ? user.email : user.name}
               </Link>
-              {!user.is_active && <span className="ms-auto rounded-sm border border-seam-strong px-1.5 text-label-small text-muted">{t('users.inactive')}</span>}
+              {!user.is_active && <span className="ms-auto rounded-xs border border-seam-strong px-1.5 text-label-small text-muted">{t('users.inactive')}</span>}
             </li>
           ))}
         </ul>

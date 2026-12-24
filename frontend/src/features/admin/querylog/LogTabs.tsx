@@ -56,7 +56,7 @@ export function LogTabs({ tab, cards, runs, failed, loading, onChange }: LogTabs
             className="-mb-px inline-flex items-baseline gap-1.5 border-b-2 border-transparent px-2.5 pt-2.5 pb-2 text-control whitespace-nowrap text-muted hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink @max-[640px]:flex-1 @max-[640px]:justify-center"
           >
             {t(`querylog.tab.${each}`)}
-            <span className="font-mono text-mono-small">{counts[each] === null ? '' : formatNumber(counts[each])}</span>
+            <span className="font-figure text-figure-small">{counts[each] === null ? '' : formatNumber(counts[each])}</span>
           </button>
         ))}
       </div>

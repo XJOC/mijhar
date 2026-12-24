@@ -116,7 +116,7 @@ function Lists({ data }: { data: RoleData }) {
           {fill(t('roles.deleted'), { name: quoted(deletion.deleted) })}
         </p>
       )}
-      <Group title={t('roles.mine')} label={t('roles.mine')} note={<span className="font-mono text-mono-small">{String(written)}</span>}>
+      <Group title={t('roles.mine')} label={t('roles.mine')} note={<span className="font-figure text-figure-small">{String(written)}</span>}>
         <Written data={data} deletion={deletion} />
       </Group>
       <Group title={t('roles.ready_group')} label={t('roles.ready_group')} note={t('roles.ready_note')}>

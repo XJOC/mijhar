@@ -47,7 +47,7 @@ export function Step({ number, title, summary, onToggle, children, ...state }: S
           onClick={onToggle}
           className="grid w-full grid-cols-[24px_minmax(0,1fr)_auto_14px] items-center gap-3 px-4 py-3 text-start transition-colors duration-150 ease-standard hover:bg-cell-hover"
         >
-          <span className={`grid size-6 place-items-center rounded-full border font-mono text-mono-small font-medium transition-colors duration-200 ease-standard ${circle(state)}`}>
+          <span className={`grid size-6 place-items-center rounded-full border font-figure text-figure-small font-medium transition-colors duration-200 ease-standard ${circle(state)}`}>
             {ticked ? <Icon name="check" size={14} /> : number}
           </span>
           <span className="flex min-w-0 flex-col">

@@ -47,7 +47,7 @@ function Heading({ title, count, hint }: { title: string; count: number; hint?: 
     <div role="row" className="flex min-h-field items-center border-b border-seam bg-group-row ps-3 pe-4 text-label">
       <div role="gridcell" aria-colspan={5} className="flex min-w-0 flex-1 items-center gap-2 @max-[640px]:flex-wrap @max-[640px]:gap-y-0 @max-[640px]:py-1.5">
         <span className="font-semibold">{title}</span>
-        <span className="font-mono text-mono-small text-muted">{formatNumber(count)}</span>
+        <span className="font-figure text-figure-small text-muted">{formatNumber(count)}</span>
         {hint !== undefined && <span className="ms-auto truncate text-label-small text-muted @max-[640px]:ms-0 @max-[640px]:basis-full @max-[640px]:whitespace-normal">{hint}</span>}
       </div>
     </div>

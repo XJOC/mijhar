@@ -20,7 +20,7 @@ const PRESET_LABEL: Record<PresetId, MessageKey> = {
   fixed: 'rel.preset.fixed',
 };
 
-const NUMBER_FIELD = 'h-field w-24 rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink hover:border-seam-strong';
+const NUMBER_FIELD = 'h-field w-24 rounded-md border border-seam bg-bg px-2.5 font-figure text-figure text-ink hover:border-seam-strong';
 
 interface DateValueEditorProps {
   label: string;

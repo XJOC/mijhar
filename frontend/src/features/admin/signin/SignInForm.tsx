@@ -16,7 +16,7 @@ function EnvDomains({ domains }: { domains: readonly string[] }) {
       <span className="text-label font-medium text-ink-2">{t('signin.domains_env_label')}</span>
       <ul dir="ltr" className="flex flex-wrap gap-1.5 text-start">
         {domains.map((domain) => (
-          <li key={domain} className="rounded-sm border border-seam bg-panel-2 px-2 py-0.5 font-mono text-mono-small text-ink-2">
+          <li key={domain} className="rounded-xs border border-seam bg-panel-2 px-2 py-0.5 font-mono text-mono-small text-ink-2">
             {domain}
           </li>
         ))}

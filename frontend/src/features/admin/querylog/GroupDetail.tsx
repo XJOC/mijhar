@@ -92,7 +92,7 @@ function sourcesText(sources: Partial<Record<QuerySource, number>>): string {
 
 function figures(group: LogGroup) {
   const time = (ms: number) => <Figures text={fill(t('querylog.seconds'), { time: seconds(ms) })} small />;
-  const count = (value: number) => <span className="font-mono text-figure">{formatNumber(value)}</span>;
+  const count = (value: number) => <span className="font-figure text-figure">{formatNumber(value)}</span>;
   return [
     [t('querylog.meta.runs'), count(group.runs)],
     [t('querylog.meta.failed'), count(group.failed)],

@@ -28,8 +28,8 @@ function Chip({ hex, children }: { hex: Hex; children?: ReactNode }) {
 function Ratio({ of, against, moved = false }: { of: Hex; against: Hex; moved?: boolean }) {
   return (
     <span className="mt-0.5 flex items-center gap-1 text-muted">
-      <span dir="ltr" className="font-mono text-mono-small">{`${contrast(of, against).toFixed(1)}:1`}</span>
-      {moved && <span className="rounded-sm border border-seam-strong px-1.25 text-ink-2">{t('identity.moved')}</span>}
+      <span dir="ltr" className="font-figure text-figure-small">{`${contrast(of, against).toFixed(1)}:1`}</span>
+      {moved && <span className="rounded-xs border border-seam-strong px-1.25 text-ink-2">{t('identity.moved')}</span>}
     </span>
   );
 }

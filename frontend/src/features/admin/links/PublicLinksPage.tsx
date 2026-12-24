@@ -37,7 +37,7 @@ function Toolbar({ summary, filter, onFilter }: { summary: LinkSummary; filter: 
       className="inline-flex h-option items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-field max-phone:flex-1 max-phone:justify-center"
     >
       {label}
-      <span className="font-mono text-mono-small">{formatNumber(count)}</span>
+      <span className="font-figure text-figure-small">{formatNumber(count)}</span>
     </button>
   );
   const count = fill(t('links.summary'), {
@@ -130,7 +130,7 @@ export function PublicLinksPage() {
           {links.isSuccess && (
             <span className="text-label text-muted">
               {fill(t('links.fresh'), { time: '' })}
-              <time dateTime={new Date(links.dataUpdatedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
+              <time dateTime={new Date(links.dataUpdatedAt).toISOString()} dir="ltr" className="font-figure text-figure-small">
                 {formatRunTime(links.dataUpdatedAt)}
               </time>
             </span>

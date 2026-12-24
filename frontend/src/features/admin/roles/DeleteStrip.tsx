@@ -41,7 +41,7 @@ export function HeldStrip({ role, holders, onClose }: { role: WrittenRole; holde
             <span className="min-w-0 flex-1 leading-snug">
               <b className="flex flex-wrap items-center gap-2 font-medium">
                 {user.name === '' ? user.email : user.name}
-                {!user.is_active && <span className="rounded-sm border border-seam-strong px-1.5 text-label-small font-normal text-muted">{t('users.inactive')}</span>}
+                {!user.is_active && <span className="rounded-xs border border-seam-strong px-1.5 text-label-small font-normal text-muted">{t('users.inactive')}</span>}
               </b>
               <small dir="ltr" className="block truncate text-end font-mono text-mono-small text-muted">
                 {user.email}

@@ -44,7 +44,7 @@ export function NewLog() {
       <ol className="mt-0.5 flex flex-col gap-1">
         {steps.map((step, index) => (
           <li key={step} className="flex gap-2.5">
-            <span className="font-mono text-mono-small text-muted">{index + 1}</span>
+            <span className="font-figure text-figure-small text-muted">{index + 1}</span>
             {t(step)}
           </li>
         ))}

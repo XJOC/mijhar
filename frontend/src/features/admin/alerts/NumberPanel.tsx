@@ -26,7 +26,7 @@ interface NumberPanelProps {
 function Figure({ value, op, failed }: { value: string | null; op: NumberPanelProps['op']; failed: boolean }) {
   const none = value === null || failed;
   return (
-    <span dir="ltr" className={`font-mono text-figure-kpi font-medium ${none ? 'text-muted' : ''}`}>
+    <span dir="ltr" className={`font-figure text-figure-kpi font-bold ${none ? 'text-muted' : ''}`}>
       {none ? t('alert.no_number') : op === 'rows' ? plural('alert.ev.rows', Number(value), shownNumber(value)) : shownNumber(value)}
     </span>
   );

@@ -135,7 +135,7 @@ export function UserRow({ user, isSelf, roles, gives, focused, showAccess }: Use
         {user.joined_by_sign_in && <span className="block text-label-small text-muted">{t('users.joined_by_sign_in')}</span>}
       </td>
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-2`}>
-        <bdi dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2 max-phone:break-all max-phone:whitespace-normal">
+        <bdi dir="ltr" className="font-mono text-code whitespace-nowrap text-ink-2 max-phone:break-all max-phone:whitespace-normal">
           {user.email}
         </bdi>
       </td>

@@ -41,7 +41,7 @@ function Toolbar({ counts, filter, onFilter }: { counts: Record<ListFilter, numb
             className="inline-flex h-option items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-field max-phone:flex-1 max-phone:justify-center"
           >
             {t(option.label)}
-            <span className="font-mono text-mono-small">{formatNumber(counts[option.id])}</span>
+            <span className="font-figure text-figure-small">{formatNumber(counts[option.id])}</span>
           </button>
         ))}
       </div>

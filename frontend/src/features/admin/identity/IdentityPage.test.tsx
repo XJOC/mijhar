@@ -41,7 +41,7 @@ test('the card shape is the fifth step, and the sample board is drawn in it', ()
   // Seamed is the first of the two, so the checked one is the second.
   expect(html.match(/name="board-layout"( checked="")?/g)).toEqual(['name="board-layout"', 'name="board-layout" checked=""']);
   expect(html).toContain('grid grid-cols-2 gap-3');
-  expect(render('seamed')).toContain('grid grid-cols-2 gap-px');
+  expect(render('seamed')).toContain('gap-px overflow-hidden border-y border-seam');
 });
 
 test('waits for the saved shape before offering to change it', () => {

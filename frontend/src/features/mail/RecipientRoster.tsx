@@ -9,7 +9,7 @@ export function RecipientRoster({ recipients, rejected }: { recipients: readonly
   return (
     <section className="flex flex-col gap-1.5 px-4" aria-label={t('mail.recipients_label')}>
       <h3 className="text-control font-semibold">
-        {t('mail.recipients_label')} <span className="font-mono text-mono-small text-muted">{recipients.length}</span>
+        {t('mail.recipients_label')} <span className="font-figure text-figure-small text-muted">{recipients.length}</span>
       </h3>
       <ul>
         {recipients.map((person) => (

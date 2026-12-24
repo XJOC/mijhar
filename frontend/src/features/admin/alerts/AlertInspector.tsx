@@ -59,7 +59,7 @@ function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: D
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (
-            <span key={tag.label} className="inline-flex h-5.5 items-center rounded-sm border border-seam px-2 text-label-small text-muted">
+            <span key={tag.label} className="inline-flex h-5.5 items-center rounded-xs border border-seam px-2 text-label-small text-muted">
               {tag.label}: {tag.value}
             </span>
           ))}

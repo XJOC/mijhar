@@ -7,11 +7,11 @@ import type { IdentityDraft } from './useIdentityDraft';
 
 /** An invented board that shows how the two shapes part their cards. */
 const SAMPLE: OutlineCard[] = [
-  [1, 1, 'kpi'],
-  [1, 1, 'kpi'],
-  [2, 1, 'progress'],
-  [3, 2, 'line'],
-  [1, 2, 'pie'],
+  [12, 1, 'kpi'],
+  [6, 1, 'kpi'],
+  [6, 1, 'kpi'],
+  [14, 2, 'line'],
+  [10, 2, 'hbar'],
 ];
 
 const SHAPES: readonly { value: Layout; hint: MessageKey }[] = [

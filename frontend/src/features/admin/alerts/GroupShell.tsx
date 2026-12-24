@@ -6,7 +6,7 @@ export function Group({ title, children, count }: { title: string; children: Rea
     <section className="flex flex-col gap-3 border-b border-seam px-5 py-4 last:border-b-0">
       <h2 className="text-label font-medium text-ink-2">
         {title}
-        {count !== undefined && <span className="ms-1.5 font-mono text-mono-small text-muted">{count}</span>}
+        {count !== undefined && <span className="ms-1.5 font-figure text-figure-small text-muted">{count}</span>}
       </h2>
       {children}
     </section>

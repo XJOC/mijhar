@@ -17,7 +17,7 @@ import type { DashboardPlace } from './cardIndex';
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
 const COLUMNS = ['w-[27%]', 'w-[29%]', 'w-[19%]', 'w-[25%]'] as const;
 const CELL = 'px-4 py-3 align-top text-start';
-const FIGURE = 'font-mono text-figure-lg font-medium';
+const FIGURE = 'font-figure text-figure-lg font-medium';
 
 interface Clock {
   now: Date;
