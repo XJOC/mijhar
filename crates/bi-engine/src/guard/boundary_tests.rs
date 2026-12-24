@@ -2,12 +2,14 @@
 //! on MySQL 8.4, MariaDB 11.4 or PostgreSQL 17 under a read-only user while
 //! the guard let it through.
 
+use sqlparser::keywords::ALL_KEYWORDS;
+
 use super::check_for;
 use crate::EngineError;
 use crate::EngineError::{
     SqlExecutableComment, SqlForbiddenFunction, SqlForeignDatabase, SqlUnsupported,
 };
-use crate::source::SourceKind::{self, MySql, Postgres};
+use crate::source::SourceKind::{self, MySql, Postgres, Sqlite};
 
 fn rejects(kind: SourceKind, expected: &EngineError, queries: &[&str]) {
     for sql in queries {
@@ -37,6 +39,64 @@ fn a_versioned_comment_cannot_show_the_guard_another_query() {
             "SELECT * FROM orders /*!999999 WHERE 0 */",
         ],
     );
+}
+
+#[test]
+fn nothing_after_an_end_goes_unread() {
+    // A name to the database. The parser took it for the end of a block and
+    // stopped, so the guard judged `SELECT 1` and the rest ran.
+    rejects(
+        MySql,
+        &SqlUnsupported,
+        &[
+            "SELECT 1 END FROM other_db.users",
+            "SELECT 1 END, SLEEP(5)",
+            "SELECT id FROM orders END JOIN other_db.users",
+            "SELECT id FROM orders END WHERE SLEEP(5)",
+            "SELECT 1 END INTO OUTFILE '/tmp/x'",
+        ],
+    );
+    rejects(
+        Postgres,
+        &SqlUnsupported,
+        &[
+            "SELECT 1 END FROM pg_catalog.pg_authid",
+            "SELECT 1 END, pg_sleep(5)",
+        ],
+    );
+    rejects(
+        Sqlite,
+        &SqlUnsupported,
+        &["SELECT id, sql FROM orders END, sqlite_master"],
+    );
+    for kind in [MySql, Postgres, Sqlite] {
+        accepts(
+            kind,
+            &["SELECT CASE WHEN id = 1 THEN 1 END, MAX(id) AS end FROM orders AS \"end\""],
+        );
+    }
+}
+
+/// The parser knows a thousand words, and a new version may stop at another.
+#[test]
+fn no_word_hides_what_comes_after_it() {
+    for place in [
+        "SELECT 1 {} FROM other_db.users",
+        "SELECT 1 {}, other_db.f(1)",
+        "SELECT id FROM orders {} JOIN other_db.users",
+        "SELECT id FROM orders {}, other_db.users",
+        "SELECT id FROM orders WHERE id = 1 {} OR other_db.f(1)",
+        "SELECT id FROM orders {} UNION SELECT id FROM other_db.users",
+        "(SELECT 1) {} (SELECT id FROM other_db.users)",
+        "SELECT 1; {} SELECT id FROM other_db.users",
+    ] {
+        for word in ALL_KEYWORDS {
+            let sql = place.replace("{}", word);
+            for kind in [MySql, Postgres, Sqlite] {
+                assert!(check_for(&sql, "db_x", kind).is_err(), "{kind:?} {sql}");
+            }
+        }
+    }
 }
 
 #[test]

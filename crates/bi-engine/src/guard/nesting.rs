@@ -1,9 +1,11 @@
 //! How deep a statement may be. Parsing, walking and dropping one recurse, so a
 //! deep enough statement ends the thread's stack, and the whole process with
-//! it. `sqlparser` stops most brackets inside brackets at fifty and counts
-//! nothing else: it reads `1 + 1 + 1` in a loop that puts all it has so far
-//! one level down for each `+`. So the tokens are judged first, while there is
-//! no tree, each at the most stack that any statement was measured to give it.
+//! it. `sqlparser` counts every level that stands inside another and stops at
+//! the number it is given. It does not count a chain: it reads `1 + 1 + 1` in
+//! a loop that puts all it has so far one level down for each `+`. So the
+//! chains are weighed first, on the tokens, while there is no tree, and the
+//! parser gets as many levels as fit in what they leave. Every weight is the
+//! most that any statement was measured to take in a release build.
 
 use sqlparser::keywords::Keyword;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Word};
@@ -12,14 +14,20 @@ use crate::EngineError;
 use crate::source::SourceKind;
 
 /// What a statement may take of the 2 MiB a worker has. The rest is for what
-/// called the guard, and for the levels `sqlparser` counts outside brackets.
-const MAX_STACK: usize = 1280 * 1024;
+/// called the guard, and for the first call of each kind.
+const MAX_STACK: usize = 1824 * 1024;
 
-/// A bracket inside a bracket. A function call takes the most.
-const BRACKET: usize = 26 * 1024;
+/// A level that `sqlparser` counts. A bracket after `UNION` and `INTERSECT`
+/// takes the most: both have a call open that it does not count.
+const LEVEL: usize = 38 * 1024;
 
-/// What a query in a bracket takes besides. One in a `FROM` takes the most.
-const QUERY: usize = 21 * 1024;
+/// An ordinary report needs as many. With fewer the parser would call it wrong
+/// and not too long, for it reads a `CASE` it has no level for as a column.
+const MIN_LEVELS: usize = 10;
+
+/// A bracket in a bracket, for the few it does not count, such as the columns
+/// of a `JSON_TABLE`.
+const BRACKET: usize = 2 * 1024;
 
 /// A join. One that comes before the `ON` of the last is read inside it.
 const JOIN: usize = 7_000;
@@ -30,46 +38,56 @@ const LINK: usize = 100;
 /// A link on the left of a word that copies all that is on its left.
 const COPIED_LINK: usize = 2_500;
 
-pub(super) fn check(tokens: &[TokenWithSpan], kind: SourceKind) -> Result<(), EngineError> {
-    if stack(tokens, kind) > MAX_STACK {
+/// How many levels deep the parser may go into a statement.
+pub(super) fn levels(tokens: &[TokenWithSpan], kind: SourceKind) -> Result<usize, EngineError> {
+    let levels = MAX_STACK.saturating_sub(chains(tokens, kind)) / LEVEL;
+    if levels < MIN_LEVELS {
         return Err(EngineError::SqlTooLong);
     }
-    Ok(())
+    Ok(levels)
 }
 
-/// The most stack a statement can take, whatever its tokens turn out to mean.
-fn stack(tokens: &[TokenWithSpan], kind: SourceKind) -> usize {
+/// The most stack a statement can take besides those levels, whatever its
+/// tokens turn out to mean.
+fn chains(tokens: &[TokenWithSpan], kind: SourceKind) -> usize {
     let (mut links, mut joins, mut copied, mut deepest) = (0, 0, 0, 0);
-    // How many links came before the expression being read, and what all it
-    // stands in takes. Then the same for what each open bracket stands in.
-    let (mut before, mut depth) = (0, 0);
+    // How many links came before the item of a list that is being read, and
+    // before the part of it that a copying word would take. Each open bracket
+    // keeps the two for what comes after it.
+    let (mut item, mut part) = (0, 0);
     let mut outer = Vec::new();
+    // Where a value is due any keyword may be a name, so one ends an expression
+    // only after a value. All of `INTERVAL a OR b DAY` is one value.
+    let (mut after_value, mut interval) = (false, false);
     for TokenWithSpan { token, .. } in tokens {
         match token {
+            Token::Whitespace(_) => continue,
             Token::LParen | Token::LBracket | Token::LBrace => {
-                outer.push((before, depth));
-                (before, depth) = (links, depth + BRACKET);
+                outer.push((item, part));
+                (item, part) = (links, links);
+                deepest = deepest.max(outer.len());
             }
             Token::RParen | Token::RBracket | Token::RBrace => {
-                (before, depth) = outer.pop().unwrap_or((before, depth));
+                (item, part) = outer.pop().unwrap_or((item, part));
             }
-            // No expression goes on past a comma.
-            Token::Comma => before = links,
+            Token::Comma => (item, part) = (links, links),
             Token::Word(word) => match word.keyword {
-                // Queries that share a bracket are read one after the other.
-                Keyword::SELECT => {
-                    depth = QUERY + outer.last().map_or(0, |(_, depth)| depth + BRACKET);
-                }
                 Keyword::JOIN => joins += 1,
-                _ if copies_its_left(word, kind) => copied = copied.max(links - before),
+                Keyword::INTERVAL => interval = true,
+                // All of a `CASE` is one value again.
+                Keyword::END => part = item,
+                Keyword::FROM | Keyword::UNION if after_value => (item, part) = (links, links),
+                Keyword::WHEN | Keyword::THEN | Keyword::ELSE if after_value => part = links,
+                Keyword::OR if after_value && !interval => part = links,
+                _ if copies_its_left(word, kind) => copied = copied.max(links - part),
                 _ => {}
             },
             _ => {}
         }
-        deepest = deepest.max(depth);
+        after_value = ends_a_value(token);
         links += links_of(token);
     }
-    deepest + joins * JOIN + links * LINK + copied * COPIED_LINK
+    deepest * BRACKET + joins * JOIN + links * LINK + copied * COPIED_LINK
 }
 
 /// The operators `sqlparser` reads in its dialects, which only borrow the
@@ -82,6 +100,14 @@ fn copies_its_left(word: &Word, kind: SourceKind) -> bool {
             word.keyword,
             Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP
         ),
+    }
+}
+
+fn ends_a_value(token: &Token) -> bool {
+    match token {
+        Token::Word(word) => matches!(word.keyword, Keyword::NoKeyword | Keyword::END),
+        Token::Comma | Token::Period => false,
+        _ => links_of(token) == 0,
     }
 }
 

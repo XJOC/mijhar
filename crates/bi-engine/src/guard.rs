@@ -11,7 +11,7 @@ use sqlparser::ast::{
     Visit, Visitor,
 };
 use sqlparser::dialect::Dialect;
-use sqlparser::parser::Parser;
+use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::EngineError;
@@ -61,18 +61,27 @@ fn guarded_statement(
     let tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
-    nesting::check(&tokens, kind)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
         return Err(EngineError::SqlForbiddenFunction);
     }
     if kind == SourceKind::Sqlite && tokens.iter().any(is_split_bracket_name) {
         return Err(EngineError::SqlUnsupported);
     }
-    let mut statements = Parser::new(dialect(kind))
-        .with_tokens_with_locations(tokens)
+    let mut parser = Parser::new(dialect(kind))
+        .with_recursion_limit(nesting::levels(&tokens, kind)?)
+        .with_tokens_with_locations(tokens);
+    let mut statements = parser
         .parse_statements()
-        .map_err(unsupported)?
+        .map_err(|error| match error {
+            ParserError::RecursionLimitExceeded => EngineError::SqlTooLong,
+            error => unsupported(error),
+        })?
         .into_iter();
+    // The parser takes `END` for the end of a block and leaves the rest unread.
+    // To a database it is a name, and all that follows it runs.
+    if parser.peek_token_ref().token != Token::EOF {
+        return Err(unsupported("text after the end of a query"));
+    }
     let statement = statements.next().ok_or(EngineError::SqlEmpty)?;
     if statements.next().is_some() {
         return Err(EngineError::SqlMultipleStatements);

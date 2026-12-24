@@ -1,9 +1,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sqlparser::keywords::ALL_KEYWORDS;
+use sqlparser::parser::Parser;
 use sqlparser::tokenizer::Tokenizer;
 
-use super::{MAX_STACK, stack};
+use super::{LEVEL, MAX_STACK, MIN_LEVELS, chains};
 use crate::EngineError;
 use crate::guard::{MAX_BYTES, check_for, dialect};
 use crate::source::SourceKind::{self, MySql, Postgres, Sqlite};
@@ -11,11 +12,12 @@ use crate::source::SourceKind::{self, MySql, Postgres, Sqlite};
 /// A worker has 2 MiB, and this much is left for the guard whatever calls it.
 /// A level takes many times as much in a debug build, so only a release build
 /// tells whether what ships stands (`just test-stack`).
-const STACK_KIB: usize = if cfg!(debug_assertions) {
-    64 * 1024
+const WORKER_KIB: usize = if cfg!(debug_assertions) {
+    AMPLE_KIB
 } else {
-    2048 - 256
+    2048 - 128
 };
+const AMPLE_KIB: usize = 64 * 1024;
 
 /// What comes first, the part that is repeated, what stands inside, what
 /// closes each part, and what comes last.
@@ -25,44 +27,69 @@ fn text([first, each, inside, close, last]: Shape, n: usize) -> String {
     [first, &each.repeat(n), inside, &close.repeat(n), last].concat()
 }
 
-fn judge(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
-    // An overflow ends the process, and says only the name of the thread.
+/// An overflow ends the process, and says only the name of the thread.
+fn on_a_stack<T: Send>(kib: usize, sql: &str, act: impl FnOnce() -> T + Send) -> T {
     let ends = (
         &sql[..sql.len().min(60)],
         &sql[sql.len().saturating_sub(40)..],
     );
     std::thread::scope(|scope| {
         std::thread::Builder::new()
-            .name(format!("{kind:?}, {} bytes, {ends:?}", sql.len()))
-            .stack_size(STACK_KIB * 1024)
-            .spawn_scoped(scope, || check_for(sql, "db_x", kind))
+            .name(format!("{} bytes, {ends:?}", sql.len()))
+            .stack_size(kib * 1024)
+            .spawn_scoped(scope, act)
             .unwrap()
             .join()
             .unwrap()
     })
 }
 
+fn judge(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
+    on_a_stack(WORKER_KIB, sql, || check_for(sql, "db_x", kind))
+}
+
+/// How many levels the parser needs to say of a text what it says at the most.
+fn levels_of(sql: &str, kind: SourceKind) -> usize {
+    on_a_stack(AMPLE_KIB, sql, || {
+        let read = |levels| {
+            let parser = Parser::new(dialect(kind)).with_recursion_limit(levels);
+            parser.try_with_sql(sql)?.parse_statements()
+        };
+        let whole = read(MAX_STACK / LEVEL);
+        (1..).find(|levels| read(*levels) == whole).unwrap()
+    })
+}
+
 /// How often a shape may repeat its part before the guard calls it too long.
 /// Each part adds the same, so two sizes tell the rest. Nothing for a text
-/// that is no SQL, or too long with one part.
+/// that is no SQL.
 fn longest(shape: Shape, kind: SourceKind) -> Option<usize> {
     let size = |n| {
         let sql = text(shape, n);
         let tokens = Tokenizer::new(dialect(kind), &sql).tokenize_with_location();
-        Some((stack(&tokens.ok()?, kind), sql.len()))
+        let chains = chains(&tokens.ok()?, kind);
+        let levels = levels_of(&sql, kind) * LEVEL;
+        Some([chains + levels, chains + MIN_LEVELS * LEVEL, sql.len()])
     };
-    let ((stack, bytes), (more_stack, more_bytes)) = (size(1)?, size(2)?);
-    let by_stack = MAX_STACK.checked_sub(stack)? / (more_stack - stack).max(1);
-    let by_bytes = (MAX_BYTES - bytes) / (more_bytes - bytes);
-    Some(1 + by_stack.min(by_bytes))
+    let (two, three) = (size(2)?, size(3)?);
+    let most = |at: usize, limit: usize| {
+        let room = limit.checked_sub(two[at])?;
+        Some(2 + room / (three[at] - two[at]).max(1))
+    };
+    Some(
+        most(0, MAX_STACK)?
+            .min(most(1, MAX_STACK)?)
+            .min(most(2, MAX_BYTES)?),
+    )
 }
 
-/// The worker outlives the longest of a shape, and the next is refused.
+/// The worker outlives the longest of a shape, which gets the answer that a
+/// short one gets, and the next is refused.
 fn stands(shape: Shape, kind: SourceKind) {
-    let n = longest(shape, kind).unwrap();
-    let too_long = |n| judge(&text(shape, n), kind) == Err(EngineError::SqlTooLong);
-    assert!(!too_long(n), "{n} of {shape:?}");
-    assert!(too_long(n + 1), "{} of {shape:?}", n + 1);
+    let n = longest(shape, kind).unwrap_or_else(|| panic!("two of {shape:?}"));
+    let judge = |n| judge(&text(shape, n), kind);
+    assert_eq!(judge(n), judge(1), "{n} of {shape:?}");
+    assert!(judge(n + 1).is_err(), "{} of {shape:?}", n + 1);
 }
 
 #[test]
@@ -86,41 +113,79 @@ fn a_worker_outlives_the_longest_chain_of_every_kind() {
         // At these words the parser copies all it has of the expression.
         (MySql, "SELECT x1", " DIV x1", ""),
         (MySql, "SELECT x1", " * x1", " DIV x1"),
+        (MySql, "SELECT INTERVAL x1", " * x1", " OR x1 DAY DIV x1"),
+        (MySql, "SELECT CASE WHEN x1", " * x1", " THEN 1 END DIV x1"),
         (MySql, "SELECT (SELECT 1", " UNION SELECT 1", ") DIV x1"),
         (MySql, "SELECT (SELECT 1 FROM t1", " JOIN t1", ") DIV x1"),
         (Sqlite, "SELECT x1", " GLOB x1", ""),
         (Sqlite, "SELECT x1", " || x1", " MATCH x1"),
+        (Sqlite, "SELECT x1 BETWEEN x1", " + x1", " AND 1 GLOB x1"),
         (Sqlite, "SELECT CASE x1", " WHEN 1 THEN 1", " END REGEXP x1"),
     ] {
         stands([first, link, "", "", last], kind);
     }
 }
 
+/// `sqlparser` counts these, and the first four take the most of a level.
 #[test]
-fn a_worker_outlives_the_deepest_brackets_of_every_kind() {
-    for (kind, first, open, inside, close, last) in [
-        (MySql, "", "(SELECT 1 UNION ", "SELECT 1", ")", ""),
-        (MySql, "SELECT ", "(SELECT ", "1", ")", ""),
-        (MySql, "SELECT 1 FROM ", "(SELECT 1 FROM ", "t1", ") t1", ""),
-        (MySql, "SELECT ", "f1(", "x1", ")", ""),
-        (Postgres, "SELECT ", "ARRAY[", "x1", "]", ""),
-        // `sqlparser` puts no limit on these, and the last is not a query.
+fn a_worker_outlives_the_deepest_levels_of_every_kind() {
+    const SETS: &str = "SELECT 1 UNION SELECT 1 INTERSECT ";
+    for (kind, first, open, inside, close) in [
+        (MySql, "", "{}(", "SELECT 1", ")"),
         (
             MySql,
-            "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS(",
-            "NESTED '$' COLUMNS(",
-            "x1 INT PATH '$'",
-            ")",
-            ")) t1",
+            "",
+            "{}(TABLE t1 UNION TABLE t1 INTERSECT (",
+            "SELECT 1",
+            "))",
         ),
-        (MySql, "CREATE USER u1 ", "x1=(", "x1=1", ")", ""),
+        (
+            MySql,
+            "",
+            "{}SELECT 1 FROM t1 STRAIGHT_JOIN (",
+            "SELECT 1",
+            ") t1",
+        ),
+        (MySql, "", "SELECT 1 FROM (", "SELECT 1", ") t1"),
+        (MySql, "SELECT ", "(SELECT ", "1", ")"),
+        (MySql, "SELECT ", "f1(", "x1", ")"),
+        (MySql, "SELECT ", "CASE WHEN ", "1", " THEN 1 END"),
+        (MySql, "SELECT ", "NOT ", "1", ""),
+        (MySql, "SELECT ", "INTERVAL ", "1", " DAY"),
+        (Postgres, "SELECT ", "ARRAY[", "x1", "]"),
+        // The rest are not queries, and the parser reads them all the same.
+        (MySql, "", "INSERT t1 ", "SELECT 1", ""),
+        (MySql, "", "IF 1 THEN ", "SELECT 1;", " END IF;"),
+        (
+            Postgres,
+            "",
+            "CREATE RULE x1 AS ON INSERT TO t1 DO ",
+            "SELECT 1",
+            "",
+        ),
+        (
+            Postgres,
+            "",
+            "CREATE FUNCTION f1() RETURNS INT BEGIN ATOMIC ",
+            "SELECT 1;",
+            " END;",
+        ),
     ] {
-        stands([first, open, inside, close, last], kind);
+        stands([first, &open.replace("{}", SETS), inside, close, ""], kind);
     }
 }
 
-/// What a chain stands in takes of the same stack. The guard weighs brackets,
-/// and leaves room for the levels `sqlparser` counts without one: the last four.
+/// `sqlparser` puts no limit on these.
+#[test]
+fn a_worker_outlives_the_deepest_brackets_that_nothing_counts() {
+    let columns = "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS(";
+    let nested = "NESTED '$' COLUMNS(";
+    stands([columns, nested, "x1 INT PATH '$'", ")", ")) t1"], MySql);
+    stands(["CREATE USER u1 ", "x1=(", "x1=1", ")", ""], MySql);
+}
+
+/// A chain takes its part of the same stack at the bottom of the deepest text,
+/// and there it is dropped too when an error follows it.
 #[test]
 fn a_worker_outlives_a_long_chain_inside_the_deepest_levels() {
     for (kind, query, link) in [
@@ -129,31 +194,23 @@ fn a_worker_outlives_a_long_chain_inside_the_deepest_levels() {
         (MySql, "SELECT x1", " + x1"),
         (Sqlite, "SELECT x1", " GLOB x1"),
     ] {
-        let value = &format!("({query}");
-        for (first, open, inside, end, close) in [
-            ("", "(SELECT 1 UNION ", query, "", ")"),
-            ("", "SELECT (", query, "", ")"),
-            ("", "SELECT 1 FROM (", query, "", ") t1"),
-            ("SELECT ", "f1(", value, ")", ")"),
-            ("SELECT ", "CASE WHEN f1(", value, ")", ") THEN 1 END"),
-            ("SELECT ", "CASE WHEN ", value, ")", " THEN 1 END"),
-            ("SELECT ", "NOT ", value, ")", ""),
-            ("SELECT ", "- ", value, ")", ""),
-            ("SELECT ", "INTERVAL ", value, ")", " DAY"),
+        for (first, open, close, last) in [
+            ("", "SELECT 1 UNION SELECT 1 INTERSECT (", ")", ""),
+            ("", "SELECT 1 FROM (", ") t1", ""),
+            ("SELECT ", "f1((SELECT ", "))", ""),
+            ("SELECT ", "CASE WHEN (SELECT ", ") THEN 1 END", ""),
+            ("WITH x1 AS (SELECT 1) ", "INSERT t1 ", "", ""),
         ] {
-            let around = |depth| {
-                (
-                    [first, &open.repeat(depth), inside].concat(),
-                    [end, &close.repeat(depth)].concat(),
-                )
+            let query = if open.ends_with("SELECT ") {
+                query.trim_start_matches("SELECT ")
+            } else {
+                query
             };
-            let accepted = |depth: &usize| {
-                let (first, last) = around(*depth);
-                judge(&text([&first, link, "", "", &last], 1), kind).is_ok()
-            };
-            let deepest = (1..50).rev().find(accepted).unwrap();
-            for depth in [1, deepest / 2, deepest] {
-                let (first, last) = around(depth);
+            let short = [query, link, link].concat();
+            let deepest = longest([first, open, &short, close, last], kind).unwrap();
+            for (depth, error) in [(1, ""), (deepest / 2, " 1 1"), (deepest, "")] {
+                let first = [first, &open.repeat(depth), query].concat();
+                let last = [error, &close.repeat(depth), last].concat();
                 stands([&first, link, "", "", &last], kind);
             }
         }
@@ -161,12 +218,14 @@ fn a_worker_outlives_a_long_chain_inside_the_deepest_levels() {
 }
 
 /// A new version of the parser brings words of its own, so none is named here:
-/// each is tried in every place, as a chain and once at the end of one.
+/// each is tried in every place, as a chain and once at the end of one, and as
+/// a name too, which nearly all may be.
 #[test]
 fn a_worker_outlives_the_longest_chain_of_every_word() {
     const OPERATORS: &str = "+ - * / // % || && | & ^ << >> < <= > >= = == <> != <=> := -> ->> \
         #> #>> #- @> <@ ? ?| ?& ~ ~* !~ !~* ~~ !~~ ^@ :: ::int[] [] [1] :a .a .* ; => @@ @ ! !! (1)";
-    const PLACES: [[&str; 3]; 13] = [
+    // `COPY` stands for a word that copies all it has of an expression.
+    const PLACES: [[&str; 3]; 18] = [
         ["SELECT x1", " {} x1", ""],
         ["SELECT x1", " {} (x1)", ""],
         ["SELECT x1", " {}", ""],
@@ -177,7 +236,12 @@ fn a_worker_outlives_the_longest_chain_of_every_word() {
         ["SELECT 1 FROM t1", " {} t1 JOIN t1 ON 1", ""],
         ["SELECT CAST(x1 AS int", " {}", ")"],
         ["SELECT CAST(x1 AS ARRAY<int", " {}", ">>)"],
+        ["SELECT x1", " {} x1", " COPY x1"],
+        ["SELECT x1", " * {}", " COPY x1"],
         ["SELECT x1", " * x1", " {} x1"],
+        ["SELECT x1", " * x1", " {} x1 COPY x1"],
+        ["SELECT x1", " * x1", " * {} COPY x1"],
+        ["SELECT CASE x1", " WHEN {} THEN x1", " END COPY x1"],
         ["SELECT (SELECT 1", " UNION SELECT 1", ") {} x1"],
         ["SELECT (SELECT 1 FROM t1", " JOIN t1", ") {} x1"],
     ];
@@ -191,17 +255,14 @@ fn a_worker_outlives_the_longest_chain_of_every_word() {
     let (next, all) = (AtomicUsize::new(0), words.len() * PLACES.len() * 3);
     let work = || {
         while let Some(at) = Some(next.fetch_add(step, Ordering::Relaxed)).filter(|at| *at < all) {
-            let kind = [MySql, Postgres, Sqlite][at % 3];
-            let place = PLACES[at / 3 % PLACES.len()];
-            let [first, link, last] =
-                place.map(|part| part.replace("{}", words[at / 3 / PLACES.len()]));
+            let (kind, copy) = [(MySql, "DIV"), (Postgres, "DIV"), (Sqlite, "GLOB")][at % 3];
+            let word = words[at / 3 / PLACES.len()];
+            let [first, link, last] = PLACES[at / 3 % PLACES.len()]
+                .map(|part| part.replace("{}", word).replace("COPY", copy));
             let shape = [&first, &link, "", "", &last];
             if let Some(n) = longest(shape, kind) {
-                assert_ne!(
-                    judge(&text(shape, n), kind),
-                    Err(EngineError::SqlTooLong),
-                    "{shape:?}"
-                );
+                let too_long = Err(EngineError::SqlTooLong);
+                assert_ne!(judge(&text(shape, n), kind), too_long, "{n} of {shape:?}");
             }
         }
     };
@@ -223,15 +284,43 @@ fn long_reports_pass() {
         let sql = format!("SELECT x1 FROM t1 WHERE x1 IN (1{list})");
         assert_eq!(judge(&sql, MySql), Ok(()), "{value}");
     }
-    let conditions = " OR x1 = 1".repeat(4_000);
-    let branches = " WHEN x1 = 'x' THEN 1".repeat(3_000);
-    let joins = " LEFT JOIN t1 ON t1.x1 = 1".repeat(120);
-    for sql in [
-        // Only what is in the expression of a `DIV` counts as copied by it.
-        format!("SELECT x1 DIV 2, 1 FROM t1 WHERE x1 = 1{conditions}"),
-        format!("SELECT CASE{branches} END"),
-        format!("SELECT x1 DIV 2 FROM t1{joins}"),
+    for (kind, first, each, last) in [
+        (
+            MySql,
+            "SELECT 1",
+            ", ROUND(SUM(CASE WHEN x1 = 'x' THEN x1 ELSE 0 END), 2)",
+            " FROM t1",
+        ),
+        (MySql, "SELECT x1 FROM t1", " LEFT JOIN t1 ON t1.x1 = 1", ""),
+        (MySql, "SELECT ", "IF(x1 = 1, 1, ", "2"),
+        // Only what a word such as `DIV` copies counts as copied: not another
+        // condition, branch or query.
+        (
+            MySql,
+            "SELECT x1 DIV 2 FROM t1 WHERE x1",
+            " OR x1 = 1",
+            " AND x1 DIV 2 = 1",
+        ),
+        (
+            MySql,
+            "SELECT CASE",
+            " WHEN x1 = 'x' THEN 1",
+            " ELSE x1 DIV 2 END FROM t1 WHERE x1 DIV 2 = 1",
+        ),
+        (
+            MySql,
+            "SELECT 1",
+            " UNION ALL SELECT SUM(x1) DIV 60 FROM t1",
+            "",
+        ),
+        (Sqlite, "SELECT x1 FROM t1 WHERE x1", " OR x1 GLOB 'a*'", ""),
     ] {
-        assert_eq!(judge(&sql, MySql), Ok(()), "{}", &sql[..60]);
+        let (times, close) = match each {
+            each if each.contains("JOIN") => (150, ""),
+            each if each.contains("IF(") => (40, ")"),
+            _ => (1_500, ""),
+        };
+        let sql = text([first, each, last, close, ""], times);
+        assert_eq!(judge(&sql, kind), Ok(()), "{times} of {each}");
     }
 }
