@@ -153,7 +153,7 @@ test('each preset changes the metric, explanation, units and footer together', (
   const cases = [
     ['Sales', 'pivotScreen.sum', ['150', '150', '300']],
     ['Orders', 'pivotScreen.count', ['5', '5', '10']],
-    ['Average', 'pivotScreen.avg', ['30', '37.5', '33.33']],
+    ['Average', 'pivotScreen.avg', ['30.00', '37.50', '33.33']],
     ['Buyers', 'pivotScreen.distinct', ['3', '3', '4']],
   ] as const;
   for (const [metric, key, totals] of cases) {

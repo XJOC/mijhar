@@ -1,6 +1,6 @@
 import { formatCell } from './format';
 import type { PivotNode } from './pivotLevels';
-import { decimalText, pivotValue } from './pivotTotals';
+import { decimalText, pivotValue, type Decimal } from './pivotTotals';
 
 export function visiblePivotRows(root: PivotNode, open: ReadonlySet<string>): PivotNode[] {
   const rows: PivotNode[] = [];
@@ -29,10 +29,9 @@ export function togglePivotRow(root: PivotNode, open: ReadonlySet<string>, key: 
 }
 
 // Round the source decimal only at the display boundary, including carries past 2^53.
-export function pivotLevelNumber(value: string): string {
-  if (!value.includes('.')) return formatCell(value);
+function shownDecimal(value: string): Decimal | undefined {
   const amount = pivotValue(value);
-  if (!amount) return formatCell(value);
+  if (!amount) return undefined;
   let { units, scale } = amount;
   if (scale > 2) {
     const step = 10n ** BigInt(scale - 2);
@@ -44,5 +43,18 @@ export function pivotLevelNumber(value: string): string {
     units /= 10n;
     scale--;
   }
-  return formatCell(decimalText({ units, scale }));
+  return { units, scale };
+}
+
+/** The decimals a measure needs anywhere in its table, open or folded: every cell writes as many, so the points line up. */
+export function pivotDecimals(node: PivotNode): number {
+  const own = [...node.cells, node.total ?? null].map((value) => (value === null ? 0 : shownDecimal(value)?.scale ?? 0));
+  return Math.max(0, ...own, ...node.children.map(pivotDecimals));
+}
+
+export function pivotLevelNumber(value: string, decimals: number): string {
+  const amount = shownDecimal(value);
+  if (!amount) return formatCell(value);
+  const { units, scale } = amount;
+  return formatCell(decimalText({ units: units * 10n ** BigInt(Math.max(0, decimals - scale)), scale: Math.max(scale, decimals) }));
 }

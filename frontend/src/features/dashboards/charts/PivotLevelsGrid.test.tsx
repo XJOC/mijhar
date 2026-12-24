@@ -128,7 +128,7 @@ test('rounds for display only, without losing large digits or replacing absent s
   ], 'avg');
   const before = structuredClone(tree);
   const html = renderToStaticMarkup(<PivotLevelsGrid tree={tree} money />);
-  expect(values(html)).toEqual(['—', '11.67', '18,446,744,073,709,551,616', '−1.01']);
+  expect(values(html)).toEqual(['—', '11.67', '18,446,744,073,709,551,616.00', '−1.01']);
   expect(html).toContain(t('money.riyal'));
   expect(tree).toEqual(before);
 });

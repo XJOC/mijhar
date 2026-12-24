@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { columnAlign } from '../../../components/DataTable';
 import { rowWindow } from '../../../components/DataTableWindow';
 import { RiyalSymbol } from '../../../components/Riyal';
 import { t } from '../../../i18n';
@@ -16,9 +17,10 @@ interface Props {
   money: boolean;
 }
 
-const CELL = 'h-11 whitespace-nowrap border-b border-seam bg-panel px-2.5 text-end';
-const FIRST = 'sticky start-0 z-1 border-b border-seam bg-panel px-2.5 text-start font-medium';
-const LAST = 'sticky end-0 border-s border-seam-strong font-semibold max-phone:static';
+// As in every other table, figures line up by their units and the outer cells stand on the card's own padding.
+const CELL = `h-11 whitespace-nowrap border-b border-grid bg-panel px-3.5 last:pe-(--cell-x,14px) ${columnAlign(true).text}`;
+const FIRST = 'sticky start-0 z-1 border-b border-grid bg-panel ps-(--cell-x,14px) pe-3.5 text-start font-medium';
+const LAST = 'sticky end-0 border-s border-seam font-semibold max-phone:static';
 
 function useAxisMarks(names: string[], axis: string, action: 'all' | 'rows') {
   const source = useMemo(() => ({ columns: [axis], rows: names.map((name) => [name]), truncated: false }), [names, axis]);
@@ -47,27 +49,29 @@ function number(value: string | null) {
 function Header({ pivot, row, column, totals, money }: Props) {
   const marks = useAxisMarks(pivot.cols, column, 'rows');
   return (
-    <thead className="sticky top-0 z-3 bg-panel text-label text-muted">
+    <thead className="sticky top-0 z-3 bg-panel text-label text-muted [&_th]:border-seam">
       <tr>
-        <th scope="col" rowSpan={2} className={FIRST}><bdi>{row}</bdi> {money && <RiyalSymbol />}</th>
-        <th scope="colgroup" colSpan={pivot.cols.length} className="h-8 border-b border-seam font-medium">{column}</th>
-        {totals.rows && <th scope="col" rowSpan={2} className={`${CELL} ${LAST}`}>{t('pivot.total')}</th>}
+        <th scope="col" rowSpan={2} className={`${FIRST} pb-2.5 align-bottom`}><bdi>{row}</bdi></th>
+        {/* The unit belongs to every figure under this name. */}
+        <th scope="colgroup" colSpan={pivot.cols.length} className="h-9 px-3.5 text-start font-medium"><bdi>{column}</bdi> {money && <RiyalSymbol />}</th>
+        {totals.rows && <th scope="col" rowSpan={2} className={`${CELL} ${LAST} pb-2.5 align-bottom`}>{t('pivot.total')}</th>}
       </tr>
       <tr>
-        {pivot.cols.map((name, i) => <th key={name} scope="col" className={`${CELL} font-medium`}><Label marks={marks} index={i} name={name} /></th>)}
+        {/* Beside the totals, which start in the row above, the last name is not the outer cell. */}
+        {pivot.cols.map((name, i) => <th key={name} scope="col" className={`${CELL} font-medium ${totals.rows ? 'last:pe-3.5!' : ''}`}><Label marks={marks} index={i} name={name} /></th>)}
       </tr>
     </thead>
   );
 }
 
-function Footer({ pivot, totals, money }: Props) {
+function Footer({ pivot, totals }: Props) {
   if (!totals.cols) return null;
   return (
-    <tfoot className="sticky bottom-0 z-2 bg-panel font-figure font-semibold">
-      <tr aria-rowindex={pivot.rows.length + 3}>
-        <th scope="row" className={`${FIRST} font-sans`}>{t('pivot.total')}</th>
+    <tfoot className="sticky bottom-0 z-2 bg-panel font-figure text-figure font-semibold">
+      <tr aria-rowindex={pivot.rows.length + 3} className="[&>*]:border-t [&>*]:border-b-0 [&>*]:border-t-seam-strong">
+        <th scope="row" className={`${FIRST} text-control font-semibold!`}>{t('pivot.total')}</th>
         {pivot.cols.map((col, i) => <td className={CELL} key={col}>{number(pivot.sums[i] ?? null)}</td>)}
-        {totals.rows && <td className={`${CELL} ${LAST}`}>{money && pivot.grand !== null && <RiyalSymbol />} {number(pivot.grand)}</td>}
+        {totals.rows && <td className={`${CELL} ${LAST}`}>{number(pivot.grand)}</td>}
       </tr>
     </tfoot>
   );
@@ -91,7 +95,7 @@ export function PivotGrid(props: Props) {
       role="region"
       aria-label={`${title} · ${row} × ${props.column}`}
       tabIndex={0}
-      className="min-h-0 max-h-96 flex-1 overflow-auto"
+      className="-mx-(--cell-x,0px) max-h-96 min-h-0 flex-1 overflow-auto focus-visible:-outline-offset-2 in-[.answer-stage]:max-h-none"
       onScroll={(event) => {
         if (!virtual) return;
         const el = event.currentTarget;
@@ -108,8 +112,8 @@ export function PivotGrid(props: Props) {
             return (
               <tr key={label} aria-rowindex={at + 3} className="hover:[&>*]:bg-panel-2">
                 <th scope="row" className={FIRST}><Label marks={marks} name={label} index={at} /></th>
-                {pivot.cols.map((col, j) => <td key={col} className={`${CELL} font-figure`}>{number(pivot.cells[at]?.[j] ?? null)}</td>)}
-                {totals.rows && <td className={`${CELL} ${LAST} font-figure`}>{number(pivot.totals[at] ?? null)}</td>}
+                {pivot.cols.map((col, j) => <td key={col} className={`${CELL} font-figure text-figure`}>{number(pivot.cells[at]?.[j] ?? null)}</td>)}
+                {totals.rows && <td className={`${CELL} ${LAST} font-figure text-figure`}>{number(pivot.totals[at] ?? null)}</td>}
               </tr>
             );
           })}
