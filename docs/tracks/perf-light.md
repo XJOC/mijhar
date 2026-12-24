@@ -14,7 +14,7 @@
 
 - `docs/tracks/perf-light.md` و`docs/reports/perf-light.md`، و`PROJECT_PLAN.md` (جملة `unsafe` في القسم 3 وسطر الذاكرة في القسم 7، البند 12)، و`docs/deploy/https.md` (ضغط ردود الـAPI في أمثلة الخادم الوسيط).
 - `crates/bi-server/src/`: `main.rs` و`heap.rs` (جديد) و`cleanup.rs` و`state.rs` و`auth/attempts.rs`.
-- `crates/bi-engine/src/`: `source.rs` و`mysql/session.rs` و`postgres/session.rs` و`postgres/read.rs` و`postgres/types.rs` و`sqlite/session.rs` و`sqlite/types.rs`.
+- `crates/bi-engine/src/`: `source.rs` و`mysql/session.rs` و`postgres/session.rs` و`postgres/read.rs` و`postgres/types.rs` و`sqlite/session.rs` و`sqlite/types.rs` و`sqlite/authorizer.rs` (سطر في تعليقه).
 - `crates/bi-store/src/db.rs`.
 - `Cargo.toml` (قسم `[profile.release]` وحده) و`Dockerfile`، إن أثبتت تجارب الحجم نفعها.
 - `frontend/vite.config.ts` و`frontend/tsconfig.json`، و`frontend/src/startup.ts`، و`frontend/src/api/session.ts`، و`frontend/src/i18n/` (`index.ts` و`index.test.ts` و`languages.ts`).

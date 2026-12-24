@@ -7,6 +7,7 @@ mod cli;
 mod config;
 mod dates;
 mod error;
+mod heap;
 mod identity;
 mod import_metabase;
 mod key_file;

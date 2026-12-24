@@ -52,16 +52,17 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Starts the cache's sweep on the current runtime, so it must be called
+    /// Starts the memory sweep on the current runtime, so it must be called
     /// from within one.
     pub fn new(pool: SqlitePool, config: Config) -> Self {
         let cache = ResultCache::new();
-        cleanup::spawn_cache_sweep(cache.clone());
+        let sources = Arc::new(Sources::new());
+        cleanup::spawn_memory_sweep(cache.clone(), Arc::clone(&sources));
         Self {
             pool,
             limiter: Arc::new(QueryLimiter::new(config.max_concurrent_queries)),
             slots: Slots::new(config.max_concurrent_queries),
-            sources: Arc::new(Sources::new()),
+            sources,
             cache,
             exports: Exports::new(std::env::temp_dir()),
             hasher: Hasher::new(),
