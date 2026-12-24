@@ -11,8 +11,9 @@ use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::widgets;
 use serde_json::{Value, json};
 
-use super::{Card, FilterValues, Target, cache};
+use super::{FilterValues, Target, cache};
 use crate::error::AppError;
+use crate::routes::card::Card;
 use crate::state::AppState;
 use crate::test_support::{self, Sent, call, fixtures, signed_in};
 use crate::{alerts, reports};
