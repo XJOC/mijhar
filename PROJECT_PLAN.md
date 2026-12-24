@@ -799,7 +799,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 * **التشغيل:** `tokio` (runtime يُبنى يدوياً في `main.rs` بخيطي عمل؛ القسم 7، البند 12).
 * **الويب:** `axum` (HTTP/1 فقط، لأن الخادم خلف reverse proxy) + `tower` + `tower-http`.
 * **قواعد البيانات:** `sqlx` (ميزات `mysql`, `sqlite`, `runtime-tokio`, `tls-rustls`, `chrono`, `rust_decimal`, `json`, `migrate`, `macros`). `macros` يلزم `migrate!` وحده. الاستعلامات بدوال وقت التشغيل (`sqlx::query_as`)، لا بماكرو `query!` الذي يطلب قاعدة وقت البناء. ميزة `postgres` تُضاف في مرحلة PostgreSQL. `sqlite` موجودة أصلاً لقاعدة التطبيق، وتخدم مصادر SQLite منذ الخطة 2.34 بلا ميزة جديدة.
-* **حاجز SQLite الثاني (الخطة 2.34، بموافقة المالك 2026-12-10):** `libsqlite3-sys` تبعيةً مباشرة بميزة `bundled` وحدها وبالإصدار نفسه الذي يجلبه `sqlx` (0.40)، فتبقى نسخة SQLite واحدة في الملف التنفيذي ولا يزيد حجمه إلا بالكود. السبب: `sqlx` لا يعطي `sqlite3_set_authorizer`، فيرفض SQLite نفسه `ATTACH` و`VACUUM` و`PRAGMA` وكل كتابة والدوال الممنوعة خلف الحارس، ولا `sqlite3_limit` لحدود كل اتصال. `unsafe` في كود الإنتاج كله في ملفين: `crates/bi-engine/src/sqlite/authorizer.rs`، و`crates/bi-server/src/heap.rs` الذي يصرّح بدالة واحدة من glibc (القسم 7، البند 12).
+* **حاجز SQLite الثاني (الخطة 2.34، بموافقة المالك 2026-12-10):** `libsqlite3-sys` تبعيةً مباشرة بميزة `bundled` وحدها وبالإصدار نفسه الذي يجلبه `sqlx` (0.40)، فتبقى نسخة SQLite واحدة في الملف التنفيذي ولا يزيد حجمه إلا بالكود. السبب: `sqlx` لا يعطي `sqlite3_set_authorizer`، فيرفض SQLite نفسه `ATTACH` و`VACUUM` و`PRAGMA` وكل كتابة والدوال الممنوعة خلف الحارس، ولا `sqlite3_limit` لحدود كل اتصال. `unsafe` في كود الإنتاج كله في ثلاثة ملفات: `crates/bi-engine/src/sqlite/authorizer.rs`، و`crates/bi-store/src/db.rs` الذي يضبط مفتاحًا واحدًا في اتصالات قاعدة التطبيق (القسم 6)، و`crates/bi-server/src/heap.rs` الذي يصرّح بدالة واحدة من glibc (القسم 7، البند 12).
 * **تحليل SQL:** `sqlparser` (لهجة `MySqlDialect`، وميزة `visitor` التي تجلب `sqlparser_derive` وقت البناء: الحارس يزور الـAST بها بدل زيارة يدوية).
 * **الدخول:** `openidconnect`، مع `reqwest` (rustls فقط، بلا OpenSSL)، ويستعمله مباشرة أمر النقل من Metabase (2.35) بلا ميزة أخرى. الكوكي عبر `axum-extra` (ميزة `cookie` فقط)، ومعرّف الجلسة من `getrandom`، ويُخزَّن في SQLite كـSHA-256 عبر `sha2`، حتى لا تحمل القاعدة ولا نسخها الاحتياطية جلسة صالحة.
 * **أخرى:** `rust-embed`، و`clap`، و`tracing` + `tracing-subscriber`، و`thiserror`، و`serde` + `serde_json`، و`futures-util` (قراءة صفوف `sqlx` واحداً واحداً).
@@ -960,6 +960,7 @@ mijhar/
 
 > عند فتح كل اتصال: `PRAGMA foreign_keys = ON;` و`PRAGMA journal_mode = WAL;` و`PRAGMA cache_size = -1024;` (1 MB بدل 2 MB الافتراضية).
 > الـpool: 4 اتصالات كحد أقصى (افتراضي `sqlx` هو 10، ولكل اتصال كاش صفحاته).
+> **خطة كل جملة ثابتة** بمفتاح SQLite `SQLITE_DBCONFIG_ENABLE_QPSG`، ولا `PRAGMA` له فيُضبط عبر `libsqlite3-sys`. بدونه يخطّط SQLite بحسب القيمة المرسلة، و`sqlx` يمسح القيم بعد كل تشغيل، فتُحلَّل الجملة من جديد كل مرة: 42 ميكروثانية بدل 4 لقراءة الجلسة، وهي في كل طلب. قواعد المشاريع لا يمسّها المفتاح.
 > **مهمة التنظيف الدورية** (عند الإقلاع ثم كل ساعة): حذف الجلسات المنتهية، وحذف `query_logs` الأقدم من 90 يوماً.
 
 ```sql

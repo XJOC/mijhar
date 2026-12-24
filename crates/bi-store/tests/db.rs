@@ -1,5 +1,7 @@
 mod common;
 
+use libsqlite3_sys as ffi;
+
 #[tokio::test]
 async fn creates_schema_in_empty_file() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
@@ -83,6 +85,48 @@ async fn pragmas_apply_to_every_connection() {
             .await
             .unwrap();
         assert_eq!(cache, -1024);
+    }
+}
+
+// A session is read on every request, and SQLite would plan that read again for
+// each new value unless the connection says otherwise.
+#[tokio::test]
+async fn a_repeated_read_is_parsed_once_on_every_connection() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let mut conns = Vec::new();
+    for _ in 0..4 {
+        conns.push(pool.acquire().await.unwrap());
+    }
+    for conn in &mut conns {
+        // The connection that ran the migrations parsed its own statements
+        // again after each change of the schema, as it must.
+        let before = parsed_again(conn).await.unwrap();
+        for id in ["first", "second", "third"] {
+            let found = bi_store::repos::sessions::find_active(&mut **conn, id)
+                .await
+                .unwrap();
+            assert!(found.is_none());
+        }
+        assert_eq!(parsed_again(conn).await.unwrap(), before);
+    }
+}
+
+/// How many times SQLite parsed a statement of this connection anew.
+async fn parsed_again(conn: &mut sqlx::SqliteConnection) -> common::TestResult<i32> {
+    let mut locked = conn.lock_handle().await?;
+    let db = locked.as_raw_handle().as_ptr();
+    let mut times = 0;
+    let mut statement = std::ptr::null_mut();
+    loop {
+        // SAFETY: the handle is open and its worker thread waits while
+        // `locked` lives, so the statements stay where they are meanwhile.
+        unsafe {
+            statement = ffi::sqlite3_next_stmt(db, statement);
+            if statement.is_null() {
+                return Ok(times);
+            }
+            times += ffi::sqlite3_stmt_status(statement, ffi::SQLITE_STMTSTATUS_REPREPARE, 0);
+        }
     }
 }
 

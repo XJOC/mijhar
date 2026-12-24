@@ -241,6 +241,7 @@ dependencies = [
 name = "bi-store"
 version = "2.12.0"
 dependencies = [
+ "libsqlite3-sys",
  "serde",
  "serde_json",
  "sqlx",

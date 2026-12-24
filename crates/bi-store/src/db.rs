@@ -1,7 +1,10 @@
+use std::ffi::c_int;
 use std::path::Path;
+use std::ptr;
 
+use libsqlite3_sys as ffi;
 use sqlx::migrate::Migrator;
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{ConnectOptions, Connection, SqlitePool};
 
 use crate::error::StoreError;
@@ -27,10 +30,40 @@ pub async fn open(path: &Path) -> Result<SqlitePool, StoreError> {
         // A file on this machine does not hang up between two queries, and
         // asking first would cost each one a trip to the connection's thread.
         .test_before_acquire(false)
+        .after_connect(|conn, _| Box::pin(keep_plans(conn)))
         .connect_with(options)
         .await?;
     migrate(&pool).await?;
     Ok(pool)
+}
+
+// SQLite may plan a statement for the value bound to it, and then a new value
+// means a new plan. `sqlx` clears the values after every run, so about half of
+// what a request reads, its session first of all, was parsed again each time,
+// at ten times the cost of reading it. The store keeps no statistics about its
+// rows, so the values have next to nothing to tell the planner. This switch
+// has no pragma.
+async fn keep_plans(conn: &mut SqliteConnection) -> Result<(), sqlx::Error> {
+    let mut locked = conn.lock_handle().await?;
+    let on: c_int = 1;
+    // SAFETY: the handle is open, and its worker thread waits for as long as
+    // `locked` lives, which is longer than this call. The option takes an
+    // integer and a pointer to write the old setting to, null when unwanted.
+    let code = unsafe {
+        ffi::sqlite3_db_config(
+            locked.as_raw_handle().as_ptr(),
+            ffi::SQLITE_DBCONFIG_ENABLE_QPSG,
+            on,
+            ptr::null_mut::<c_int>(),
+        )
+    };
+    if code == ffi::SQLITE_OK {
+        Ok(())
+    } else {
+        Err(sqlx::Error::Configuration(
+            format!("SQLite did not keep its plans (result code {code})").into(),
+        ))
+    }
 }
 
 // Only stores between the introduction of custom roles and the move to

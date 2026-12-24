@@ -10,13 +10,14 @@
 4. **الجداول الكبيرة:** لا يُعاد رسم الجدول عند تمرير لا يغيّر صفوفه الظاهرة، ومخطط الأشرطة يقيس بمئتي صف بدل كل الصفوف.
 5. **الحجم:** تجارب على إعدادات البناء في Linux. لا يُعتمد منها إلا ما ينقص الحجم بلا أثر على زمن الاستعلام.
 6. **اتصال من غادر:** عطل قديم ظهر أثناء المراجعة. من يغادر الصفحة أثناء وصول صفوف كبيرة من MySQL أو MariaDB يترك الاتصال عالقاً بلا حد، فتتوقف بطاقات المشروع حين تعلق اتصالاته كلها (3 في الإعداد الافتراضي). يُغلق هذا الاتصال الآن، وانتظار جواب من غادر له حد هو مهلة الاستعلام.
+7. **قراءات قاعدة التطبيق:** كل طلب يبدأ بقراءة الجلسة، وSQLite كان يحلّل نص هذه القراءة ونصف القراءات الأخرى من جديد في كل مرة، لأنه يخطّط بحسب القيمة المرسلة. تُثبَّت الخطة لاتصالات قاعدة التطبيق وحدها، بمفتاح SQLite المخصص لذلك. الفحوص كلها باقية بعددها وترتيبها.
 
 ## الملفات
 
-- `docs/tracks/perf-light.md` و`docs/reports/perf-light.md`، و`PROJECT_PLAN.md` (جملة `unsafe` في القسم 3، وسطرا الاتصالات في القسم 7 البند 2، وسطر السجل في البند 4، وسطر الذاكرة في البند 12)، و`docs/deploy/https.md` (ضغط ردود الـAPI في أمثلة الخادم الوسيط)، و`docs/deploy/install.md` (جملة الضغط نفسها، وما يحتاجه البناء من ذاكرة ووقت).
+- `docs/tracks/perf-light.md` و`docs/reports/perf-light.md`، و`PROJECT_PLAN.md` (جملة `unsafe` في القسم 3، وسطر خطط قاعدة التطبيق في القسم 6، وسطرا الاتصالات في القسم 7 البند 2، وسطر السجل في البند 4، وسطر الذاكرة في البند 12)، و`docs/deploy/https.md` (ضغط ردود الـAPI في أمثلة الخادم الوسيط)، و`docs/deploy/install.md` (جملة الضغط نفسها، وما يحتاجه البناء من ذاكرة ووقت).
 - `crates/bi-server/src/`: `main.rs` و`heap.rs` (جديد) و`cleanup.rs` و`state.rs` و`auth/attempts.rs` و`query/log.rs` و`query/mod.rs` (سطر واحد في `logged`) و`assets.rs` (وسم الصفحة بعد وكيل يضغطها). واختبار `crates/bi-server/tests/heap.rs` (جديد).
 - `crates/bi-engine/src/`: `source.rs` و`lending.rs` (جديد: متى يُعار الاتصال ومتى يُستعاد) و`lib.rs` (سطره) و`mysql/session.rs` و`postgres/session.rs` و`postgres/read.rs` و`postgres/types.rs` و`sqlite/session.rs` و`sqlite/types.rs` و`sqlite/authorizer.rs` (سطر في تعليقه) و`mysql/read.rs` و`mysql/catalog.rs` (اتصال غادر صاحبه في منتصف الجواب). واختباراته في `crates/bi-engine/tests/`: `leaving/mod.rs` (جديد) و`live_session.rs` و`live_postgres.rs` و`sqlite_defence.rs`.
-- `crates/bi-store/src/`: `db.rs` و`repos/query_logs.rs`.
+- `crates/bi-store/`: `src/db.rs` و`src/repos/query_logs.rs`، و`Cargo.toml` (سطر `libsqlite3-sys`، وهي في القسم 3 ومستعملة في المحرك)، و`tests/db.rs` (اختبار أن القراءة المتكررة لا تُحلَّل من جديد). و`Cargo.lock` يتبع.
 - `Cargo.toml` (قسم `[profile.release]` وحده) و`Dockerfile`، إن أثبتت تجارب الحجم نفعها.
 - `frontend/vite.config.ts` و`frontend/tsconfig.json`، و`frontend/src/startup.ts`، و`frontend/src/api/session.ts`، و`frontend/src/i18n/` (`index.ts` و`index.test.ts` و`languages.ts`).
 - `frontend/src/features/auth/`: `useMe.ts` و`useMe.test.ts` (جديد) و`AuthGuard.test.tsx`.
