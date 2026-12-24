@@ -26,7 +26,7 @@ export function EmailFrame({ html, title, width, height = 600 }: EmailFrameProps
       srcDoc={html}
       title={title}
       style={{ width: `min(100%, ${String(WIDTH_PX[width])}px)`, height }}
-      className="mx-auto block rounded-md border border-seam bg-white"
+      className="mx-auto block rounded-sheet bg-white"
     />
   );
 }

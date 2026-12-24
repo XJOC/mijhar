@@ -16,14 +16,14 @@ interface MessageShellProps {
 export function MessageShell({ backTo, backLabel, title, note, children }: MessageShellProps) {
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-10 flex h-13 items-center gap-2.5 border-b border-seam bg-bg px-3">
-        <Link to={backTo} aria-label={backLabel} title={backLabel} className="grid size-control place-items-center rounded-sm text-ink-2 hover:bg-panel-2 hover:text-ink">
+      <header className="sticky top-0 z-10 flex h-13 items-center gap-1.5 bg-bg">
+        <Link to={backTo} aria-label={backLabel} title={backLabel} className="grid size-control place-items-center rounded-md text-ink-2 hover:bg-nav-hover hover:text-ink">
           <Icon name="chevronForward" className="rtl:-scale-x-100" />
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-title font-semibold">{title}</h1>
       </header>
-      {note !== undefined && <p className="px-5 pt-3 text-label text-muted text-pretty max-phone:px-4">{note}</p>}
-      <div className="flex-1 p-5 max-phone:p-0">{children}</div>
+      {note !== undefined && <p className="pt-1 text-label text-muted text-pretty">{note}</p>}
+      <div className="flex-1 pt-4">{children}</div>
     </div>
   );
 }

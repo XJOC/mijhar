@@ -1,4 +1,5 @@
 import type { DashboardFilter, DashboardView, FilterValues, Me, User } from '../../../api/types';
+import { GoneFiltersNotice } from '../../mail/GoneFiltersNotice';
 import type { Reach } from '../../mail/recipients';
 import { todayIn } from '../../mail/relativeDates';
 import type { AlertDraft, CardRef } from './alertDraft';
@@ -30,11 +31,12 @@ interface EditorSettingsProps {
   onFilters: (filters: FilterValues) => void;
 }
 
-/** The 400px settings column: the card, the condition, the filter values, the schedule and the recipients. */
+/** The settings card: the card, the condition, the filter values, the schedule and the recipients. */
 export function EditorSettings(props: EditorSettingsProps) {
   const { draft, card, onPatch } = props;
   return (
     <>
+      {props.view !== undefined && <GoneFiltersNotice filters={props.view.filters} values={draft.filters} />}
       <CardGroup
         dashboards={props.dashboards}
         views={props.views}

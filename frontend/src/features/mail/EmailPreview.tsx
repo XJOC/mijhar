@@ -23,9 +23,11 @@ interface EmailPreviewProps {
 /** The email as the recipients will get it, in the sandboxed frame, at the phone's width or the desktop's. */
 export function EmailPreview({ message, note, updating, onTest, testing, canTest, testLabel, children = null }: EmailPreviewProps) {
   const [width, setWidth] = useState<FrameWidth>('desktop');
+  // Until there is something to send there is nothing to size or to try, and the hint alone says what is missing.
+  const ready = message !== undefined || canTest;
   return (
     <section aria-label={t('alert.email')} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-label text-muted">
+      <div hidden={!ready} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-label text-muted">
         <span className="min-w-0 flex-1 basis-48 text-pretty">{note}</span>
         <span role="status" className="flex items-center gap-1.5">
           {updating && <Icon name="refresh" size={14} className="animate-spin motion-reduce:animate-none" />}
@@ -43,7 +45,7 @@ export function EmailPreview({ message, note, updating, onTest, testing, canTest
         children
       ) : (
         <>
-          <p className="flex flex-col gap-0.5 rounded-md border border-seam bg-panel px-3.5 py-2.5 text-label">
+          <p className="flex flex-col gap-0.5 rounded-sheet bg-panel px-5 py-3.5 text-label max-phone:px-4">
             <span className="font-medium text-ink">{message.subject}</span>
             <span className="text-muted">{message.preheader}</span>
           </p>

@@ -48,7 +48,7 @@ const NOTE_TONE = { ok: 'text-up', problem: 'text-ink-2', plain: 'text-muted' } 
 /** The breadcrumb back to the list, the title, the live sentence, and at the end the note, "إلغاء" and save. */
 export function EditorHeader({ list, title, sentence, note, cancelTo, canSave, saving, saveLabel, onSave }: EditorHeaderProps) {
   return (
-    <header className="flex flex-col gap-2 border-b border-seam px-5 py-4 max-phone:px-4">
+    <header className="flex flex-col gap-2 pb-5">
       <Breadcrumbs items={[list, { label: title }]} />
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 max-w-[70ch] flex-col gap-1.5">
@@ -74,7 +74,7 @@ export function EditorHeader({ list, title, sentence, note, cancelTo, canSave, s
 /** A narrow editor's sticky bottom bar: the note, "إلغاء" and save stay in reach under the long form. */
 export function EditorBar({ note, cancelTo, canSave, saving, saveLabel, onSave }: EditorActions) {
   return (
-    <div className={`${PAGE_END} z-10 hidden flex-col gap-2 border-t border-seam bg-bg px-4 py-3 @max-2xl:flex`}>
+    <div className={`${PAGE_END} z-10 mt-4 hidden flex-col gap-2 border-t border-seam bg-bg py-3 @max-2xl:flex`}>
       <span role="status" className={`text-label text-pretty ${NOTE_TONE[note.tone]}`}>
         {note.text}
       </span>
@@ -92,12 +92,36 @@ export function EditorBar({ note, cancelTo, canSave, saving, saveLabel, onSave }
 
 export type EditorTab = 'settings' | 'preview';
 
+interface EditorBodyProps {
+  tab: EditorTab;
+  settings: ReactNode;
+  preview: ReactNode;
+}
+
+/**
+ * The settings on their card, and what they make beside them on the ground. The form is the longer of the two, so
+ * the preview stays in view and scrolls on its own. A narrow editor shows the one its tab names.
+ */
+export function EditorBody({ tab, settings, preview }: EditorBodyProps) {
+  return (
+    <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] items-start gap-6 max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] max-sheet:gap-5 @max-2xl:block">
+      <form onSubmit={(event) => event.preventDefault()} className={`rounded-sheet bg-panel ${tab === 'settings' ? '' : '@max-2xl:hidden'}`}>
+        {settings}
+      </form>
+      {/* The pixel around it keeps a focus ring at its edge from being cut by the scroll. */}
+      <div className={`flex min-w-0 flex-col gap-4 @2xl:sticky @2xl:top-0 @2xl:-m-1 @2xl:max-h-[calc(100dvh-var(--spacing-topbar))] @2xl:overflow-auto @2xl:p-1 ${tab === 'preview' ? '' : '@max-2xl:hidden'}`}>
+        {preview}
+      </div>
+    </div>
+  );
+}
+
 /** A narrow editor's "الإعداد | المعاينة" under the header. */
 export function EditorTabs({ label, tab, onTab }: { label: string; tab: EditorTab; onTab: (tab: EditorTab) => void }) {
   return (
-    <div role="tablist" aria-label={label} className="hidden gap-1 border-b border-seam px-4 py-2 @max-2xl:flex">
+    <div role="tablist" aria-label={label} className="hidden gap-1 pb-4 @max-2xl:flex">
       {(['settings', 'preview'] as const).map((id) => (
-        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className="h-control flex-1 rounded-sm text-control text-muted aria-selected:bg-panel-2 aria-selected:font-medium aria-selected:text-ink">
+        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className="h-control flex-1 rounded-md text-control text-ink-2 hover:bg-nav-hover aria-selected:bg-nav-on aria-selected:font-medium aria-selected:text-ink">
           {t(id === 'settings' ? 'alert.tab_settings' : 'alert.tab_preview')}
         </button>
       ))}

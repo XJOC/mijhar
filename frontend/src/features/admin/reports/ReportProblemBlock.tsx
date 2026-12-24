@@ -57,9 +57,9 @@ function Actions({ reportId, problem, sendOff, removing, onResend, onRemove }: R
 /** What the last send did not deliver: the result, why, what to do, and the way to do it. No machine code. */
 export function ReportProblemBlock(props: ReportProblemBlockProps) {
   const { problem } = props;
-  const tone = problem.tone === 'failed' ? 'border-down-line bg-down-wash' : 'border-warn/60 bg-warn/10';
+  const tone = problem.tone === 'failed' ? 'bg-down-wash' : 'bg-warn/10';
   return (
-    <section role="status" aria-label={t(problem.heading)} className={`mx-4 flex flex-col gap-2 rounded-md border px-3.5 py-3 ${tone}`}>
+    <section role="status" aria-label={t(problem.heading)} className={`mx-4 flex flex-col gap-2 rounded-md px-3.5 py-3 ${tone}`}>
       <h3 className={`flex items-center gap-1.5 text-control font-semibold ${problem.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
         <Icon name="warn" size={16} />
         {t(problem.heading)}

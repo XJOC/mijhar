@@ -107,10 +107,10 @@ export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, remov
   if (block === null) {
     return null;
   }
-  const tone = block.tone === 'failed' ? 'border-down-line bg-down-wash' : 'border-warn/60 bg-warn/10';
+  const tone = block.tone === 'failed' ? 'bg-down-wash' : 'bg-warn/10';
   const rejected = rejectedPeople(alert);
   return (
-    <section role="status" aria-label={t(block.heading)} className={`mx-4 flex flex-col gap-2 rounded-md border px-3.5 py-3 ${tone}`}>
+    <section role="status" aria-label={t(block.heading)} className={`mx-4 flex flex-col gap-2 rounded-md px-3.5 py-3 ${tone}`}>
       <h3 className={`flex items-center gap-1.5 text-control font-semibold ${block.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
         <Icon name="warn" size={16} />
         {t(block.heading)}

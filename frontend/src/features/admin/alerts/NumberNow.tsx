@@ -33,8 +33,8 @@ export function holdsNow(draft: Pick<AlertDraft, 'op' | 'limit'>, value: string)
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <section aria-label={t('alert.number_now')} className="flex flex-col gap-2.5 rounded-md border border-seam-strong bg-panel px-4.5 pt-3.5 pb-4">
-      <h2 className="text-label font-medium text-ink-2">{t('alert.number_now')}</h2>
+    <section aria-label={t('alert.number_now')} className="flex flex-col gap-2.5 rounded-sheet bg-panel px-5 pt-4 pb-5 max-phone:px-4">
+      <h2 className="text-control font-semibold">{t('alert.number_now')}</h2>
       {children}
     </section>
   );

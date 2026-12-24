@@ -7,7 +7,7 @@ import { GoneFiltersNotice } from '../../mail/GoneFiltersNotice';
 import { todayIn } from '../../mail/relativeDates';
 import { useNow } from '../../public/useNow';
 import { RecipientsGroup } from '../alerts/RecipientsGroup';
-import { EditorBar, EditorHeader, EditorShell, EditorTabs, type EditorTab } from '../EditorHeader';
+import { EditorBar, EditorBody, EditorHeader, EditorShell, EditorTabs, type EditorTab } from '../EditorHeader';
 import { CardsGroup } from './CardsGroup';
 import { bodyOf, nameOf, previewProblem, queryCards, saveProblem } from './reportDraft';
 import { ReportFiltersGroup } from './ReportFiltersGroup';
@@ -49,26 +49,30 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
     <EditorShell>
       <EditorHeader {...header} list={{ label: t('admin.reports'), to: REPORTS_PATH }} title={editorTitle(saved, draft, view)} sentence={draftSentence(draft, view, saved)} />
       <EditorTabs label={t('admin.reports')} tab={tab} onTab={setTab} />
-      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] @max-2xl:block">
-        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : '@max-2xl:hidden'}`}>
-          {view !== undefined && <GoneFiltersNotice filters={view.filters} values={draft.filters} />}
-          <ReportGroup places={places} dashboardId={draft.dashboardId} fixed={fixedDashboard} name={nameOf(draft, view)} onDashboard={chooseDashboard} onName={(name) => patch({ name })} />
-          <TimingGroup draft={draft} now={now} offset={offset} onChange={patch} />
-          <RecipientsGroup users={users} me={me} reach={reachOf(view, places)} selected={draft.recipients} hint={t('report.hint_recipients')} onChange={(recipients) => patch({ recipients })} />
-          <ReportFiltersGroup filters={view?.filters ?? []} values={draft.filters} today={todayIn(offset, now)} nextSend={nextSendOf(draft, now, offset)} onChange={(filters) => patch({ filters })} />
-          {view !== undefined && <CardsGroup cards={queryCards(view)} hidden={draft.hidden} onChange={(hidden) => patch({ hidden })} />}
-        </form>
-        <ReportPreviewColumn
-          hidden={tab !== 'preview'}
-          dashboard={dashboard}
-          chosen={draft.dashboardId !== null}
-          preview={preview.query}
-          problem={unready}
-          updating={preview.waiting || preview.query.isFetching}
-          onTest={saving.sendTest}
-          testing={saving.testing}
-        />
-      </div>
+      <EditorBody
+        tab={tab}
+        settings={
+          <>
+            {view !== undefined && <GoneFiltersNotice filters={view.filters} values={draft.filters} />}
+            <ReportGroup places={places} dashboardId={draft.dashboardId} fixed={fixedDashboard} name={nameOf(draft, view)} onDashboard={chooseDashboard} onName={(name) => patch({ name })} />
+            <TimingGroup draft={draft} now={now} offset={offset} onChange={patch} />
+            <RecipientsGroup users={users} me={me} reach={reachOf(view, places)} selected={draft.recipients} hint={t('report.hint_recipients')} onChange={(recipients) => patch({ recipients })} />
+            <ReportFiltersGroup filters={view?.filters ?? []} values={draft.filters} today={todayIn(offset, now)} nextSend={nextSendOf(draft, now, offset)} onChange={(filters) => patch({ filters })} />
+            {view !== undefined && <CardsGroup cards={queryCards(view)} hidden={draft.hidden} onChange={(hidden) => patch({ hidden })} />}
+          </>
+        }
+        preview={
+          <ReportPreviewColumn
+            dashboard={dashboard}
+            chosen={draft.dashboardId !== null}
+            preview={preview.query}
+            problem={unready}
+            updating={preview.waiting || preview.query.isFetching}
+            onTest={saving.sendTest}
+            testing={saving.testing}
+          />
+        }
+      />
       <EditorBar {...header} />
     </EditorShell>
   );

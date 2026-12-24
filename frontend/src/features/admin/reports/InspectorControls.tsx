@@ -38,7 +38,7 @@ export function InspectorControls({ report, covers, sendOff, pauseOff, asking, o
         </Button>
       </div>
       {asking && !sendOff && (
-        <div role="group" aria-label={t('report.send_confirm_label')} className="flex flex-col gap-2.5 rounded-md border border-seam bg-bg p-3 text-label text-ink-2">
+        <div role="group" aria-label={t('report.send_confirm_label')} className="flex flex-col gap-2.5 rounded-md bg-bg p-3 text-label text-ink-2">
           <p className="text-pretty">{question}</p>
           <div className="flex gap-2">
             <Button variant="primary" onClick={onSend}>

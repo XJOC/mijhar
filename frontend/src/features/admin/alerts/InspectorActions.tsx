@@ -44,7 +44,7 @@ export function InspectorActions({ alert, mailOn, onChecked, onCheckStart, check
         </Button>
       </div>
       {asking && (
-        <div role="group" aria-label={t('alert.check_confirm_label')} className="flex flex-col gap-2.5 rounded-md border border-seam bg-bg p-3 text-label text-ink-2">
+        <div role="group" aria-label={t('alert.check_confirm_label')} className="flex flex-col gap-2.5 rounded-md bg-bg p-3 text-label text-ink-2">
           <p className="text-pretty">{fill(t('alert.check_confirm'), { people: plural('alert.people', people, String(people)) })}</p>
           <div className="flex gap-2">
             <Button variant="primary" onClick={check}>

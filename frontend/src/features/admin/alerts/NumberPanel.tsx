@@ -19,7 +19,7 @@ interface NumberPanelProps {
   note: ReactNode;
   /** What a manual check just found, under a seam. */
   result?: string | null;
-  /** The panel sits on the ground colour in the inspector and on the panel colour in the editor. */
+  /** A grey well of its own in the inspector; in the editor it is the whole of its card. */
   surface?: 'panel' | 'bg';
 }
 
@@ -42,7 +42,7 @@ export function NumberPanel({ value, op, limit, failed = false, note, result = n
   const numeric = value !== null && !failed && op !== 'rows' && limit !== null && Number.isFinite(Number(value)) && Number.isFinite(Number(limit));
   const distance = distanceWords({ op, limit, last_value: value });
   return (
-    <section aria-label={t('alert.number_panel')} className={`rounded-md border border-seam px-3.5 pt-3 pb-3.5 ${surface === 'bg' ? 'bg-bg' : 'bg-panel'}`}>
+    <section aria-label={t('alert.number_panel')} className={surface === 'bg' ? 'rounded-md bg-bg px-3.5 pt-3 pb-3.5' : undefined}>
       <div className="flex items-baseline justify-between gap-2.5">
         <Figure value={value} op={op} failed={failed} />
         <span className="text-label text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>

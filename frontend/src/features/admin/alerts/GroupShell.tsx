@@ -1,10 +1,10 @@
 import { useId, type ReactNode } from 'react';
 
-/** One group of the settings column: a 13px ink-2 heading over its controls, groups separated by seams. */
+/** One group of the settings card: its name over its controls, groups separated by seams. */
 export function Group({ title, children, count }: { title: string; children: ReactNode; count?: number }) {
   return (
-    <section className="flex flex-col gap-3 border-b border-seam px-5 py-4 last:border-b-0">
-      <h2 className="text-label font-medium text-ink-2">
+    <section className="flex flex-col gap-3 border-b border-seam px-5 py-5 last:border-b-0 max-phone:px-4">
+      <h2 className="text-control font-semibold">
         {title}
         {count !== undefined && <span className="ms-1.5 font-figure text-figure-small text-muted">{count}</span>}
       </h2>

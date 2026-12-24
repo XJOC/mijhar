@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Me } from '../../../api/types';
@@ -11,10 +10,6 @@ import { MailOff } from '../../mail/MailOff';
 import { AlertEditor } from './AlertEditor';
 import { useEditorData } from './useEditorData';
 
-function Notice({ children }: { children: ReactNode }) {
-  return <div className="p-6">{children}</div>;
-}
-
 /**
  * `/settings/alerts/new` (a card and its dashboard's filters in the link when it opened from the bell, none when it
  * opened from the list) and `/settings/alerts/:id/edit`. It says plainly when mail is off, or the card is gone or takes
@@ -24,35 +19,21 @@ function AlertEditorPage({ me }: { me: Me }) {
   const data = useEditorData(me.id);
   switch (data.status) {
     case 'loading':
-      return (
-        <Notice>
-          <Skeleton lines={8} />
-        </Notice>
-      );
+      return <Skeleton lines={8} />;
     case 'error':
-      return (
-        <Notice>
-          <ErrorState error={data.query.error} onRetry={() => void data.query.refetch()} />
-        </Notice>
-      );
+      return <ErrorState error={data.query.error} onRetry={() => void data.query.refetch()} />;
     case 'mail-off':
       return (
-        <Notice>
-          <MailOff
-            actions={
-              <Link to="/settings/alerts" className={`${buttonClass()} no-underline`}>
-                {t('alert.back_to_list')}
-              </Link>
-            }
-          />
-        </Notice>
+        <MailOff
+          actions={
+            <Link to="/settings/alerts" className={`${buttonClass()} no-underline`}>
+              {t('alert.back_to_list')}
+            </Link>
+          }
+        />
       );
     case 'missing':
-      return (
-        <Notice>
-          <NotFound message={t(data.reason)} />
-        </Notice>
-      );
+      return <NotFound message={t(data.reason)} />;
     case 'ready':
       return (
         <AlertEditor

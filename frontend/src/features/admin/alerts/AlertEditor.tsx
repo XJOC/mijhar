@@ -5,10 +5,9 @@ import { fill } from '../../dashboards/drill';
 import { t } from '../../../i18n';
 import { nextChecks } from '../../mail/alertTime';
 import { EmailPreview } from '../../mail/EmailPreview';
-import { GoneFiltersNotice } from '../../mail/GoneFiltersNotice';
 import type { Reach } from '../../mail/recipients';
 import { useNow } from '../../public/useNow';
-import { EditorBar, EditorHeader, EditorShell, EditorTabs, type EditorTab } from '../EditorHeader';
+import { EditorBar, EditorBody, EditorHeader, EditorShell, EditorTabs, type EditorTab } from '../EditorHeader';
 import type { AlertDraft } from './alertDraft';
 import { draftSentence } from './alertView';
 import { folderOf } from '../../workspace/treeModel';
@@ -50,7 +49,6 @@ function titleOf(editingId: number | null, draft: AlertDraft, place: CardPlace |
 }
 
 interface PreviewColumnProps {
-  hidden: boolean;
   preview: ReturnType<typeof useAlertPreview>;
   draft: AlertDraft;
   now: Date;
@@ -61,10 +59,10 @@ interface PreviewColumnProps {
 }
 
 /** The right side: the number now, then the email. In a narrow editor it is the second tab. */
-function PreviewColumn({ hidden, preview, draft, now, offset, onTest, testing, canTest }: PreviewColumnProps) {
+function PreviewColumn({ preview, draft, now, offset, onTest, testing, canTest }: PreviewColumnProps) {
   const value = preview.query.data?.value;
   return (
-    <div className={`flex min-w-0 flex-col gap-4 p-5 max-phone:p-4 ${hidden ? '@max-2xl:hidden' : ''}`}>
+    <>
       <NumberNow
         query={preview.query}
         idle={preview.idle}
@@ -82,7 +80,7 @@ function PreviewColumn({ hidden, preview, draft, now, offset, onTest, testing, c
         testing={testing}
         canTest={!preview.idle && canTest}
       />
-    </div>
+    </>
   );
 }
 
@@ -110,11 +108,11 @@ export function AlertEditor(props: AlertEditorProps) {
 
   return (
     <EditorShell>
-      <EditorHeader {...header} list={{ label: t('alert.title'), to: '/settings/alerts' }} title={titleOf(editingId, draft, place)} sentence={draftSentence(draft, place?.card ?? null, defs)} />
+      <EditorHeader {...header} list={{ label: t('alert.title'), to: '/settings/alerts' }} title={titleOf(editingId, draft, place)} sentence={place === undefined ? [] : draftSentence(draft, place.card, defs)} />
       <EditorTabs label={t('alert.title')} tab={tab} onTab={setTab} />
-      <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] @max-2xl:block">
-        <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : '@max-2xl:hidden'}`}>
-          {model.dashboardView !== undefined && <GoneFiltersNotice filters={model.dashboardView.filters} values={draft.filters} />}
+      <EditorBody
+        tab={tab}
+        settings={
           <EditorSettings
             draft={draft}
             card={place?.card ?? null}
@@ -135,18 +133,16 @@ export function AlertEditor(props: AlertEditorProps) {
             onPatch={model.patch}
             onFilters={model.setFilters}
           />
-        </form>
-        <PreviewColumn
-          hidden={tab !== 'preview'}
-          preview={preview}
-          draft={draft}
-          now={now}
-          offset={offset}
-          onTest={saving.sendTest}
-          testing={saving.testing}
-          canTest={model.problem !== 'alert.problem_card'}
-        />
-      </div>
+        }
+        preview={
+          <PreviewColumn
+            preview={preview} draft={draft} now={now} offset={offset}
+            onTest={saving.sendTest}
+            testing={saving.testing}
+            canTest={model.problem !== 'alert.problem_card'}
+          />
+        }
+      />
       <EditorBar {...header} />
     </EditorShell>
   );
