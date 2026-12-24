@@ -37,12 +37,9 @@ export function hasSummary(def: BuilderDef): boolean {
   return def.measures.length + def.breakdowns.length > 0;
 }
 
-/** Nothing is chosen beyond the base table. */
+/** Nothing is chosen beyond the base table and the order of its rows, which every table opens with. */
 export function isBare(def: BuilderDef): boolean {
-  return (
-    def.joins.length + def.computed.length + def.conditions.length + def.measures.length + def.breakdowns.length + def.columns.length + def.sort.length === 0 &&
-    def.limit === null
-  );
+  return def.joins.length + def.computed.length + def.conditions.length + def.measures.length + def.breakdowns.length + def.columns.length === 0 && def.limit === null;
 }
 
 /** A different base table starts a new question: the old joins, conditions and columns belong to the old table. */
@@ -187,6 +184,16 @@ export function rankNewPair(before: BuilderDef, next: BuilderDef, isText: (colum
   if (paired(before) || before.sort.length > 0 || next.sort.length > 0 || !measure || !first) return next;
   if (next.breakdowns.some((b) => b.bucket !== null) || !isText(first.column)) return next;
   return { ...next, sort: [{ by: { result: measure.as }, dir: 'desc' }] };
+}
+
+/** How the one breakdown of a question is read: its numbers in ranges, and its sums adding up as they go. */
+export type Reading = Pick<BuilderDef, 'bin_width' | 'running'>;
+
+export function withReading(def: BuilderDef, reading: Reading): BuilderDef {
+  const next = { ...def };
+  delete next.bin_width;
+  delete next.running;
+  return prune({ ...next, ...reading });
 }
 
 export function removeBreakdown(def: BuilderDef, index: number): BuilderDef {

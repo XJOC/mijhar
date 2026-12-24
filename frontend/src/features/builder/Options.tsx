@@ -4,10 +4,11 @@ import { Icon } from '../../components/icons';
 import { inputClass } from '../../components/form';
 import { t } from '../../i18n';
 
-/** A search field over a list, with its mark at the end of the line. */
+/** A search field over a list. */
 export function SearchField({ value, onChange, label }: { value: string; onChange: (text: string) => void; label: string }) {
   return (
-    <label className="mx-3 mb-1.5 flex h-field shrink-0 items-center gap-2 rounded-md border border-seam bg-bg px-2.5 focus-within:border-accent">
+    <label className="mx-3 mb-1.5 flex h-field shrink-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel px-3 hover:border-muted focus-within:border-accent">
+      <Icon name="search" size={18} className="text-muted" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -17,7 +18,6 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
         spellCheck={false}
         className="min-w-0 flex-1 bg-transparent text-control text-ink outline-none placeholder:text-muted"
       />
-      <Icon name="search" size={16} className="text-muted" />
     </label>
   );
 }

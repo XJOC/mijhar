@@ -1,5 +1,7 @@
 import type { ProjectLabels } from '../../api/builder';
 import type { Schema } from '../../api/types';
+import { plural, t } from '../../i18n';
+import { formatNumber } from '../dashboards/charts/format';
 
 /** What to show for a table or column: the admin's name with the original beside it, or the original alone. */
 export interface DisplayName {
@@ -44,4 +46,11 @@ export function tableLabel(index: LabelIndex, table: string): string | null {
 
 export function columnLabel(index: LabelIndex, table: string, column: string): string | null {
   return index.get(table)?.columns.get(column) ?? null;
+}
+
+/** How much a table holds. The database only estimates a long one, and does not count a view. */
+export function rowsHeld(rows: number | null): string {
+  if (rows === null) return t('builder.view');
+  const words = plural('table.rows', rows, formatNumber(rows));
+  return rows > 2 ? t('shelf.about_rows').replace('{rows}', words) : words;
 }

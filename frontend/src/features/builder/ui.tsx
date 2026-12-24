@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 
 import type { ColumnRef } from '../../api/builder';
+import type { Schema } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
-import { BuilderIcon } from './builderIcons';
+import { BuilderIcon, type BuilderIconName } from './builderIcons';
+import { isKey } from './columnActions';
 import type { ColumnInfo, TypeWord } from './columnInfo';
+import { isDecimal } from './columnKind';
 import { columnLabel, displayName, tableLabel, type DisplayName } from './labels';
 import { isComputedRef } from './refs';
 
@@ -71,8 +74,18 @@ export function typeWord(info: ColumnInfo): string {
   return info.computed ? t('builder.type.computed') : t(TYPE_WORD[info.word]);
 }
 
-export function TypeIcon({ info }: { info: ColumnInfo }) {
-  return <BuilderIcon name={info.computed ? 'computed' : info.word} className="text-muted" />;
+/** What a column holds, as a person reads it: a key, an amount and one of a few names each have a mark of their own. */
+function columnMark(schema: Schema, ref: ColumnRef, info: ColumnInfo): BuilderIconName {
+  if (info.computed || isComputedRef(ref)) return 'computed';
+  if (isKey(schema, ref)) return 'key';
+  const type = schema.tables.find((table) => table.name === ref.table)?.columns.find((column) => column.name === ref.name)?.type ?? '';
+  if (isDecimal(type)) return 'money';
+  return ['enum', 'set'].includes(type.trim().toLowerCase()) ? 'tag' : info.word;
+}
+
+export function ColumnIcon({ column, info, className = 'text-muted' }: { column: ColumnRef; info: ColumnInfo; className?: string }) {
+  const { schema } = useBuilderEnv();
+  return <BuilderIcon name={columnMark(schema, column, info)} size={18} className={className} />;
 }
 
 /** A 13px explanation under a step, the size of every explanation in the builder. */

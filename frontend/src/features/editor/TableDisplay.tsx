@@ -5,6 +5,7 @@ import { Button } from '../../components/Button';
 import { TableEditing, type ResizeColumn } from '../../components/ColumnResize';
 import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
+import { LINE_ACTION } from '../dashboards/cardTools';
 import { isIdColumn } from '../dashboards/charts/format';
 import { t } from '../../i18n';
 import { NameSelect } from '../builder/Options';
@@ -172,15 +173,16 @@ export function TableDisplay({ draft, children }: DisplayProps) {
   }));
   const header = (name: string) => (
     <button type="button" aria-expanded={selected === name} onClick={() => edit(selected === name ? null : name)}
-      className="flex h-field w-full min-w-0 items-center gap-1 text-start hover:text-accent-text aria-expanded:text-accent-text">
+      className="group/name flex h-field w-full min-w-0 items-center gap-1 text-start hover:text-accent-text aria-expanded:text-accent-text">
       <bdi className="truncate">{original ? name : columns.find((c) => c.name === name)?.label ?? name}</bdi>
-      <Icon name="chevronDown" size={16} className={selected === name ? 'rotate-180' : ''} />
+      {/* With a pointer to hover, the names stand alone until one is reached. */}
+      <Icon name="chevronDown" size={16} className="transition-opacity duration-150 group-aria-expanded/name:rotate-180 pointer-fine:opacity-0 pointer-fine:group-hover/name:opacity-100 group-focus-visible/name:opacity-100 group-aria-expanded/name:opacity-100" />
       <span className="sr-only">{t('builder.column_edit')}</span>
     </button>
   );
-  const controls = <div className="flex flex-wrap items-center gap-2">
-    <Button onClick={() => edit(item ? null : columns[0]?.name ?? null)} aria-expanded={!!item}>{t('builder.column_edit')}</Button>
-    {saved.length > 0 && <Button aria-pressed={original} className="aria-pressed:bg-accent-wash" onClick={() => { select(null); showOriginal(!original); }}>{t('builder.column_original')}</Button>}
+  const controls = <div className="-mx-2.75 flex flex-wrap items-center gap-0.5">
+    <button type="button" onClick={() => edit(item ? null : columns[0]?.name ?? null)} aria-expanded={!!item} className={`${LINE_ACTION} aria-expanded:bg-nav-on aria-expanded:text-ink`}>{t('builder.column_edit')}</button>
+    {saved.length > 0 && <button type="button" aria-pressed={original} className={`${LINE_ACTION} aria-pressed:bg-nav-on aria-pressed:text-ink`} onClick={() => { select(null); showOriginal(!original); }}>{t('builder.column_original')}</button>}
   </div>;
   return <TableEditing.Provider value={{ resize, header, original, cell }}>
     {children(controls)}

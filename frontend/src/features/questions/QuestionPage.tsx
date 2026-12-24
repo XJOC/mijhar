@@ -106,7 +106,7 @@ function Loaded({ question }: { question: Question }) {
               onApply={(values) => setParams(writeFilterValues(question.filters, values, params))}
             />
           )}
-          {view.forms.length > 0 && <FormSwitch form={view.form} forms={view.forms} onChange={view.change} />}
+          {view.forms.length > 0 && <FormSwitch form={view.form} forms={view.forms} visual={question.visual_config} result={run.data} onChange={view.change} />}
         </div>
         <QuestionResult question={question} run={run} form={view.form} shape={shape} onClearFilters={clear} />
       </div>

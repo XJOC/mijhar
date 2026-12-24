@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { ApiError } from '../../api/client';
 import { t } from '../../i18n';
+import { PreviewBody } from './PreviewBody';
 import { PreviewCard } from './PreviewCard';
 import { QueryPanel } from './QueryPanel';
 import type { Preview } from './usePreview';
@@ -69,7 +70,7 @@ test('the preview draws no card tools', () => {
 test('a failed question says why on its stage, with one way to run again', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <PreviewCard lead={false} form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} builder="ready" stage />
+      <PreviewBody form={form} preview={timedOut} filtered={false} onRun={() => undefined} builder="ready" stage />
     </MemoryRouter>,
   );
   expect(html).toContain(t('errors.query_timeout'));

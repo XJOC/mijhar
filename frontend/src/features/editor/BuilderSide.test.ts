@@ -1,13 +1,19 @@
 import { expect, test } from 'vitest';
 
-import { deskShapes } from './BuilderSide';
+import { deskShapes } from './DeskShapes';
 import { rowsOffered } from './SourceTabs';
 import type { CardDraft } from './useCardDraft';
 
 test('the shapes follow the form of the question, two or three of them', () => {
   expect(deskShapes('date_breakdown', 'line', null)).toEqual(['line', 'bar', 'table']);
   expect(deskShapes('category_breakdown', 'bar', null)).toEqual(['bar', 'pie', 'table']);
-  expect(deskShapes('single_measure', 'kpi', null)).toEqual(['kpi', 'table']);
+});
+
+test('a number alone and rows as they are have one drawing, which needs no button', () => {
+  expect(deskShapes('single_measure', 'kpi', null)).toEqual([]);
+  expect(deskShapes('no_summary', 'table', null)).toEqual([]);
+  // Drawn some other way, the way back is there.
+  expect(deskShapes('single_measure', 'table', null)).toEqual(['kpi', 'table']);
 });
 
 test('a rare shape needs a result that fits it', () => {
@@ -17,7 +23,7 @@ test('a rare shape needs a result that fits it', () => {
 });
 
 test('the shape the card has is always one of them', () => {
-  expect(deskShapes('date_breakdown', 'gauge', null)).toEqual(['line', 'bar', 'gauge']);
+  expect(deskShapes('date_breakdown', 'gauge', null)).toEqual(['line', 'bar', 'table', 'gauge']);
 });
 
 test('the rows behind a mark stay reachable by name for a type with marks or a written query', () => {

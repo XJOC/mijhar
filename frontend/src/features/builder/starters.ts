@@ -1,32 +1,50 @@
 import type { BuilderDef } from '../../api/builder';
 import type { Schema } from '../../api/types';
+import { autoPreview } from './autoPreview';
 import { columnKind } from './columnKind';
-import { emptyDef, saveBreakdown } from './defOps';
+import { emptyDef, hasSummary, saveBreakdown, withTable } from './defOps';
 import { validateBuilderDef } from './validate';
 
-export function starters(schema: Schema) {
-  const questions: { def: BuilderDef; field: string; source: string; sum: boolean }[] = [];
-  const add = (def: BuilderDef, source: string, field: string, sum = false) => {
-    if (!validateBuilderDef(def).length) questions.push({ def, field, source, sum });
+/**
+ * A table's rows, which is what a question opens on: the newest first, since the oldest row is rarely the one looked
+ * for. A table too large to be read by itself keeps its own order, as sorting it is work nobody asked for.
+ */
+export function rowsOf(table: string, schema: Schema): BuilderDef {
+  const def = withTable(emptyDef(), table);
+  const date = schema.tables.find((item) => item.name === table)?.columns.find((column) => columnKind(column.type) === 'date');
+  return date === undefined || !autoPreview(def, schema).auto ? def : { ...def, sort: [{ by: { table, name: date.name }, dir: 'desc' }] };
+}
+
+/** Whether the rows still stand in the order they opened in, which nobody chose. */
+export function inOpeningOrder(def: BuilderDef, schema: Schema): boolean {
+  return def.sort.length > 0 && !hasSummary(def) && JSON.stringify(def.sort) === JSON.stringify(rowsOf(def.table, schema).sort);
+}
+
+/** Up to three whole questions the tables can answer as they are: one amount by month, and counts by a named column. */
+export function starters(schema: Schema): BuilderDef[] {
+  const questions: BuilderDef[] = [];
+  const add = (def: BuilderDef) => {
+    if (!validateBuilderDef(def).length) questions.push(def);
   };
+  const sums = (def: BuilderDef) => def.measures.some((measure) => measure.fn === 'sum');
   for (const table of schema.tables.slice(0, 100)) {
     const base = { ...emptyDef(), table: table.name };
     const date = table.columns.find((c) => columnKind(c.type) === 'date');
     const amount = table.columns.find((c) => !c.primary_key && columnKind(c.type) === 'number' && !/(^|_)id$/i.test(c.name) && !table.relations.some((r) => r.column === c.name));
-    if (date && amount && !questions.some((q) => q.sum)) {
+    if (date && amount && !questions.some(sums)) {
       const monthly = saveBreakdown(base, null, { column: { table: table.name, name: date.name }, as: 'month', bucket: 'month' });
       monthly.measures = [{ fn: 'sum', column: { table: table.name, name: amount.name }, as: 'total' }];
-      add(monthly, table.name, amount.name, true);
+      add(monthly);
     }
     for (const relation of [undefined, ...table.relations.slice(0, 3)]) {
       const target = relation ? schema.tables.find((t) => t.name === relation.ref_table) : table;
       const dimension = target?.columns.find((c) => !c.primary_key && ['enum', 'varchar', 'char'].includes(c.type.toLowerCase()));
-      if (!target || !dimension || questions.some((q) => !q.sum && q.def.joins.length === Number(!!relation))) continue;
+      if (!target || !dimension || questions.some((q) => !sums(q) && q.joins.length === Number(!!relation))) continue;
       const def: BuilderDef = { ...base, measures: [{ fn: 'count', as: 'row_count' }],
         breakdowns: [{ column: { table: target.name, name: dimension.name }, bucket: null, as: 'category' }],
         sort: [{ by: { result: 'row_count' }, dir: 'desc' }], limit: 10 };
       if (relation) def.joins = [{ table: target.name, from: table.name, column: relation.column, ref_column: relation.ref_column, kind: 'left' }];
-      add(def, target.name, dimension.name);
+      add(def);
     }
     if (questions.length === 3) break;
   }

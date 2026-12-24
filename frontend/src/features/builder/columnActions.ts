@@ -6,6 +6,7 @@ import { defaultBreakdownName, defaultMeasureName } from './defaultNames';
 import { hasSummary, saveBreakdown, saveJoin, saveMeasure, saveSort, takenResultNames } from './defOps';
 import type { PanelState } from './panelState';
 import { isTableColumnRef, sameRef } from './refs';
+import { inOpeningOrder } from './starters';
 
 // What a column does when it is pressed in the column shelf or dropped on a row. Both read this one table, so a
 // press and a drop never disagree.
@@ -97,6 +98,7 @@ export function applyColumnAction(def: BuilderDef, schema: Schema, column: Shelf
     case 'condition':
       return { open: { kind: 'cond', index: null, draft: defaultCondition(ref, kind), join } };
     case 'sort':
-      return { def: saveSort(joined, null, { by: ref, dir: 'desc' }) };
+      // The first order anyone asks for takes the place of the one the rows opened in, or it would only settle ties.
+      return { def: saveSort(inOpeningOrder(def, schema) ? { ...joined, sort: [] } : joined, null, { by: ref, dir: 'desc' }) };
   }
 }

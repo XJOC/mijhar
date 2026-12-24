@@ -16,6 +16,7 @@ import { JoinAddPanel, JoinEditPanel } from './JoinPanels';
 import { MeasureFnPanel, MeasurePanel, type MeasureFn } from './MeasurePanels';
 import { LimitPanel, SortPanel } from './OrderPanels';
 import type { PanelState } from './panelState';
+import { rowsOf } from './starters';
 import { TablePanel } from './TablePanel';
 import type { ValueSuggestions } from './useValueSuggestions';
 import { validateBuilderDef } from './validate';
@@ -111,7 +112,7 @@ function DataPanels(props: RouterProps) {
   const { state } = props.open;
   switch (state.kind) {
     case 'table':
-      return <TablePanel anchor={anchor} current={def.table} hasChoices={!ops.isBare(def)} onPick={(table) => done(ops.withTable(def, table))} onClose={close} />;
+      return <TablePanel anchor={anchor} current={def.table} hasChoices={!ops.isBare(def)} onPick={(table) => done(table === def.table ? def : rowsOf(table, env.schema))} onClose={close} />;
     case 'join-add':
       return <JoinAddPanel anchor={anchor} onAdd={(join) => done(addTable(env, join))} onClose={close} />;
     case 'join-edit': {
@@ -195,7 +196,7 @@ function ChoicePanels(props: RouterProps) {
           anchor={anchor}
           index={index}
           initial={state.draft}
-          onSave={(breakdown) => done(ops.saveBreakdown(def, index, breakdown))}
+          onSave={(breakdown, reading) => done(ops.withReading(ops.saveBreakdown(def, index, breakdown), reading))}
           {...end(index, () => ops.removeBreakdown(def, index ?? 0), { kind: 'break-pick' })}
           onClose={close}
         />

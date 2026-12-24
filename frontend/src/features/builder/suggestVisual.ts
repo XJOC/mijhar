@@ -19,7 +19,7 @@ export interface VisualSuggestion {
   x: string | null;
   /** The first measure's name in the result. */
   y: string[];
-  /** The measures that are amounts of money. */
+  /** The columns that are amounts of money. */
   money: string[];
 }
 
@@ -53,6 +53,14 @@ function isMoney(def: BuilderDef, schema: Schema, measure: BuilderMeasure): bool
   return type !== undefined && isDecimal(type);
 }
 
+/** The amounts among plain rows' columns. A later stage's columns are results, whose types do not say what they are. */
+function moneyColumns(def: BuilderDef, schema: Schema): string[] {
+  if (def.source) return [];
+  const table = schema.tables.find((item) => item.name === def.table);
+  const refs: ColumnRef[] = def.columns.length > 0 ? def.columns : (table?.columns ?? []).map(({ name }) => ({ table: def.table, name }));
+  return refs.flatMap((ref) => (isComputedRef(ref) || !isDecimal(typeOf(schema, ref) ?? '') ? [] : [ref.name]));
+}
+
 function choose(def: BuilderDef, schema: Schema): Pick<VisualSuggestion, 'type' | 'reason'> {
   const { measures, breakdowns } = def;
   if (measures.length + breakdowns.length === 0) {
@@ -82,6 +90,6 @@ export function suggestVisual(def: BuilderDef, schema: Schema): VisualSuggestion
     reason,
     x: type === 'line' || type === 'bar' ? (def.breakdowns[0]?.as ?? null) : null,
     y: charted && first !== undefined ? [first.as] : [],
-    money: def.measures.filter((m) => isMoney(def, schema, m)).map((m) => m.as),
+    money: reason === 'no_summary' ? moneyColumns(def, schema) : def.measures.filter((m) => isMoney(def, schema, m)).map((m) => m.as),
   };
 }

@@ -24,7 +24,7 @@ export function ColumnResize({ name, width, change }: { name: string; width: num
       aria-valuemin={64}
       aria-valuemax={420}
       aria-valuenow={width}
-      className="absolute inset-y-0 end-0 flex w-3 cursor-col-resize touch-none items-center justify-center before:h-4 before:w-0.5 before:bg-seam-strong hover:before:bg-accent focus-visible:before:bg-accent"
+      className="absolute inset-y-0 end-0 flex w-3 cursor-col-resize touch-none items-center justify-center before:h-4 before:w-0.5 before:bg-seam-strong hover:before:bg-accent focus-visible:before:bg-accent pointer-fine:not-focus-visible:not-in-[tr:hover]:before:opacity-0"
       onPointerDown={(event) => {
         event.preventDefault();
         start.current = { x: event.clientX, width: event.currentTarget.parentElement?.offsetWidth ?? width };

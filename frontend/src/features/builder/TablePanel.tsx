@@ -9,11 +9,10 @@ import { savedSource } from './stages';
 
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
-import { displayName, tableLabel } from './labels';
+import { displayName, rowsHeld, tableLabel } from './labels';
 import { Hint, NameView } from './ui';
 
 interface TablePanelProps {
@@ -51,9 +50,7 @@ export function TableOptions({ current, hasChoices, onPick }: Pick<TablePanelPro
             <span className="min-w-0 flex-1">
               <NameView name={displayName(tableLabel(labels, table.name), table.name)} />
             </span>
-            <span dir="ltr" className="font-figure text-figure-small text-muted">
-              {table.approx_rows === null ? t('builder.view') : `≈ ${formatNumber(table.approx_rows)}`}
-            </span>
+            <span className="text-label text-muted">{rowsHeld(table.approx_rows)}</span>
           </OptionRow>
         ))}
       </div>
@@ -100,14 +97,18 @@ function SavedList({ choose }: { choose: (id: number) => void }) {
   </QueryView>;
 }
 
-export function FromQuestion({ label = t('builder.saved_from') }: { label?: string }) {
+/** A question already saved, as what this one reads. `className` is the look of the other ways to start beside it. */
+export function FromQuestion({ className }: { className: string }) {
   const [anchor, open] = useState<HTMLElement | null>(null);
   const [id, choose] = useState<number | null>(null);
   const close = () => { open(null); choose(null); };
-  return <div className="mt-3">
-    <Button aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)} className="max-phone:h-11">{label}</Button>
+  return <>
+    <button type="button" aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)} className={className}>
+      <Icon name="bookmark" />
+      {t('shelf.saved')}
+    </button>
     {anchor && <Panel title={t('builder.saved_from')} anchor={anchor} onClose={close} {...(id ? { onBack: () => choose(null) } : {})}>
       <PanelBody>{id ? <SavedChoice id={id} close={close} /> : <SavedList choose={choose} />}</PanelBody>
     </Panel>}
-  </div>;
+  </>;
 }

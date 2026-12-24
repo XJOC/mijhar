@@ -27,6 +27,17 @@ interface ResultToolsInput {
   title: string;
   /** Among a page's named actions the buttons are two of them: quiet, and on phones an icon over one word. */
   named?: boolean;
+  /** Where the focus goes back to when the receipt leaves, on a screen that shows the rows and not the buttons. */
+  origin?: () => HTMLElement | null;
+}
+
+/** Copying and each file format as a row of a menu, for a screen whose line has no room for buttons. */
+export interface ResultEntry {
+  key: string;
+  icon: 'copy' | 'download';
+  label: string;
+  disabled: boolean;
+  onPick: () => void;
 }
 
 /** Whether the screen holds the first rows only, cut by the server or by the builder's preview. */
@@ -50,8 +61,10 @@ function useCopy(result: QueryResult | null, partial: boolean, named: boolean) {
     }
   }
   const label = partial ? plural('result.copy_first', count, formatNumber(count)) : t('result.copy');
-  const press = { 'aria-label': label, title: t('result.copy_hint'), disabled: result === null, onClick: () => result !== null && void copy(result) };
+  const run = () => result !== null && void copy(result);
+  const press = { 'aria-label': label, title: t('result.copy_hint'), disabled: result === null, onClick: run };
   return {
+    entry: { key: 'copy', icon: 'copy', label, disabled: result === null, onPick: () => void run() } satisfies ResultEntry,
     // Short of room, one word shows; the whole name, with the count of a cut result, is still read out.
     button: named ? (
       <button type="button" {...press} className={NAMED_ACTION}>
@@ -76,9 +89,10 @@ function useCopy(result: QueryResult | null, partial: boolean, named: boolean) {
 
 /**
  * Taking a question's result away: "نسخ" puts what is on the screen on the clipboard without a query, and "تنزيل"
- * runs the same query once for a file. The page places the buttons, and the line that says how it went.
+ * runs the same query once for a file. The page places the buttons or the menu's rows, and the line that says how it
+ * went.
  */
-export function useResultTools({ result, files, title, named = false }: ResultToolsInput): { buttons: ReactNode; notice: ReactNode } {
+export function useResultTools({ result, files, title, named = false, origin }: ResultToolsInput): { buttons: ReactNode; entries: ResultEntry[]; notice: ReactNode } {
   const copy = useCopy(result, result !== null && isPartial(result, files), named);
   const job = useExportJob();
   const [format, setFormat] = useState<ResultFormat>('xlsx');
@@ -96,11 +110,14 @@ export function useResultTools({ result, files, title, named = false }: ResultTo
   // The receipt's button leaves when it is pressed, so the focus goes back to where the download began.
   const then = (act: () => void) => () => {
     act();
-    download.current?.focus();
+    if (origin !== undefined) origin()?.focus();
+    else download.current?.focus();
   };
   // What is on the screen now, which a run since the failure may have changed.
   const retry = () => (files === null ? job.retry() : start(files, format));
+  const held = running || result === null || files === null;
   return {
+    entries: [copy.entry, ...formats.map((one): ResultEntry => ({ key: one.id, icon: 'download', label: one.label, disabled: held, onPick: one.onSelect }))],
     buttons: (
       // One group, so a row that wraps keeps them together; among named actions each is one of the row's own.
       <div className={named ? 'contents' : 'flex flex-wrap items-center gap-2 max-phone:gap-1.5 max-[360px]:contents'}>

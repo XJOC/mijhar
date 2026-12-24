@@ -6,6 +6,7 @@ import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useLink } from '../builder/BuilderContext';
 import { sourceKey } from '../builder/missing';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { useSubjectText } from '../questions/words';
 import type { BuilderCard } from './useBuilderCard';
 
@@ -58,17 +59,6 @@ function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error:
   return <p className="text-label text-muted">{t(builder.limited ? 'build.no_sql' : 'builder.hover_hint')}</p>;
 }
 
-/** "تراجع" and "إعادة". */
-export function HistoryButtons({ builder }: { builder: BuilderCard }) {
-  return (['undo', 'redo'] as const).map((turn) => (
-    <Button key={turn} disabled={!builder[turn]} onClick={builder[turn]} title={t(turn === 'undo' ? 'builder.preview_undo' : 'builder.preview_redo')} className="border-transparent px-2 max-phone:h-11">
-      <Icon name={turn} size={16} className="ltr:-scale-x-100" />
-      {/* The words give way to the arrows when the shapes need the room, and on a narrow line. */}
-      <span className="@min-[1060px]:@max-[1200px]:sr-only @max-[960px]:sr-only">{t(turn === 'undo' ? 'builder.preview_undo' : 'builder.preview_redo')}</span>
-    </Button>
-  ));
-}
-
 interface SqlProps {
   builder: BuilderCard;
   open: boolean;
@@ -79,9 +69,10 @@ interface SqlProps {
 export function SqlToggle({ builder, open, id, onToggle }: SqlProps & { onToggle: () => void }) {
   if (builder.limited) return null;
   return (
-    <Button onClick={onToggle} aria-expanded={open || builder.warning} aria-controls={id} className="border-transparent px-2 max-phone:h-11">
-      <Icon name="sql" size={16} /><span className="@max-[900px]:sr-only">{t('builder.view_sql')}</span>
-    </Button>
+    <button type="button" onClick={onToggle} aria-expanded={open || builder.warning} aria-controls={id} className={`${NAMED_ACTION} aria-expanded:bg-nav-on aria-expanded:text-ink`}>
+      <Icon name="sql" />
+      {t('builder.view_sql')}
+    </button>
   );
 }
 
@@ -92,7 +83,7 @@ export function SqlNotes({ builder, error, onRun, open, id }: SqlProps & { error
   const goneKeys = new Set(builder.missing.map((item) => sourceKey(item.source)));
   const expanded = !builder.limited && (open || builder.warning);
   return (
-    <div className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-auto px-4 py-1.5 empty:hidden max-phone:max-h-none max-phone:px-3.5">
+    <div className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-auto px-6 pb-2 empty:hidden max-phone:max-h-none max-phone:px-4">
       <WaitingReason builder={builder} />
       {error !== null && <BuilderFoot builder={builder} error={error} onRerun={onRun} />}
       {!builder.limited && <div id={id} hidden={!expanded} className="flex flex-col gap-2 pb-1">

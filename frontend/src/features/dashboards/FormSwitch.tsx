@@ -1,34 +1,33 @@
-import type { ChartType } from '../../api/types';
+import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
 import { ChartTypeIcon } from '../../components/ChartTypeIcon';
 import { t } from '../../i18n';
-import { CHART_TYPE_LABEL } from '../editor/chartTypes';
 import { isKpiLike } from './cardKind';
 import { LINE_ACTION } from './cardTools';
+import { drawingFace } from './drawingFace';
+
+/** One of a few choices on a line: quiet words beside their icons, the chosen one filled. */
+export const CHOICE = `${LINE_ACTION} aria-pressed:bg-nav-on aria-pressed:font-semibold aria-pressed:text-ink`;
 
 interface FormSwitchProps {
   form: ChartType;
   /** What the answer can be drawn as (`answerForms`). */
   forms: readonly ChartType[];
+  /** The answer, which decides how its bars lie. */
+  visual: VisualConfig;
+  result: QueryResult | undefined;
   onChange: (form: ChartType) => void;
 }
 
-/** A drawing's word: its type's, or "الرسم" for a number over its series, whose type names no drawing. */
-const formWord = (form: ChartType) => t(isKpiLike(form) ? 'question.view_chart' : CHART_TYPE_LABEL[form]);
-
-/** How an answer is drawn, on its own page and enlarged: words beside their icons, the chosen one filled. */
-export function FormSwitch({ form, forms, onChange }: FormSwitchProps) {
+/** How an answer is drawn, on its own page and enlarged. */
+export function FormSwitch({ form, forms, visual, result, onChange }: FormSwitchProps) {
+  // A number over its series is a type that names no drawing.
+  const face = (one: ChartType) => (isKpiLike(one) ? { word: t('question.view_chart'), icon: 'area' as const } : drawingFace(one, visual, result));
   return (
     <div role="group" aria-label={t('question.view')} className="ms-auto flex flex-wrap items-center gap-0.5 max-phone:ms-0">
       {forms.map((one) => (
-        <button
-          key={one}
-          type="button"
-          aria-pressed={one === form}
-          onClick={() => onChange(one)}
-          className={`${LINE_ACTION} aria-pressed:bg-nav-on aria-pressed:font-semibold aria-pressed:text-ink`}
-        >
-          <ChartTypeIcon type={isKpiLike(one) ? 'area' : one} />
-          {formWord(one)}
+        <button key={one} type="button" aria-pressed={one === form} onClick={() => onChange(one)} className={CHOICE}>
+          <ChartTypeIcon type={face(one).icon} />
+          {face(one).word}
         </button>
       ))}
     </div>

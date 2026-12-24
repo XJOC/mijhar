@@ -1,14 +1,16 @@
+import type { ReactNode } from 'react';
+
 import { COMPARISONS } from '../../api/builder';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { saveMeasure, takenResultNames, uniqueName } from './defOps';
 import { joinDirection } from './joinDirection';
-import { JoinGlyph } from './JoinKeys';
 import { JoinStats } from './JoinStats';
 import type { Missing } from './missing';
 import { MissingNotes } from './MissingNotes';
 import type { OpenPanel } from './panelState';
+import { SHELF_ACTION } from './shelfAction';
 import { tableText } from './shelfModel';
 import { Id } from './ui';
 
@@ -42,12 +44,19 @@ export function RepeatWarning({ index }: { index: number }) {
 
 const KIND_WORD = { inner: 'builder.join_hits', right_outer: 'builder.keep_right' } as const;
 
-const ACTION =
-  'inline-flex min-h-field items-center gap-1.5 rounded-sm px-2 text-label text-accent-text hover:bg-accent-wash disabled:opacity-60 max-phone:min-h-11';
+/** A group's name and, beside it, how it hangs together with the question's tables. */
+export function GroupHead({ children, note, title }: { children: ReactNode; note?: ReactNode; title?: string }) {
+  return (
+    <h4 title={title} className="flex flex-wrap items-baseline gap-x-2 px-2 pt-4 pb-0.5 text-control font-bold">
+      {children}
+      {note !== undefined && <span className="text-label font-normal text-ink-2">{note}</span>}
+    </h4>
+  );
+}
 
 /**
- * The head of a joined table, two lines tall: its name with the pair of columns that links it, then the actions.
- * What the link does to the rows shows as its mark; what may repeat or is gone shows in words.
+ * The head of a joined table: its name, what it is linked to, and in words what the link does to the rows when it does
+ * more than add columns. The pair of columns that links them is on hover, and in the editor.
  */
 export function JoinHead({ index, onOpen, missing }: { index: number; onOpen: OpenPanel; missing: Missing[] }) {
   const { def, labels } = useBuilderEnv();
@@ -55,36 +64,23 @@ export function JoinHead({ index, onOpen, missing }: { index: number; onOpen: Op
   if (!join) return null;
   const own = missing.filter((item) => item.source.kind === 'join' && item.source.index === index);
   const bad = own.length > 0;
-  const word = t(join.kind === 'inner' || join.kind === 'right_outer' ? KIND_WORD[join.kind] : 'builder.join_all');
-  // Original names only: the admin's names are on the columns below, and both would not fit this width.
+  const kind = join.kind === 'inner' || join.kind === 'right_outer' ? `${t('list.comma')} ${t(KIND_WORD[join.kind])}` : '';
   const pairs = [join, ...(join.and ?? [])].map((key) => `${join.from}.${key.column} ${COMPARISONS[key.comparison ?? 'eq']} ${join.table}.${key.ref_column}`).join(', ');
   const edit = (
-    <button type="button" aria-haspopup="dialog" onClick={(event) => onOpen({ kind: 'join-edit', index }, event.currentTarget)} className={ACTION}>
-      <Icon name="link" size={16} />
+    <button type="button" aria-haspopup="dialog" onClick={(event) => onOpen({ kind: 'join-edit', index }, event.currentTarget)} className={SHELF_ACTION}>
       {t('shelf.edit_join')}
     </button>
   );
   return (
-    <div className="flex flex-col px-3">
-      <div className="mt-0.5 flex h-5.5 items-center gap-1.5">
-        {/* The admin's name alone: the original is in the pair beside it, which needs the room. */}
-        <h4 className={`max-w-[45%] shrink-0 truncate text-control font-semibold ${bad ? 'text-down line-through decoration-1' : ''}`}>
-          <bdi>{tableText(labels, join.table)}</bdi>
-        </h4>
-        <bdi dir="ltr" title={pairs} className="min-w-0 flex-1 truncate text-end font-mono text-mono-small text-muted">
-          {pairs}
-        </bdi>
+    <>
+      <GroupHead title={pairs} note={`${t('shelf.linked_to').replace('{table}', tableText(labels, join.from))}${kind}`}>
+        <bdi className={bad ? 'text-down line-through decoration-1' : ''}>{tableText(labels, join.table)}</bdi>
+      </GroupHead>
+      {bad ? edit : <JoinStats key={JSON.stringify([def.table, def.joins.slice(0, index + 1)])} index={index} lead={edit} />}
+      <div className="px-2">
+        <RepeatWarning index={index} />
+        <MissingNotes missing={own} kinds={['join']} />
       </div>
-      <div className="relative -mx-2">
-        {/* On the actions' line, where there is room to spare. */}
-        <span title={word} className="absolute end-2 top-0 flex h-field items-center max-phone:h-11">
-          <JoinGlyph kind={join.kind} />
-          <span className="sr-only">{word}</span>
-        </span>
-        {bad ? edit : <JoinStats key={JSON.stringify([def.table, def.joins.slice(0, index + 1)])} index={index} lead={edit} plain={ACTION} />}
-      </div>
-      <RepeatWarning index={index} />
-      <MissingNotes missing={own} kinds={['join']} />
-    </div>
+    </>
   );
 }

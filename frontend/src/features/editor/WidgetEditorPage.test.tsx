@@ -90,8 +90,14 @@ function expectHomeLink(html: string) {
   expect(html).toContain('href="/"');
 }
 
-test('phone save actions stay in reading order before the builder without covering focused controls', () => {
+test('a new card has nothing to name or save before its table is chosen, only the way back', () => {
   const html = render('/dashboards/3/cards/new');
+  expect(html).not.toContain('type="submit"');
+  expect(html).toContain('href="/dashboards/3/edit"');
+});
+
+test('phone save actions stay in reading order before the settings without covering focused controls', () => {
+  const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
   const save = html.indexOf('type="submit"');
   expect(save).toBeGreaterThan(0);
   expect(html.indexOf(t('editor.database'))).toBeGreaterThan(save);

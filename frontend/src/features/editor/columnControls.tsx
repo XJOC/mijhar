@@ -6,9 +6,14 @@ import { toggleMoney, valueColumns } from './previewInput';
 
 export const HEADING = 'text-label font-medium text-ink-2';
 export const HINT = 'text-label-small text-muted';
-/** A select inside the settings column, on the ground colour (DESIGN.md, Card editor). */
+/** A select inside the settings column, which stands on the ground (DESIGN.md, Card editor). */
 export const SETTINGS_SELECT =
-  'h-field w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink transition-colors duration-150 ease-standard hover:border-seam-strong';
+  'h-field w-full rounded-md border border-seam-strong bg-panel px-2.5 text-control text-ink transition-colors duration-150 ease-standard hover:border-muted';
+
+/** The database's own names are code; one the admin wrote is words. */
+export function nameFace(column: string, shown: string): string {
+  return shown.startsWith(column) ? 'font-mono text-code' : '';
+}
 
 /** The group's frame: a seam below, live so a screen reader hears the lists change after a run. */
 export function Group({ children }: { children: ReactNode }) {
@@ -42,7 +47,7 @@ export function AxisSelect({ title, value, options, label, onChange }: AxisSelec
       <label htmlFor={id} className={HEADING}>
         {t(title)}
       </label>
-      <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)} className={`${SETTINGS_SELECT} font-mono text-code`}>
+      <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)} className={`${SETTINGS_SELECT} ${value === null ? '' : nameFace(value, label(value))}`}>
         <option value="">–</option>
         {options.map((column) => (
           <option key={column} value={column}>
@@ -76,7 +81,7 @@ export function ColumnChecks({ legend, single = false, max, options, picked, lab
       <legend className={`${HEADING} mb-1.5`}>{t(legend)}</legend>
       {options.length === 0 && <p className={HINT}>{t('widgets.no_numeric_columns')}</p>}
       {options.map((column) => (
-        <label key={column} className="flex min-h-option cursor-pointer items-center gap-2.5 font-mono text-code">
+        <label key={column} className={`flex min-h-option cursor-pointer items-center gap-2.5 text-control ${nameFace(column, label(column))}`}>
           <input
             type={single ? 'radio' : 'checkbox'}
             name={name}

@@ -2,21 +2,22 @@ import { useState } from 'react';
 
 import type { BuilderCondition, ConditionOp } from '../../api/builder';
 import { t } from '../../i18n';
+import { autoPreview } from './autoPreview';
 import { useBuilderEnv } from './BuilderContext';
 import { columnInfo } from './columnInfo';
 import { isFilterOp, listValues, OPS_BY_KIND, withOp } from './conditionModel';
 import { saveCondition } from './defOps';
 import { useSubjectText } from '../questions/words';
 import { FilterSource, filtersFor } from './FilterSource';
-import { Field, FullSegmented, SELECT_CLASS } from './Options';
+import { FullSegmented, SELECT_CLASS } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
-import { SuggestedValues } from './SuggestedValues';
 import { RefName } from './ui';
 import { suggestionKey, valuesOf, type ValueSuggestions } from './useValueSuggestions';
 import { valueSuggestionQuestion } from './previewSql';
 import { runStage } from './stageQuery';
 import { validateBuilderDef } from './validate';
 import { BetweenFields, ChipsField, LastFields, OneValueField, type ValueType } from './ValueEditors';
+import { ValuePick } from './ValuePick';
 
 interface ConditionPanelProps {
   anchor: HTMLElement | null;
@@ -42,7 +43,9 @@ const SINGLE: Partial<Record<ConditionOp, ValueType>> = {
   after: 'date',
 };
 
+/** The operation as it reads over its values; a pill has shorter words, between the column and the values. */
 function opLabel(op: ConditionOp, kind: string): string {
+  if (op === 'is' || op === 'is_not') return t(op === 'is' ? 'desk.op_is' : 'desk.op_is_not');
   return op === 'between' && kind === 'date' ? t('builder.op.between_dates') : t(`builder.op.${op}`);
 }
 
@@ -54,7 +57,6 @@ interface ValuesProps {
   projectId: number;
 }
 
-/** The fields the chosen operation needs. */
 /** A derived table only exists inside its query, so a standalone value lookup cannot read it. */
 function useStageValues(column: BuilderCondition['column'], physical: ValueSuggestions): ValueSuggestions {
   const env = useBuilderEnv();
@@ -76,19 +78,15 @@ function useStageValues(column: BuilderCondition['column'], physical: ValueSugge
   };
 }
 
+/** The fields the chosen operation needs. */
 function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProps) {
+  const env = useBuilderEnv();
   const options = useStageValues(draft.column, suggestions);
   const values = 'values' in draft ? draft.values : [];
   const setValues = (next: string[]) => onChange({ ...draft, values: next } as BuilderCondition);
   const single = SINGLE[draft.op];
   if (draft.op === 'is' || draft.op === 'is_not') {
-    return (
-      <>
-        <ChipsField label={t('builder.values_label')} type="text" values={values} onChange={setValues} />
-        <p className="px-3 text-label text-muted text-pretty">{t('builder.values_as_stored')}</p>
-        <SuggestedValues projectId={projectId} column={draft.column} suggestions={options} chosen={values} onChange={setValues} />
-      </>
-    );
+    return <ValuePick projectId={projectId} column={draft.column} suggestions={options} auto={autoPreview(env.def, env.schema).auto} chosen={values} onChange={setValues} />;
   }
   if (draft.op === 'eq' || draft.op === 'ne') {
     return <ChipsField label={t('builder.values_label')} type="number" values={values} onChange={setValues} />;
@@ -133,13 +131,14 @@ export function ConditionPanel({ anchor, index, initial, suggestions, onSave, on
       {...(onBack === undefined ? {} : { onBack })}
     >
       <PanelBody>
-        {kind !== 'other' && (
+        {/* With no filter to read there is one source, and nothing to choose. */}
+        {(filters.length > 0 || fromFilter) && (
           <FullSegmented
             label={t('builder.value_source')}
             value={fromFilter ? 'filter' : 'fixed'}
             options={[
               { value: 'fixed', label: t('builder.source_fixed') },
-              { value: 'filter', label: words('builder.source_filter'), disabled: filters.length === 0 },
+              { value: 'filter', label: words('builder.source_filter') },
             ]}
             onChange={(source) => setDraft(source === 'filter' ? withOp(draft, kind === 'date' ? 'filter_range' : 'filter') : withOp(draft, ops[0] ?? 'null'))}
           />
@@ -148,17 +147,15 @@ export function ConditionPanel({ anchor, index, initial, suggestions, onSave, on
           <FilterSource kind={kind} filters={env.filters} condition={draft} onChange={setDraft} />
         ) : (
           <>
-            <Field label={t('builder.condition_op')}>
-              {(id) => (
-                <select id={id} value={draft.op} onChange={(event) => setDraft(withOp(draft, event.target.value as ConditionOp))} className={SELECT_CLASS}>
-                  {ops.map((op) => (
-                    <option key={op} value={op}>
-                      {opLabel(op, kind)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+            <div className="px-3 py-1">
+              <select aria-label={t('builder.condition_op')} value={draft.op} onChange={(event) => setDraft(withOp(draft, event.target.value as ConditionOp))} className={SELECT_CLASS}>
+                {ops.map((op) => (
+                  <option key={op} value={op}>
+                    {opLabel(op, kind)}
+                  </option>
+                ))}
+              </select>
+            </div>
             <ValueArea draft={draft} kind={kind} onChange={setDraft} suggestions={suggestions} projectId={env.projectId} />
           </>
         )}

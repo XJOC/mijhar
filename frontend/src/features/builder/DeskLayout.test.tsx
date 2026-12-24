@@ -43,11 +43,11 @@ function desk(change: Partial<DeskLayoutProps>): string {
     missing: [],
     admin: true,
     shape: 'seamed',
+    head: 'head-slot',
     database: 'database-slot',
     display: 'display-slot',
     entries: [],
     answer: ({ more }) => <>{more}answer-slot</>,
-    figure: false,
     folded: false,
     onFold: () => undefined,
     onSql: undefined,
@@ -81,37 +81,35 @@ test('a question shows its four rows with a pill for each choice', () => {
   expect(words).toContain('completed');
   expect(words).toContain(t('builder.preset.last_12_months'));
   expect(words).toContain(t('builder.fn.count'));
-  expect(words).toContain(t('builder.by_bucket.month'));
+  expect(words).toContain(t('desk.bucket.month'));
   // Two or more conditions say they hold together.
   expect(words).toContain(t('builder.conditions_all'));
   expect(html).toContain('shelf-stub');
   expect(html).toContain('answer-slot');
 });
 
-test('both card shapes reach the desk and its stage', () => {
+test('joined, the question and its answer are one sheet; spaced, they stand on the ground', () => {
   const seamed = desk({ shape: 'seamed' });
   const spaced = desk({ shape: 'spaced' });
   expect(seamed).toContain('data-shape="seamed"');
-  expect(seamed).not.toContain('rounded-sheet');
+  expect(seamed).toContain('on-sheet bg-panel');
   expect(spaced).toContain('data-shape="spaced"');
-  expect(spaced).toContain('rounded-sheet');
+  expect(spaced).not.toContain('on-sheet');
+  for (const html of [seamed, spaced]) expect(html).toContain('head-slot');
 });
 
-test('a lone figure takes the wash of its stage instead of the panel', () => {
-  expect(desk({ figure: true })).toContain('data-figure=""');
-  expect(desk({ figure: false })).not.toContain('data-figure');
-});
-
-test('every pill opens a dialog and none has a remove mark of its own', () => {
-  const html = render(contractDef());
+test('a choice opens its editor, and what can be done without has a remove mark that names it', () => {
+  const def = contractDef();
+  const html = render(def);
+  const marks = (key: 'desk.remove_measure' | 'desk.remove_breakdown' | 'desk.remove_condition') => html.split(`aria-label="${t(key)}`).length - 1;
   expect(html).toContain('aria-haspopup="dialog"');
-  expect(html).not.toContain('aria-label="×"');
+  expect([marks('desk.remove_measure'), marks('desk.remove_breakdown'), marks('desk.remove_condition')]).toEqual([def.measures.length, def.breakdowns.length, def.conditions.length]);
 });
 
-test('a column that left the table turns its pill coral, struck through, and the step explains it', () => {
+test('a column that left the table turns its pill red, struck through, and the step explains it', () => {
   const def: BuilderDef = { ...bareDef(), conditions: [{ column: { table: 'orders', name: 'channel' }, op: 'is', values: ['web'] }] };
   const html = render(def);
-  expect(html).toContain('border-down-line');
+  expect(html).toContain('bg-down-wash text-down');
   expect(html).toContain('line-through');
   expect(text(html)).toContain(t('builder.gone'));
   expect(text(html)).toContain(t('builder.missing_column').split('{column}')[0] ?? '');
@@ -124,13 +122,15 @@ test('a filter the dashboard lost is marked the same way', () => {
   expect(text(html)).toContain(t('builder.missing_filter').split('{filter}')[0] ?? '');
 });
 
-test('the admin names show beside the originals, and the original alone when there is none', () => {
+test('a pill says the admin name alone, and the original where there is none', () => {
   const schema = shopSchema();
   const labels = buildLabelIndex({ tables: [{ name: 'orders', label: 'الطلبات', columns: [{ name: 'status', label: 'الحالة' }] }] }, schema);
   const def: BuilderDef = { ...bareDef(), conditions: [{ column: { table: 'orders', name: 'status' }, op: 'is', values: ['paid'] }] };
   const words = text(render(def, 'ready', labels));
-  expect(words).toContain('الحالة status');
+  expect(words).toContain('الحالة');
+  expect(words).not.toContain('status');
   const plain = text(render(def));
+  expect(plain).toContain('status');
   expect(plain).not.toContain('الحالة');
 });
 
@@ -143,20 +143,19 @@ test('while the tables are read each row is a skeleton, and a failure has its me
   expect(failed).toContain(t('action.retry'));
 });
 
-test('rows with no summary name the columns shown, counted over every joined table', () => {
-  const def = bareDef();
-  def.joins = [{ from: 'orders', table: 'customers', column: 'customer_id', ref_column: 'id', kind: 'left' }];
-  def.columns = [{ table: 'orders', name: 'id' }, { table: 'customers', name: 'city' }];
-  expect(text(render(def))).toContain(t('builder.columns_some').replace('{count}', '2').replace('{all}', '10'));
+test('plain rows offer the choice of their columns, and a question that calculates does not', () => {
+  const answer: DeskLayoutProps['answer'] = ({ columns }) => (columns ? 'pick-columns' : 'fixed-columns');
+  expect(desk({ def: bareDef(), answer })).toContain('pick-columns');
+  expect(desk({ def: contractDef(), answer })).toContain('fixed-columns');
 });
 
-test('advanced controls appear with the corresponding conditions and grouped totals', () => {
+test('conditions say how they hold together, and a breakdown says how it is read', () => {
   const def = contractDef();
   const html = render({ ...def, any_of: 2, running: true });
   expect(html).toContain(t('builder.conditions_any'));
   expect(html).toContain(t('builder.filter_note'));
-  expect(html).toContain(t('builder.cumulative'));
-  expect(render({ ...def, conditions: [], breakdowns: [] })).not.toContain(t('builder.advanced_summary'));
+  expect(html).toContain(t('desk.running'));
+  expect(render(def)).not.toContain(t('desk.running'));
 });
 
 test('quick calculations reject invalid operands and protect division', () => {

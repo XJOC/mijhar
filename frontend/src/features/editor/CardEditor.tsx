@@ -3,13 +3,12 @@ import { useSearchParams } from 'react-router';
 
 import type { DashboardView, Widget, WorkspaceDatabase } from '../../api/types';
 import type { Crumb } from '../../components/Breadcrumbs';
-import { t } from '../../i18n';
 import { orderWidgets } from '../dashboards/grid';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { cardOf, firstCard } from '../dashboards/cardKind';
 import { DeleteCardGroup } from './DeleteCardGroup';
-import { EditorHeader, suggestedTitle, updatedAt } from './EditorHeader';
+import { EditorHeader } from './EditorHeader';
 import { PreviewBoard } from './PreviewBoard';
 import type { SourceTab } from './SourceTabs';
 import type { CardAccess } from './useBuilderCard';
@@ -57,18 +56,9 @@ export function CardEditor({ dashboard, widget, databaseId, databases, access, l
 
   const header = (
     <EditorHeader
+      draft={draft}
       crumbs={chrome?.crumbs ?? [...folder, { label: dashboard.title, to: backTo }]}
       cancelTo={chrome?.cancelTo ?? backTo}
-      title={draft.form.title}
-      onTitle={(title) => draft.setForm({ ...draft.form, title })}
-      note={t(draft.status.note)}
-      noteWarn={draft.status.noteWarn}
-      updatedAt={updatedAt(draft)}
-      suggestedTitle={suggestedTitle(draft)}
-      savePrimary={draft.status.primary === 'save'}
-      saveDisabled={draft.status.saveDisabled}
-      saving={save.pending}
-      saveError={save.error}
       beside={chrome?.dashboardPick}
     />
   );

@@ -183,7 +183,7 @@ export default function EnlargedCard({ widget, layout, run, actions, info, tools
           </p>
         </div>
         <div className="flex flex-wrap items-end justify-end gap-x-4 gap-y-2 max-phone:w-full">
-          {forms.length > 0 && <FormSwitch form={form} forms={forms} onChange={setForm} />}
+          {forms.length > 0 && <FormSwitch form={form} forms={forms} visual={widget.visual_config} result={run.data} onChange={setForm} />}
           <Actions tools={tools} onClose={leave} />
         </div>
       </header>

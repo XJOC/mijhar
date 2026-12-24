@@ -2,10 +2,8 @@ import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
 import type { Schema } from '../../api/types';
-import { Icon, type IconName } from '../../components/icons';
 import { t, type MessageKey } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
-import { BuilderIcon, type BuilderIconName } from './builderIcons';
 import { applyColumnAction, dropAction, zonesOf, type ColumnAction, type ShelfColumn, type Zone } from './columnActions';
 import { draggedColumn } from './columnDrag';
 import { columnInfo } from './columnInfo';
@@ -22,8 +20,11 @@ export const ROW_TITLE: Record<Zone, MessageKey> = {
   sort: 'desk.row_sort',
 };
 
-const ROW_ICON: Record<Exclude<Zone, 'breakdown'>, BuilderIconName> = { measure: 'sum', condition: 'funnel', sort: 'sort' };
-const BREAKDOWN_ICON: IconName = 'grid';
+/** Where the four rows stand: two by two on a wide desk, one under another below it. */
+export const ROWS = 'grid shrink-0 gap-x-9 px-6 pt-2 @min-[860px]:grid-cols-2 max-phone:px-4 max-phone:pt-0';
+/** A row of the question: its name, and what is chosen in it, over a hairline. */
+export const ROW = 'relative flex min-w-0 items-start gap-2 border-b border-seam py-2';
+export const ROW_NAME = 'flex min-h-field min-w-21.5 shrink-0 items-center text-control font-bold whitespace-nowrap';
 
 /** The column being dragged anywhere on the page, so every row can answer before the pointer reaches it. */
 export function useDraggedColumn(): ShelfColumn | null {
@@ -77,9 +78,9 @@ function DropLine({ column, answer, zone }: { column: ShelfColumn; answer: RowAn
   const { labels } = useBuilderEnv();
   const ref = column.ref;
   const name = isTableColumnRef(ref) ? (columnLabel(labels, ref.table, ref.name) ?? ref.name) : ref.computed;
-  const look = 'action' in answer ? 'border-accent text-ink' : 'border-seam-strong text-muted';
+  const look = 'action' in answer ? 'border-ink text-ink' : 'border-seam-strong text-muted';
   return (
-    <p role="status" className={`pointer-events-none absolute inset-1 z-10 flex items-center justify-center rounded-sm border border-dashed bg-panel/95 px-3 text-center text-control ${look}`}>
+    <p role="status" className={`pointer-events-none absolute inset-x-0 inset-y-1 z-10 flex items-center justify-center rounded-sm border-2 border-dashed bg-page/95 px-3 text-center text-control ${look}`}>
       {'action' in answer ? (
         <span>
           <Sentence text={t('desk.drop')} slots={{ action: <b className="font-semibold">{answer.action.zone === 'measure' ? fnWord(answer.action.fn) : t(ROW_TITLE[zone])}</b> }} /> <bdi>{name}</bdi>
@@ -121,14 +122,9 @@ export function RowDrop({ zone, moving, onOpen, children }: RowDropProps) {
     else onOpen(result.open, event.currentTarget);
   };
   return (
-    <section aria-label={t(ROW_TITLE[zone])} data-zone={zone} onDragOver={over} onDrop={drop}
-      className="relative flex min-w-0 items-start gap-2 bg-panel px-3 py-2 max-phone:min-h-13 max-phone:gap-1.5 max-phone:px-2.5 max-phone:py-1">
-      <h2 className="flex min-h-9 w-26 shrink-0 items-center gap-2 whitespace-nowrap text-control font-semibold text-ink max-phone:min-h-11 max-phone:gap-1.5">
-        {zone === 'breakdown' ? <Icon name={BREAKDOWN_ICON} size={16} className="text-muted" /> : <BuilderIcon name={ROW_ICON[zone]} size={16} className="text-muted" />}
-        {t(ROW_TITLE[zone])}
-      </h2>
-      {/* A phone says each name once: the admin's, without the database's beside it. */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 max-phone:[&_[data-original]]:hidden">{children}</div>
+    <section aria-label={t(ROW_TITLE[zone])} data-zone={zone} onDragOver={over} onDrop={drop} className={ROW}>
+      <h2 className={ROW_NAME}>{t(ROW_TITLE[zone])}</h2>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">{children}</div>
       {moving !== null && answer !== null && <DropLine column={moving} answer={answer} zone={zone} />}
     </section>
   );

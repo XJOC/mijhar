@@ -17,7 +17,8 @@ export interface ShelfItem {
 
 export interface Related {
   table: string;
-  via: string;
+  /** The question's table it hangs from. */
+  from: string;
   items: ShelfItem[];
 }
 
@@ -52,7 +53,7 @@ export function shelfSections(def: BuilderDef, schema: Schema, labels: LabelInde
     computed: items(groups.find((group) => group.role === 'computed')),
     related: groups
       .filter((group) => group.role === 'related')
-      .map((group) => ({ table: group.table ?? '', via: group.via ?? '', items: items(group) }))
+      .map((group) => ({ table: group.table ?? '', from: group.join?.from ?? def.table, items: items(group) }))
       .filter((group) => group.items.length > 0),
   };
 }

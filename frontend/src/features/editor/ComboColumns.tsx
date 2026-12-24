@@ -2,7 +2,7 @@ import { useId } from 'react';
 
 import { computeCombo, secondAxisReason } from '../dashboards/charts/combo';
 import { t } from '../../i18n';
-import { Amounts, AxisSelect, HEADING, HINT } from './columnControls';
+import { Amounts, AxisSelect, HEADING, HINT, nameFace } from './columnControls';
 import { ChoiceSegmented } from './fieldControls';
 import { toggleSeries, setLineKind } from './typeConfig';
 import { valueColumns, xColumns } from './previewInput';
@@ -50,7 +50,7 @@ export function ComboColumns({ visual, result, label, onVisual }: TypeColumnsPro
           const picked = visual.y.includes(column);
           return (
             <li key={column} className="flex min-h-field items-center justify-between gap-2">
-              <label className="flex min-w-0 cursor-pointer items-center gap-2.5 font-mono text-code">
+              <label className={`flex min-w-0 cursor-pointer items-center gap-2.5 text-control ${nameFace(column, label(column))}`}>
                 <input
                   type="checkbox"
                   checked={picked}

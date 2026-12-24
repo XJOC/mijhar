@@ -8,11 +8,11 @@ import { valueSuggestionQuestion, valueSuggestionSql } from './previewSql';
 import { rememberValues } from './valueCache';
 
 export interface ValueSuggestions {
-  /** The values already read for this column, or undefined before the person asked. */
+  /** The values already read for this column, or undefined before that. */
   cached: (column: TableColumnRef) => string[] | undefined;
   /** The column being read, or the one whose last read failed. */
   status: { key: string; state: 'loading' | 'failed' } | null;
-  /** Asks the database for the column's distinct values. Only when a person presses "القيم الموجودة". */
+  /** Asks the database for the column's distinct values. */
   load: (column: TableColumnRef) => void;
 }
 
@@ -27,9 +27,9 @@ export function valuesOf(result: QueryResult): string[] {
 }
 
 /**
- * "القيم الموجودة" (PROJECT_PLAN section 8): one query per ask, 200 values at most, through `preview-sql`. The
- * editor keeps the lists of the last 20 columns; nothing is read until a person asks. The admin asks with SQL,
- * anyone else with a question, which the server writes.
+ * What a text column holds (PROJECT_PLAN section 8): one query per ask, 200 values at most, through `preview-sql`.
+ * The editor keeps the lists of the last 20 columns, and `ValuePick` says when one is asked for. The admin asks with
+ * SQL, anyone else with a question, which the server writes.
  */
 export function useValueSuggestions(projectId: number, admin: boolean): ValueSuggestions {
   const [cache, setCache] = useState<Map<string, string[]>>(new Map());

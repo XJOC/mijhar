@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { SETTINGS_KEY } from '../dashboards/useBoardLayout';
 import { emptyDef } from './defOps';
 import { buildLabelIndex } from './labels';
-import { startRows, TableStart } from './TableStart';
+import { leadCount, startRows, TableStart } from './TableStart';
 import { shopSchema } from './testSchema';
 import { inBuilder, shopLabels } from './testShelf';
 
@@ -36,13 +36,13 @@ test('the page lists each table with its columns and rows, then the other ways t
 });
 
 test('rows share seams or stand 12px apart, as the organization chose', () => {
-  expect(start('seamed')).toContain('divide-y');
+  expect(start('seamed')).toContain('border-b border-seam');
   expect(start('seamed')).not.toContain('gap-3 rounded');
   const spaced = start('spaced');
   expect(spaced).toContain('data-shape="spaced"');
   expect(spaced).toContain('flex flex-col gap-3');
   expect(spaced).toContain('rounded-sheet');
-  expect(spaced).not.toContain('divide-y');
+  expect(spaced).not.toContain('border-b border-seam');
 });
 
 test('named tables come first, then larger ones, and a column name finds its table', () => {
@@ -74,10 +74,19 @@ test('a long list of unnamed tables opens on eight with a named way to the rest'
   expect(start('seamed', undefined, logs(8))).not.toContain(t('shelf.all_tables').replace('{count}', '8'));
 });
 
-test('the ready questions come after the named tables and before the rest', () => {
+test('empty tables nobody named wait behind the button, unless there is nothing else', () => {
+  const mixed: Schema = { tables: [...logs(3).tables, { name: 'sales', approx_rows: 40, columns: [], relations: [] }, { name: 'monthly', approx_rows: null, columns: [], relations: [] }] };
+  const rows = startRows(mixed.tables, new Map(), '');
+  expect(rows.map((row) => row.table.name).slice(0, 2)).toEqual(['sales', 'monthly']);
+  expect(leadCount(rows)).toBe(2);
+  const html = start('seamed', undefined, mixed);
+  expect(html).not.toContain('log_10');
+  expect(html).toContain(t('shelf.all_tables').replace('{count}', '5'));
+});
+
+test('the tables come first, then the ready questions, then the other ways to start', () => {
   const html = start('seamed', () => undefined);
   const at = (text: string) => html.indexOf(text);
   expect(at('Shop customers')).toBeLessThan(at(t('builder.starters')));
   expect(at(t('builder.starters'))).toBeLessThan(at(t('shelf.sql')));
-  expect(at(t('shelf.sql'))).toBeLessThan(at(t('shelf.other_tables')));
 });

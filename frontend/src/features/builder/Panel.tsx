@@ -69,7 +69,7 @@ interface PanelProps {
 
 /** The first thing a person types into or picks, so the panel opens ready for it. */
 function firstField(panel: HTMLElement): HTMLElement | null {
-  return panel.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), select, [aria-checked=true], [aria-pressed=true], button[data-first]');
+  return panel.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), select, [aria-checked=true], [aria-pressed=true], [data-first]');
 }
 
 function watchPosition(element: HTMLElement, anchor: HTMLElement | null) {

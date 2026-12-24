@@ -134,7 +134,9 @@ describe('NewQuestionPage SQL entry', () => {
     // Only the chosen view (with an unknown row count) requires a manual preview.
     const ready = render(address + '3');
     expect(ready).toContain(t('builder.wait_view'));
-    expect(ready).toContain(t('question.note_blank_title'));
+    // Its own words are its name until one is written, so nothing asks for one before the save.
+    expect(ready).not.toContain(t('question.note_blank_title'));
+    expect(ready).toContain('placeholder="order items"');
     expect(ready).not.toContain(t('question.builder_note_blank'));
     expect(render(address + '999')).toContain(t('builder.pick_table'));
     for (const suffix of ['999', '3&sql=1', '4']) {

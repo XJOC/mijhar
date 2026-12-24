@@ -23,6 +23,8 @@ export interface WidgetEditorProps {
   /** Why only the looks are theirs, when they are. */
   looksReason?: string | undefined;
   header: ReactNode;
+  /** What the save asks for first. `ready` holds it while something else is in the way. */
+  asking?: { ready: () => boolean; dialog: (save: (title: string) => void, close: () => void) => ReactNode } | undefined;
   settings: {
     /** At the foot of the column. */
     footer?: ReactNode;
@@ -41,6 +43,7 @@ export interface WidgetEditorProps {
 
 interface WorkbenchProps {
   onSubmit: () => void;
+  /** Over the SQL screen; the desk places its own. */
   header: ReactNode;
   children: ReactNode;
 }
@@ -54,13 +57,13 @@ function Workbench({ onSubmit, header, children }: WorkbenchProps) {
         event.preventDefault();
         onSubmit();
       }}
-      className="builder-workbench grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col
+      className="builder-workbench flex h-full flex-col [&>:last-child]:min-h-0 [&>:last-child]:flex-1 max-phone:h-auto
         max-phone:[&_[role=tablist]]:flex-wrap max-phone:[&_[role=tablist]]:overflow-visible
         max-phone:[&_[role=tab]]:min-w-11 max-phone:[&_[role=tab]]:min-h-11 max-phone:[&_button.underline]:min-h-11
         max-phone:[&_button.h-control]:min-h-11 max-phone:[&_button.h-control]:h-auto max-phone:[&_button.h-control]:whitespace-normal
         max-phone:[&_:focus]:scroll-mt-topbar max-phone:[&_:focus]:scroll-mb-2"
     >
-      <div className="max-phone:contents">{header}</div>
+      {header !== null && <div className="border-b border-seam pb-3">{header}</div>}
       {children}
     </form>
   );
@@ -136,8 +139,28 @@ function SqlCard({ draft, schema, runPrimary, looksReason, directSql = false, ta
 
 const subscribeNothing = () => () => undefined;
 
+/** The save, and what the host asks for before it. */
+function useSaving(draft: CardDraft, asking: WidgetEditorProps['asking']) {
+  const [asked, setAsked] = useState(false);
+  const { send, done } = useWritten();
+  const save = (title?: string) => {
+    const next = draft.toSave(title);
+    if (next === null) return;
+    send(next);
+    draft.save.run(next);
+  };
+  return {
+    done,
+    submit: () => {
+      if (asking === undefined) save();
+      else if (!draft.status.saveDisabled && asking.ready()) setAsked(true);
+    },
+    dialog: asked && asking !== undefined ? asking.dialog(save, () => setAsked(false)) : null,
+  };
+}
+
 /** The editor shared by a card and a saved question: the desk for a builder card, the SQL screen for any other. */
-export function WidgetEditor({ draft, databases, directSql = false, looksReason, header, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
+export function WidgetEditor({ draft, databases, directSql = false, looksReason, header, asking, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
   const { form, setForm, builder, access } = draft;
   // The choice lit in the question and the lines it wrote light together, so both sides read one state.
   const [lit, setLit] = useState<string | null>(null);
@@ -145,7 +168,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const schema = useSchema(form.project_id, access !== 'looks');
   const choices = canUseBuilderOnly(draft) ? databases : databases.filter((db) => !db.builder_only);
   const runPrimary = draft.status.primary === 'run';
-  const { send, done } = useWritten();
+  const saving = useSaving(draft, asking);
   // Leaving is a browser's matter: a page drawn to text has no history to hold.
   const inBrowser = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const column = (
@@ -173,16 +196,11 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const only = choices.length === 1 && choices[0]?.id === form.project_id && choices[0].is_active;
   return (
     <LinkProvider value={{ lit, setLit }}>
-      <Workbench
-        onSubmit={() => {
-          send(form);
-          draft.submit();
-        }}
-        header={header}
-      >
+      <Workbench onSubmit={saving.submit} header={builder.active ? null : header}>
         {builder.active ? (
           <BuilderDesk
             draft={draft}
+            head={header}
             schema={schema.data}
             runPrimary={runPrimary}
             tab={tab}
@@ -194,7 +212,8 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
           />
         ) : <SqlCard {...{ draft, schema, runPrimary, looksReason, directSql, tab, onTab, extra, column }} answer={<PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />} />}
       </Workbench>
-      {inBrowser && draft.dirty && <LeaveGuard done={done} />}
+      {saving.dialog}
+      {inBrowser && draft.dirty && <LeaveGuard done={saving.done} />}
     </LinkProvider>
   );
 }

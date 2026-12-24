@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
-import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
+import { SHELF_ACTION } from './shelfAction';
 import { StagePreview } from './StagePreview';
 import { joinCounts, runStage } from './stageQuery';
 
 interface Counts { before: number; all: number; hits: number }
 
-/** `lead` is an action that shares the line of "أثر الربط", which then reads as a plain named action like it. */
-export function JoinStats({ index, lead, plain }: { index: number; lead?: ReactNode; plain?: string }) {
+/** "أثر الربط", on one line with `lead`: how many rows there were before the join, and what it did to them. */
+export function JoinStats({ index, lead }: { index: number; lead: ReactNode }) {
   const env = useBuilderEnv();
   const request = joinCounts(env.def, index);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -41,12 +41,10 @@ export function JoinStats({ index, lead, plain }: { index: number; lead?: ReactN
     }
   }
   const word = t(pending ? 'state.loading' : error ? 'action.retry' : 'builder.join_effect');
-  return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label [&>span]:rounded-sm [&>span]:bg-panel [&>span]:px-2 [&>span]:py-1" aria-live="polite">
+  return <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-label [&>span]:px-2" aria-live="polite">
     {lead}
-    {plain
-      ? <button type="button" disabled={pending} onClick={() => void load()} className={plain}>{word}</button>
-      : <Button disabled={pending} onClick={() => void load()}>{word}</Button>}
-    {lead && counts && <span aria-hidden="true" className="h-0 basis-full !p-0" />}
+    <button type="button" disabled={pending} onClick={() => void load()} className={SHELF_ACTION}>{word}</button>
+    {counts && <span aria-hidden="true" className="h-0 basis-full" />}
     {error && <span role="alert" className="text-down">{error}</span>}
     {!pending && !error && counts && <>
       <span>{t('builder.join_base')} {formatNumber(counts.before)}</span>

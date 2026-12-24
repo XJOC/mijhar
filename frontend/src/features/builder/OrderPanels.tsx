@@ -1,37 +1,12 @@
 import { useState } from 'react';
 
-import type { BuilderSort, ColumnRef, ResultRef } from '../../api/builder';
+import type { BuilderSort } from '../../api/builder';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
-import { pickGroups } from './columnPicker';
-import { hasSummary } from './defOps';
 import { Field, FieldError, FullSegmented, MONO_INPUT, SELECT_CLASS } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
-import { isResultRef } from './refs';
+import { firstWord, sortKey, sortTargets } from './sortWords';
 import { LIMITS } from './validateText';
-
-/** What a sort can be by, as the select lists it: the results of the summary, or the columns when there is none. */
-export function sortTargets(env: ReturnType<typeof useBuilderEnv>): { key: string; text: string; by: ResultRef | ColumnRef }[] {
-  const { def } = env;
-  if (hasSummary(def)) {
-    return [...def.breakdowns.map((b) => b.as), ...def.measures.map((m) => m.as)].map((name) => ({ key: `r:${name}`, text: name, by: { result: name } }));
-  }
-  return pickGroups(def, env.schema, 'sort')
-    .filter((group) => group.role !== 'related')
-    .flatMap((group) => group.columns)
-    .map((column) => ({
-      key: `c:${'table' in column.ref ? column.ref.table : ''}.${column.name}`,
-      text: 'table' in column.ref ? `${column.ref.table}.${column.name}` : column.name,
-      by: column.ref,
-    }));
-}
-
-export function sortKey(by: BuilderSort['by']): string {
-  if (isResultRef(by)) {
-    return `r:${by.result}`;
-  }
-  return 'computed' in by ? `c:.${by.computed}` : `c:${by.table}.${by.name}`;
-}
 
 interface SortPanelProps {
   anchor: HTMLElement | null;
@@ -67,8 +42,7 @@ export function SortPanel({ anchor, index, initial, onSave, onRemove, onClose }:
                   setDraft({ ...draft, by: next.by });
                 }
               }}
-              dir="ltr"
-              className={`${SELECT_CLASS} font-mono text-code`}
+              className={SELECT_CLASS}
             >
               {targets.map((target) => (
                 <option key={target.key} value={target.key}>
@@ -81,10 +55,7 @@ export function SortPanel({ anchor, index, initial, onSave, onRemove, onClose }:
         <FullSegmented
           label={t('builder.sort_dir')}
           value={draft.dir}
-          options={[
-            { value: 'asc', label: t('builder.sort_asc') },
-            { value: 'desc', label: t('builder.sort_desc') },
-          ]}
+          options={(['desc', 'asc'] as const).map((dir) => ({ value: dir, label: firstWord(chosen?.kind ?? 'other', dir) }))}
           onChange={(dir) => setDraft({ ...draft, dir })}
         />
         <p className="px-3 text-label text-muted text-pretty">{t('builder.sort_hint')}</p>
@@ -126,7 +97,7 @@ export function LimitPanel({ anchor, limit, onSave, onClose }: LimitPanelProps) 
               onChange={(event) => setText(event.target.value)}
               inputMode="numeric"
               dir="ltr"
-              placeholder={t('builder.limit_none')}
+              placeholder={t('desk.all_results')}
               aria-invalid={parsed === 'bad'}
               className={MONO_INPUT}
             />

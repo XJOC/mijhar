@@ -4,11 +4,11 @@ import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, PreviewSource, Schema } from '../../api/types';
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
-import { hasTable, rankNewPair } from '../builder/defOps';
+import { hasSummary, hasTable, isBare, rankNewPair } from '../builder/defOps';
 import { columnInfo } from '../builder/columnInfo';
-import { relabel } from '../builder/outputNames';
-import type { LabelIndex } from '../builder/labels';
+import { relabel, stageLabels, suggestedName, type NameSource } from '../builder/outputNames';
 import { stageSchema } from '../builder/stages';
+import { rowsOf } from '../builder/starters';
 import { newLines } from '../builder/linkedSqlMarks';
 import { findMissing } from '../builder/missing';
 import { previewQuestion, previewText } from '../builder/previewSql';
@@ -111,20 +111,22 @@ function useDetach(def: BuilderDef | null, setForm: BuilderCardInput['setForm'])
  * Until a person picks a type, the question's own suggestion is applied after every change; after that it is
  * only offered. A saved card has been picked already.
  */
-function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm'], isNew: boolean, suggestion: VisualSuggestion | null, labels: LabelIndex) {
+function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm'], isNew: boolean, suggestion: VisualSuggestion | null) {
   const [picked, setPicked] = useState(!isNew);
+  /** The form over a new question: its columns named, with the suggested type while none was picked. */
+  const written = (current: WidgetForm, before: BuilderDef | null, next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) => {
+    const named = { ...current, builder: next, sql_query: builderSql(next), visual_config: relabel(current.visual_config, before, next, names) };
+    return !picked && suggested !== null ? applySuggestion(named, suggested, isNew) : named;
+  };
   return {
     picked,
-    /** Writes the new question into the form, with the suggested type while none was picked. */
-    write: (next: BuilderDef, nextSuggestion: VisualSuggestion | null) =>
-      setForm((current) => {
-        const written = { ...current, builder: next, sql_query: builderSql(next), visual_config: relabel(current.visual_config, current.builder, next, labels) };
-        return !picked && nextSuggestion !== null ? applySuggestion(written, nextSuggestion, isNew) : written;
-      }),
-    /** Any change of the card's type by a person is a pick. */
+    written,
+    write: (next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) =>
+      setForm((current) => written(current, current.builder, next, names, suggested)),
+    /** Another type is a pick, and going back to the suggested one hands the choice back to the question. */
     onUserForm: (next: WidgetForm) => {
       if (next.chart_type !== form.chart_type) {
-        setPicked(true);
+        setPicked(!isNew || next.chart_type !== suggestion?.type);
       }
       setForm(next);
     },
@@ -169,29 +171,46 @@ function settler(tables: Schema | undefined) {
 }
 
 /**
- * Everything the editor knows about a builder card: the question, what is gone from it, the preview, the type
- * the question suggests, and the way out to hand-written SQL and back (PROJECT_PLAN section 8, "المحرر والمنشئ").
+ * A new question opened on a table before the table was read, so it knew neither which of its rows are the newest nor
+ * what the admin calls its columns. Null when there is nothing to add to what it opened with.
  */
-export function useBuilderCard({ form, setForm, isNew, preview, filters, values, access }: BuilderCardInput) {
-  // A card whose looks alone are theirs keeps its question as saved, and the builder stays shut.
-  const tree = useWorkspaceTree();
-  const limited = access !== 'admin' && tree.data?.databases.some((db) => db.id === form.project_id && db.builder_only) === true;
-  const def = access === 'looks' ? null : form.builder;
-  const physical = useBuilderSchema(form.project_id, def !== null);
+function lateStart(def: BuilderDef, tables: Schema, untouched: boolean, written: (next: BuilderDef) => WidgetForm): WidgetForm | null {
+  const rows = untouched && isBare(def) ? rowsOf(def.table, tables) : def;
+  const next = rows.sort.length > def.sort.length ? rows : def;
+  const form = written(next);
+  return next === def && form.visual_config.table_columns === undefined ? null : form;
+}
+
+/** The tables the question reads, and the words for them: the admin's, and an earlier stage's for its results. */
+function useQuestionTables(project: number, def: BuilderDef | null) {
+  const physical = useBuilderSchema(project, def !== null);
   const derived = useMemo(() => def?.source && physical.data ? stageSchema(def, physical.data) : null, [def, physical.data]);
   const schema = physical.isSuccess && derived ? { ...physical, data: derived } : physical;
-  const labels = useLabelIndex(form.project_id, schema.data, def !== null);
-  const missing = useMemo(
-    () => (def === null || schema.data === undefined ? [] : findMissing(def, schema.data, filters)),
-    [def, schema.data, filters],
-  );
-  const verdict = def === null || schema.data === undefined ? null : autoPreview(def, schema.data);
+  const { index, settled } = useLabelIndex(project, schema.data, def !== null);
+  const labels = useMemo(() => stageLabels(def, { labels: index, schema: schema.data }), [def, index, schema.data]);
+  return {
+    physical,
+    schema,
+    labels,
+    /** The admin's names were read, or could not be. */
+    settled,
+    /** The same for a question that is about to take this one's place. */
+    namesOf: (next: BuilderDef): NameSource => {
+      const tables = physical.data === undefined ? undefined : stageSchema(next, physical.data);
+      return { labels: stageLabels(next, { labels: index, schema: tables }), schema: tables };
+    },
+  };
+}
+
+/** What the preview runs, and when. */
+function useQuestionPreview({ form, preview, filters, values, access }: BuilderCardInput, def: BuilderDef | null, schema: Schema | undefined) {
+  const missing = useMemo(() => (def === null || schema === undefined ? [] : findMissing(def, schema, filters)), [def, schema, filters]);
+  const verdict = def === null || schema === undefined ? null : autoPreview(def, schema);
   const text = def === null || !hasTable(def) ? null : previewText(def);
-  const runnable = def !== null && hasTable(def) && schema.data !== undefined && missing.length === 0;
-  const asked = access !== 'uses' || def === null || text === null ? null : questionToPreview(def);
+  const runnable = def !== null && hasTable(def) && schema !== undefined && missing.length === 0;
   const { runNow } = useBuilderPreview({
     sql: text?.sql ?? null,
-    question: asked,
+    question: access !== 'uses' || def === null || text === null ? null : questionToPreview(def),
     whole: wholeQuestion(def, text?.capped === true, access),
     projectId: form.project_id,
     filters,
@@ -200,15 +219,44 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
     runnable,
     auto: verdict?.auto === true,
   });
+  return {
+    missing,
+    verdict,
+    runnable,
+    runNow,
+    /** The preview shows only the first 100 rows of a question with no summary. */
+    capped: text?.capped === true,
+    /** What the preview sends, which the editor compares with what ran. */
+    previewSql: text?.sql ?? null,
+  };
+}
+
+/**
+ * Everything the editor knows about a builder card: the question, what is gone from it, the preview, the type
+ * the question suggests, and the way out to hand-written SQL and back (PROJECT_PLAN section 8, "المحرر والمنشئ").
+ */
+export function useBuilderCard(input: BuilderCardInput) {
+  const { form, setForm, isNew, preview, values, access } = input;
+  // A card whose looks alone are theirs keeps its question as saved, and the builder stays shut.
+  const tree = useWorkspaceTree();
+  const limited = access !== 'admin' && tree.data?.databases.some((db) => db.id === form.project_id && db.builder_only) === true;
+  const def = access === 'looks' ? null : form.builder;
+  const { physical, schema, labels, settled, namesOf } = useQuestionTables(form.project_id, def);
+  const question = useQuestionPreview(input, def, schema.data);
   const suggestion = def === null || schema.data === undefined || !hasTable(def) ? null : suggestVisual(def, schema.data);
   const lines = def === null ? [] : builderLines(def);
-  const type = useSuggestedType(form, setForm, isNew, suggestion, labels);
+  const type = useSuggestedType(form, setForm, isNew, suggestion);
   const write = (next: BuilderDef) => {
     if (!hasTable(next)) preview.reset();
-    type.write(next, physical.data === undefined || !hasTable(next) ? null : suggestVisual(next, stageSchema(next, physical.data)));
+    const names = namesOf(next);
+    type.write(next, names, names.schema === undefined || !hasTable(next) ? null : suggestVisual(next, names.schema));
   };
+  const history = useHistory(def, form.project_id, write, settler(physical.data));
+  const untouched = history.undo === undefined && history.redo === undefined;
+  const late = isNew && settled && def !== null && hasTable(def) && !hasSummary(def) && form.visual_config.table_columns === undefined;
   return {
     ...useDetach(def, setForm),
+    ...question,
     limited,
     /** The admin suggests values with SQL; anyone else with a question, as the contract has it. */
     admin: access === 'admin',
@@ -216,23 +264,19 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
     def,
     schema,
     labels,
-    missing,
-    verdict,
     lines,
     fresh: useFreshLines(lines.map((line) => line.text).join('\n')),
-    /** The preview shows only the first 100 rows of a question with no summary. */
-    capped: text?.capped === true,
-    /** What the preview sends, which the editor compares with what ran. */
-    previewSql: text?.sql ?? null,
-    runnable,
     /** The question has no table, or names something that is gone. */
-    broken: def !== null && (!hasTable(def) || missing.length > 0),
-    runNow,
+    broken: def !== null && (!hasTable(def) || question.missing.length > 0),
+    /** The name the question's own words make; empty before a table is chosen. */
+    name: def === null ? '' : suggestedName(def, { labels, schema: schema.data }),
+    /** The form with what was read after it opened; null when there is nothing to add. */
+    opening: late && physical.data !== undefined ? lateStart(def, physical.data, untouched, (next) => type.written(form, null, next, namesOf(next), suggestion)) : null,
     suggestion,
     picked: type.picked,
     onUserForm: type.onUserForm,
     applySuggested: type.applySuggested,
-    ...useHistory(def, form.project_id, write, settler(physical.data)),
+    ...history,
     values,
   };
 }

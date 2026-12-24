@@ -2,7 +2,7 @@ import { useId } from 'react';
 
 import type { Goal } from '../../api/types';
 import { t } from '../../i18n';
-import { Amounts, ColumnChecks, HEADING, SETTINGS_SELECT } from './columnControls';
+import { Amounts, ColumnChecks, HEADING, nameFace, SETTINGS_SELECT } from './columnControls';
 import { BetterField, ChoiceSegmented, NumberField } from './fieldControls';
 import { valueColumns } from './previewInput';
 import { setBetter } from './typeConfig';
@@ -20,7 +20,7 @@ function GoalColumn({ goal, options, label, onChange }: { goal: { column: string
       <label htmlFor={id} className="sr-only">
         {t('editor.goal_column_label')}
       </label>
-      <select id={id} value={goal.column} onChange={(event) => onChange({ column: event.target.value })} className={`${SETTINGS_SELECT} font-mono text-code`}>
+      <select id={id} value={goal.column} onChange={(event) => onChange({ column: event.target.value })} className={`${SETTINGS_SELECT} ${nameFace(goal.column, label(goal.column))}`}>
         <option value="">–</option>
         {options.map((column) => (
           <option key={column} value={column}>

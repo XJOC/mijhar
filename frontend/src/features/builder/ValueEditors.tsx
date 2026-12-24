@@ -6,7 +6,7 @@ import { inputClass } from '../../components/form';
 import { t } from '../../i18n';
 import { dateProblem, numberProblem, textProblem, type TextKind } from './fieldProblems';
 import { PRESETS, presetCondition, presetOf, type PresetId } from './conditionModel';
-import { Field, FieldError, FIGURE_INPUT, MONO_INPUT, SELECT_CLASS } from './Options';
+import { Field, FieldError, FIGURE_INPUT, SELECT_CLASS } from './Options';
 import { LIMITS } from './validateText';
 
 /** What a field holds, which decides how a typed value is checked. */
@@ -24,6 +24,11 @@ export function valueProblem(type: ValueType, text: string) {
 }
 
 const INPUT_MODE: Record<ValueType, 'text' | 'decimal'> = { text: 'text', like: 'text', number: 'decimal', date: 'text' };
+
+/** Words are read in their own direction and the page's font; numbers and days run left to right. */
+function inputLook(type: ValueType): { dir: 'auto' | 'ltr'; className: string } {
+  return type === 'text' || type === 'like' ? { dir: 'auto', className: inputClass } : { dir: 'ltr', className: FIGURE_INPUT };
+}
 
 interface ListProps {
   label: string;
@@ -56,8 +61,8 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
             {values.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {values.map((value) => (
-                  <li key={value} className={`inline-flex h-option items-center gap-1 rounded-sm border border-seam-strong ps-2 pe-1 ${type === 'number' ? 'font-figure text-figure-small' : 'font-mono text-mono-small'}`}>
-                    <bdi dir="ltr">{value}</bdi>
+                  <li key={value} className={`inline-flex h-option items-center gap-1 rounded-sm border border-seam-strong ps-2 pe-1 ${type === 'number' ? 'font-figure text-figure-small' : 'text-control'}`}>
+                    <bdi>{value}</bdi>
                     <button
                       type="button"
                       aria-label={`${t('builder.remove')} ${value}`}
@@ -76,12 +81,11 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
               onChange={(event) => setPending(event.target.value)}
               onKeyDown={onKey}
               onBlur={add}
-              dir="ltr"
               spellCheck={false}
               inputMode={INPUT_MODE[type]}
               placeholder={t('builder.values_placeholder')}
               aria-invalid={problem !== null}
-              className={type === 'number' ? FIGURE_INPUT : MONO_INPUT}
+              {...inputLook(type)}
             />
           </div>
         )}
@@ -110,11 +114,10 @@ export function OneValueField({ label, type, value, onChange }: OneProps) {
             type={type === 'date' ? 'date' : 'text'}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            dir="ltr"
             spellCheck={false}
             inputMode={INPUT_MODE[type]}
             aria-invalid={problem !== null}
-            className={type === 'date' || type === 'number' ? FIGURE_INPUT : MONO_INPUT}
+            {...inputLook(type)}
           />
         )}
       </Field>

@@ -7,7 +7,7 @@ import type { ColumnPurpose } from './columnInfo';
 import { pickGroups, searchGroups, type PickGroup } from './columnPicker';
 import { GroupHeading, NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
-import { Id, TableColumnName, TableName, TypeIcon, typeWord } from './ui';
+import { ColumnIcon, Id, TableColumnName, TableName, typeWord } from './ui';
 
 /** A column the person picked, with the join that must come with it when its table is only related. */
 export interface PickedColumn {
@@ -51,7 +51,7 @@ function Heading({ group }: { group: PickGroup }) {
 function Columns({ group, onPick }: { group: PickGroup; onPick: (picked: PickedColumn) => void }) {
   return group.columns.map((column) => (
     <OptionRow key={column.name} indent={group.role === 'related'} onPick={() => onPick({ ref: column.ref, join: group.join })}>
-      <TypeIcon info={column.info} />
+      <ColumnIcon column={column.ref} info={column.info} />
       <span className="min-w-0 flex-1">
         {'table' in column.ref ? <TableColumnName table={column.ref.table} name={column.name} /> : <Id>{column.name}</Id>}
       </span>

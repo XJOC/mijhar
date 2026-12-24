@@ -2,9 +2,10 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
 import { Button } from '../../components/Button';
-import { Icon } from '../../components/icons';
+import { Icon, type IconName } from '../../components/icons';
 import { Popover, popoverItemClass } from '../../components/Popover';
 import { t } from '../../i18n';
+import { NAMED_ACTION } from '../dashboards/cardTools';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { hasSummary } from './defOps';
@@ -14,12 +15,14 @@ import { SamplePanel } from './StagePreview';
 import { stageQuery } from './stageQuery';
 import { depth, nextStage } from './stages';
 
-/** A door of the editor's own in "المزيد": the question's filters, the rows behind a mark. */
+/** A row of the editor's own in "المزيد": the question's filters, the rows behind a mark, a file of the answer. */
 export interface MoreEntry {
   key: string;
+  icon: IconName;
   label: string;
   /** Shown beside the label when not zero. */
   count?: number;
+  disabled?: boolean;
   onPick: () => void;
 }
 
@@ -30,7 +33,8 @@ interface Sample {
 }
 
 interface DeskMoreProps {
-  entries: readonly MoreEntry[];
+  /** The editor's rows, in the groups they are read in. */
+  entries: readonly (readonly MoreEntry[])[];
   /** A part of the question is gone, so it cannot go on to another stage. */
   blocked: boolean;
   folded: boolean;
@@ -70,7 +74,7 @@ function NextStage({ close }: { close: () => void }) {
   };
   return (
     <>
-      {!full && <button type="button" className={ITEM} onClick={advance}>{t('builder.next_stage')}</button>}
+      {!full && <button type="button" className={ITEM} onClick={advance}><Icon name="plus" size={18} />{t('builder.next_stage')}</button>}
       {(error || full) && <p role="status" className="max-w-64 px-2.5 py-1 text-label text-muted">{t(full ? 'builder.stage_limit' : 'builder.stage_invalid')}</p>}
     </>
   );
@@ -82,8 +86,8 @@ export function StageLine() {
   const previous = def.source;
   if (!previous) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-seam px-4 py-1.5 text-label">
-      <span className="font-medium">{t('builder.stage').replace('{n}', formatNumber(depth(def)))}</span>
+    <div className="flex flex-wrap items-center gap-3 px-6 pt-2 text-label max-phone:px-4">
+      <span className="font-semibold">{t('builder.stage').replace('{n}', formatNumber(depth(def)))}</span>
       <Button title={t('builder.previous_hint')} onClick={() => onDef?.(previous)}>{t('builder.previous_stage')}</Button>
     </div>
   );
@@ -103,26 +107,29 @@ function Items({ entries, blocked, folded, onFold, close, onSample }: ItemsProps
   };
   return (
     <>
-      {entries.length > 0 && (
-        <Group>
-          {entries.map((entry) => (
-            <button key={entry.key} type="button" className={ITEM} onClick={pick(entry.onPick)}>
+      {entries.filter((group) => group.length > 0).map((group) => (
+        <Group key={group[0]?.key}>
+          {group.map((entry) => (
+            <button key={entry.key} type="button" disabled={entry.disabled} className={ITEM} onClick={pick(entry.onPick)}>
+              <Icon name={entry.icon} size={18} />
               {entry.label}
               {entry.count !== undefined && entry.count > 0 && <span className="font-figure text-figure-small text-muted">{formatNumber(entry.count)}</span>}
             </button>
           ))}
         </Group>
-      )}
+      ))}
       {!blocked && <Group><NextStage close={close} /></Group>}
       <Group>
         {steps.map((step) => (
           <button key={step.key} type="button" aria-haspopup="dialog" className={ITEM} onClick={pick(() => onSample(step.label, step.query))}>
-            <Icon name="play" size={16} className="text-muted" />{step.label}
+            <Icon name="eye" size={18} />{step.label}
           </button>
         ))}
       </Group>
       <Group>
-        <button type="button" className={ITEM} onClick={pick(onFold)}>{t(folded ? 'builder.expand' : 'builder.fold')}</button>
+        <button type="button" className={ITEM} onClick={pick(onFold)}>
+          <Icon name="chevronDown" size={18} className={folded ? '' : 'rotate-180'} />{t(folded ? 'builder.expand' : 'builder.fold')}
+        </button>
       </Group>
     </>
   );
@@ -137,13 +144,13 @@ export function DeskMore(props: DeskMoreProps) {
     if (anchor) setSample({ title, query, anchor });
   };
   return (
-    <div ref={root}>
+    <div ref={root} data-more>
       <Popover
         sheet
         returnFocus
         align="end"
-        triggerClassName="inline-flex h-control items-center gap-1.75 rounded-sm px-2.75 text-control font-medium text-ink hover:bg-panel-2 max-phone:h-11"
-        trigger={<><Icon name="more" size={16} />{t('desk.more')}</>}
+        triggerClassName={NAMED_ACTION}
+        trigger={<><Icon name="more" />{t('desk.more')}</>}
       >
         {(close) => <Items {...props} close={close} onSample={open} />}
       </Popover>

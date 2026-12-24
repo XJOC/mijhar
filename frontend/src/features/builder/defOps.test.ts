@@ -10,6 +10,7 @@ import {
   saveBreakdown,
   saveMeasure,
   uniqueName,
+  withReading,
   withTable,
 } from './defOps';
 import { bareDef, contractDef } from './testDefs';
@@ -127,4 +128,18 @@ describe('uniqueName', () => {
     const long = 'x'.repeat(80);
     expect(Array.from(uniqueName(long, [long.slice(0, 56)])).length).toBeLessThanOrEqual(64);
   });
+});
+
+it('ranges and running totals belong to a question with one breakdown, and leave with it', () => {
+  const orders = withTable(emptyDef(), 'orders');
+  const column = (name: string) => ({ table: 'orders', name });
+  const counted = saveMeasure(orders, null, { fn: 'count', as: 'n' });
+  const split = saveBreakdown(counted, null, { column: column('total'), bucket: null, as: 'total' });
+  const read = withReading(split, { bin_width: 100, running: true });
+  expect(read).toMatchObject({ bin_width: 100, running: true });
+  expect(withReading(read, {})).not.toHaveProperty('bin_width');
+  expect(withReading(read, {})).not.toHaveProperty('running');
+  const two = saveBreakdown(read, null, { column: column('status'), bucket: null, as: 'status' });
+  expect(two).not.toHaveProperty('bin_width');
+  expect(two).not.toHaveProperty('running');
 });

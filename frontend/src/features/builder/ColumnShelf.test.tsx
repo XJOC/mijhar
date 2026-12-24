@@ -23,7 +23,6 @@ test('a table lists its columns and those of the linked tables before any is joi
   const html = shelf(bareDef());
   expect(html).toContain('Shop orders');
   expect(html).toContain(t('shelf.change_table'));
-  expect(html).toContain(t('builder.fn.count'));
   expect(columns(html)).toEqual(expect.arrayContaining(['orders.total', 'customers.city', 'coupons.code', 'order_items.qty']));
   expect(html).toContain('Home city');
   expect(html).toContain('customer_id');

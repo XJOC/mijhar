@@ -19,13 +19,17 @@ export function useBuilderSchema(projectId: number, enabled: boolean) {
   });
 }
 
-/** The names the admin wrote. They only decorate, so a failure to read them never stops the builder. */
-export function useLabelIndex(projectId: number, schema: Schema | undefined, enabled: boolean): LabelIndex {
+/**
+ * The names the admin wrote. They only decorate, so a failure to read them never stops the builder; `settled` says
+ * the wait for them is over either way.
+ */
+export function useLabelIndex(projectId: number, schema: Schema | undefined, enabled: boolean): { index: LabelIndex; settled: boolean } {
   const labels = useQuery({
     queryKey: ['projects', projectId, 'labels'],
     queryFn: ({ signal }) => fetchLabels(projectId, signal),
     staleTime: FIVE_MINUTES_MS,
     enabled,
   });
-  return useMemo(() => (schema === undefined ? new Map() : buildLabelIndex(labels.data, schema)), [labels.data, schema]);
+  const index = useMemo(() => (schema === undefined ? new Map() : buildLabelIndex(labels.data, schema)), [labels.data, schema]);
+  return { index, settled: schema !== undefined && !labels.isPending };
 }

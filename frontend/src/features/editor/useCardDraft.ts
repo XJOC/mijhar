@@ -40,6 +40,8 @@ export interface DraftHost {
   save: DraftSave;
   /** Something saved with the content but outside the form was changed. */
   alsoChanged?: boolean;
+  /** The host asks for the name when it saves, so none is needed before. */
+  asksName?: boolean;
 }
 
 /** The content as saved: what was saved as it is, a new one empty, in the builder when it starts there. */
@@ -64,6 +66,8 @@ function openedForm(saved: WidgetForm): WidgetForm {
 
 interface StatusInput {
   form: WidgetForm;
+  /** A blank title holds the save: nothing offers a name and nobody will ask for one. */
+  nameless: boolean;
   preview: Preview;
   builder: BuilderCard;
   entry: CardEntry;
@@ -73,14 +77,14 @@ interface StatusInput {
 }
 
 /** One primary at a time: the builder's rule for a builder card, the editor's for a SQL one. */
-function draftStatus({ form, preview, builder, entry, sqlNewerThanRun, access, dirty }: StatusInput): EditorStatus {
+function draftStatus({ form, nameless, preview, builder, entry, sqlNewerThanRun, access, dirty }: StatusInput): EditorStatus {
   const invalid = validateWidget(form);
   const state = {
     dirty,
     sqlNewerThanRun,
     ran: preview.ranSql !== null,
     lastRunFailed: preview.error !== null,
-    titleBlank: invalid.title !== undefined,
+    titleBlank: nameless && invalid.title !== undefined,
     // A SQL card whose looks alone are theirs holds no SQL here, and needs none.
     sqlBlank: access !== 'looks' && invalid.sql_query !== undefined,
   };
@@ -90,8 +94,9 @@ function draftStatus({ form, preview, builder, entry, sqlNewerThanRun, access, d
   // A card taken out of the builder says so until it is saved, since going back is still possible.
   const detached = !builder.active && builder.canReattach && status.note === 'editor.note_dirty';
   const noted: EditorStatus = detached ? { ...status, note: 'builder.note_detached' } : status;
-  // Someone with no query to write is asked for the title alone.
-  const plain: EditorStatus = access === 'looks' && noted.note === 'editor.note_blank' ? { ...noted, note: 'build.note_blank_title' } : noted;
+  // One thing missing is asked for by its own name.
+  const blank = state.titleBlank !== state.sqlBlank && noted.note === 'editor.note_blank';
+  const plain: EditorStatus = blank ? { ...noted, note: state.titleBlank ? 'build.note_blank_title' : 'build.note_blank_sql' } : noted;
   return holdSave(plain, setupProblem(form, preview.result));
 }
 
@@ -108,23 +113,34 @@ export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEnt
   });
   // What the editor holds before anyone touches it: unsaved changes are measured from here, not from the stored
   // text, or a question written by an older generator or an import would open as changed.
-  const [opened] = useState<WidgetForm>(() => openedForm(saved));
+  const [opened, setOpened] = useState<WidgetForm>(() => openedForm(saved));
   const [form, setForm] = useState<WidgetForm>(opened);
   const [values, setValues] = useState<FilterValues>({});
   const preview = usePreview();
   const isNew = host.saved === null;
   const builder = useBuilderCard({ form, setForm, isNew, preview, filters, values, access });
+  if (builder.opening !== null) {
+    // Names that arrived late are not somebody's change.
+    if (form === opened) setOpened(builder.opening);
+    setForm(builder.opening);
+  }
+  // Until a name is written the question's own words are its name, shown as an offer and saved with it.
+  const name = form.title.trim() === '' ? builder.name : form.title;
   // The text a run sent is compared with the text now: a builder card sends its own, capped when it shows rows.
   const shownSql = builder.active ? (builder.previewSql ?? '') : form.sql_query;
   // With looks alone there is no SQL here to move on from the run.
   const sqlNewerThanRun = access !== 'looks' && preview.ranSql !== null && preview.ranSql !== shownSql;
   // Both come from the same constructors, so their keys are in the same order.
   const dirty = host.alsoChanged === true || JSON.stringify(form) !== JSON.stringify(opened);
-  const status = draftStatus({ form, preview, builder, entry, sqlNewerThanRun, access, dirty });
+  const nameless = name === '' && host.asksName !== true;
+  // A new question with a table is worth saving as it stands.
+  const status = draftStatus({ form, nameless, preview, builder, entry, sqlNewerThanRun, access, dirty: dirty || isNew });
   const { run, runOn } = useCardRuns({ runPath: host.runPath, saved, form, access, builder, preview, filters, values });
   return {
     form,
     setForm,
+    /** The title written, or the one the question's words offer. */
+    name,
     status,
     /** Something would be lost by leaving now. */
     dirty,
@@ -154,11 +170,8 @@ export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEnt
     save: host.save,
     backTo: host.backTo,
     access,
-    submit: () => {
-      if (!status.saveDisabled) {
-        host.save.run(form);
-      }
-    },
+    /** What a save sends, under the name given now or the one shown; null while the save is held. */
+    toSave: (title = name): WidgetForm | null => (status.saveDisabled ? null : { ...form, title }),
   };
 }
 

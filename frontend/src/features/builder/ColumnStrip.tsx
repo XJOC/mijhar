@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { zonesOf } from './columnActions';
@@ -9,14 +8,14 @@ import type { Missing } from './missing';
 import { MissingNotes } from './MissingNotes';
 import { Panel, PanelBody } from './Panel';
 import type { OpenPanel } from './panelState';
+import { Pill } from './Pill';
+import { ROW, ROW_NAME } from './RowDrop';
 import { ShelfBody } from './ShelfBody';
-import { shelfSections, type ShelfItem } from './shelfModel';
 import { RepeatWarning } from './ShelfJoin';
-import { TypeIcon } from './ui';
+import { shelfSections, tableText, type ShelfItem } from './shelfModel';
 
 // Positioned, so the hidden words for screen readers stay inside the sideways scroller instead of widening the page.
-const CHIP =
-  'relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-sm border border-seam bg-panel px-3 text-control whitespace-nowrap aria-expanded:border-accent';
+const CHIP = 'relative inline-flex h-11 shrink-0 items-center gap-2 rounded-sm border px-3 text-control whitespace-nowrap aria-expanded:bg-nav-on';
 
 /** The sheet shows the list, or one column's menu in its place: two sheets on top of each other would close each other. */
 type Sheet = { item: ShelfItem | null; fromList: boolean; anchor: HTMLElement };
@@ -71,7 +70,21 @@ function ShelfSheet({ sheet, onSheet, onOpen, missing }: SheetProps) {
   );
 }
 
-/** On phones: one sideways strip of the question's columns, and "كل الأعمدة" for the whole shelf. */
+/** What the question reads, as the first of its rows: a table to change, or the step before. */
+function TableRow({ onOpen, gone }: { onOpen: OpenPanel; gone: boolean }) {
+  const { def, labels } = useBuilderEnv();
+  const name = <bdi>{tableText(labels, def.source?.table ?? def.table)}</bdi>;
+  return (
+    <section className={ROW}>
+      <h2 className={ROW_NAME}>{t('desk.row_table')}</h2>
+      {def.source ? <p className="flex min-h-field flex-wrap items-center gap-x-2 text-control">{name}<span className="text-ink-2">{t('builder.stage_source')}</span></p> : (
+        <Pill select bad={gone} linkKey="table" onOpen={(anchor) => onOpen({ kind: 'table' }, anchor)}>{name}</Pill>
+      )}
+    </section>
+  );
+}
+
+/** On phones the columns are rows of the question like the rest: its table, then a sideways strip that opens the whole shelf. */
 export function ColumnStrip({ onOpen, missing }: { onOpen: OpenPanel; missing: Missing[] }) {
   const { def, schema, labels } = useBuilderEnv();
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -80,36 +93,38 @@ export function ColumnStrip({ onOpen, missing }: { onOpen: OpenPanel; missing: M
   const item = sheet?.item ?? null;
   // Size containment: the chips must never widen the page, whatever holds the strip.
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1.5 [contain:inline-size]">
-      <div className="flex min-w-0 gap-2">
-        <button type="button" aria-haspopup="dialog" onClick={(event) => setSheet({ item: null, fromList: true, anchor: event.currentTarget })} className={`${CHIP} border-seam-strong text-accent-text`}>
-          <Icon name="table" size={16} />
-          {t('shelf.all_columns')}
-        </button>
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-          {items.map((column) => (
-            <button
-              key={column.key}
-              type="button"
-              aria-haspopup="dialog"
-              aria-expanded={item?.key === column.key}
-              onClick={(event) => setSheet({ item: column, fromList: false, anchor: event.currentTarget })}
-              className={CHIP}
-            >
-              <TypeIcon info={column.info} />
-              <bdi>{column.label ?? column.name}</bdi>
-              {zonesOf(def, column.column.ref).length > 0 && (
-                <>
-                  <span aria-hidden="true" data-used className="size-2 rounded-full bg-accent" />
-                  <span className="sr-only">{t('shelf.used')}</span>
-                </>
-              )}
-            </button>
-          ))}
+    <div className="w-full min-w-0 px-4 [contain:inline-size]">
+      <TableRow onOpen={onOpen} gone={!schema.tables.some((table) => table.name === def.table)} />
+      <section className={ROW}>
+        <h2 className={ROW_NAME}>{t('builder.columns_title')}</h2>
+        <div className="-me-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pe-4">
+          <button type="button" aria-haspopup="dialog" onClick={(event) => setSheet({ item: null, fromList: true, anchor: event.currentTarget })} className={`${CHIP} border-transparent bg-nav-on`}>
+            {t('shelf.all_columns')}
+          </button>
+          {items.map((column) => {
+            const used = zonesOf(def, column.column.ref).length > 0;
+            return (
+              <button
+                key={column.key}
+                type="button"
+                data-column={column.key}
+                data-used={used || undefined}
+                aria-haspopup="dialog"
+                aria-expanded={item?.key === column.key}
+                onClick={(event) => setSheet({ item: column, fromList: false, anchor: event.currentTarget })}
+                className={`${CHIP} ${used ? 'border-ink font-bold' : 'border-seam-strong'}`}
+              >
+                <bdi>{column.label ?? column.name}</bdi>
+                {used && <span className="sr-only">{t('shelf.used')}</span>}
+              </button>
+            );
+          })}
         </div>
+      </section>
+      <div className="flex flex-col gap-1 py-1 empty:hidden">
+        <MissingNotes missing={missing} kinds={['table', 'join', 'column']} />
+        {def.joins.map((join, index) => <RepeatWarning key={join.table} index={index} />)}
       </div>
-      <MissingNotes missing={missing} kinds={['table', 'join', 'column']} />
-      {def.joins.map((join, index) => <RepeatWarning key={join.table} index={index} />)}
       {sheet && <ShelfSheet sheet={sheet} onSheet={setSheet} onOpen={onOpen} missing={missing} />}
     </div>
   );

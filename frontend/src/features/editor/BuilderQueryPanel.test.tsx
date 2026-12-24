@@ -5,7 +5,8 @@ import { ApiError } from '../../api/client';
 import { t } from '../../i18n';
 import { generateSql } from '../builder/generate';
 import { contractDef } from '../builder/testDefs';
-import { HistoryButtons, SqlNotes, SqlToggle } from './BuilderQueryPanel';
+import { SqlNotes, SqlToggle } from './BuilderQueryPanel';
+import { HistoryButtons } from './HistoryButtons';
 import type { BuilderCard } from './useBuilderCard';
 import type { Preview } from './usePreview';
 
