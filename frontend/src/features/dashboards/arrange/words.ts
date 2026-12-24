@@ -2,8 +2,7 @@
 import type { Widget } from '../../../api/types';
 import { plural, t } from '../../../i18n';
 import { cardSizeWords } from '../../editor/cardLabels';
-import { isKpiLike } from '../cardKind';
-import { THIRD } from '../units';
+import { halfOnPhone } from '../grid';
 import type { Box, Cell } from './placement';
 
 export function placeWords({ col, row }: Cell): string {
@@ -24,7 +23,7 @@ export function changeNote(count: number): string {
 }
 
 /** What a card does on the phone's two columns, and where it comes in the list. */
-export function phoneLine(widget: Pick<Widget, 'chart_type'>, box: Box, index: number, total: number): string {
-  const span = isKpiLike(widget.chart_type) && box.width <= THIRD ? t('arrange.phone_half') : t('arrange.phone_full');
+export function phoneLine(widget: Pick<Widget, 'chart_type' | 'visual_config'>, box: Box, index: number, total: number): string {
+  const span = halfOnPhone(box.width, widget.chart_type, widget.visual_config) ? t('arrange.phone_half') : t('arrange.phone_full');
   return t('arrange.phone_line').replace('{span}', span).replace('{index}', String(index + 1)).replace('{total}', String(total));
 }

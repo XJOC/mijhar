@@ -5,9 +5,9 @@ import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { isKpiLike } from '../dashboards/cardKind';
-import { boardClass, cellFrame, cellRoom, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { boardClass, cellFrame, cellRoom, columnSpan, halfOnPhone, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
-import { COLUMNS, THIRD } from '../dashboards/units';
+import { COLUMNS } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { arrangedRow, editedRow, type RowCell } from './boardRow';
 import { BOARD_ROW, useRowUnit } from './useRowUnit';
@@ -56,7 +56,7 @@ function WhereLine({ form, neighbours, needsDashboard }: { form: WidgetForm; nei
       </>
     );
   }
-  const phoneHalf = isKpiLike(form.chart_type) && form.width <= THIRD;
+  const phoneHalf = halfOnPhone(form.width, form.chart_type, form.visual_config);
   return (
     <span>
       {t('editor.where')} {sizeWords(form.width, form.height)}

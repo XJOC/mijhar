@@ -51,6 +51,12 @@ describe('spanClass', () => {
     expect(spanClass(12, 'kpi')).toBe('col-span-12 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
   });
 
+  it('gives a comparison of periods the whole row of a phone, for its sentences', () => {
+    const period = { from: 'from', to: 'to', time_zone: 'Asia/Riyadh', coverage_start: '2025-01-01', coverage_end: '2026-12-25', comparison: 'previous' } as const;
+    expect(spanClass(8, 'kpi', { period })).toBe('col-span-8 max-phone:col-span-2 phone:@max-[720px]/board:col-span-12');
+    expect(spanClass(8, 'kpi', {})).toBe('col-span-8 max-phone:col-span-1 phone:@max-[720px]/board:col-span-12');
+  });
+
   it('clamps a width outside 1..24', () => {
     expect(spanClass(0, 'table')).toBe('col-span-1 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
     expect(spanClass(25, 'table')).toBe('col-span-24 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');

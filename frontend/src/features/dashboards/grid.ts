@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-import type { Layout, Widget } from '../../api/types';
+import type { Layout, VisualConfig, Widget } from '../../api/types';
 import type { Cell } from './arrange/placement';
 import { isKpiLike } from './cardKind';
 import { clampWidth, THIRD } from './units';
@@ -79,16 +79,18 @@ export function rowSpan(height: number): string {
 }
 
 /**
- * The column span of a widget: its width on 24 columns; on two, a quarter- or third-width
- * KPI, progress bar or gauge keeps one column (two per row) and everything else
- * spans both.
+ * Whether a card shares its row on a phone: a quarter- or third-width KPI, progress bar or gauge does. A comparison of
+ * periods keeps the whole row, because it says in sentences what it compares.
  */
-export function spanClass(width: number, kind: Widget['chart_type']): string {
-  const columns = clampWidth(width);
-  const responsive = isKpiLike(kind) && columns <= THIRD
-    ? 'max-phone:col-span-1 phone:@max-[720px]/board:col-span-12'
-    : 'max-phone:col-span-2 phone:@max-[720px]/board:col-span-24';
-  return `${columnSpan(width)} ${responsive}`;
+export function halfOnPhone(width: number, kind: Widget['chart_type'], visual?: Pick<VisualConfig, 'period'>): boolean {
+  return isKpiLike(kind) && clampWidth(width) <= THIRD && visual?.period === undefined;
+}
+
+/** The column span of a widget: its width on 24 columns, and one or both of the two a phone has (`halfOnPhone`). */
+export function spanClass(width: number, kind: Widget['chart_type'], visual?: Pick<VisualConfig, 'period'>): string {
+  const phone = halfOnPhone(width, kind, visual) ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
+  const narrow = halfOnPhone(width, kind) ? 'phone:@max-[720px]/board:col-span-12' : 'phone:@max-[720px]/board:col-span-24';
+  return `${columnSpan(width)} ${phone} ${narrow}`;
 }
 
 /**

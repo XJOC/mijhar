@@ -54,7 +54,7 @@ export function PreviewCard({ layout, lead, stale, capped = false, ...body }: Pr
     <section
       aria-labelledby={headingId}
       data-lead={lead ? '' : undefined}
-      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${cellRoom(layout)} ${cellFrame(layout)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
+      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${cellRoom(layout)} ${cellFrame(layout)} ${spanClass(form.width, form.chart_type, form.visual_config)} ${rowSpanClass(form.height)}`}
     >
       <CardHeader
         title={form.title.trim() === '' ? words('widgets.new_title') : form.title}
