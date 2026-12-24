@@ -176,7 +176,7 @@ describe('board link preview', () => {
     expect(menu(target, {}, { kind: 'unavailable' })).toContain('الوجهة غير متاحة');
     expect(menu(target, {}, { kind: 'failed' })).toContain('إعادة المحاولة');
     expect(menu(target, {}, { kind: 'loading' })).toContain('aria-busy');
-    expect(menu(target, {}, { kind: 'invalid' })).toContain('راجع ربط البطاقة');
+    expect(menu(target, {}, { kind: 'invalid' })).toContain('اطلب من مدير اللوحة مراجعة ربط البطاقة');
     const only = { ...target, rows: false, filter: null };
     expect(menu(only, {}, { kind: 'unavailable' })).toContain('إغلاق');
   });
