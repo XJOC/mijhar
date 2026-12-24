@@ -1,6 +1,6 @@
 # Mijhar releases · مقارنة إصدارات مِجهَر
 
-Through **v2.8.1** · [Latest release / أحدث إصدار](https://github.com/XJOC/mijhar/releases/latest)
+Through **v2.12.0** · [Latest release / أحدث إصدار](https://github.com/XJOC/mijhar/releases/latest)
 
 Download sizes are compressed Linux packages in decimal MB. RSS and readiness are medians of five fresh arm64 processes. Compare runs on the same host class. A dash means unavailable.
 
@@ -12,6 +12,9 @@ Tracked counts the named capabilities in the catalog through each release. Added
 
 | Release<br>الإصدار | arm64 MB | amd64 MB | RSS MiB<br>الخمول | Ready ms<br>الجاهزية | Host<br>البيئة | Tracked<br>المميزات | Added<br>الجديد |
 | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| [v2.12.0](https://github.com/XJOC/mijhar/releases/tag/v2.12.0) | 14.57 | 15.37 | 13.96 | 73.6 | Actions | 69 | 7 |
+| [v2.11.0](https://github.com/XJOC/mijhar/releases/tag/v2.11.0) | 13.75 | 14.47 | 13.64 | 49.9 | Actions | 62 | 5 |
+| [v2.10.0](https://github.com/XJOC/mijhar/releases/tag/v2.10.0) | 13.12 | 13.78 | 12.63 | 60.9 | Actions | 57 | 7 |
 | [v2.8.1](https://github.com/XJOC/mijhar/releases/tag/v2.8.1) | 12.50 | 13.16 | 12.13 | 38.0 | Colima | 50 | 1 |
 | [v2.8.0](https://github.com/XJOC/mijhar/releases/tag/v2.8.0) | 12.50 | 13.16 | 12.19 | 38.1 | Colima | 49 | 4 |
 | [v2.7.1](https://github.com/XJOC/mijhar/releases/tag/v2.7.1) | 12.45 | 13.10 | 12.13 | 34.8 | Colima | 45 | 0 |
@@ -136,6 +139,34 @@ Separate MySQL tests measured median server RSS after 60 seconds of quiet. The w
 ### [v2.8.1](https://github.com/XJOC/mijhar/tree/v2.8.1)
 
 - Search by join column · البحث باسم عمود الربط
+
+### [v2.10.0](https://github.com/XJOC/mijhar/tree/v2.10.0)
+
+- Multi-database dashboard drafts · مسودة لوحة من عدة قواعد
+- Tabbed dashboard drafts · تبويبات ضمن مسودة اللوحة
+- Question reuse explanations in import reports · تفسير إعادة استخدام الأسئلة في تقرير النقل
+- Rolling date defaults on imported dashboards · فترات افتراضية متحركة في اللوحات المنقولة
+- Role-based sharing of assistant metrics · مشاركة مقاييس المساعد حسب الدور
+- Private review of assistant dashboard proposals · مراجعة خاصة لمقترحات لوحات المساعد
+- Review of suggested question and dashboard edits · مراجعة تعديلات المساعد على الأسئلة واللوحات
+
+### [v2.11.0](https://github.com/XJOC/mijhar/tree/v2.11.0)
+
+- Role-based table and column selection for browsing · تحديد جداول التصفح وأعمدته حسب الدور
+- Field permission impact preview · معاينة أثر تغيير صلاحيات الحقول
+- Local access suspension and revocation without a source catalog · تعليق الوصول وسحبه محليًا عند تعذّر قراءة فهرس المصدر
+- MCP client configuration generator · توليد إعداد عميل MCP
+- Assistant permission status and catalog use · متابعة صلاحية إذن المساعد واستخدام الفهرس
+
+### [v2.12.0](https://github.com/XJOC/mijhar/tree/v2.12.0)
+
+- Linked dashboard filters · فلاتر اللوحة المترابطة
+- Dashboard navigation with mapped filters · التنقل بين اللوحات مع تمرير الفلاتر
+- Approved data models for derived questions · نماذج بيانات معتمدة للأسئلة المشتقة
+- Shared net sales metrics · مقاييس مشتركة لصافي المبيعات
+- Period comparisons on KPI cards · مقارنة الفترات في بطاقات الأرقام
+- Multi-level pivot tables · الجداول المحورية متعددة المستويات
+- Question result copy and download · نسخ نتائج السؤال وتنزيلها
 
 ## Reproduce · إعادة القياس
 

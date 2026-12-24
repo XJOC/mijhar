@@ -12,8 +12,9 @@
 - محليًا وغير متتبّع: `target/qa-roadmap/visual.py` لتوقّع عدد البنود الجديد
 - `crates/bi-server/src/routes/{board_links,periods/source,catalog/metrics,catalog/derived}.rs`: سطر إعلان وحدة الاختبار الحي وحده
 - `PROJECT_PLAN.md` (القسم 4) و`AGENTS.md` و`scripts/check-rules.sh`: قاعدة المالك أن كل commit وتعليق باسم `XJOC` وحده
+- `docs/releases/history.json` و`history.md`: بأمر `release-history.mjs --refresh` من سجل v2.12.0 المنشور وحده
 
-لا يُعدَّل `docs/releases/v2.12.0.md` ولا `history.json` ولا `features.json`.
+لا يُعدَّل `docs/releases/v2.12.0.md` ولا `features.json`، ولا يُكتب في سجل القياسات رقم بيد.
 
 **الفحوص**
 
