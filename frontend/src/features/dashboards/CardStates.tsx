@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { canRetry, errorMessage, isForbidden } from '../../api/errors';
 import type { ChartType } from '../../api/types';
 import { Button, buttonClass } from '../../components/Button';
+import { RECOVERY_ACTION } from '../../components/ErrorState';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { isKpiLike } from './cardKind';
@@ -72,6 +73,8 @@ export function CardSkeleton({ kind, bars, rows = 3 }: { kind: ChartType; bars: 
   );
 }
 
+const STATE_ACTION = `${RECOVERY_ACTION} min-h-11! min-w-11 focus-visible:-outline-offset-2`;
+
 /** The way to fix the card's query, in the editor or on its question's page; a one-row figure cell is too small. */
 function OpenInEditor({ kind, rows, actions }: { kind: ChartType; rows: number; actions: CardActions }) {
   const to = actions.editTo ?? actions.questionTo;
@@ -79,7 +82,7 @@ function OpenInEditor({ kind, rows, actions }: { kind: ChartType; rows: number; 
     return null;
   }
   return (
-    <Link to={to} className={`${buttonClass()} no-underline`}>
+    <Link to={to} className={`${buttonClass()} ${STATE_ACTION} no-underline`}>
       {t(actions.editTo === undefined ? 'question.open' : 'widget.open_editor')}
     </Link>
   );
@@ -88,8 +91,8 @@ function OpenInEditor({ kind, rows, actions }: { kind: ChartType; rows: number; 
 function StateMessage({ short, children, actions }: { short: boolean; children: ReactNode; actions: ReactNode }) {
   return (
     <div className={stateBox(short)}>
-      <p className="mt-2.5 text-control text-ink-2 text-pretty">{children}</p>
-      <div className="mt-3 flex flex-wrap gap-2">{actions}</div>
+      <p className={`text-body wrap-anywhere text-ink-2 text-pretty ${short ? '' : 'mt-2.5'}`}>{children}</p>
+      <div className={`flex flex-wrap gap-2 empty:hidden ${short ? 'mt-1.5' : 'mt-3'}`}>{actions}</div>
     </div>
   );
 }
@@ -105,7 +108,9 @@ export function CardEmpty({
     <StateMessage
       short={short}
       actions={
-        filtered ? <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button> : <OpenInEditor kind={kind} rows={rows} actions={actions} />
+        filtered ? (
+          <Button className={STATE_ACTION} onClick={actions.onClearFilters}>{t('filters.clear')}</Button>
+        ) : <OpenInEditor kind={kind} rows={rows} actions={actions} />
       }
     >
       {truncated ? t('result.first_row_too_large') : empty}
@@ -138,7 +143,7 @@ export function CardError({
       short={isShort(kind, rows)}
       actions={
         <>
-          {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
+          {canRetry(error) && <Button className={STATE_ACTION} onClick={onRetry}>{t('action.retry')}</Button>}
           <OpenInEditor kind={kind} rows={rows} actions={actions} />
         </>
       }
@@ -152,7 +157,7 @@ export function CardError({
 export function CardRenderFailed({ kind, onRetry }: { kind: ChartType; onRetry: () => void }) {
   const words = useSubjectText();
   return (
-    <StateMessage short={isKpiLike(kind)} actions={<Button onClick={onRetry}>{t('action.retry')}</Button>}>
+    <StateMessage short={isKpiLike(kind)} actions={<Button className={STATE_ACTION} onClick={onRetry}>{t('action.retry')}</Button>}>
       <span role="alert">{words('widget.render_failed')}</span>
     </StateMessage>
   );

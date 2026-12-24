@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useState } from 'react';
 
-import type { FilterValues, Widget } from '../../api/types';
+import type { FilterValues, QueryResult, Widget } from '../../api/types';
 import { plural, t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { loadPdf } from '../export/loadPdf';
 import { useExportJob, type ExportOutcome, type Job } from '../export/useExportJob';
+import { isPrivateCard } from './AnalyticCard';
 import { formatNumber } from './charts/format';
 import { DrillContext } from './drillContext';
 import { csvFileName, exportWidgetCsv, type ExportSummary } from './exportCsv';
@@ -49,7 +50,8 @@ function xlsxOutcome(widget: Widget, filters: FilterValues): Job {
  * Downloading one card as CSV, Excel or PDF, and the receipt line that says how it
  * went. One download at a time; a new one replaces the line.
  */
-export function useCardExport(widget: Widget, filters: FilterValues) {
+export function useCardExport(widget: Widget, filters: FilterValues, result?: QueryResult) {
+  const restricted = isPrivateCard(widget) || result?.period !== undefined;
   const job = useExportJob();
   const client = useQueryClient();
   const me = useMe();
@@ -76,13 +78,18 @@ export function useCardExport(widget: Widget, filters: FilterValues) {
 
   const { state, dismiss } = job;
   useEffect(() => {
+    if (restricted && state.phase !== 'idle') {
+      dismiss();
+      return;
+    }
     if (state.phase !== 'ready') {
       return undefined;
     }
     const timer = window.setTimeout(dismiss, DONE_MS);
     return () => window.clearTimeout(timer);
-  }, [state, dismiss]);
+  }, [state, dismiss, restricted]);
 
+  if (restricted) return null;
   let receipt: Receipt | null = null;
   if (state.phase === 'running') {
     receipt = { kind: 'running', format };

@@ -14,6 +14,8 @@ import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { MenuRow } from '../browse/RowMenu';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { isPrivateCard } from './AnalyticCard';
+import { isQueryCard } from './cardKind';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
 import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
@@ -84,17 +86,19 @@ interface HeaderProps {
 }
 
 interface ActionsProps extends HeaderProps {
+  privateBoard: boolean;
   exporter: ReturnType<typeof useDashboardExport>;
   shareOpen: boolean;
   onShareOpen: (open: boolean) => void;
 }
 
 /** Keep actions on the current board ahead of export and public sharing. */
-function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
+function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen, privateBoard }: ActionsProps) {
   const queryClient = useQueryClient();
   const copy = useCopyLink(tab);
   const navigate = useNavigate();
   const matchLayouts = () => void navigate(`/settings/metabase-layouts?dashboard=${String(dashboard.id)}`);
+  const canReport = !privateBoard && dashboard.widgets.some(widget => isQueryCard(widget) && !widget.visual_config.pivot_levels);
   return (
     <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap items-center gap-1.5 max-phone:gap-1 [&>div>button[aria-haspopup=dialog]]:border-transparent [&>div>button[aria-haspopup=dialog]]:text-ink-2">
       <span role="status" className="self-center text-label text-up empty:absolute">
@@ -124,8 +128,8 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
           <span className="max-phone:sr-only">{copy.item.label}</span>
         </button>
       )}
-      <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
-      {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
+      {!privateBoard && <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />}
+      {admin && !privateBoard && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
       {dashboard.can_build && (
         <DashboardMenu
           dashboard={dashboard}
@@ -135,8 +139,8 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
               {admin && (
                 <>
                   <MenuRow close={close} item={{ label: t('layouts.title'), icon: 'grid', run: matchLayouts }} />
-                  <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
-                  <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />
+                  {canReport && <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />}
+                  {!privateBoard && <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => void downloadDashboardYaml(dashboard, queryClient).catch(() => undefined) }} />}
                 </>
               )}
             </>
@@ -150,7 +154,13 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
 
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader(props: HeaderProps) {
-  const { dashboard, admin, tab, applied } = props;
+  const privateBoard = props.dashboard.widgets.some(isPrivateCard);
+  // Changing eligibility unmounts any open share panel and cancels the previous export and its retry.
+  return <BoardHeader key={privateBoard ? 'private' : 'regular'} {...props} privateBoard={privateBoard} />;
+}
+
+function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
+  const { dashboard, admin, tab, applied, privateBoard } = props;
   const crumbs = useDashboardCrumbs(dashboard.id);
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
@@ -162,7 +172,7 @@ export function DashboardHeader(props: HeaderProps) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="min-w-0 text-board-title font-semibold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
             <DashboardStar dashboard={dashboard} />
-            {admin && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
+            {admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
           {dashboard.description !== '' && (
             <p className="mt-1 text-label text-muted text-pretty">{dashboard.description}</p>
@@ -171,16 +181,18 @@ export function DashboardHeader(props: HeaderProps) {
         <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
       </div>
       {dashboard.lock !== null && <LockLine className="mt-3">{t('lock.dashboard')}</LockLine>}
-      <ReceiptStrip
-        state={exporter.state}
-        format={exporter.format}
-        filters={filtersSummary(dashboard.filters, applied)}
-        tabbed={hasTabs(dashboard.tabs)}
-        tab={exporter.covered}
-        onCancel={exporter.cancel}
-        onRebuild={exporter.retry}
-        onClose={exporter.dismiss}
-      />
+      {!privateBoard && (
+        <ReceiptStrip
+          state={exporter.state}
+          format={exporter.format}
+          filters={filtersSummary(dashboard.filters, applied)}
+          tabbed={hasTabs(dashboard.tabs)}
+          tab={exporter.covered}
+          onCancel={exporter.cancel}
+          onRebuild={exporter.retry}
+          onClose={exporter.dismiss}
+        />
+      )}
     </>
   );
 }
