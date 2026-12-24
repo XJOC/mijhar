@@ -93,6 +93,7 @@
     ["Approved data models for derived questions", "نماذج بيانات معتمدة للأسئلة المشتقة"],
     ["Shared net sales metrics", "مقاييس مشتركة لصافي المبيعات"],
     ["Period comparisons on KPI cards", "مقارنة الفترات في بطاقات الأرقام"],
-    ["Multi-level pivot tables", "الجداول المحورية متعددة المستويات"]
+    ["Multi-level pivot tables", "الجداول المحورية متعددة المستويات"],
+    ["Question result copy and download", "نسخ نتائج السؤال وتنزيلها"]
   ]
 }
