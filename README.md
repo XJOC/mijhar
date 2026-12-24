@@ -104,7 +104,7 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 ## Upgrading to v2.12
 
-[2.12.1](docs/releases/v2.12.1.md#mijhar-v2121) keeps a very long or complex query from ending the server, and upgrading to it from 2.12.0 needs no migration. From an earlier version, [back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
+[2.12.1](docs/releases/v2.12.1.md#mijhar-v2121) closes a gap in how SQL queries are checked, and keeps a very long or complex one from stopping the server. Upgrading to it from 2.12.0 needs no migration. From an earlier version, [back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
 
 ## Draft questions and dashboards with your assistant
 
