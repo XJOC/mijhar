@@ -24,7 +24,7 @@ interface SqlEditorProps {
 // on phones it is 260px and fixed. The frame carries the focus ring, because
 // its overflow would clip one drawn on the editor inside.
 const FRAME =
-  'overflow-hidden rounded-md border border-seam bg-bg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent';
+  'overflow-hidden rounded-md border border-seam-strong bg-panel focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent';
 const FULL = 'h-63 min-h-35 resize-y max-phone:h-65 max-phone:resize-none';
 // DESIGN.md, Filter values source: still resizable, and 170px on phones.
 const SHORT = 'h-33 min-h-24 resize-y max-phone:h-42.5';

@@ -157,9 +157,10 @@ describe('the answer stage', () => {
     }
   });
 
-  it('washes a lone number, and not a table, a series, or an empty result', () => {
+  it('stands a number on the brand\'s colour, alone or over its series, and not a table or an empty result', () => {
     expect(stage(render({ question: number, result: figure }))).toContain('data-figure="true"');
-    expect(stage(render({ question: { ...number, visual_config: { ...number.visual_config, kpi_mode: 'series' } }, result: figure }))).not.toContain('data-figure=');
+    expect(stage(render({ question: { ...number, visual_config: { ...number.visual_config, kpi_mode: 'series' } }, result: figure }))).toContain('data-figure="true"');
+    expect(stage(render())).not.toContain('data-figure=');
     expect(stage(render({ question: number, result: { ...figure, rows: [] } }))).not.toContain('data-figure=');
   });
 

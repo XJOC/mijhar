@@ -30,7 +30,7 @@ function SizeSelect({ label, value, options, optionLabel, disabled, onChange }: 
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
-        className={`${inputClass} w-auto ${optionLabel === undefined ? 'font-mono text-figure' : ''}`}
+        className={`${inputClass} w-auto ${optionLabel === undefined ? 'font-figure text-figure' : ''}`}
       >
         {options.map((option) => (
           <option key={option} value={option}>

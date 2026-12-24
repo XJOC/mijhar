@@ -42,7 +42,7 @@ export function AxisSelect({ title, value, options, label, onChange }: AxisSelec
       <label htmlFor={id} className={HEADING}>
         {t(title)}
       </label>
-      <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)} className={`${SETTINGS_SELECT} font-mono text-figure`}>
+      <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)} className={`${SETTINGS_SELECT} font-mono text-code`}>
         <option value="">–</option>
         {options.map((column) => (
           <option key={column} value={column}>
@@ -76,7 +76,7 @@ export function ColumnChecks({ legend, single = false, max, options, picked, lab
       <legend className={`${HEADING} mb-1.5`}>{t(legend)}</legend>
       {options.length === 0 && <p className={HINT}>{t('widgets.no_numeric_columns')}</p>}
       {options.map((column) => (
-        <label key={column} className="flex min-h-option cursor-pointer items-center gap-2.5 font-mono text-figure">
+        <label key={column} className="flex min-h-option cursor-pointer items-center gap-2.5 font-mono text-code">
           <input
             type={single ? 'radio' : 'checkbox'}
             name={name}

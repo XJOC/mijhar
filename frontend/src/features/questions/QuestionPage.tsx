@@ -13,6 +13,7 @@ import { t } from '../../i18n';
 import { isKpiLike } from '../dashboards/cardKind';
 import { FilterBar } from '../dashboards/FilterBar';
 import { readFilterValues, writeFilterValues } from '../dashboards/filters';
+import { headerPeriod } from '../dashboards/headerPeriod';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { Segmented } from '../editor/Segmented';
 import { filesOf } from '../results/resultFile';
@@ -87,13 +88,14 @@ function Loaded({ question }: { question: Question }) {
     title: question.title,
   });
   const shape = useBoardLayout();
+  const period = useMemo(() => headerPeriod(question.chart_type, question.visual_config, run.data), [question.chart_type, question.visual_config, run.data]);
   const { view, control } = useView(question);
   const filtered = Object.values(applied).some((values) => values.length > 0);
   const clear = filtered ? () => setParams(writeFilterValues(question.filters, {}, params)) : undefined;
   return (
     <>
       <div data-shape={shape} className={FIRST_SCREEN}>
-        <QuestionHeader question={question} onRefresh={() => void run.refetch()} refreshing={run.isFetching} result={tools.buttons} />
+        <QuestionHeader question={question} period={period} onRefresh={() => void run.refetch()} refreshing={run.isFetching} result={tools.buttons} />
         {tools.notice}
         <div className="my-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:my-1.5 [&>form]:m-0 [&>form]:flex-1">
           {question.filters.length > 0 && (

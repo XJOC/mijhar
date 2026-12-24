@@ -29,7 +29,7 @@ function Filters({ filters }: { filters: DashboardFilter[] }) {
           <bdi>{filter.label}</bdi> · <bdi className="font-mono">{filter.name}</bdi> · {t(`filters.kind_${filter.kind}`)}
           {filter.multiple && <> · {t('filters.multiple')}</>}
           {filter.range_to !== undefined && <> → <bdi>{filter.range_to}</bdi></>}
-          {filter.allowed_values.map((value, index) => <bdi className="ms-1 rounded-sm bg-panel-2 px-1" key={index}>{value}</bdi>)}
+          {filter.allowed_values.map((value, index) => <bdi className="ms-1 rounded-xs bg-panel-2 px-1" key={index}>{value}</bdi>)}
         </p>
       ))}
     </div>

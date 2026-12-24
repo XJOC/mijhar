@@ -144,24 +144,23 @@ function Start({ props, ready }: { props: DeskLayoutProps; ready: boolean }) {
 
 const SHAPES: Record<Layout, { frame: string; card: string; main: string }> = {
   seamed: { frame: '', card: 'border-seam', main: '' },
-  spaced: { frame: 'gap-3 p-3', card: 'rounded-sheet border border-seam', main: 'gap-3' },
+  spaced: { frame: 'gap-4 p-4 max-phone:gap-3 max-phone:p-3', card: 'overflow-clip rounded-sheet', main: 'gap-4 max-phone:gap-3' },
 };
 
 /** The four rows, and what stands in their place while the tables are read. */
 function RowsCard({ props, ready, panel }: { props: DeskLayoutProps; ready: boolean; panel: ReturnType<typeof useOpenPanel> }) {
   const { shape, folded, onFold, missing } = props;
-  const seamed = shape === 'seamed';
   return (
-    <div className={`shrink-0 bg-panel ${SHAPES[shape].card} ${seamed ? 'border-b' : ''}`}>
+    <div className={`shrink-0 bg-panel ${SHAPES[shape].card} ${shape === 'seamed' ? 'border-b' : ''}`}>
       {!ready ? (
         <div className={props.schema.isError ? 'p-4' : ''}><QueryView query={props.schema} loading={<StepsLoading />}>{() => null}</QueryView></div>
       ) : folded ? (
         <div className="px-4 py-2"><Button onClick={onFold}>{t('builder.expand')}</Button></div>
       ) : (
-        <div className={seamed ? '' : 'overflow-hidden rounded-sheet'}>
+        <>
           <StageLine />
           <QuestionRows openKey={panel.openKey} onOpen={panel.onOpen} missing={missing} />
-        </div>
+        </>
       )}
     </div>
   );

@@ -144,7 +144,7 @@ function Countdown({ seconds, updated }: { seconds: number; updated: number }) {
     return () => clearInterval(timer);
   }, [seconds, updated]);
   const clock = [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2, '0')).join(':');
-  return <span role="timer" dir="ltr" className="font-mono tabular-nums">{clock}</span>;
+  return <span role="timer" dir="ltr" className="font-figure tabular-nums">{clock}</span>;
 }
 
 function Status({ link, grant, review }: { link: Link; grant: Grant; review: () => void }) {

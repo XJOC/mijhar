@@ -12,14 +12,14 @@ import { isFindShortcut } from './shortcut';
 const SearchDialog = lazy(() => import('./SearchDialog').then((module) => ({ default: module.SearchDialog })));
 
 const TRIGGER =
-  'mx-auto flex h-control w-[min(480px,40vw)] min-w-0 items-center gap-2.5 rounded-sm border border-seam bg-panel ps-2.5 pe-1.5 text-start text-control text-muted transition-colors duration-150 ease-standard hover:border-seam-strong max-phone:me-0 max-phone:size-10 max-phone:justify-center max-phone:border-0 max-phone:bg-transparent max-phone:p-0 max-phone:text-ink-2';
+  'mx-auto flex h-control w-[min(480px,40vw)] min-w-0 items-center gap-2.5 rounded-sm border border-seam-strong bg-panel ps-3 pe-2 text-start text-control text-muted transition-colors duration-150 ease-standard hover:border-muted max-phone:me-0 max-phone:size-10 max-phone:justify-center max-phone:border-0 max-phone:bg-transparent max-phone:p-0 max-phone:text-ink-2';
 
 function Trigger({ prompt, onOpen, ref }: { prompt: string; onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
   return (
     <button ref={ref} type="button" aria-label={prompt} aria-haspopup="dialog" onClick={onOpen} className={TRIGGER}>
       <Icon name="search" />
       <span className="min-w-0 flex-1 truncate max-phone:hidden">{prompt}</span>
-      <kbd dir="ltr" className="shrink-0 rounded-sm border border-seam-strong px-1.5 font-mono text-mono-small font-medium max-phone:hidden">
+      <kbd dir="ltr" className="shrink-0 rounded-xs border border-seam-strong px-1.5 font-mono text-mono-small font-medium max-phone:hidden">
         {APPLE ? '⌘K' : 'Ctrl K'}
       </kbd>
     </button>

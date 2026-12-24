@@ -6,7 +6,7 @@ import { inputClass } from '../../components/form';
 import { t } from '../../i18n';
 import { dateProblem, numberProblem, textProblem, type TextKind } from './fieldProblems';
 import { PRESETS, presetCondition, presetOf, type PresetId } from './conditionModel';
-import { Field, FieldError, MONO_INPUT, SELECT_CLASS } from './Options';
+import { Field, FieldError, FIGURE_INPUT, MONO_INPUT, SELECT_CLASS } from './Options';
 import { LIMITS } from './validateText';
 
 /** What a field holds, which decides how a typed value is checked. */
@@ -56,7 +56,7 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
             {values.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {values.map((value) => (
-                  <li key={value} className="inline-flex h-option items-center gap-1 rounded-sm border border-seam-strong ps-2 pe-1 font-mono text-mono-small">
+                  <li key={value} className={`inline-flex h-option items-center gap-1 rounded-sm border border-seam-strong ps-2 pe-1 ${type === 'number' ? 'font-figure text-figure-small' : 'font-mono text-mono-small'}`}>
                     <bdi dir="ltr">{value}</bdi>
                     <button
                       type="button"
@@ -81,7 +81,7 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
               inputMode={INPUT_MODE[type]}
               placeholder={t('builder.values_placeholder')}
               aria-invalid={problem !== null}
-              className={MONO_INPUT}
+              className={type === 'number' ? FIGURE_INPUT : MONO_INPUT}
             />
           </div>
         )}
@@ -114,7 +114,7 @@ export function OneValueField({ label, type, value, onChange }: OneProps) {
             spellCheck={false}
             inputMode={INPUT_MODE[type]}
             aria-invalid={problem !== null}
-            className={type === 'date' ? `${inputClass} font-mono text-code` : MONO_INPUT}
+            className={type === 'date' || type === 'number' ? FIGURE_INPUT : MONO_INPUT}
           />
         )}
       </Field>
@@ -149,7 +149,7 @@ function CustomPeriod({ condition, onChange }: { condition: LastCondition; onCha
           onChange={(event) => onChange({ ...condition, count: Number(event.target.value) })}
           aria-label={t('builder.period_count')}
           dir="ltr"
-          className={`${inputClass} w-24 font-mono text-code`}
+          className={`${inputClass} w-24 font-figure text-figure`}
         />
         <select
           value={condition.unit}

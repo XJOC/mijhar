@@ -37,7 +37,7 @@ export function SearchTabs({ shown, counts, current, listId, onPick }: SearchTab
           // On a phone an empty type gives its room away, except the open one.
           className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent p-2 text-control text-muted hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink max-phone:px-1.5 ${counts[tab] === 0 ? `opacity-55 ${tab === current || tab === 'all' ? '' : 'max-phone:hidden'}` : ''}`}
         >
-          {t(LABEL[tab])} <span className="font-mono text-mono-small">{counts[tab]}</span>
+          {t(LABEL[tab])} <span className="font-figure text-figure-small">{counts[tab]}</span>
         </button>
       ))}
     </div>

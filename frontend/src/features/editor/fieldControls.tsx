@@ -41,7 +41,7 @@ interface NumberFieldProps {
   onChange: (value: string) => void;
 }
 
-/** A 36px number field on the ground colour: LTR, mono, end-aligned (charts.md, "Card editor"). */
+/** A 36px number field on the ground colour: LTR, end-aligned (charts.md, "Card editor"). */
 export function NumberField({ label, value, onChange }: NumberFieldProps) {
   const id = useId();
   return (
@@ -55,7 +55,7 @@ export function NumberField({ label, value, onChange }: NumberFieldProps) {
         inputMode="decimal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-field w-full rounded-md border border-seam bg-bg px-2.5 text-end font-mono text-figure text-ink transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none"
+        className="h-field w-full rounded-md border border-seam bg-bg px-2.5 text-end font-figure text-figure text-ink transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none"
       />
     </div>
   );

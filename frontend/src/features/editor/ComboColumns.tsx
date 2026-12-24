@@ -50,7 +50,7 @@ export function ComboColumns({ visual, result, label, onVisual }: TypeColumnsPro
           const picked = visual.y.includes(column);
           return (
             <li key={column} className="flex min-h-field items-center justify-between gap-2">
-              <label className="flex min-w-0 cursor-pointer items-center gap-2.5 font-mono text-figure">
+              <label className="flex min-w-0 cursor-pointer items-center gap-2.5 font-mono text-code">
                 <input
                   type="checkbox"
                   checked={picked}

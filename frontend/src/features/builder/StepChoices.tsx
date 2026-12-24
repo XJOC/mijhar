@@ -193,7 +193,7 @@ export function SortRow({ openKey, onOpen, missing, moving }: RowProps) {
         )}
         <Pill linkKey="limit" open={openKey === 'limit'} onOpen={(anchor) => onOpen({ kind: 'limit' }, anchor)}>
           <span className="text-muted">{t('builder.limit_pill')}</span>{' '}
-          {def.limit === null ? t('builder.limit_none') : <span dir="ltr" className="font-mono text-mono-small">{def.limit.toLocaleString('en-US')}</span>}
+          {def.limit === null ? t('builder.limit_none') : <span dir="ltr" className="font-figure text-figure-small">{def.limit.toLocaleString('en-US')}</span>}
           {def.limit !== null && <span className="text-muted">{t('builder.limit_rows')}</span>}
         </Pill>
       </Pills>

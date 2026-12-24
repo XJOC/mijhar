@@ -100,7 +100,7 @@ function TabLabel({ tab, extra, written }: { tab: SourceTab; extra: SourceExtra 
     return (
       <>
         {extra?.label}
-        {extra !== undefined && extra.count > 0 && <span className="ms-1.5 font-mono text-mono-small text-muted">{formatNumber(extra.count)}</span>}
+        {extra !== undefined && extra.count > 0 && <span className="ms-1.5 font-figure text-figure-small text-muted">{formatNumber(extra.count)}</span>}
       </>
     );
   }

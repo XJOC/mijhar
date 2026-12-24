@@ -106,7 +106,7 @@ function tableSource(schema: () => Schema | undefined): CompletionSource {
 const editorTheme = EditorView.theme({
   '&': {
     height: '100%',
-    backgroundColor: 'var(--color-bg)',
+    backgroundColor: 'var(--color-panel)',
     color: 'var(--color-ink)',
   },
   // On the content, not the frame, so a click anywhere in the empty area lands in the text.
@@ -120,12 +120,12 @@ const editorTheme = EditorView.theme({
     lineHeight: 'var(--text-code--line-height)',
   },
   '.cm-gutters': {
-    backgroundColor: 'var(--color-bg)',
+    backgroundColor: 'var(--color-panel)',
     color: 'var(--color-syntax-comment)',
     border: 'none',
   },
-  '.cm-activeLine': { backgroundColor: 'var(--color-panel)' },
-  '.cm-activeLineGutter': { backgroundColor: 'var(--color-panel)' },
+  '.cm-activeLine': { backgroundColor: 'var(--color-cell-hover)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--color-cell-hover)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
     backgroundColor: 'color-mix(in oklab, var(--color-accent) 35%, transparent)',
   },

@@ -65,7 +65,7 @@ function TabSelect({ widget, tabs, disabled, onChange }: { widget: Widget; tabs:
   );
 }
 
-const TAG = 'ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 align-middle text-label-small text-muted';
+const TAG = 'ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-xs border border-seam-strong px-2 align-middle text-label-small text-muted';
 
 /**
  * What a builder should know of a card before opening it: it shows a saved question, its alert locks it, or its

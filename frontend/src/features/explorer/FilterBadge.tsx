@@ -12,8 +12,8 @@ export function FilterBadge({ filter, onRemove }: FilterBadgeProps) {
   return (
     <div className="flex h-field w-fit flex-wrap items-center gap-2 rounded-md border border-seam bg-panel ps-2.75 pe-1 text-control">
       <span>
-        {t('explorer.filtered_by')} <bdi className="font-mono text-figure text-ink-2">{filter.column}</bdi> ={' '}
-        <bdi className="font-mono text-figure">{filter.value}</bdi>
+        {t('explorer.filtered_by')} <bdi className="font-mono text-code text-ink-2">{filter.column}</bdi> ={' '}
+        <bdi className="font-mono text-code">{filter.value}</bdi>
       </span>
       <button
         type="button"

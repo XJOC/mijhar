@@ -98,6 +98,8 @@ const ROW =
 
 interface ActionsProps {
   question: Question;
+  /** The period its labels leave out, as a card's header has it. */
+  period: string | null;
   onRefresh: () => void;
   refreshing: boolean;
   /** Copying and downloading the result. */
@@ -122,7 +124,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
   );
 }
 
-function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onReview }: ActionsProps) {
+function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onReview }: Omit<ActionsProps, 'period'>) {
   const mayAdd = useMayAdd(question);
   return (
     <div role="group" aria-label={t('question.actions')} className={ROW}>
@@ -150,7 +152,7 @@ function Actions({ question, onRefresh, refreshing, result, onAdd, onRemove, onR
 }
 
 /** Where the question is, its name, and what can be done with it. */
-export function QuestionHeader({ question, onRefresh, refreshing, result }: Pick<ActionsProps, 'question' | 'onRefresh' | 'refreshing' | 'result'>) {
+export function QuestionHeader({ question, period, onRefresh, refreshing, result }: Pick<ActionsProps, 'question' | 'period' | 'onRefresh' | 'refreshing' | 'result'>) {
   const crumbs = useCrumbs(question);
   const [active, setActive] = useState<'add' | 'review' | null>(null);
   const dismiss = () => setActive(null);
@@ -161,8 +163,9 @@ export function QuestionHeader({ question, onRefresh, refreshing, result }: Pick
         <div className="flex min-w-0 flex-col gap-1">
           <Breadcrumbs items={crumbs} />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-headline font-semibold text-balance">{question.title}</h1>
-            <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 text-label-small text-muted">
+            <h1 className="text-board-title font-bold text-balance max-phone:text-headline">{question.title}</h1>
+            {period !== null && <span className="text-title text-muted">{period}</span>}
+            <span className="inline-flex h-5.5 items-center gap-1.5 rounded-xs border border-seam-strong px-2 text-label-small text-muted">
               <Icon name="bookmark" size={14} />
               {t('question.saved')}
             </span>

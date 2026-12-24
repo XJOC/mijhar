@@ -39,7 +39,7 @@ export function RunMeta({ preview, stale, label = 'editor.last_run', capped = fa
   return (
     <span className="text-label text-muted">
       {t(label)}{' '}
-      <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-mono text-mono-small text-ink-2">
+      <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-figure text-figure-small text-ink-2">
         {formatRunTime(shown.at)}
       </time>
       {t('list.comma')}{' '}

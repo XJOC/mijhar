@@ -51,7 +51,7 @@ export function TableOptions({ current, hasChoices, onPick }: Pick<TablePanelPro
             <span className="min-w-0 flex-1">
               <NameView name={displayName(tableLabel(labels, table.name), table.name)} />
             </span>
-            <span dir="ltr" className="font-mono text-mono-small text-muted">
+            <span dir="ltr" className="font-figure text-figure-small text-muted">
               {table.approx_rows === null ? t('builder.view') : `≈ ${formatNumber(table.approx_rows)}`}
             </span>
           </OptionRow>

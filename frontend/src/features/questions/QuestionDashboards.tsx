@@ -39,7 +39,7 @@ export function QuestionDashboards({ question }: { question: Question }) {
     <section aria-labelledby="question-boards" className="mt-6.5">
       <h2 id="question-boards" className="mb-2.5 text-title font-semibold">
         {t('question.boards')}
-        {total > 0 && <span className="ms-2 font-mono text-mono-small font-normal text-muted">{formatNumber(total)}</span>}
+        {total > 0 && <span className="ms-2 font-figure text-figure-small font-normal text-muted">{formatNumber(total)}</span>}
       </h2>
       {total === 0 && <p className="text-control text-muted">{t('question.no_boards')}</p>}
       {dashboards.length > 0 && (

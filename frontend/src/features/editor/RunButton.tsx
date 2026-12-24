@@ -26,7 +26,7 @@ export function RunButton({ onRun, pending, primary, shortcut = false, className
       {shortcut && (
         <kbd
           dir="ltr"
-          className={`rounded-sm border px-1.25 font-mono text-mono-small font-normal ${primary ? 'border-on-accent/35 text-on-accent' : 'border-seam-strong text-muted'}`}
+          className={`rounded-xs border px-1.25 font-mono text-mono-small font-normal ${primary ? 'border-on-accent/35 text-on-accent' : 'border-seam-strong text-muted'}`}
         >
           {SHORTCUT}
         </kbd>

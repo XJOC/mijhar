@@ -1,6 +1,6 @@
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { CHIP } from '../dashboards/filterChip';
+import { CHIP, CHIP_VALUE } from '../dashboards/filterChip';
 import { buildRows } from '../dashboards/listRows';
 import type { ValueList } from '../dashboards/valueList';
 import { ValueFooter } from '../dashboards/ValueFooter';
@@ -23,7 +23,7 @@ export function ViewerLook({ label, multiple, list }: ViewerLookProps) {
     <div inert className="flex flex-col gap-2">
       <span className={`${CHIP} self-start`}>
         <span className="text-muted">{label}</span>
-        <span>{t('filters.all')}</span>
+        <span className={CHIP_VALUE}>{t('filters.all')}</span>
         <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
       </span>
       <div className="overflow-hidden rounded-md border border-seam-strong bg-panel">

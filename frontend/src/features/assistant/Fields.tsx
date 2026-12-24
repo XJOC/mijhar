@@ -103,7 +103,7 @@ export function Fields({ table, fields, onChange }: FieldProps) {
             <Icon name={choosing ? 'close' : 'plus'} size={16} />
             <span className="whitespace-normal">{t('assistant.add')}</span>
           </Button>}
-        <span dir="ltr" className="ms-auto shrink-0 font-mono text-mono-small text-muted">{fields.length} / {MAX_FIELDS}</span>
+        <span dir="ltr" className="ms-auto shrink-0 font-figure text-figure-small text-muted">{fields.length} / {MAX_FIELDS}</span>
       </div>}
       {(fields.length === 0 || choosing) && fields.length < MAX_FIELDS && <ColumnChoices table={table} add={add} />}
       {fields.length > 0 && !fields.some(metric) && <p role="status" className="text-label text-warn">{t('assistant.metric_needed')}</p>}

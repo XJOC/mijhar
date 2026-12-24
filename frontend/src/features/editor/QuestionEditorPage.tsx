@@ -63,7 +63,7 @@ function closed(question: Question) {
 function FirstProject() {
   return (
     <AdminPage title={t('question.new_title')}>
-      <div className="rounded-md border border-seam bg-panel px-4.5 py-5 text-control text-ink-2">
+      <div className="rounded-sheet bg-panel px-4.5 py-5 text-control text-ink-2">
         <p>{t('question.no_project')}</p>
         <Link to="/" state={NEW_PROJECT_STATE} className="mt-2 inline-block text-label text-accent-text">
           {t('browse.new_project')}

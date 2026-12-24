@@ -17,5 +17,5 @@ it('shows the original alone when there is no name', () => {
 
 it('sets an original that stands alone in mono on request', () => {
   const html = renderToStaticMarkup(<NamePair name={displayName(null, 'orders')} monoAlone />);
-  expect(html).toBe('<span class="font-mono text-figure">orders</span>');
+  expect(html).toBe('<span class="font-mono text-code">orders</span>');
 });

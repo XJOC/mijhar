@@ -103,7 +103,7 @@ export function SqlNotes({ builder, error, onRun, open, id }: SqlProps & { error
           <Button onClick={builder.askDetach} aria-expanded={builder.warning}><Icon name="edit" />{t('builder.edit_sql')}</Button>
         </div>
         {builder.warning && <DetachBand onStay={builder.stay} onDetach={builder.detach} />}
-        {expanded && <Suspense fallback={<div className="h-20 rounded-md border border-seam bg-bg" />}>
+        {expanded && <Suspense fallback={<div className="h-20 rounded-md border border-seam-strong bg-panel" />}>
           <LinkedSql lines={builder.lines} labelId={labelId} lit={link.lit} onLit={link.setLit}
             fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
         </Suspense>}

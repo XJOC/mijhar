@@ -103,7 +103,7 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <h3 className="text-control font-semibold">
           {tab === null ? t('tabs.cards_all') : t('tabs.cards_of').replace('{name}', tab.name)}
-          <span className="ms-1.5 font-mono text-mono-small font-normal text-muted">{widgets.length}</span>
+          <span className="ms-1.5 font-figure text-figure-small font-normal text-muted">{widgets.length}</span>
         </h3>
         <AddCardMenu dashboardId={dashboard.id} tab={tab} noDatabase={noDatabase} onAddQuestion={() => setAdding(true)} />
       </div>

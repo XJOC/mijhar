@@ -16,7 +16,7 @@ function Counted({ base, count }: { base: PluralBase; count: number }) {
   const pieces = plural(base, count, '{n}').split('{n}');
   return pieces.map((piece, index) => (
     <Fragment key={index}>
-      {index > 0 && <span className="font-mono">{formatNumber(count)}</span>}
+      {index > 0 && <span className="font-figure">{formatNumber(count)}</span>}
       {piece}
     </Fragment>
   ));
@@ -59,7 +59,7 @@ function Name({ text, words, muted = false, mono = false }: { text: string; word
   return (
     <bdi
       dir={mono ? 'ltr' : 'auto'}
-      className={`min-w-0 max-w-full truncate group-aria-selected:text-ink ${muted ? 'text-muted' : 'text-ink-2'} ${mono ? 'font-mono text-figure' : ''}`}
+      className={`min-w-0 max-w-full truncate group-aria-selected:text-ink ${muted ? 'text-muted' : 'text-ink-2'} ${mono ? 'font-mono text-code' : ''}`}
     >
       <Marked name={text} words={words} mono={mono} />
     </bdi>

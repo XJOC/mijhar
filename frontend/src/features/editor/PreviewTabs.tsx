@@ -75,7 +75,7 @@ export function PreviewTabs({ rowCount, card, rows, runButton, notice, fill = fa
             'rows',
             <>
               {t('editor.tab_rows')}{' '}
-              {rowCount !== null && <span className="font-mono text-mono-small">{formatNumber(rowCount)}</span>}
+              {rowCount !== null && <span className="font-figure text-figure-small">{formatNumber(rowCount)}</span>}
             </>,
           )}
         </div>

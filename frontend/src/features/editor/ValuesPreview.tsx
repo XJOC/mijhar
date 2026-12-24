@@ -56,7 +56,7 @@ export function ValuesTable({ list }: { list: ValueList }) {
         <tbody>
           {shown.map((option) => (
             <tr key={option.value}>
-              <td className={`${bodyCellClass} font-mono text-figure text-ink-2`}>{option.value}</td>
+              <td className={`${bodyCellClass} font-mono text-code text-ink-2`}>{option.value}</td>
               {list.labelled && <td className={bodyCellClass}>{option.label}</td>}
             </tr>
           ))}

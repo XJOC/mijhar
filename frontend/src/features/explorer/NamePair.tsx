@@ -9,7 +9,7 @@ interface NamePairProps {
 /** A table or column name as `displayName` chose it: the written name, with the original beside it in mono. */
 export function NamePair({ name, monoAlone = false }: NamePairProps) {
   if (name.original === null) {
-    return monoAlone ? <span className="font-mono text-figure">{name.text}</span> : <>{name.text}</>;
+    return monoAlone ? <span className="font-mono text-code">{name.text}</span> : <>{name.text}</>;
   }
   return (
     <>

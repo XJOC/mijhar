@@ -3,12 +3,11 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
-import { boardClass, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { boardClass, cellFrame, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
 import { COLUMNS, HALF } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
-import { cellFrame } from '../dashboards/WidgetCard';
 import { arrangedRow, editedRow } from './boardRow';
 import { cardListTitle } from './cardLabels';
 import type { TextForm } from './textCardInput';
@@ -19,11 +18,11 @@ function Ghost({ title, width, height, layout, onPhone = false }: { title: strin
   return (
     <div
       aria-hidden="true"
-      className={`flex min-w-0 flex-col overflow-hidden bg-bg px-3.5 pt-3 pb-3.5 ${onPhone ? '' : 'max-phone:hidden'} ${cellFrame(layout)} ${spanClass(width, 'table')} ${rowSpanClass(height)}`}
+      className={`flex min-w-0 flex-col overflow-hidden bg-panel/60 px-5 pt-3.5 pb-4.5 ${onPhone ? '' : 'max-phone:hidden'} ${cellFrame(layout)} ${spanClass(width, 'table')} ${rowSpanClass(height)}`}
     >
       <span className="truncate text-title-card font-medium text-muted">{title}</span>
-      <span className="mt-3.5 block h-2.5 w-7/10 rounded-sm bg-skel opacity-70" />
-      <span className="mt-3.5 block h-2.5 w-9/20 rounded-sm bg-skel opacity-70" />
+      <span className="mt-3.5 block h-2.5 w-7/10 rounded-xs bg-skel opacity-70" />
+      <span className="mt-3.5 block h-2.5 w-9/20 rounded-xs bg-skel opacity-70" />
     </div>
   );
 }

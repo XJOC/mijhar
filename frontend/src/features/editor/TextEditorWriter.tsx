@@ -23,12 +23,12 @@ interface WriterProps {
   onForm: (form: TextForm) => void;
 }
 
-/** "199 / 5,000", in mono, in coral past the limit. */
+/** "199 / 5,000", in coral past the limit. */
 function Count({ form }: { form: TextForm }) {
   const used = usedLength(form);
   const limit = limitOf(form.kind);
   return (
-    <span dir="ltr" className={`font-mono text-mono-small whitespace-nowrap ${used > limit ? 'text-down' : 'text-muted'}`}>
+    <span dir="ltr" className={`font-figure text-figure-small whitespace-nowrap ${used > limit ? 'text-down' : 'text-muted'}`}>
       {used.toLocaleString(NUMBER_LOCALE)} / {limit.toLocaleString(NUMBER_LOCALE)}
     </span>
   );

@@ -108,7 +108,7 @@ function Items({ entries, blocked, folded, onFold, close, onSample }: ItemsProps
           {entries.map((entry) => (
             <button key={entry.key} type="button" className={ITEM} onClick={pick(entry.onPick)}>
               {entry.label}
-              {entry.count !== undefined && entry.count > 0 && <span className="font-mono text-mono-small text-muted">{formatNumber(entry.count)}</span>}
+              {entry.count !== undefined && entry.count > 0 && <span className="font-figure text-figure-small text-muted">{formatNumber(entry.count)}</span>}
             </button>
           ))}
         </Group>

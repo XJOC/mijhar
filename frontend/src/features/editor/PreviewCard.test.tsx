@@ -37,7 +37,7 @@ const timedOut: Preview = {
 test('the preview card and the run bar give the Arabic cause without the machine code', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <PreviewCard form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
+      <PreviewCard lead={false} form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
       <QueryPanel
         sql={form.sql_query}
         onSql={() => undefined}
@@ -59,7 +59,7 @@ test('the preview card and the run bar give the Arabic cause without the machine
 test('the preview draws no card tools', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <PreviewCard form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
+      <PreviewCard lead={false} form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
     </MemoryRouter>,
   );
   expect(html).not.toContain('data-card-tools');
@@ -69,7 +69,7 @@ test('the preview draws no card tools', () => {
 test('a failed question says why on its stage, with one way to run again', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <PreviewCard form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} builder="ready" stage />
+      <PreviewCard lead={false} form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} builder="ready" stage />
     </MemoryRouter>,
   );
   expect(html).toContain(t('errors.query_timeout'));
@@ -80,7 +80,7 @@ test('a failed question says why on its stage, with one way to run again', () =>
 test('a failed builder card does not send the reader to a query it does not show', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <PreviewCard form={form} preview={timedOut} layout="spaced" filtered={false} stale={false} onRun={() => undefined} builder="ready" />
+      <PreviewCard lead={false} form={form} preview={timedOut} layout="spaced" filtered={false} stale={false} onRun={() => undefined} builder="ready" />
     </MemoryRouter>,
   );
   expect(html).toContain(t('build.card_failed'));

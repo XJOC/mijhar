@@ -129,7 +129,7 @@ export function LinkedSql({ lines, labelId, lit, onLit, fresh, goneKeys, onEditA
       ref={host}
       dir="ltr"
       style={{ '--sql-height': `${String(height)}px` } as CSSProperties}
-      className="h-(--sql-height) min-h-20 resize-y overflow-hidden rounded-md border border-seam bg-bg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent max-phone:h-65 max-phone:resize-none"
+      className="h-(--sql-height) min-h-20 resize-y overflow-hidden rounded-md border border-seam-strong bg-panel focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent max-phone:h-65 max-phone:resize-none"
     />
   );
 }

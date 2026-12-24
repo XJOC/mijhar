@@ -18,8 +18,8 @@ const SHOWN_COLUMNS = 6;
 
 // Seamed: the rows share one frame and one-pixel seams. Spaced: each row is a card of its own, 12px apart.
 const SHAPES: Record<Layout, { list: string; row: string }> = {
-  seamed: { list: 'overflow-hidden rounded-md border border-seam bg-panel divide-y divide-seam', row: '' },
-  spaced: { list: 'flex flex-col gap-3', row: 'rounded-sheet border border-seam bg-panel' },
+  seamed: { list: 'overflow-hidden rounded-sheet bg-panel divide-y divide-seam', row: '' },
+  spaced: { list: 'flex flex-col gap-3', row: 'rounded-sheet bg-panel' },
 };
 
 export interface StartRow {
@@ -178,7 +178,7 @@ export function TableStart({ onSql, head }: { onSql: (() => void) | undefined; h
   return (
     <section data-shape={shape} className={`mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] content-start gap-x-6 gap-y-4 px-4 py-5 max-phone:py-4 ${WIDE}`}>
       <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-headline font-semibold">{t('shelf.start_title')}</h2>
+        <h2 className="text-board-title font-bold max-phone:text-headline">{t('shelf.start_title')}</h2>
         {head}
       </div>
       <div role="group" aria-label={t('builder.pick_table')} className="flex min-w-0 flex-col gap-4">
@@ -186,7 +186,7 @@ export function TableStart({ onSql, head }: { onSql: (() => void) | undefined; h
           <p className="py-6 text-body text-muted">{t('shelf.no_tables')}</p>
         ) : (
           <div
-            className="-mx-3 [&>label]:h-12"
+            className="-mx-3 [&>label]:h-12 [&>label]:border-seam-strong [&>label]:bg-panel"
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
               event.preventDefault();

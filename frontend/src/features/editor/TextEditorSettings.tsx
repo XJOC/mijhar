@@ -70,7 +70,7 @@ function TabGroup({ form, onForm, tabs }: Pick<TextEditorSettingsProps, 'form' |
   );
 }
 
-const MARK = 'font-mono text-figure font-medium text-ink';
+const MARK = 'font-mono text-code font-medium text-ink';
 
 /** The marks a text may use, each beside what it makes. */
 function Formats() {

@@ -62,7 +62,7 @@ export function LabelField({ original, value, readOnly, autoFocus = false, onCha
           className={`${inputClass} max-phone:min-h-11`}
         />
         {length >= COUNT_FROM && (
-          <span dir="ltr" className="text-end font-mono text-mono-small text-muted">
+          <span dir="ltr" className="text-end font-figure text-figure-small text-muted">
             {length}/{LABEL_MAX_CHARS}
           </span>
         )}

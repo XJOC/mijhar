@@ -66,6 +66,7 @@ export function Field({ label, children, hint }: { label: string; children: (id:
 
 // The editor's text field: the shared control, in mono and left to right for names and values.
 export const MONO_INPUT = `${inputClass} font-mono text-code`;
+export const FIGURE_INPUT = `${inputClass} font-figure text-figure`;
 export const SELECT_CLASS = `${inputClass} pe-8`;
 
 interface SegmentOption<T extends string> {

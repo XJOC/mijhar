@@ -18,7 +18,7 @@ const DIALOG =
 
 function Key({ children }: { children: string }) {
   return (
-    <kbd dir="ltr" className="rounded-sm border border-seam-strong px-1.5 font-mono text-mono-small font-medium text-muted">
+    <kbd dir="ltr" className="rounded-xs border border-seam-strong px-1.5 font-mono text-mono-small font-medium text-muted">
       {children}
     </kbd>
   );

@@ -94,7 +94,7 @@ export function AssistantPage() {
         <ShowColumnButton />
         <h1 className="text-headline font-semibold">{t('assistant.link')}</h1>
       </header>
-      <div className="min-w-0 rounded-md border border-seam bg-panel p-4 max-phone:p-3">
+      <div className="min-w-0 rounded-sheet bg-panel p-4 max-phone:p-3">
         <Assistant>
           <details className="min-w-0">
             <summary className="min-h-11 cursor-pointer py-2.5 text-body font-semibold">{t('assistant.first_setup')}</summary>

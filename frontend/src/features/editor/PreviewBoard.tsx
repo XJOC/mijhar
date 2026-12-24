@@ -5,11 +5,10 @@ import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { isKpiLike } from '../dashboards/cardKind';
-import { boardClass, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { boardClass, cellFrame, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
 import { COLUMNS, THIRD } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
-import { cellFrame } from '../dashboards/WidgetCard';
 import { arrangedRow, editedRow, type RowCell } from './boardRow';
 import { BOARD_ROW, useRowUnit } from './useRowUnit';
 import type { WidgetForm } from './widgetInput';
@@ -27,11 +26,11 @@ function GhostCell({ cell, width, layout, height }: GhostCellProps) {
   return (
     <div
       aria-hidden="true"
-      className={`flex min-w-0 flex-col overflow-hidden bg-bg px-3.5 pt-3 pb-3.5 max-phone:hidden ${cellFrame(layout)} ${spanClass(width, cell.chart_type)} ${rowSpanClass(height)}`}
+      className={`flex min-w-0 flex-col overflow-hidden bg-panel/60 px-5 pt-3.5 pb-4.5 max-phone:hidden ${cellFrame(layout)} ${spanClass(width, cell.chart_type)} ${rowSpanClass(height)}`}
     >
       <span className="truncate text-title-card font-medium text-muted">{cell.title}</span>
-      <span className="mt-3.5 block h-2.5 w-7/10 rounded-sm bg-skel opacity-70" />
-      <span className="mt-3.5 block h-2.5 w-9/20 rounded-sm bg-skel opacity-70" />
+      <span className="mt-3.5 block h-2.5 w-7/10 rounded-xs bg-skel opacity-70" />
+      <span className="mt-3.5 block h-2.5 w-9/20 rounded-xs bg-skel opacity-70" />
     </div>
   );
 }

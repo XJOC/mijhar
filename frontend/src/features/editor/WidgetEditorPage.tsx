@@ -61,7 +61,7 @@ export function Waiting<T>({ query }: { query: UseQueryResult<T> }) {
 export function NoDatabase() {
   return (
     <PagePadding>
-      <div className="rounded-md border border-seam bg-panel px-4.5 py-5 text-control text-ink-2">
+      <div className="rounded-sheet bg-panel px-4.5 py-5 text-control text-ink-2">
         <p>{t('editor.no_database')}</p>
         <Link to="/settings/databases" className="mt-2 inline-block text-label text-accent-text">
           {t('editor.add_database')}

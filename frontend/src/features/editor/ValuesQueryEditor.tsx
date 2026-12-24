@@ -40,7 +40,7 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
   return (
     <span className={`text-label ${stale ? 'text-warn' : 'text-muted'}`}>
       {t('filters.values_last')}{' '}
-      <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-mono text-mono-small">
+      <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-figure text-figure-small">
         {formatRunTime(shown.at)}
       </time>
       {read.ok && `${t('list.comma')} ${plural('filters.picked', read.list.options.length, formatNumber(read.list.options.length))}`}

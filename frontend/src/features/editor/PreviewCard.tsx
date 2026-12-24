@@ -8,10 +8,10 @@ import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
 import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
 import { useSubjectText } from '../questions/words';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
-import { rowSpanClass, spanClass } from '../dashboards/grid';
+import { cellFrame, cellRoom, rowSpanClass, spanClass } from '../dashboards/grid';
+import { headerPeriod } from '../dashboards/headerPeriod';
 import { formatRunTime } from '../dashboards/runTime';
 import { WidgetBody } from '../dashboards/WidgetBody';
-import { cellFrame } from '../dashboards/WidgetCard';
 import { CardHeader } from '../dashboards/WidgetHeader';
 import { RunFailure } from './RunFailure';
 import type { Preview } from './usePreview';
@@ -21,6 +21,8 @@ interface PreviewCardProps {
   form: WidgetForm;
   preview: Preview;
   layout: Layout;
+  /** The card stands on the brand's colour. */
+  lead: boolean;
   /** Some trial filter value is set, so an empty result may be down to the values. */
   filtered: boolean;
   /** The SQL changed after this result: the stamp warns and the body dims. */
@@ -53,7 +55,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, onDropCondition }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped'>) {
+function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, onDropCondition }: Omit<PreviewCardProps, 'layout' | 'lead' | 'stale' | 'capped'>) {
   const words = useSubjectText();
   const kind = form.chart_type;
   if (builder === 'no_table') {
@@ -102,7 +104,7 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
   return (
     <span className={`text-label whitespace-nowrap ${stale ? 'text-warn' : 'text-muted'}`}>
       {t('editor.stamp')}{' '}
-      <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-mono text-mono-small">
+      <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-figure text-figure-small">
         {formatRunTime(at)}
       </time>
       {capped && `${t('list.comma')} ${t('builder.first_rows')}`}
@@ -115,7 +117,7 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, stage = false, onDropCondition }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, lead, filtered, stale, onRun, builder, capped = false, writesSql, stage = false, onDropCondition }: PreviewCardProps) {
   const headingId = useId();
   const words = useSubjectText();
   const result = preview.pending || preview.error !== null ? null : preview.result;
@@ -123,6 +125,7 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
   const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
   const stamp = shownAt === null ? null : <Stamp at={shownAt} stale={stale} capped={capped} />;
   const bleed = form.chart_type === 'table' && result !== null && result.rows.length > 0;
+  const period = headerPeriod(form.chart_type, form.visual_config, result ?? undefined);
   const title = form.title.trim() === '' ? words('widgets.new_title') : form.title;
   const body = (
     <PreviewBody stage={stage} onDropCondition={onDropCondition} form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} {...(writesSql === undefined ? {} : { writesSql })} />
@@ -134,6 +137,7 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
     return (
       <section aria-labelledby={headingId} className="@container relative flex min-h-0 min-w-0 flex-1 flex-col max-phone:flex-none">
         <h2 id={headingId} className="sr-only">{title}</h2>
+        {period !== null && <p className="text-label text-muted">{period}</p>}
         {result?.truncated === true && <p className="text-label text-warn">{t('widget.truncated')}</p>}
         {capped && result !== null && <p className="text-label text-muted">{t('builder.first_rows')}</p>}
         <div className={`flex min-h-0 flex-1 flex-col ${form.chart_type === 'kpi' ? 'justify-center' : 'overflow-auto max-phone:overflow-visible'} ${tall} ${dim}`}>{body}</div>
@@ -143,20 +147,22 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
   return (
     <section
       aria-labelledby={headingId}
-      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 ${cellFrame(layout)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
+      data-lead={lead ? '' : undefined}
+      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${cellRoom(layout)} ${cellFrame(layout)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
     >
       <CardHeader
         title={title}
         headingId={headingId}
         truncated={result?.truncated === true}
         compact={compact}
+        period={period}
+        lead={lead}
         stamp={stamp}
         // A preview's card does nothing, and tools that take the title's room would only push it to two lines.
         tools={[]}
         inert
       />
-      <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${dim}`}>{body}</div>
-      {form.chart_type === 'kpi' && stamp !== null && <div className="mt-2">{stamp}</div>}
+      <div className={`flex min-h-0 flex-1 flex-col -mx-(--cell-x) -mb-(--cell-b) ${lead ? 'on-field' : ''} ${bleed ? 'mt-2.5' : 'overflow-auto px-(--cell-x) pt-1 pb-(--cell-b)'} ${dim}`}>{body}</div>
     </section>
   );
 }

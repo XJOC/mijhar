@@ -4,9 +4,10 @@ import { useSearchParams } from 'react-router';
 import type { DashboardView, Widget, WorkspaceDatabase } from '../../api/types';
 import type { Crumb } from '../../components/Breadcrumbs';
 import { t } from '../../i18n';
-import { resolveOpenTab, TAB_PARAM } from '../dashboards/tabs';
+import { orderWidgets } from '../dashboards/grid';
+import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
-import { cardOf } from '../dashboards/cardKind';
+import { cardOf, firstCard } from '../dashboards/cardKind';
 import { DeleteCardGroup } from './DeleteCardGroup';
 import { EditorHeader, suggestedTitle, updatedAt } from './EditorHeader';
 import { PreviewBoard } from './PreviewBoard';
@@ -50,6 +51,7 @@ export function CardEditor({ dashboard, widget, databaseId, databases, access, l
   const runPath = widget === null ? null : `/widgets/${String(widget.id)}/run`;
   const draft = useCardDraft({ saved: savedContent(widget), filters: dashboard.filters, backTo, runPath, save }, databaseId, entry, access);
   const [tab, setTab] = useState<SourceTab>('sql');
+  const first = firstCard(tabWidgets(orderWidgets(dashboard.widgets), dashboard.tabs.find((item) => item.id === tabId) ?? null));
   // The project is in the top bar already; the folder and the dashboard say where the card lives.
   const folder = useDashboardCrumbs(dashboard.id).slice(-1);
 
@@ -81,6 +83,8 @@ export function CardEditor({ dashboard, widget, databaseId, databases, access, l
       tab={tab}
       onTab={setTab}
       preview={{
+        // A new card goes last, so it leads only a board that has none.
+        leads: first === (widget?.id ?? null),
         render: (card) => (
           <PreviewBoard dashboard={dashboard} widgetId={widget?.id ?? null} form={draft.form} card={card} needsDashboard={entry.needsDashboard} />
         ),

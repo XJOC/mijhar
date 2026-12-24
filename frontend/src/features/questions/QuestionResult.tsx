@@ -22,7 +22,7 @@ function Foot({ run, counted }: { run: UseQueryResult<QueryResult>; counted: boo
       <span className="flex flex-wrap items-center gap-2">
         {counted && rows > 0 && plural('table.rows', rows, formatNumber(rows))}
         {run.data.truncated && (
-          <span title={t('table.truncated')} className="inline-flex h-5.5 items-center rounded-sm border border-seam-strong px-2 text-label-small">
+          <span title={t('table.truncated')} className="inline-flex h-5.5 items-center rounded-xs border border-seam-strong px-2 text-label-small">
             {t('widget.truncated')}
           </span>
         )}
@@ -60,23 +60,27 @@ function Drawing({ question, run, asTable, onClearFilters }: DrawingProps) {
   }
   const editTo = question.can_build && question.lock === null ? `/questions/${String(question.id)}/edit` : undefined;
   const face = { id: question.id, title: question.title, chart_type: question.chart_type, visual_config: question.visual_config, ...STAGE_SIZE };
-  return <CardBody widget={face} run={run} actions={{ onClearFilters, editTo }} stamped={false} />;
+  return <CardBody widget={face} run={run} actions={{ onClearFilters, editTo }} />;
 }
 
 /** How the drawing sits in the stage: a table meets its edges, a lone figure or a message stands in the middle. */
-function frameClass(drawn: boolean, table: boolean, centred: boolean, figure: boolean): string {
+function frameClass(question: Question, drawn: boolean, table: boolean): string {
   if (!drawn) {
     return 'justify-center p-4 text-center [&_div]:justify-center';
   }
   if (table) {
     return '';
   }
-  if (!figure) {
+  if (!isKpiLike(question.chart_type)) {
     return 'p-4';
+  }
+  if (question.visual_config.kpi_mode === 'series') {
+    // The trend runs to the stage's edges and foot, as on a board.
+    return 'px-(--cell-x) pt-5 pb-(--cell-b)';
   }
   // A huge figure keeps clear of the edges; a seamed stage's edges are the window's.
   const air = 'px-12 py-4 max-phone:px-4 [--figure-align:center]';
-  return centred ? `${air} [&>*]:my-auto [&>*]:shrink-0` : air;
+  return isCentred(question) ? `${air} [&>*]:my-auto [&>*]:shrink-0` : air;
 }
 
 // The ring is as wide as the box is tall, so the group is held near that and its names sit beside it, not at the
@@ -97,9 +101,8 @@ interface QuestionResultProps {
 export function QuestionResult({ question, run, view, shape, onClearFilters }: QuestionResultProps) {
   const drawn = run.isSuccess && run.data.rows.length > 0;
   const table = view === 'table' || question.chart_type === 'table';
-  const centred = !table && isCentred(question);
-  // The wash marks one number and nothing else.
-  const alone = drawn && centred && question.chart_type === 'kpi';
+  // The brand's colour marks one number, with its trend or without, and nothing else.
+  const figure = drawn && !table && question.chart_type === 'kpi';
   // Phones scroll as one page, so the stage takes a height of its own there.
   const phone = isKpiLike(question.chart_type) && !table ? 'max-phone:min-h-[52dvh]' : 'max-phone:h-[70dvh] max-phone:flex-none';
   const pie = drawn && !table && question.chart_type === 'pie';
@@ -107,12 +110,12 @@ export function QuestionResult({ question, run, view, shape, onClearFilters }: Q
     <section
       aria-label={question.title}
       data-shape={shape}
-      data-figure={alone || undefined}
+      data-figure={figure || undefined}
       className={`answer-stage relative flex min-h-90 flex-1 flex-col overflow-hidden not-data-figure:bg-panel data-[shape=seamed]:-mx-6 data-[shape=seamed]:border-y data-[shape=seamed]:border-seam max-phone:data-[shape=seamed]:-mx-3.5 ${phone}`}
     >
       {/* Out of the flow, so long rows scroll inside the stage instead of stretching it. */}
       <div className="absolute inset-0 flex flex-col">
-        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${pie ? PIE_GROUP : frameClass(drawn, table, centred, isKpiLike(question.chart_type))}`}>
+        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${pie ? PIE_GROUP : frameClass(question, drawn, table)}`}>
           <Drawing question={question} run={run} asTable={table} onClearFilters={onClearFilters} />
         </div>
         <Foot run={run} counted={table || !isKpiLike(question.chart_type)} />

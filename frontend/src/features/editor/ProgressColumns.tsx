@@ -20,7 +20,7 @@ function GoalColumn({ goal, options, label, onChange }: { goal: { column: string
       <label htmlFor={id} className="sr-only">
         {t('editor.goal_column_label')}
       </label>
-      <select id={id} value={goal.column} onChange={(event) => onChange({ column: event.target.value })} className={`${SETTINGS_SELECT} font-mono text-figure`}>
+      <select id={id} value={goal.column} onChange={(event) => onChange({ column: event.target.value })} className={`${SETTINGS_SELECT} font-mono text-code`}>
         <option value="">–</option>
         {options.map((column) => (
           <option key={column} value={column}>

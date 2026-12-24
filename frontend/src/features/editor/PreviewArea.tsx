@@ -21,6 +21,8 @@ export interface PreviewFrame {
   size?: { width: number; height: number };
   /** Without the board's card tools, which a question's page does not have. */
   bare?: boolean;
+  /** A number here stands on the brand's colour: a question's always does, a card's when it is its board's first. */
+  leads: boolean;
 }
 
 /** What the desk puts in the answer's one line, and around it. */
@@ -79,6 +81,7 @@ export function PreviewArea({ draft, runPrimary, frame, desk }: PreviewAreaProps
       form={frame.size === undefined ? form : { ...form, ...frame.size }}
       preview={preview}
       layout={layout}
+      lead={frame.leads && form.chart_type === 'kpi'}
       filtered={draft.filtered}
       stale={draft.sqlNewerThanRun}
       onRun={draft.run}

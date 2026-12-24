@@ -19,8 +19,8 @@ export function WidthPicker({ value, onChange }: { value: number; onChange: (wid
             onClick={() => onChange(width)}
             className="flex min-h-13 scroll-mt-[40dvh] scroll-mb-24 flex-col items-center justify-center gap-1.5 rounded-md border border-seam-strong px-1 py-1.5 text-label text-ink-2 transition-colors hover:bg-panel-2 aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent-text"
           >
-            <span aria-hidden="true" className="block h-1.5 w-10 overflow-hidden rounded-sm bg-seam-strong">
-              <span className="block h-full rounded-sm bg-current" style={{ width: `${String((width / COLUMNS) * 100)}%` }} />
+            <span aria-hidden="true" className="block h-1.5 w-10 overflow-hidden rounded-xs bg-seam-strong">
+              <span className="block h-full rounded-xs bg-current" style={{ width: `${String((width / COLUMNS) * 100)}%` }} />
             </span>
             {widthLabel(width)}
           </button>
