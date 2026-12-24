@@ -7,7 +7,7 @@ import type { Alert, MailStatus } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
-import { formatNumber } from '../../dashboards/charts/format';
+import { CountSegments } from '../../mail/CountSegments';
 import { fillLtr } from '../../mail/fillLtr';
 import { MailOff } from '../../mail/MailOff';
 import { useMailStatus } from '../../mail/useMailStatus';
@@ -31,20 +31,12 @@ const FILTERS: readonly { id: ListFilter; label: MessageKey }[] = [
 function Toolbar({ counts, filter, onFilter }: { counts: Record<ListFilter, number>; filter: ListFilter; onFilter: (next: ListFilter) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div role="group" aria-label={t('alert.filter_label')} className="flex rounded-md border border-seam bg-panel p-0.75 max-phone:w-full">
-        {FILTERS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={filter === option.id}
-            onClick={() => onFilter(option.id)}
-            className="inline-flex h-option items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-field max-phone:flex-1 max-phone:justify-center"
-          >
-            {t(option.label)}
-            <span className="font-mono text-mono-small">{formatNumber(counts[option.id])}</span>
-          </button>
-        ))}
-      </div>
+      <CountSegments
+        label={t('alert.filter_label')}
+        value={filter}
+        onChange={onFilter}
+        options={FILTERS.map((option) => ({ id: option.id, label: t(option.label), count: counts[option.id] }))}
+      />
       <span className="text-label text-muted max-phone:hidden">{t('alert.order_note')}</span>
     </div>
   );
