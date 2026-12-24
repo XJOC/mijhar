@@ -11,6 +11,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import { columnKind } from '../builder/columnKind';
 import { PAGE_END } from '../workspace/shell';
+import { Part, Rows } from './catalogParts';
 import {
   createDraft, errorsFor, isReplacement, MAX_FIELDS, meaningsFor, newField, prepareDraft, previousField, textError,
   type Columns, type Draft, type EditField, type Source,
@@ -120,24 +121,26 @@ function ModelForm(props: FormProps) {
   const invalid = attempt > 0 && !prepareDraft(draft, model, columns);
   return (
     <form ref={form} noValidate onSubmit={submit}
-      className="flex min-w-0 flex-col gap-4 [&_:is(input,select,textarea,button,summary)]:scroll-mb-36">
-      <h2 className="text-title font-semibold">
-        {t(!model ? 'modelsUi.new' : model.active ? 'modelsUi.edit' : 'modelsUi.stopped')}
-      </h2>
-      <div className={grid}>
-        <TextInput label="modelsUi.name" value={draft.name} attempted={!!attempt} limit={120}
-          change={name => setDraft({ ...draft, name })} />
-        <TextInput label="modelsUi.grain" value={draft.grain} attempted={!!attempt} limit={500}
-          change={grain => setDraft({ ...draft, grain })} />
-      </div>
-      <TextInput label="modelsUi.description" value={draft.description} attempted={!!attempt} limit={2000}
-        change={description => setDraft({ ...draft, description })} />
+      className="flex min-w-0 flex-col gap-5 [&_:is(input,select,textarea,button,summary)]:scroll-mb-36">
+      <Part className="flex flex-col gap-3">
+        <h2 className="text-title font-semibold">
+          {t(!model ? 'modelsUi.new' : model.active ? 'modelsUi.edit' : 'modelsUi.stopped')}
+        </h2>
+        <div className={grid}>
+          <TextInput label="modelsUi.name" value={draft.name} attempted={!!attempt} limit={120}
+            change={name => setDraft({ ...draft, name })} />
+          <TextInput label="modelsUi.grain" value={draft.grain} attempted={!!attempt} limit={500}
+            change={grain => setDraft({ ...draft, grain })} />
+        </div>
+        <TextInput label="modelsUi.description" value={draft.description} attempted={!!attempt} limit={2000}
+          change={description => setDraft({ ...draft, description })} />
+      </Part>
       <ModelFields model={model} draft={draft} columns={columns} attempted={!!attempt}
         change={fields => setDraft({ ...draft, fields })} />
       {invalid && <p role="alert" tabIndex={-1} className="text-down">{t('modelsUi.invalid')}</p>}
-      <div className={`${modelActions} ${PAGE_END} z-1 justify-end border-t border-seam bg-bg py-3 [@media(max-height:480px)]:static`}>
-        <Button className={modelAction} onClick={onCancel}>{t('action.cancel')}</Button>
-        <Button ref={reviewButton} className={modelAction} type="submit" variant="primary">
+      <div className={`${modelActions} ${PAGE_END} z-1 justify-end border-t border-seam bg-page py-3 [@media(max-height:480px)]:static`}>
+        <Button className={`${modelAction} max-phone:w-auto!`} onClick={onCancel}>{t('action.cancel')}</Button>
+        <Button ref={reviewButton} className={`${modelAction} max-phone:w-auto! max-phone:flex-1`} type="submit" variant="primary">
           {t('modelsUi.preview')}
         </Button>
       </div>
@@ -178,15 +181,15 @@ function ModelFields({ draft, model, columns, attempted, change }: FieldsProps) 
   }
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-title-card font-semibold">{t('modelsUi.fields')}</h3>
-      <div className="divide-y divide-seam rounded-md border border-seam bg-panel">
+      <h3 className="text-title font-semibold">{t('modelsUi.fields')}</h3>
+      <Rows>
         {fields.map((field, i) => (
           <FieldRow key={field.key ? 'key-' + field.key : 'new-' + field.column} field={field}
             previous={previousField(model, field)} free={free} errors={errors[i] ?? {}}
             type={columns.find(c => c.name === field.column)?.type ?? ''}
             update={patch => update(i, patch)} remove={() => change(fields.filter(f => f !== field))} />
         ))}
-      </div>
+      </Rows>
       {!fields.length && <p role="status">{t('modelsUi.needField')}</p>}
       {extra.length > 0 && fields.length < MAX_FIELDS && fields.every(f => f.column) && (
         <Field label={t('modelsUi.add')}>
@@ -210,7 +213,7 @@ function FieldRow(props: RowProps) {
   const { field, type, previous, update, errors, remove } = props;
   const replaced = isReplacement(previous, field.column, type);
   return (
-    <fieldset className="min-w-0 p-4 max-phone:p-3">
+    <fieldset className="min-w-0">
       <legend className="sr-only">{field.label || field.column || previous?.column}</legend>
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

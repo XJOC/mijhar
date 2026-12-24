@@ -147,7 +147,9 @@ const model: Model = {
 };
 function list(admin: boolean, items: Metric[], source = model) {
   return renderToStaticMarkup(
-    <MetricList model={source} items={items} admin={admin} focus={() => undefined} select={() => undefined} />,
+    <QueryClientProvider client={new QueryClient()}>
+      <MetricList model={source} items={items} admin={admin} focus={() => undefined} select={() => undefined} />
+    </QueryClientProvider>,
   );
 }
 

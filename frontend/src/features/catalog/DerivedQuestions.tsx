@@ -4,16 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { listDerived, runDerived, saveDerived } from '../../api/catalog';
 import type { Model, ModelField, ModelQuestion, NewDerived } from '../../api/catalogTypes';
 import { errorMessage } from '../../api/errors';
-import { Button } from '../../components/Button';
-import { Field } from '../../components/form';
+import { Button, IconButton } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { Amount } from '../../components/Riyal';
-import { Skeleton } from '../../components/Skeleton';
+import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { LINE_ACTION } from '../dashboards/cardTools';
+import { useGridShape } from '../workspace/data/grids';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { Part } from './catalogParts';
 import { catalogAccess } from './catalogRoute';
 import { conflict, derivedRequest, readStep, resultState, unavailable } from './derived';
-import { Calculation, derivedAction, DerivedForm, derivedInput, unitLabel, type StepFields } from './DerivedForm';
+import { Calculation, derivedAction, DerivedForm, unitLabel, type StepFields } from './DerivedForm';
 
 type Props = { model: Model; folderId: number };
 type Scope = Props & { identity: string; destination: string };
@@ -52,6 +55,10 @@ function Figure({ value, field }: { value: string; field?: ModelField }) {
   );
 }
 
+// The foot is as tall as a figure before there is one, so a press moves nothing around it.
+const CARD = 'flex h-full min-w-0 flex-col gap-0.5 rounded-[inherit] p-4.5';
+const FOOT = 'mt-auto flex min-h-14 flex-wrap items-end';
+
 type AnswerProps = {
   question: ModelQuestion;
   fields: StepFields;
@@ -59,43 +66,51 @@ type AnswerProps = {
   rerun: () => void;
 };
 
-export function DerivedAnswer({ question, fields, result, rerun }: AnswerProps) {
+function answerBody({ fields, result, rerun }: AnswerProps) {
+  switch (result.kind) {
+    case 'loading':
+      return <div role="status" aria-label={t('state.loading')} aria-busy="true" className="w-full"><SkeletonBar className="h-10 w-1/2" /></div>;
+    case 'value': return <Figure field={fields.field} value={result.value} />;
+    case 'empty': return <p role="status" className="pt-2 text-control">{t('derivedUi.emptyResult')}</p>;
+    default: return <Retry message={t(result.kind === 'broken' ? 'derivedUi.broken' : 'derivedUi.runError')} retry={rerun} />;
+  }
+}
+
+/** A question's card while it is open: the brand's colour marks its number, and nothing before there is one. */
+export function DerivedAnswer(props: AnswerProps) {
+  const { question, fields, result, rerun } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that opened it is gone, and so is the form that saved it.
+  useEffect(() => { heading.current?.focus(); }, []);
   if (result.kind === 'unavailable') return <Unavailable />;
-  if (result.kind === 'loading') return <Skeleton lines={2} />;
-  if (result.kind === 'broken') return <Retry message={t('derivedUi.broken')} retry={rerun} />;
-  if (result.kind === 'error') return <Retry message={t('derivedUi.runError')} retry={rerun} />;
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-seam bg-panel p-4 max-phone:p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="min-w-0 text-title-card font-semibold"><bdi>{question.name}</bdi></h3>
-        <Button className={derivedAction} onClick={rerun}>{t('derivedUi.rerun')}</Button>
+    <div className={`${CARD} ${result.kind === 'value' ? 'on-field bg-field' : ''}`}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 ref={heading} tabIndex={-1} className="min-w-0 text-title-card font-semibold outline-none"><bdi>{question.name}</bdi></h3>
+        {(result.kind === 'value' || result.kind === 'empty') && (
+          <IconButton label={t('derivedUi.rerun')} size="card" className="-me-1.5 max-phone:size-11" onClick={rerun}><Icon name="refresh" size={16} /></IconButton>
+        )}
       </div>
       <Calculation fields={fields} value={question.step.filter_value} />
-      {result.kind === 'empty'
-        ? <p role="status">{t('derivedUi.emptyResult')}</p>
-        : <Figure field={fields.field} value={result.value} />}
+      <div className={FOOT}>{answerBody(props)}</div>
     </div>
   );
 }
 
-interface PickerProps {
-  items: ModelQuestion[];
-  selected?: ModelQuestion;
-  onSelect: (id: number) => void;
-}
-
-function Picker({ items, selected, onSelect }: PickerProps) {
-  if (!items.length) return <p className="text-ink-2">{t('derivedUi.emptyList')}</p>;
+/** A saved question before it is asked: what it works out, and one press anywhere on it for the number. */
+function Asked({ question, fields, open }: { question: ModelQuestion; fields: StepFields | null; open: () => void }) {
   return (
-    <Field label={t('derivedUi.savedQuestions')}>
-      {(attrs) => (
-        <select {...attrs} className={derivedInput} autoFocus={!!selected} value={selected?.id ?? ''}
-          onChange={(e) => onSelect(Number(e.target.value))}>
-          <option disabled value="">{t('derivedUi.choose')}</option>
-          {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      )}
-    </Field>
+    <div className={CARD}>
+      <h3 className="text-title-card font-semibold"><bdi>{question.name}</bdi></h3>
+      {fields && <Calculation fields={fields} value={question.step.filter_value} />}
+      <div className={FOOT}>
+        <button type="button" aria-label={`${t('derivedUi.show')} · ${question.name}`} onClick={open}
+          className={`${LINE_ACTION} -ms-2.75 -mb-1.5 after:absolute after:inset-0 after:rounded-[inherit] after:content-['']`}>
+          <Icon name="play" size={16} />
+          {t('derivedUi.show')}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -135,46 +150,90 @@ export function revealControl(control: Pick<HTMLElement, 'matches' | 'scrollInto
   if (control.matches(':focus-visible')) control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-function Questions({ scope, items }: { scope: Scope; items: ModelQuestion[] }) {
+/** The run of the question that is open, asked for each time one opens. */
+function useOpened(scope: Scope, question: ModelQuestion | undefined) {
   const client = useQueryClient();
-  const [choice, choose] = useState<number | 'new' | null>(null);
-  const save = useSave(scope, choose);
-  const selected = items.find((item) => item.id === choice);
-  const fields = selected && readStep(scope.model, selected.step);
-  const queryKey = [...listKey(scope), 'run', selected?.id];
+  const fields = question && readStep(scope.model, question.step);
+  const queryKey = [...listKey(scope), 'run', question?.id];
   const run = useQuery({
     queryKey,
-    queryFn: selected && fields
-      ? ({ signal }) => derivedRequest(client, scope.identity, signal, () => runDerived(selected.id, signal))
+    queryFn: question && fields
+      ? ({ signal }) => derivedRequest(client, scope.identity, signal, () => runDerived(question.id, signal))
       : skipToken,
     gcTime: 0,
     retry: false,
     refetchOnMount: 'always',
   });
+  return {
+    question,
+    fields,
+    lost: unavailable(run.error),
+    result: resultState(run.data, run.error, run.fetchStatus !== 'idle'),
+    rerun: () => void client.resetQueries({ queryKey, exact: true }),
+  };
+}
 
-  if (unavailable(run.error) || unavailable(save.error)) return <Unavailable />;
+/** Its fields are not all in the model any more, so there is nothing to run. */
+function Broken({ question }: { question: ModelQuestion }) {
+  return (
+    <div className={`${CARD} gap-3`}>
+      <h3 className="text-title-card font-semibold"><bdi>{question.name}</bdi></h3>
+      <Review />
+    </div>
+  );
+}
+
+interface CardsProps {
+  model: Model;
+  items: ModelQuestion[];
+  opened: ReturnType<typeof useOpened>;
+  open: (id: number) => void;
+}
+
+/** The saved questions, each a card that holds its own number once it is opened. */
+function Cards({ model, items, opened, open }: CardsProps) {
+  const { grid, cell, still } = useGridShape();
+  const { question, fields, result, rerun } = opened;
+  if (!items.length) return <Part><p className="text-ink-2">{t('derivedUi.emptyList')}</p></Part>;
+  return (
+    <>
+      <h2 className="mb-2.5 text-title font-semibold">{t('derivedUi.savedQuestions')}</h2>
+      <ul className={`${grid} grid-cols-2 max-phone:grid-cols-1`}>
+        {items.map((item) => (
+          <li key={item.id} className={`min-w-0 ${item === question ? still : cell}`}>
+            {item !== question
+              ? <Asked question={item} fields={readStep(model, item.step)} open={() => open(item.id)} />
+              : fields ? <DerivedAnswer question={item} fields={fields} result={result} rerun={rerun} /> : <Broken question={item} />}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Questions({ scope, items }: { scope: Scope; items: ModelQuestion[] }) {
+  const [choice, choose] = useState<number | 'new' | null>(null);
+  const save = useSave(scope, choose);
+  const opened = useOpened(scope, items.find((item) => item.id === choice));
+  if (opened.lost || unavailable(save.error)) return <Unavailable />;
   if (conflict(save.error)) return <Review stale />;
   const creating = choice === 'new';
   return (
-    <section className="flex min-w-0 flex-col gap-4 text-body wrap-anywhere" onFocus={(event) => revealControl(event.target)}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-title font-semibold">{t(creating ? 'derivedUi.new' : 'derivedUi.title')}</h2>
-        <Button className={derivedAction} variant={creating ? 'secondary' : 'primary'} disabled={save.pending}
-          onClick={() => { save.reset(); choose(creating ? null : 'new'); }}>
-          {t(creating ? 'action.cancel' : 'derivedUi.new')}
-        </Button>
+    // No box of its own: the button ends the line of the page's tabs, and the rest takes the lines under it.
+    <section className="contents" onFocus={(event) => revealControl(event.target)}>
+      <Button className={`${derivedAction} ms-auto max-phone:w-full`} variant={creating ? 'secondary' : 'primary'} disabled={save.pending}
+        onClick={() => { save.reset(); choose(creating ? null : 'new'); }}>
+        {!creating && <Icon name="plus" />}
+        {t(creating ? 'action.cancel' : 'derivedUi.new')}
+      </Button>
+      <div className="basis-full">
+        {creating ? (
+          <Part>
+            <h2 className="mb-3 text-title font-semibold">{t('derivedUi.new')}</h2>
+            <DerivedForm {...scope} onSave={save.submit} pending={save.pending} error={save.error} />
+          </Part>
+        ) : <Cards model={scope.model} items={items} opened={opened} open={choose} />}
       </div>
-      {creating ? (
-        <DerivedForm {...scope} onSave={save.submit} pending={save.pending} error={save.error} />
-      ) : (
-        <>
-          <Picker items={items} selected={selected} onSelect={choose} />
-          {selected && (fields
-            ? <DerivedAnswer question={selected} fields={fields} result={resultState(run.data, run.error, run.fetchStatus !== 'idle')}
-                rerun={() => void client.resetQueries({ queryKey, exact: true })} />
-            : <Review />)}
-        </>
-      )}
     </section>
   );
 }

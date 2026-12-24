@@ -117,7 +117,7 @@ function Picker({ model, metric, choices, identity, retry, onDone, onCancel }: P
   return (
     <section className="flex min-w-0 flex-col gap-4 text-body wrap-anywhere">
       <header className="flex flex-col gap-1">
-        <h2 ref={heading} tabIndex={-1} className="text-title font-semibold">
+        <h2 ref={heading} tabIndex={-1} className="text-title font-semibold outline-none">
           {fill(t('question.add_to_board_title'), { name: metric.name })} · {unitLabel(metric.formula.unit)}
         </h2>
         <p className="text-ink-2">{t('placementUi.private')}</p>

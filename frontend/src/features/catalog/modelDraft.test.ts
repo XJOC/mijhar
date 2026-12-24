@@ -194,14 +194,15 @@ test('review shows the change, audience and affected titles as text, keeping the
   field.description = '<b>Checked</b>';
   const body = prepareDraft(draft, model, columns);
   if (!body) throw new Error('Missing draft');
-  const markup = renderToStaticMarkup(createElement(ModelReview, {
+  const review = createElement(ModelReview, {
     model, columns,
     proposal: {
       draft: body, affected: ['Sum <img>'], approve: () => undefined,
       sample: { columns: ['verified', 'city'], rows: [[3, 'SampleCity']], truncated: false },
     },
     back: () => undefined, approve: () => undefined,
-  }));
+  });
+  const markup = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, review));
   for (const part of ['parcels', 'verified', 'parcel', '&lt;b&gt;Checked&lt;/b&gt;', 'Sum &lt;img&gt;',
     t('modelsUi.sample'), t('modelsUi.audience'), t('modelsUi.impactEffect'), t('modelsUi.approveBinding')]) {
     expect(markup).toContain(part);

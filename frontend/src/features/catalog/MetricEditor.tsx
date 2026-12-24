@@ -76,7 +76,7 @@ function EditorHeading({ model, metric, proposal, saved }: Pick<EditorProps, 'mo
   return (
     <div>
       {saved && <p role="status" className="font-medium">{t('metricsUi.saved')}</p>}
-      <h2 ref={heading} tabIndex={-1} className="text-title font-semibold">
+      <h2 ref={heading} tabIndex={-1} className="text-title font-semibold outline-none">
         {proposal && <>{t('metricsUi.review')} · </>}
         <bdi>{selected?.name ?? t('metricsUi.create')}</bdi>
       </h2>
@@ -298,9 +298,9 @@ export function MetricImpact({ uses, proposed, unit, stopped = false }: {
 }) {
   if (!uses.length) return <p className="text-ink-2">{t('metricsUi.noUses')}</p>;
   return (
-    <ul className="divide-y divide-seam rounded-md border border-seam bg-panel">
+    <ul className="divide-y divide-seam border-y border-seam">
       {uses.map(use => (
-        <li key={use.widget_id} className="min-w-0 p-4 max-phone:p-3">
+        <li key={use.widget_id} className="min-w-0 py-4">
           <h3 className="text-title-card font-semibold"><bdi>{use.dashboard}</bdi></h3>
           <Scope text={use.scope} />
           <dl className="flex flex-wrap gap-4">

@@ -14,6 +14,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { bodyCellClass, bodyRowClass, headCellClass, tableFrameClass } from '../../components/tableStyles';
 import { t, type MessageKey } from '../../i18n';
 import { isIdColumn } from '../dashboards/charts/format';
+import { Part, Rows } from './catalogParts';
 import { reviewFields, reviewModel, type Columns, type Proposal } from './modelDraft';
 
 export const modelAction =
@@ -158,29 +159,32 @@ export function ModelReview({ model, columns, proposal, back, approve }: ReviewP
   }, []);
   const label = rebound ? 'modelsUi.approveBinding' : model?.active ? 'modelsUi.approve' : 'modelsUi.publish';
   return (
-    <section className="flex min-w-0 flex-col gap-4 text-body wrap-anywhere">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-title font-semibold" tabIndex={-1} ref={heading}>{t('modelsUi.review')}</h2>
-        <Button className={modelAction} onClick={() => setSample('open')} aria-haspopup="dialog">
-          {t('modelsUi.sample')}
-        </Button>
-      </div>
-      <Definition draft={draft} model={model} />
+    <section className="flex min-w-0 flex-col gap-5 text-body wrap-anywhere">
+      <Part className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* The margin keeps the card's top edge, and on a phone the bar over it, clear of the name. */}
+          <h2 className="scroll-mt-10 text-title font-semibold outline-none max-phone:scroll-mt-20" tabIndex={-1} ref={heading}>{t('modelsUi.review')}</h2>
+          <Button className={modelAction} onClick={() => setSample('open')} aria-haspopup="dialog">
+            {t('modelsUi.sample')}
+          </Button>
+        </div>
+        <Definition draft={draft} model={model} />
+      </Part>
       {fields.length > 0 && (
         <section>
-          <h3 className="mb-2 font-semibold">{t(model && !showAll ? 'modelsUi.changes' : 'modelsUi.fields')}</h3>
-          <div className="divide-y divide-seam rounded-md border border-seam bg-panel">
+          <h3 className="mb-2.5 text-title font-semibold">{t(model && !showAll ? 'modelsUi.changes' : 'modelsUi.fields')}</h3>
+          <Rows>
             {fields.map(({ previous, next, type }) => (
-              <div key={next.column} className={`grid min-w-0 gap-3 p-4 max-phone:p-3 ${previous ? '@xl:grid-cols-2' : ''}`}>
+              <div key={next.column} className={`grid min-w-0 gap-3 py-3.5! ${previous ? '@xl:grid-cols-2' : ''}`}>
                 {previous && <FieldSummary field={previous} type={previous.data_type} title="modelsUi.before" />}
                 <FieldSummary field={next} type={type} title={previous ? 'modelsUi.after' : undefined} />
               </div>
             ))}
-          </div>
+          </Rows>
         </section>
       )}
-      {model && <Impact names={affected} />}
-      <div className="flex flex-col gap-3 border-t border-seam pt-4">
+      <Part className="flex flex-col gap-3">
+        {model && <Impact names={affected} />}
         <p>{t('modelsUi.audience')}</p>
         {rebound && <p className="font-medium">{t('modelsUi.verify')}</p>}
         {sample !== 'open' && !proposal.sample.rows.length && (
@@ -192,7 +196,7 @@ export function ModelReview({ model, columns, proposal, back, approve }: ReviewP
             {t(label)}
           </Button>
         </div>
-      </div>
+      </Part>
       {sample === 'open' && <ModelSample proposal={proposal} close={() => setSample('seen')} />}
     </section>
   );
@@ -231,10 +235,12 @@ function FieldSummary({ field, type, title }: { field: FieldDraft; type: string;
   return (
     <div className="min-w-0">
       {title && <p className="text-control font-medium text-ink-2">{t(title)}</p>}
-      <p className="min-w-0 wrap-anywhere">
-        <strong className="font-semibold"><bdi>{field.label}</bdi></strong> · <ModelColumn name={field.column} type={type} />
-      </p>
-      <p>{t(`modelsUi.${field.meaning}`)}{unit && <> · <bdi>{unit}</bdi></>}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="min-w-0 wrap-anywhere">
+          <strong className="font-semibold"><bdi>{field.label}</bdi></strong> · <ModelColumn name={field.column} type={type} />
+        </p>
+        <p className="text-control">{t(`modelsUi.${field.meaning}`)}{unit && <> · <bdi>{unit}</bdi></>}</p>
+      </div>
       <p className="text-ink-2"><bdi>{field.description}</bdi></p>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
@@ -8,11 +8,12 @@ import { useGridShape } from '../workspace/data/grids';
 import { MAP_COLUMNS } from './spans';
 
 /** The page's own filter field, at inline-end of the headline row; 260px, the full width on phones. */
-export function PageFilter({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function PageFilter({ label, value, onChange, ref }: { label: string; value: string; onChange: (value: string) => void; ref?: Ref<HTMLInputElement> }) {
   return (
     <label className="flex h-control w-65 items-center gap-2 rounded-sm border border-seam bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-11 max-phone:w-full">
       <Icon name="search" />
       <input
+        ref={ref}
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -24,15 +25,25 @@ export function PageFilter({ label, value, onChange }: { label: string; value: s
   );
 }
 
+interface MapHeadProps {
+  lead?: ReactNode;
+  title: ReactNode;
+  tag?: ReactNode;
+  line?: string | undefined;
+  /** For a page that takes focus to its name when it opens. */
+  titleRef?: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}
+
 /** The headline and its muted line on the left, the page's controls on the right. While data loads the line is left out. */
-export function MapHead({ lead, title, tag, line, children }: { lead?: ReactNode; title: string; tag?: ReactNode; line?: string | undefined; children?: ReactNode }) {
+export function MapHead({ lead, title, tag, line, titleRef, children }: MapHeadProps) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-phone:flex-col max-phone:items-stretch">
       <div className="flex min-w-0 items-center gap-3">
         {lead}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-board-title font-bold text-balance max-phone:text-headline">{title}</h1>
+            <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="min-w-0 text-board-title font-bold text-balance wrap-anywhere outline-none max-phone:text-headline">{title}</h1>
             {tag}
           </div>
           {line !== undefined && <p className="text-control text-muted">{line}</p>}

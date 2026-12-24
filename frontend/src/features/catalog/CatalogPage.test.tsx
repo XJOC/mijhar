@@ -104,7 +104,9 @@ test('approved fields show literal descriptions, meaning and units without expos
     }],
   };
   const html = render('&model=7', { kind: 'model', model: { ...model, definition } });
-  expect(html).toContain('<details>');
+  // In sight at once, behind nothing to open.
+  expect(html).not.toContain('<details');
+  expect(html).toContain('Parcels');
   expect(html).toContain(t('catalogHome.quantity'));
   expect(html).toContain('boxes');
   expect(html).toContain('Count &lt;b&gt;per shipment&lt;/b&gt;');

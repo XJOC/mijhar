@@ -63,7 +63,7 @@ function Operation({ model, value, onChange }: { model: Model; value: string; on
           </select>
         )}
       </Field>
-      {field ? <FieldNote field={field} /> : <p className="text-ink-2"><bdi>{model.definition.grain}</bdi></p>}
+      {field ? <FieldNote field={field} /> : <p className="text-ink-2">{t('catalogHome.grain')} · <bdi>{model.definition.grain}</bdi></p>}
     </div>
   );
 }
