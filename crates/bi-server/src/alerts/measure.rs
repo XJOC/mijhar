@@ -63,14 +63,21 @@ impl<'a> Channel<'a> {
         {
             return Err(AppError::Forbidden);
         }
-        // A linked filter or a period makes the board private without
-        // advancing the revision, and a draft holds no row that forbids it.
+        Ok(())
+    }
+
+    /// `recheck`, and the board may still leave the server: a linked filter
+    /// or a period makes it private without advancing the revision, and a
+    /// draft holds no row that forbids it. Apart from `recheck` because this
+    /// refusal is the alert's own failure, written on it as the reason.
+    pub(super) async fn recheck_board(&self, state: &AppState) -> Result<(), AppError> {
+        self.recheck(state).await?;
         unattended::require_shareable(&state.pool, self.dashboard).await
     }
 
     pub(super) async fn slot(&self, state: &AppState) -> Result<Slot, AppError> {
         let slot = state.slots.take().await?;
-        self.recheck(state).await?;
+        self.recheck_board(state).await?;
         Ok(slot)
     }
 
@@ -82,7 +89,7 @@ impl<'a> Channel<'a> {
         content: &mail::Content,
     ) -> Result<mail::Delivery, AppError> {
         let check = || async {
-            self.recheck(state).await?;
+            self.recheck_board(state).await?;
             if let Some(alert) = self.saved {
                 mail::Subscription::Alert(alert.id)
                     .verify(&state.pool, target, self.revision)

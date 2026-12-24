@@ -25,6 +25,15 @@ fn config() -> MailConfig {
     .unwrap()
 }
 
+fn content() -> mail::Content {
+    mail::Content {
+        subject: "A".into(),
+        html: String::new(),
+        text: String::new(),
+        unsubscribe_url: String::new(),
+    }
+}
+
 async fn protect_other(state: &AppState, dashboard: i64, filter: bool) {
     let pool = &state.pool;
     let other = fixtures::project(pool, "other", true).await;
@@ -167,12 +176,7 @@ async fn revision_change_while_waiting_blocks_slot_and_late_delivery() {
         name: "A".into(),
         email: "a@example.invalid".into(),
     };
-    let content = mail::Content {
-        subject: "A".into(),
-        html: String::new(),
-        text: String::new(),
-        unsubscribe_url: String::new(),
-    };
+    let content = content();
     SENT.scope(Cell::new(0), async {
         channel
             .deliver(&state, &config(), &target, &content)
@@ -194,15 +198,22 @@ async fn revision_change_while_waiting_blocks_slot_and_late_delivery() {
 }
 
 #[tokio::test]
-async fn a_board_made_private_after_the_read_gets_no_test_message() {
+async fn a_board_made_private_after_the_read_sends_nothing_and_keeps_the_reason() {
     let (_dir, state) = test_support::state().await.unwrap();
     let pool = &state.pool;
+    let (_, cookie) = signed_in(pool, "admin@example.invalid", Role::Admin, 3600)
+        .await
+        .unwrap();
     let project = fixtures::project(pool, "branches", true).await.id;
     let folder = fixtures::folder(pool, "Folder", 0).await.id;
     let board = fixtures::dashboard(pool, folder, "Board").await.id;
-    let before = revision(&state).await.unwrap();
-    let channel = Channel::open(&state, board, None, before).await.unwrap();
-    channel.recheck(&state).await.unwrap();
+    let channel = Channel::open(&state, board, None, revision(&state).await.unwrap())
+        .await
+        .unwrap();
+    let access = admin_access(&state, &cookie).await;
+    let target = mail::Target::for_admin(&access);
+    let test_step = || channel.check_test_step(&state, &target, &access);
+    test_step().await.unwrap();
     let linked = crate::query::unattended::branch_filters(project, true);
     sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
         .bind(serde_json::to_string(&linked).unwrap())
@@ -210,11 +221,17 @@ async fn a_board_made_private_after_the_read_gets_no_test_message() {
         .execute(pool)
         .await
         .unwrap();
-    assert_eq!(revision(&state).await.unwrap(), before);
-    assert!(matches!(
-        channel.recheck(&state).await,
-        Err(AppError::InvalidInput)
-    ));
+    // Access is unchanged, so a saved alert can still record the refusal.
+    channel.recheck(&state).await.unwrap();
+    assert_eq!(test_step().await.unwrap_err().code(), "invalid_input");
+    SENT.scope(Cell::new(0), async {
+        let sent = channel
+            .deliver(&state, &config(), &target, &content())
+            .await;
+        assert_eq!(sent.unwrap_err().code(), "invalid_input");
+        assert_eq!(SENT.with(Cell::get), 0);
+    })
+    .await;
 }
 
 #[tokio::test]
