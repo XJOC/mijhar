@@ -10,15 +10,19 @@ import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { SETTINGS_KEY } from './useBoardLayout';
+import sample from './linkedSample.json';
 import { dashboardQueryKey } from './useDashboard';
+
+// Arabic names as a reader sees them. Two places share one name on purpose.
+const { names, options } = sample;
 
 export type Scenario = { defaults?: boolean; independent?: boolean; chart?: boolean; draft?: boolean; conflicts?: number };
 
 function board({ defaults, independent, chart, draft }: Scenario): DashboardView {
   const field: DashboardFilter = {
-    name: 'region', label: 'المنطقة', kind: 'text', multiple: false, allowed_values: [], values_query: { project_id: 3 },
+    name: 'region', label: names.region, kind: 'text', multiple: false, allowed_values: [], values_query: { project_id: 3 },
   };
-  const city: DashboardFilter = { ...field, name: 'city', label: 'المدينة', ...(!independent && { depends_on: 'region' }) };
+  const city: DashboardFilter = { ...field, name: 'city', label: names.city, ...(!independent && { depends_on: 'region' }) };
   const filters = defaults ? [{ ...field, default_values: ['east'] }, { ...city, default_values: ['khobar'] }] : [field, city];
   if (draft) filters.push({ name: 'kind', label: 'Kind', kind: 'text', multiple: true, allowed_values: ['sample'] });
   return {
@@ -71,13 +75,6 @@ export const entries = {
     ['L11', 'city=', 'east', 18, eastOnly],
     ['L06 reopened', westOnly, 'west', 41, westOnly],
   ] as const,
-};
-
-const options = {
-  region: [['east', 'الشرقية'], ['north', 'الشمالية'], ['west', 'الغربية']],
-  east: [['khobar', 'الخبر'], ['shared', 'الميناء']],
-  north: [],
-  west: [['jeddah', 'جدة'], ['shared', 'الميناء'], ['wharf', 'الميناء']],
 };
 
 export type Region = Exclude<keyof typeof options, 'region'>;
