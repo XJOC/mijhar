@@ -44,7 +44,7 @@ export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBar
   // Beside an administrator's five buttons a small phone would cut the name to a letter. The logo before it stands alone there.
   const brand = admin ? 'max-[360px]:[&>a_*+span]:hidden' : '';
   return (
-    <header className={`${brand} col-span-full flex items-center gap-3 border-b border-seam bg-panel ps-3 pe-4 max-phone:sticky max-phone:top-0 max-phone:z-10 max-phone:min-h-13 max-phone:gap-1 max-phone:ps-1.5 max-phone:pe-2.5 max-phone:[&>button]:min-w-11 max-phone:[&>button]:min-h-11 max-phone:[&>a]:min-h-11 max-[320px]:grid max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[320px]:py-1`}>
+    <header className={`${brand} col-span-full flex items-center gap-3 border-b border-seam bg-panel ps-3 pe-4 max-phone:sticky max-phone:top-0 max-phone:z-10 max-phone:min-h-13 max-phone:gap-1 max-phone:ps-1.5 max-phone:pe-2.5 max-phone:[&>button]:min-w-11 max-phone:[&>button]:min-h-11 max-phone:[&>a]:min-w-11 max-phone:[&>a]:min-h-11 max-[320px]:grid max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[320px]:py-1`}>
       <button
         ref={menuButtonRef}
         type="button"
