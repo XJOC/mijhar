@@ -1,5 +1,6 @@
 import type { ChartData as ChartJsData, ChartDataset, Plugin } from 'chart.js';
 
+import { currency, currencySign, RIYAL, SIGN_GAP } from '../../../components/currency';
 import { RIYAL_BOX, RIYAL_PATHS } from '../../../components/riyalShape';
 import type { AxisType, ChartTheme } from './chartConfig';
 import { EDGE, footNames, type Foot } from './foot';
@@ -115,13 +116,23 @@ export function footWords(theme: ChartTheme): Plugin<AxisType> {
 }
 
 const SYMBOL_HEIGHT = 0.66;
-const SYMBOL_GAP = 0.2;
 
-function symbolWidth(size: number): number {
-  return (size * SYMBOL_HEIGHT * RIYAL_BOX.width) / RIYAL_BOX.height;
+/** The width of the currency's sign, in the font that is set. */
+function signWidth(ctx: CanvasRenderingContext2D, size: number): number {
+  const code = currency();
+  return code !== RIYAL ? ctx.measureText(currencySign(code)).width : (size * SYMBOL_HEIGHT * RIYAL_BOX.width) / RIYAL_BOX.height;
 }
 
-function drawSymbol(ctx: CanvasRenderingContext2D, left: number, baseline: number, size: number) {
+function drawSign(ctx: CanvasRenderingContext2D, left: number, baseline: number, size: number) {
+  const code = currency();
+  if (code !== RIYAL) {
+    ctx.save();
+    // A right-to-left page would turn "CA$" around.
+    ctx.direction = 'ltr';
+    ctx.fillText(currencySign(code), left, baseline);
+    ctx.restore();
+    return;
+  }
   const scale = (size * SYMBOL_HEIGHT) / RIYAL_BOX.height;
   ctx.save();
   ctx.translate(left, baseline - size * SYMBOL_HEIGHT);
@@ -132,17 +143,17 @@ function drawSymbol(ctx: CanvasRenderingContext2D, left: number, baseline: numbe
   ctx.restore();
 }
 
-/** An amount from its left edge: the riyal symbol, then the figure. Returns its width; draws nothing when only measuring. */
+/** An amount from its left edge: the currency's sign, then the figure. Returns its width; draws nothing when only measuring. */
 function amount(ctx: CanvasRenderingContext2D, theme: ChartTheme, words: PlotWords, index: number, at: { x: number; y: number } | null): number {
   ctx.font = wordFont(theme, true);
   const text = words.values[index] ?? '';
-  const lead = words.money ? symbolWidth(theme.fontSize) + theme.fontSize * SYMBOL_GAP : 0;
+  const lead = words.money ? signWidth(ctx, theme.fontSize) + theme.fontSize * SIGN_GAP : 0;
   const width = ctx.measureText(text).width;
   if (at !== null) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     if (words.money) {
-      drawSymbol(ctx, at.x, at.y, theme.fontSize);
+      drawSign(ctx, at.x, at.y, theme.fontSize);
     }
     ctx.fillText(text, at.x + lead, at.y);
   }

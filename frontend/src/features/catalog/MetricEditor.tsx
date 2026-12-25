@@ -5,6 +5,7 @@ import type { Impact, Metric, MetricDraft, Model, ModelField } from '../../api/c
 import { ApiError } from '../../api/client';
 import { canRetry } from '../../api/errors';
 import { handleDirectAccessError } from '../../api/session';
+import { currencyName } from '../../components/currency';
 import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
@@ -19,7 +20,7 @@ const control = inputClass + ' min-h-11! min-w-0';
 const actions = 'flex flex-wrap items-center gap-3';
 
 export function unitLabel(unit: string) {
-  if (unit === 'riyal') return t('money.riyal');
+  if (unit === 'riyal') return currencyName();
   if (unit === 'halala') return t('metricsUi.halala');
   return t('metricsUi.unknownUnit');
 }

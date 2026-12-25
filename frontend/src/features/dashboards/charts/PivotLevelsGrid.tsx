@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 
 import type { VisualConfig } from '../../../api/types';
+import { currencyName } from '../../../components/currency';
 import { columnAlign } from '../../../components/DataTable';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
@@ -123,7 +124,7 @@ export function PivotLevelsGrid({ tree, title, levels, money, totals }: Props) {
   const gaps = (node: PivotNode) => node.cells.includes(null) || (combined && node.total === null);
   const showGap = rows.some(gaps) || (footer && gaps(tree.root));
   // The line above the table shows the unit; whoever comes to the table by keyboard hears it with its name.
-  const label = [title, tree.metric, money ? t('money.riyal') : undefined].filter((part) => part !== undefined).join(' · ');
+  const label = [title, tree.metric, money ? currencyName() : undefined].filter((part) => part !== undefined).join(' · ');
 
   return (
     <div className="@container flex min-w-0 flex-col gap-2">

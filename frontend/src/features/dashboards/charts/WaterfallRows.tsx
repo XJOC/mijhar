@@ -1,4 +1,4 @@
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
 import { t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';

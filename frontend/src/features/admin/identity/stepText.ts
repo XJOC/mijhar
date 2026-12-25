@@ -1,4 +1,5 @@
 import type { Layout } from '../../../api/types';
+import { RIYAL } from '../../../components/currency';
 import { t, type MessageKey } from '../../../i18n';
 import { isDefaultName, isMijhar } from '../../identity/brand';
 import type { Hex } from '../../identity/colorMath';
@@ -108,5 +109,6 @@ export function stepsDone(draft: Draft, verdict: Verdict, layout: Layout): reado
     draft.primary !== null && verdict.primary === null,
     draft.mode === 'fixed' || (draft.second !== null && verdict.second === null && verdict.primary === null),
     layout === 'spaced',
+    draft.currency !== RIYAL,
   ];
 }

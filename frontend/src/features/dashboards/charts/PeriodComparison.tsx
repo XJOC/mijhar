@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
 import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
 import { figureEm, splitFraction } from './figureWidth';
 import { formatFixed, formatPercent, readPlaces } from './format';

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 
 import type { Model, ModelField, ModelStep, NewDerived } from '../../api/catalogTypes';
+import { currencyName } from '../../components/currency';
 import { Button } from '../../components/Button';
 import { Field, inputClass, RequestError } from '../../components/form';
 import { t } from '../../i18n';
@@ -12,7 +13,7 @@ export const derivedAction = `${focusSpace} min-h-11 min-w-11 h-auto! max-w-full
 export const derivedInput = `${inputClass} ${focusSpace} min-h-11! min-w-11!`;
 
 export function unitLabel(field: ModelField) {
-  if (field.meaning === 'money') return field.unit === 'riyal' ? t('money.riyal') : t('derivedUi.halala');
+  if (field.meaning === 'money') return field.unit === 'riyal' ? currencyName() : t('derivedUi.halala');
   return field.unit;
 }
 

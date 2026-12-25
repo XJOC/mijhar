@@ -1,4 +1,5 @@
 import type { Identity } from '../../api/identity';
+import { setCurrency } from '../../components/currency';
 import { refreshChartLooks } from '../dashboards/charts/theme';
 import { displayName, tabIconHref } from './brand';
 import { FIXED_SERIES, identityCss, type Series } from './identityStyle';
@@ -32,6 +33,7 @@ let latest: Identity | null = null;
 /** The tab's title and icon, and the colours of both themes, as `identity` has them. */
 export function applyIdentity(identity: Identity): void {
   latest = identity;
+  setCurrency(identity.currency);
   document.title = displayName(identity.product_name);
   setTabIcon(tabIconHref(identity));
   paint(identity, identity.chart_mode === 'fixed' ? FIXED_SERIES : null);

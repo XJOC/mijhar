@@ -11,7 +11,7 @@ import { rowWindow, scrolledTo, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
 import { FurtherColumns } from './FurtherColumns';
 import { Icon } from './icons';
-import { Amount } from './Riyal';
+import { Amount } from './Amount';
 
 // A row with h-11, a header with h-field, and the max-h-96 view. Used until the
 // first scroll measures the real ones; the overscan covers a wrong guess.
@@ -32,7 +32,7 @@ interface DataTableProps {
   renderCell?: (column: string, cell: Cell, raw: boolean, shown: ReactNode) => ReactNode;
   /** Key columns beyond `id` and `*_id`, shown as stored: the explorer's primary and foreign keys. */
   keyColumns?: ReadonlySet<string>;
-  /** Columns whose numbers are riyal amounts (`visual_config.money`). */
+  /** Columns whose numbers are amounts of money (`visual_config.money`). */
   money?: readonly string[];
   /**
    * Draws a column's header in place of its stored name, such as a written name with the

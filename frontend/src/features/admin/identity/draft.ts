@@ -1,5 +1,6 @@
 import type { ChartMode, Identity, IdentityInput, IdentityLogo, IdentityTokens } from '../../../api/identity';
 import type { Layout } from '../../../api/types';
+import type { Currency } from '../../../components/currency';
 import type { MessageKey } from '../../../i18n';
 import { isDefaultName } from '../../identity/brand';
 import { normalizeHex, type Hex } from '../../identity/colorMath';
@@ -21,6 +22,8 @@ export interface Edits {
   primary?: Hex | null;
   second?: Hex | null;
   mode?: ChartMode;
+  /** What amounts are in. The organization's own fact, so a return to Mijhar's identity keeps it. */
+  currency?: Currency;
   light?: PickedLogo | 'remove';
   dark?: PickedLogo | 'remove';
   /** The text in a colour field while it is not yet the colour in `primary` or `second`. */
@@ -55,6 +58,7 @@ export interface Draft {
   primary: Hex | null;
   second: Hex | null;
   mode: ChartMode;
+  currency: Currency;
   light: DraftLogo | null;
   dark: DraftLogo | null;
 }
@@ -83,6 +87,7 @@ export function draftOf(saved: Identity, edits: Edits): Draft {
     primary: edits.primary === undefined ? saved.primary_color : edits.primary,
     second: edits.second === undefined ? saved.second_color : edits.second,
     mode: edits.mode ?? saved.chart_mode,
+    currency: edits.currency ?? saved.currency,
     light,
     // The dark logo stands beside the main one, never alone.
     dark: light === null ? null : logoOf(saved.logos.dark, edits.dark),
@@ -154,6 +159,7 @@ export interface Changed {
   color: boolean;
   charts: boolean;
   shape: boolean;
+  currency: boolean;
 }
 
 /** Which steps hold something not yet saved. */
@@ -165,15 +171,16 @@ export function changed(saved: Identity, edits: Edits): Changed {
     color: draft.primary !== saved.primary_color,
     charts: draft.mode !== saved.chart_mode || draft.second !== saved.second_color,
     shape: edits.layout !== undefined,
+    currency: draft.currency !== saved.currency,
   };
 }
 
-export const isChanged = (steps: Changed) => steps.name || steps.logo || steps.color || steps.charts || steps.shape;
+export const isChanged = (steps: Changed) => steps.name || steps.logo || steps.color || steps.charts || steps.shape || steps.currency;
 
-/** Mijhar's identity put into the draft; nothing changes until it is saved. A chosen card shape stays chosen. */
-export function restoreEdits(defaultName: string, { layout }: Edits = {}): Edits {
+/** Mijhar's identity put into the draft; nothing changes until it is saved. A chosen card shape or currency stays chosen. */
+export function restoreEdits(defaultName: string, { layout, currency }: Edits = {}): Edits {
   const identity: Edits = { name: defaultName, primary: null, second: null, mode: 'follow', light: 'remove', dark: 'remove' };
-  return layout === undefined ? identity : { ...identity, layout };
+  return { ...identity, ...(layout === undefined ? {} : { layout }), ...(currency === undefined ? {} : { currency }) };
 }
 
 export function isRestored(draft: Draft, edits: Edits): boolean {
@@ -183,5 +190,5 @@ export function isRestored(draft: Draft, edits: Edits): boolean {
 }
 
 export function inputOf(draft: Draft): IdentityInput {
-  return { product_name: draft.name.trim(), primary_color: draft.primary, second_color: draft.second, chart_mode: draft.mode };
+  return { product_name: draft.name.trim(), primary_color: draft.primary, second_color: draft.second, chart_mode: draft.mode, currency: draft.currency };
 }

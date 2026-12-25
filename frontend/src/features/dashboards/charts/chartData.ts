@@ -16,7 +16,7 @@ export interface Series {
   label?: string;
   /** null where the cell is NULL or not a number: the chart leaves a gap. */
   values: (number | null)[];
-  /** Listed in `visual_config.money`: its values are riyal amounts. */
+  /** Listed in `visual_config.money`: its values are amounts. */
   money: boolean;
   /** Digits after the point the column was sent with (a DECIMAL's scale); null for plain numbers. */
   decimals: number | null;

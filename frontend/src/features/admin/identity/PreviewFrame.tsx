@@ -1,4 +1,5 @@
 import type { Layout } from '../../../api/types';
+import { DraftCurrency } from '../../../components/Amount';
 import { buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
@@ -92,7 +93,7 @@ function Board({ parts, initial, theme, draft, layout, verdict }: FrameProps & {
           <span className="text-title font-bold">{t('identity.sample_title')}</span>
           <span className="inline-flex h-5.5 items-center rounded-xs border border-seam-strong px-2 text-label-small whitespace-nowrap text-muted">{t('identity.sample_tag')}</span>
         </div>
-        <PreviewBoard series={series} layout={layout} />
+        <DraftCurrency value={draft.currency}><PreviewBoard series={series} layout={layout} /></DraftCurrency>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-label">
           <span className="text-label-small text-muted">{t('identity.sample_caption')}</span>
           <span className={buttonClass('primary')}>{t('identity.sample_button')}</span>

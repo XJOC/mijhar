@@ -1,4 +1,5 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { writtenUnit } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { seriesLabel, toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
 import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../dashboards/charts/chartConfig';
@@ -58,7 +59,7 @@ function legendRow(items: readonly LegendItem[], unit: boolean, paint: Paint): H
       'display:flex;gap:12px',
       items.map((item) => div('display:flex;align-items:center;gap:5px', [swatch(item.color, item.line === true), span('', smart(item.name)), item.note ? span(`color:${paint.colors.muted}`, txt(item.note)) : null])),
     ),
-    unit ? span(`color:${paint.colors.muted}`, txt(t('chart.in_riyals'))) : null,
+    unit ? span(`color:${paint.colors.muted}`, txt(writtenUnit())) : null,
   ]);
 }
 
@@ -100,7 +101,7 @@ function comboLegend(combo: Combo, theme: ChartTheme, paint: Paint): Html {
   const money = !combo.secondAxis && combo.data.series.every((series) => series.money);
   const items = combo.data.series.map((series, index): LegendItem => {
     const line = combo.kinds[index] === 'line';
-    const notes = [line ? t('combo.right_axis') : '', series.money ? t('chart.in_riyals') : ''].filter((note) => note !== '');
+    const notes = [line ? t('combo.right_axis') : '', series.money ? writtenUnit() : ''].filter((note) => note !== '');
     return { name: seriesLabel(series), color: colors[index] ?? theme.accent, line, note: combo.secondAxis ? notes.join(' · ') : '' };
   });
   return legendRow(items, money, paint);
