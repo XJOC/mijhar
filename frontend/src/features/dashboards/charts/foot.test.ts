@@ -64,6 +64,14 @@ test('days that run over several months are named by the months, each in the mid
   expect(across(300).map(({ name }) => name)).toEqual(['أغسطس', 'أكتوبر', 'ديسمبر']);
 });
 
+test('the last month is named also where the plot shows only its first days, and the others step back from it', () => {
+  const days = dates('2026-12-06', 183);
+  const foot = plotFoot(days, formatDateLabels(days));
+  const across = (plot: number) => footNames(foot, (at) => (at * plot) / 182, () => 40, 0, plot);
+  expect(across(300).map(({ name }) => name)).toEqual(['يونيو', 'سبتمبر', 'ديسمبر']);
+  expect(across(300).at(-1)?.x).toBe(300 - 14 - 20);
+});
+
 test('the days of two months keep their own names', () => {
   const weeks = dates('2026-12-13', 7, 7);
   const foot = plotFoot(weeks, formatDateLabels(weeks));

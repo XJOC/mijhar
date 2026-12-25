@@ -8,7 +8,7 @@ interface FootLabel {
   name: string;
   /** What it stands under, counted in points from the first: the point itself, or the middle of a month's. */
   at: number;
-  /** A month the plot hardly shows, named only where the others leave it room. */
+  /** A first month the plot hardly shows, named only where the others leave it room. */
   spare: boolean;
 }
 
@@ -23,7 +23,8 @@ export interface Foot {
 export function plotFoot(labels: readonly string[], shown: readonly string[]): Foot {
   const months = monthSpans(labels);
   if (months.length > 0) {
-    return { labels: months.map(({ name, first, last, partial }) => ({ name, at: (first + last) / 2, spare: partial })), points: false };
+    const newest = months.length - 1;
+    return { labels: months.map(({ name, first, last, partial }, index) => ({ name, at: (first + last) / 2, spare: partial && index !== newest })), points: false };
   }
   return { labels: shown.map((name, at) => ({ name, at, spare: false })), points: true };
 }
@@ -77,8 +78,6 @@ export function footNames(foot: Foot, xAt: (at: number) => number, measure: (nam
       break;
     }
   }
-  const spare = foot.labels.filter((label) => label.spare).map(place);
-  const before = spare.filter((one) => clear(one, kept[0] ?? last));
-  const after = spare.filter((one) => clear(kept.at(-1) ?? last, one));
-  return [...before, ...kept, ...after].map(({ name, x }) => ({ name, x }));
+  const spare = foot.labels.filter((label) => label.spare).map(place).filter((one) => clear(one, kept[0] ?? last));
+  return [...spare, ...kept].map(({ name, x }) => ({ name, x }));
 }
