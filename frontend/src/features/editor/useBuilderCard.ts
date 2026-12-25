@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
-import type { ChartType, DashboardFilter, FilterValues, PreviewSource, QueryResult, Schema } from '../../api/types';
+import type { ChartType, DashboardFilter, FilterValues, PreviewSource, QueryResult, Schema, VisualConfig } from '../../api/types';
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
 import { hasSummary, hasTable, isBare, rankNewPair } from '../builder/defOps';
@@ -12,10 +12,11 @@ import { rowsOf } from '../builder/starters';
 import { newLines } from '../builder/linkedSqlMarks';
 import { findMissing } from '../builder/missing';
 import { previewQuestion, previewText } from '../builder/previewSql';
-import { cardNumbers, suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
+import { suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
 import { useBuilderSchema, useLabelIndex } from '../builder/useBuilderData';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { initialHistory, record, travel } from './builderHistory';
+import { heldDrawing } from './heldDrawing';
 import { forAnswer, pivotTotals } from './matrixSuggestion';
 import { useBuilderPreview } from './useBuilderPreview';
 import type { Preview } from './usePreview';
@@ -124,25 +125,40 @@ function useDetach(def: BuilderDef | null, setForm: BuilderCardInput['setForm'])
 
 /**
  * Until a person picks a type, the question's own suggestion is applied after every change; after that it is
- * only offered. A saved card has been picked already.
+ * only offered, for as long as the pick shows all of the question. A saved card has been picked already.
  */
 function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm'], isNew: boolean, suggestion: VisualSuggestion | null) {
   const [picked, setPicked] = useState(!isNew);
-  /** The form over a new question: its columns named, with the suggested type while none was picked. */
-  const written = (current: WidgetForm, before: BuilderDef | null, next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) => {
-    const visual = relabel(current.visual_config, before, next, names);
-    // A sum added to a number is another number beside it, not one left out.
-    const number = current.chart_type === 'kpi' && visual.kpi_mode !== 'series';
-    const named = { ...current, builder: next, sql_query: builderSql(next), visual_config: number ? { ...visual, y: cardNumbers(next) } : visual };
-    return !picked && suggested !== null ? applySuggestion(named, forAnswer(suggested, null, current.chart_type), isNew) : named;
+  /** The last pick a change of the question took away, with the question it stood on. */
+  const [left, setLeft] = useState<WidgetForm | null>(null);
+  /** The form over a new question: its columns named, drawn as `held` or, with nothing picked, as suggested. */
+  const written = (current: WidgetForm, before: BuilderDef | null, next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null, held: VisualConfig | null = null) => {
+    const visual_config = relabel(held ?? current.visual_config, before, next, names);
+    const named = { ...current, builder: next, sql_query: builderSql(next), visual_config };
+    return held === null && suggested !== null ? applySuggestion(named, forAnswer(suggested, null, current.chart_type), isNew) : named;
+  };
+  const write = (next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) => {
+    if (left !== null && left.builder === next) {
+      // Undone: the drawing comes back as it was set.
+      const { chart_type, visual_config, height, sql_query } = left;
+      setForm((current) => ({ ...current, builder: next, chart_type, visual_config, height, sql_query }));
+      setPicked(true);
+      setLeft(null);
+      return;
+    }
+    const held = picked && form.builder !== null && suggested !== null ? heldDrawing(form, form.builder, next, suggested.money) : null;
+    if (picked && held === null && suggested !== null) {
+      setPicked(false);
+      setLeft(form);
+    }
+    setForm((current) => written(current, current.builder, next, names, suggested, held));
   };
   return {
     picked,
     /** The form as the answer calls for it to be drawn; null when it is, and once a person has picked. */
     redrawn: picked || suggestion?.reason !== 'two_breakdowns' || drawsAs(form, suggestion) ? null : applySuggestion(form, suggestion, isNew),
     written,
-    write: (next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) =>
-      setForm((current) => written(current, current.builder, next, names, suggested)),
+    write,
     /**
      * Another type is a pick, and going back to the suggested one hands the choice back to the question. So are the
      * sides and totals of a coloured table set by hand, which the next change must not turn back.

@@ -8,7 +8,7 @@ import type { VisualReason } from '../builder/suggestVisual';
 import { isKpiLike } from '../dashboards/cardKind';
 import { drawingFace } from '../dashboards/drawingFace';
 import { CHOICE } from '../dashboards/FormSwitch';
-import { makesTotal } from './matrixSuggestion';
+import { makesTotal, sharesScale } from './matrixSuggestion';
 import { fittingTypes, rareType } from './rareAxes';
 import { applySuggestion } from './useBuilderCard';
 import type { CardDraft } from './useCardDraft';
@@ -26,16 +26,30 @@ const SHAPES_FOR: Record<VisualReason, readonly ChartType[]> = {
   no_summary: ['table', 'bar'],
 };
 
+interface Fit {
+  /** The drawings the question has just had. */
+  left?: readonly ChartType[];
+  /** Its values are parts of a whole, which is what a pie shows. */
+  parts?: boolean;
+  /** Its several values can stand on one axis. */
+  scaled?: boolean;
+}
+
 /**
- * The few shapes worth a button: what the question's form calls for, the rare ones only when the result fits them, a
- * pie only of `parts` of a whole, and always the ones it has or has just had. Rows as they are and a number alone have
- * one drawing, which needs no button.
+ * The few shapes worth a button: what the question's form calls for, the rare ones only when the result fits them, and
+ * always the ones it has or has just had. One drawing alone needs no button.
  */
-export function deskShapes(reason: VisualReason, current: ChartType, result: QueryResult | null, left: readonly ChartType[] = [], parts = true): ChartType[] {
+export function deskShapes(reason: VisualReason, current: ChartType, result: QueryResult | null, { left = [], parts = true, scaled = false }: Fit = {}): ChartType[] {
   if ((reason === 'no_summary' && current === 'table') || (reason === 'single_measure' && isKpiLike(current))) return [];
-  const fits: readonly ChartType[] = fittingTypes(result);
-  const shapes = SHAPES_FOR[reason].filter((type) => (type === 'pie' ? parts : !rareType(type) || type === current || fits.includes(type)));
-  return [...new Set([...shapes, ...left, current])];
+  const rare: readonly ChartType[] = fittingTypes(result);
+  const several = reason === 'several_by_date' || reason === 'several_by_category';
+  const fits = (type: ChartType) => {
+    if (type === current || type === 'table') return true;
+    if (type === 'pie') return parts;
+    return several ? scaled : !rareType(type) || rare.includes(type);
+  };
+  const shapes = [...new Set([...SHAPES_FOR[reason].filter(fits), ...left, current])];
+  return shapes.length < 2 ? [] : shapes;
 }
 
 /** Coming back to a drawing: as it was left, with the names and the amounts as they are now. */
@@ -64,7 +78,11 @@ export function DeskShapes({ draft }: { draft: CardDraft }) {
   const { suggestion } = builder;
   if (suggestion === null) return null;
   const result = draft.preview.lastGood?.result ?? null;
-  const shapes = deskShapes(suggestion.reason, form.chart_type, result, Object.keys(drawings) as ChartType[], makesTotal(builder.def, suggestion.y[0]));
+  const shapes = deskShapes(suggestion.reason, form.chart_type, result, {
+    left: Object.keys(drawings) as ChartType[],
+    parts: makesTotal(builder.def, suggestion.y[0]),
+    scaled: sharesScale(result, builder.def?.measures.map((measure) => measure.as) ?? []),
+  });
   if (shapes.length === 0) return null;
   const pick = (type: ChartType) => {
     if (type === form.chart_type) return;

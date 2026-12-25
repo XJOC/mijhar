@@ -1,6 +1,8 @@
 import type { BuilderDef } from '../../api/builder';
 import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
 import type { VisualSuggestion } from '../builder/suggestVisual';
+import { SECOND_AXIS_RATIO } from '../dashboards/charts/combo';
+import { toNumber } from '../dashboards/charts/format';
 import { ACROSS, countNames, pivotAxes, validAxes } from './rareAxes';
 
 // A longer table than this is read as the rows it came in.
@@ -19,6 +21,18 @@ export function forAnswer(suggestion: VisualSuggestion, answer: QueryResult | nu
   const axes = pivotAxes(answer, x, col_col);
   if (axes === null || !validAxes('pivot', { ...axes, y, money }, answer)) return rows;
   return countNames(answer, axes.x) <= DOWN && countNames(answer, axes.col_col) <= ACROSS ? { ...suggestion, ...axes } : rows;
+}
+
+/**
+ * Whether values can stand on one axis: one a tenth of another is a line along zero. Unknown, so no, until their
+ * answer is in.
+ */
+export function sharesScale(result: QueryResult | null, values: readonly string[]): boolean {
+  const tops = values.map((name) => {
+    const at = result?.columns.indexOf(name) ?? -1;
+    return at < 0 ? 0 : (result?.rows ?? []).reduce((top, row) => Math.max(top, Math.abs(toNumber(row[at] ?? null) ?? 0)), 0);
+  });
+  return tops.every((top) => top > 0) && Math.max(...tops) <= Math.min(...tops) * SECOND_AXIS_RATIO;
 }
 
 /** Whether a measure's rows are parts of one whole. Only sums and counts are: averages added together are the total of nothing. */

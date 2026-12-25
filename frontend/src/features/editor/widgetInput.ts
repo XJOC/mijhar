@@ -57,6 +57,12 @@ export function emptyWidget(projectId: number, builder: BuilderDef | null = null
   };
 }
 
+/** The columns a question's drawing reads when nobody chose any: its first split along the axis, and every value. */
+function questionAxes({ builder, visual_config: visual }: WidgetForm): VisualConfig {
+  if (builder === null || builder.measures.length === 0 || visual.x !== null || visual.y.length > 0) return visual;
+  return { ...visual, x: builder.breakdowns[0]?.as ?? null, y: builder.measures.map((measure) => measure.as) };
+}
+
 /**
  * A new chart type. Its settings start valid and the value columns it cannot
  * draw are dropped (see `visualOnType`). A new card whose height is still its
@@ -64,7 +70,7 @@ export function emptyWidget(projectId: number, builder: BuilderDef | null = null
  * held the height; a height the admin picked, or a saved one, stays.
  */
 export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean, result?: QueryResult | null): WidgetForm {
-  const visual = visualOnType(chartType, form.visual_config);
+  const visual = visualOnType(chartType, chartType === 'table' ? form.visual_config : questionAxes(form));
   const followsType = isNew && form.height === defaultHeight(form.chart_type);
   const axes = result && chartType !== form.chart_type && rareType(chartType) ? initialAxes(chartType, result, visual) : visual;
   return {
