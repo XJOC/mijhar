@@ -226,8 +226,11 @@ document.addEventListener("keydown", event => {
 });
 $("#reading").onclick = () => {
   if ($("#records").hidden) toggleRecords();
-  $("#records").focus({ preventScroll: true });
-  $("#records").scrollIntoView({ block: "center" });
+  const records = $("#records");
+  const board = $("#demo");
+  records.focus({ preventScroll: true });
+  const destination = board.offsetHeight <= innerHeight ? board : records;
+  destination.scrollIntoView({ block: "center" });
 };
 root.classList.remove("no-script");
 $("#theme").onclick = () => {

@@ -123,6 +123,7 @@ h3 { font-size: 1.0625rem; font-weight: 500; color: var(--body); }
 .board .button { margin-block-start: var(--m); }
 .skeleton { height: 128px; background: var(--surface); margin-block-start: var(--l); }
 #records { overflow-x: auto; padding: 0 32px var(--xl); }
+#records:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
 tr[aria-current] { background: var(--selection); }
 tr[aria-current] td:last-child { color: var(--mark); font-weight: 600; }
 #columns div.selected { background: var(--mark); }
