@@ -15,12 +15,12 @@ The owner was not asked about this screen. The proposal rests on these assumptio
 
 ### Card tools: one download button
 
-The CSV icon button becomes a download button: the same 26px icon button, in the same place (after refresh), `aria-label` "تنزيل نتائج البطاقة", `aria-haspopup="menu"`.
+The CSV icon button becomes a download button: an action in the card's "⋯" menu and in the enlarged card, `aria-label` "تنزيل نتائج البطاقة", `aria-haspopup="menu"`.
 
-- **Menu:** 248px on the raised panel, strong-seam border, 6px radius, 4px padding, under the button with their inline-end edges lined up (above it when the screen ends first). It is headed "تنزيل نتائج البطاقة" in 13px muted, then three 36px rows: CSV, Excel, PDF. Each row has the 16px download glyph, the format name set in the Latin of IBM Plex Sans Arabic, and its extension in mono small muted at inline-end (`.csv`, `.xlsx`, `.pdf`, in an LTR isolate). Arrow keys move through the rows, Enter chooses, Esc closes and returns focus to the button.
+- **Menu:** a 248px floating panel: panel, strong-seam border, 10px corners, 6px padding, under the button with their inline-end edges lined up (above it when the screen ends first). It is headed "تنزيل نتائج البطاقة" in 14px muted, then three 44px rows: CSV, Excel, PDF. Each row has the 16px download glyph, the format name set in the Latin of IBM Plex Sans Arabic, and its extension in small muted mono at inline-end (`.csv`, `.xlsx`, `.pdf`, in an LTR isolate). Arrow keys move through the rows, Enter chooses, Esc closes and returns focus to the button.
 - **Phones:** the "⋯" menu gains the three formats as rows after a seam: "تنزيل CSV", "تنزيل Excel", "تنزيل PDF", 44px each. The menu is a bottom sheet (see Panels and sheets).
-- **Visibility:** KPI and bar cells keep their tools hidden until hover or focus-within. An open menu or a running export keeps them visible.
-- **The card's receipt:** a line right under the card header (13px ink-2, a 14px glyph at inline-start). The card grows by one line; nothing is covered.
+- **Visibility:** every card keeps its tools on show, lighter until the pointer or the keyboard is in the card.
+- **The card's receipt:** a line right under the card header (14px ink-2, a 16px glyph at inline-start). The card grows by one line; nothing is covered.
   - *Running:* a turning glyph and "جارٍ تجهيز Excel…", with "إلغاء" at inline-end.
   - *Done:* an up-green check and "نُزّل «الإيرادات اليومية.xlsx»". It leaves after 4 seconds.
   - *PDF ready:* "جاهز للطباعة. اختر «حفظ بصيغة PDF» من النافذة." and the link "فتح النافذة".
@@ -30,20 +30,20 @@ The CSV icon button becomes a download button: the same 26px icon button, in the
 
 ### Dashboard header
 
-The actions after the title are, in order: "نسخ الرابط مع الفلاتر", **"تصدير"**, "تعديل" (admins), refresh, "…" (admins). **"الروابط العامة"** is an item of "…" (the title-row order in `navigation.md`).
+The actions after the title are, in order: "تعديل", "أضف بطاقة" and "رتّب" (whoever may edit), **"تنزيل"**, "شارك", refresh with the time of the last one, then "…". **"الروابط العامة"** is an item of "…".
 
-- **"تصدير":** a 32px secondary button with the download glyph and a chevron; it opens the export panel. Every viewer has it.
+- **"تنزيل":** a named action with the download glyph; it opens the export panel. Every viewer has it.
 - **"الروابط العامة":** an item in the "…" menu with a globe glyph and the count of open links, for admins only. It opens the share panel.
-- **The tag:** when the dashboard has at least one public link, admins see a 22px outlined tag beside the title with a 12px globe glyph and ink-2 text: "رابط عام واحد", "رابطان عامان", "3 روابط عامة". It is a button that opens the share panel. Viewers never see it.
+- **The tag:** when the dashboard has at least one public link, admins see a 22px outlined tag beside the title with a 14px globe glyph and ink-2 text: "رابط عام واحد", "رابطان عامان", "3 روابط عامة". It is a button that opens the share panel. Viewers never see it.
 - **Phones:** "نسخ الرابط مع الفلاتر" is icon-only (its `aria-label` keeps the words) so the row holds four controls; "تعديل" stays hidden as today.
 
 ### Panels and sheets
 
 Export and share use one container.
 
-- **Popover (above 760px):** 380px wide (440px for the share panel) on the panel colour, strong-seam border, 6px radius, no shadow, a 120ms fade. It opens 6px under its button with their inline-end edges lined up, and flips above when the screen ends. It is non-modal: Esc, a click outside, or its own "إلغاء" closes it, and focus returns to the button.
-- **Head:** the Title (16px 600) and a 13px muted line with the dashboard's name. Body: 12px 16px 16px padding and 14px between blocks.
-- **Sheet (760px and below):** the same content as a bottom sheet over the scrim (`backdrop-filter: brightness(.5)`): up to 86vh, 10px top corners, a strong-seam border, a grab handle, a 40px close button at inline-end, a 240ms slide. Buttons are 40px in a row and 44px alone; segmented options are 36px; checkboxes are 20px.
+- **Popover (above 760px):** 380px wide (440px for the share panel) on the panel colour, strong-seam border, 10px corners, no shadow. It opens 6px under its button with their inline-end edges lined up, and flips above when the screen ends. It is non-modal: Esc, a click outside, or its own "إلغاء" closes it, and focus returns to the button.
+- **Head:** the Title (18px 600) and a 14px muted line with the dashboard's name. Body: 12px 16px 16px padding and 14px between blocks.
+- **Sheet (760px and below):** the same content as a bottom sheet over the scrim (`backdrop-filter: brightness(.5)`): up to 86vh, 18px top corners, a strong-seam border, a grab handle, a 40px close button at inline-end. Buttons and segmented options are 44px.
 
 ### Export panel (dashboard)
 
@@ -52,7 +52,7 @@ Export and share use one container.
   - Excel: "ملف واحد: ورقة «عن الملف» وورقة لكل بطاقة بصفوفها كما في CSV. يجهّزه الخادم."
   - The last choice is remembered for the session.
 - **Scope:** only when the dashboard has tabs: a segmented control "كل التبويبات | التبويب المفتوح", all tabs by default. An untabbed dashboard has no scope control.
-- **Summary:** a definition list under a seam, 13px.
+- **Summary:** a definition list under a seam, 14px.
   - *البطاقات:* "12 بطاقة استعلام في 3 تبويبات", or "7 بطاقات استعلام في «نظرة عامة»".
   - *الفلاتر:* the applied filters as one line, muted name then value, each pair kept whole.
   - *التجهيز:* PDF "تعمل البطاقات التي لم تُفتح بعد، ثم تُرتَّب الصفحات."; Excel "قد يستغرق نصف دقيقة. يمكنك متابعة القراءة."
@@ -66,9 +66,9 @@ Export and share use one container.
 
 ### The receipt strip
 
-A seamed strip under the title row, 14px below it, across the main column: panel, strong-seam border, 6px radius, 10px 14px padding. A glyph at inline-start (16px), the title (14px 500), an optional list or track, the detail (13px muted), and the actions at inline-end as 28px secondary buttons. It is `role="status"`, and `role="alert"` when it fails. It slides in over 200ms. It sticks to the top of the main column while the page scrolls. On phones it is a fixed bar 10px from the bottom on the raised panel, its buttons 40px in a row of their own.
+A strip under the title row, 14px below it, across the main column: panel, strong-seam border, 10px corners, 10px 14px padding. A glyph at inline-start (16px), the title (15px 500), an optional list or track, the detail (14px muted), and the actions at inline-end as 36px secondary buttons. It is `role="status"`, and `role="alert"` when it fails. It sticks to the top of the main column while the page scrolls. On phones it is a fixed bar 10px from the bottom on the panel, its buttons 40px in a row of their own.
 
-- **Running, PDF:** a turning glyph, "جارٍ تجهيز PDF للوحة", the detail "7 من 12 بطاقة · البطاقات التي لم تُفتح بعد تعمل الآن" with the counts in mono, and a 4px track in `grid` with an ink-2 fill (`role="progressbar"`). The accent is not used: the strip is not data. Action: "إلغاء".
+- **Running, PDF:** a turning glyph, "جارٍ تجهيز PDF للوحة", the detail "7 من 12 بطاقة · البطاقات التي لم تُفتح بعد تعمل الآن" with the counts in figures, and a 4px track in `grid` with an ink-2 fill (`role="progressbar"`). The accent is not used: the strip is not data. Action: "إلغاء".
 - **Running, Excel:** the same, without the track, because the server cannot say how far it has got: "يجهّزه الخادم، 12 ثانية حتى الآن. قد يستغرق نصف دقيقة."
 - **Ready, PDF:** an up-green check, "جاهز للطباعة: 12 بطاقة في 3 تبويبات", the detail names the print dialog's choice ("اختر «حفظ بصيغة PDF» من نافذة الطباعة"), the page count and the filters. Actions: "فتح نافذة الطباعة" and "إغلاق". After the dialog opens the detail says so and the button reads "فتحها من جديد".
 - **Ready, Excel:** "نُزّل «مبيعات الشهر.xlsx»", the detail "13 ورقة: «عن الملف» ثم ورقة لكل بطاقة. بالفلاتر: …", "إغلاق".
@@ -80,9 +80,9 @@ A seamed strip under the title row, 14px below it, across the main column: panel
 
 The reference is the PDF view of the comp. A4 landscape. The page is the light palette always, because it is printed.
 
-- **Header:** the dashboard title (Headline 22px 600); under it the tab's name (Title 16px 600 ink-2) when the dashboard has tabs; then the applied filters ("الفلاتر المطبّقة:", then each name in muted and its value) in 13px. At inline-end: "صُدِّر الأحد 6 ديسمبر 2026، 09:34" (the time in mono) and "بواسطة بدر العمري" in 13px muted. A strong-seam rule closes the header.
-- **Board:** the board's own grid and seams: 4 columns, 174px rows, the same card sizes. Every card draws as on screen without its tools, and its freshness line gives its own run time ("حُدّث 09:31").
-- **Footer:** a seam rule; "بواسطة مجهر" at inline-start, "البيانات المعروضة تجريبية" in the middle when the data is sample, the page ("1 من 4", mono) at inline-end.
+- **Header:** the dashboard title (24px 700); under it the tab's name (Title 16px 600 ink-2) when the dashboard has tabs; then the applied filters ("الفلاتر المطبّقة:", then each name in muted and its value) in 12.5px. At inline-end: "صُدِّر الأحد 6 ديسمبر 2026، 09:34" (the time in figures) and "بواسطة بدر العمري" (only when the account has a name) in 12.5px muted. On the seamed board a hairline closes the header.
+- **Board:** the board's own grid and card shape: 24 units, 174px rows, the same card sizes. Every card draws as on screen without its tools, and its freshness line gives its own run time ("حُدّث 09:31").
+- **Footer:** "بواسطة مجهر" at inline-start, the page ("1 من 4", in figures) at inline-end.
 - **Page breaks:** a card is never cut between pages; a card that does not fit moves whole to the next page. Each tab starts a new page with its name. A heading card stays with the card after it.
 - **A table** in a dashboard prints the rows that fit its card, with a muted line under them: "تظهر أول 4 من 340 صفاً. الملف الكامل في Excel." A table in a card's own PDF continues across pages with its header row repeated, up to the export row limit.
 - **A card that failed** shows its cause sentence in its cell and nothing else.
@@ -107,26 +107,26 @@ For admins only. The panel has one body per state, and a dashboard with no query
 - **Create (also the empty state):**
   - *The warning:* an amber block with a triangle and the words, never colour alone. Its title is "يفتح هذا الرابط اللوحة لأي شخص يملكه". Its text says there is no sign-in and no permission check, and names what opens: how many cards, how many tabs, and **which data sources**: "من مصدري بيانات: المتجر الإلكتروني والمستودع، حتى لو لم تكن لمن يفتحه صلاحية عليهما." A dashboard can hold cards of several projects, so the sentence names every one. It also says how many of the cards are tables, because a table shows real rows (customer names, amounts), not only totals: "منها 3 جداول تعرض صفوفاً حقيقية".
   - *Live and open-ended:* a second line, "البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه.", because the link is not a snapshot and has no expiry.
-  - *What the visitor sees:* three lines with 14px glyphs. The board is read-only, with its tabs and data as it is now. The filters are frozen on what is on screen, shown as 28px chips and not changeable by the visitor. There is no tree, no edit tools and no export, and no project or folder names.
+  - *What the visitor sees:* three lines with 14px glyphs. The board is read-only, with its tabs and data as it is now. The filters are frozen on what is on screen, shown as 36px chips and not changeable by the visitor. There is no tree, no edit tools and no export, and no project or folder names.
   - *The confirmation:* a checkbox "أفهم أن أي شخص يملك الرابط سيرى هذه البيانات". The primary "إنشاء الرابط العام" is disabled until it is ticked, and the line "علّم المربع أولاً لتنشئ الرابط." says why. The box starts unticked every time.
   - *Failure:* a coral block above the warning, "تعذّر إنشاء الرابط. لم يُنشأ شيء، فلا رابط يعمل الآن."
-- **Ready:** a check and "تم إنشاء الرابط العام"; a read-only LTR mono field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a status line says so); a line that says the link stays open until revoked and where it is managed ("أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه. تراه في «الإعدادات › الروابط العامة»، وتلغيه من هناك أو من هنا."); the frozen filters; "تم".
-- **List (when the dashboard has links):** the panel is headed "الروابط العامة لهذه اللوحة". Each row has the link shortened in mono LTR (`…/p/Hk3x9T…6iN0`) with copy and open-in-new-tab icon buttons, its frozen filters as chips, "أنشأه بدر العمري، 2 ديسمبر · فُتح قبل ساعتين" in 13px muted, and a ghost coral "إلغاء الرابط". Below the rows: "رابط جديد بالفلاتر الحالية" and the link "كل الروابط العامة في الإعدادات".
-- **Revoking:** the row opens a confirmation inside itself (bordered, on the ground): "إلغاء هذا الرابط؟ يتوقف فوراً. من يفتحه بعد الآن يرى صفحة تقول إنه لم يعد يعمل، والروابط الأخرى لا تتأثر." with the danger "إلغاء الرابط" and "تراجع". A failure adds "تعذّر إلغاء الرابط. ما زال يعمل. حاول مرة أخرى." in coral. On success the row collapses over 160ms and a status line says "أُلغي الرابط. من يفتحه الآن يرى صفحة تقول إنه لم يعد يعمل."
+- **Ready:** a check and "تم إنشاء الرابط العام"; a read-only LTR code field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a status line says so); a line that says the link stays open until revoked and where it is managed ("أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه. تراه في «الإعدادات › الروابط العامة»، وتلغيه من هناك أو من هنا."); the frozen filters; "تم".
+- **List (when the dashboard has links):** the panel is headed "الروابط العامة لهذه اللوحة". Each row has the link shortened in mono LTR (`…/p/Hk3x9T…6iN0`) with copy and open-in-new-tab icon buttons, its frozen filters as chips, "أنشأه بدر العمري، 2 ديسمبر · فُتح قبل ساعتين" in 14px muted, and a ghost coral "إلغاء الرابط". Below the rows: "رابط جديد بالفلاتر الحالية" and the link "كل الروابط العامة في الإعدادات".
+- **Revoking:** the row opens a confirmation inside itself (a strong-seam border, on the ground): "إلغاء هذا الرابط؟ يتوقف فوراً. من يفتحه بعد الآن يرى صفحة تقول إنه لم يعد يعمل، والروابط الأخرى لا تتأثر." with the danger "إلغاء الرابط" and "تراجع". A failure adds "تعذّر إلغاء الرابط. ما زال يعمل. حاول مرة أخرى." in coral. On success the row collapses over 160ms and a status line says "أُلغي الرابط. من يفتحه الآن يرى صفحة تقول إنه لم يعد يعمل."
 - **States of the list itself:** loading (four skeleton lines), error ("تعذّر تحميل الروابط" with "إعادة المحاولة"; nothing changed and existing links still work), empty (the create body).
 - **Focus:** the first harmless control, never the revoke button.
 - **Touch:** under 760px the copy and open icon buttons and "إلغاء الرابط" in the panel are 40px, and the card receipt's close and retry links carry a 40px hit area.
 
 ### Public links list (Admin)
 
-- **Navigation:** the settings menu gains **الروابط العامة**, first in the group المشاركة والمتابعة, at `/settings/public-links`, with a globe glyph and the number of open links in mono at inline-end (`navigation.md`).
-- **Header:** the headline "الروابط العامة", the sample-data tag, and "روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه." At inline-end: the freshness line (time in mono) and a refresh icon button.
-- **Toolbar:** a segmented control "كل الروابط 5 | لم تُفتح منذ 30 يوماً 2" with mono counts, and a muted count line ("5 روابط عامة على 4 لوحات"). A stale link is one whose last open, or its creation when it was never opened, is 30 days ago or more.
-- **Table:** a seamed sheet on the panel with the data table's header and row rules. Columns:
-  - *اللوحة:* the title (600) and the path "المشروع › المجلد" in 13px muted.
+- **Navigation:** the settings menu gains **الروابط العامة**, first in the group المشاركة والمتابعة, at `/settings/public-links`, with a globe glyph and the number of open links in figures at inline-end (`navigation.md`).
+- **Header:** the headline "الروابط العامة" and "روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه." At inline-end: the freshness line (time in figures) and a refresh icon button.
+- **Toolbar:** a segmented control "كل الروابط 5 | لم تُفتح منذ 30 يوماً 2" with counts in figures, and a muted count line ("5 روابط عامة على 4 لوحات"). A stale link is one whose last open, or its creation when it was never opened, is 30 days ago or more.
+- **Table:** an 18px-cornered panel with the data table's header and row rules. Columns:
+  - *اللوحة:* the title (600) and the path "المشروع › المجلد" in 14px muted.
   - *الفلاتر المثبّتة:* the frozen filters as one line, each pair kept whole.
   - *أنشأه:* the creator's name.
-  - *أُنشئ:* the date, the time in mono, and the age in muted under it.
+  - *أُنشئ:* the date, the time in figures, and the age in muted under it.
   - *آخر فتح:* the relative time, or "لم يُفتح بعد" (never opened and under 30 days old) or "لم يُفتح قط" (never opened and older). A stale link adds an amber dot and "لم يُفتح منذ أكثر من 30 يوماً".
   - *Actions:* copy and open icon buttons, and the ghost coral "إلغاء الرابط".
 - **Revoking:** the row takes the raised panel and a full-width confirmation row opens under it (the same text and buttons as in the share panel; a failure adds the coral line inside it). Esc closes the confirmation and returns focus to the row's "إلغاء الرابط". The row collapses over 160ms on success.
@@ -138,14 +138,14 @@ For admins only. The panel has one body per state, and a dashboard with no query
 
 The page at `/p/<token>`.
 
-- **Shell:** no tree. A bare 48px top bar (52px on phones) with the brand at inline-start (the white-label brand) and the 22px tag "عرض عام للقراءة فقط" with an eye glyph at inline-end. No project switcher, search or avatar.
-- **Header:** the dashboard's title and description, the sample-data tag when it applies. No breadcrumb, because project and folder names stay private, and no "نسخ الرابط": the address is the link.
-- **Frozen filters:** one line under the title: "الفلاتر مثبّتة من صاحب الرابط:" then 28px chips with a 12px lock glyph (a name in muted, its value in ink), with the freshness line at inline-end. They have no chevron and no hover, so they do not read as controls.
+- **Shell:** no tree. A bare 60px top bar (52px on phones) with the brand at inline-start (the white-label brand) and the 22px tag "عرض عام للقراءة فقط" with an eye glyph at inline-end. No project switcher, search or avatar.
+- **Header:** the dashboard's title and description. No breadcrumb, because project and folder names stay private, and no "نسخ الرابط": the address is the link.
+- **Frozen filters:** one line under the title: "الفلاتر مثبّتة من صاحب الرابط:" then 36px chips with a 14px lock glyph (a name in muted, its value in ink). They have no chevron and no hover, so they do not read as controls.
 - **Tabs and board:** the tab strip works as on the dashboard (`?tab=<id>`). The board is the same, without card tools: no edit, refresh or download.
 - **Card states:** the four states as usual. The error reads "تعذّر تحميل هذه البطاقة. جرّب مرة أخرى بعد قليل." with "إعادة المحاولة", with no "فتح في المحرر" and no cause that names a table.
 - **Page states:** loading (skeleton for the title, three chips, three tabs and the board's cells) and error ("تعذّر فتح اللوحة" with "إعادة المحاولة").
 - **Theme:** it follows the visitor's system theme; dark is the default.
-- **Foot:** "البيانات المعروضة تجريبية" at inline-start when it applies, the credit "بواسطة مجهر" at inline-end.
+- **Foot:** the credit "بواسطة مجهر" at inline-end.
 
 ### The page behind a dead link
 
