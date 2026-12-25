@@ -69,10 +69,15 @@ h1:lang(ar) { font: 800 clamp(3.5rem, 6.7vw, 6rem)/1.14 var(--font); }
 .button:hover { background: var(--hover); border-color: var(--muted); }
 .primary { background: var(--accent); color: var(--on); border-color: var(--accent); }
 .primary:hover { background: var(--link); border-color: var(--link); }
-.scene { position: relative; width: calc(111% + min(14vw, (100vw - 100% / .52) / 2)); margin-inline-start: -11%; aspect-ratio: 14 / 9; }
+.scene { position: relative; width: calc(111% + min(14vw, (100vw - 100% / .52) / 2)); margin-inline-start: -11%; }
+.optics { position: relative; aspect-ratio: 14 / 9; }
 #terrain { display: block; width: 100%; height: 100%; }
 [dir="ltr"] #terrain { transform: scaleX(-1); }
-#points button, #motion { position: absolute; width: 44px; height: 44px; border-radius: 50%; }
+#points { position: absolute; inset: 0; touch-action: pan-y pinch-zoom; }
+#points:has(button + button), #points:has(button + button) button { cursor: grab; }
+#points:active, #points:active button { cursor: grabbing; }
+#points button { position: absolute; touch-action: pan-y pinch-zoom; }
+#points button, #motion { width: 44px; height: 44px; border-radius: 50%; }
 #points button { transform: translate(-50%, -50%); }
 [dir="ltr"] #points button { transform: translate(50%, -50%); }
 #points button::before { content: ""; display: block; margin: auto; width: 9px; height: 9px; border: 2px solid var(--ink); background: var(--bg); border-radius: 50%; }
@@ -84,7 +89,10 @@ h1:lang(ar) { font: 800 clamp(3.5rem, 6.7vw, 6rem)/1.14 var(--font); }
 .amount { display: flex; gap: var(--s); align-items: center; font-size: 1.25rem; }
 .amount svg { width: 1rem; }
 #reading:hover .amount { color: var(--link); }
-#motion { inset-block-end: var(--l); inset-inline-end: max(6%, 100% - 51vw); color: var(--body); background: var(--bg); border: 1px solid var(--line); display: grid; place-items: center; }
+.lens-controls { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--m); margin-block-start: max(-60px, -8%); padding-inline: max(6%, 100% - 51vw); padding-block-end: var(--l); }
+#motion { flex: none; color: var(--body); background: var(--bg); border: 1px solid var(--line); display: grid; place-items: center; }
+#gesture:not([hidden]) { display: flex; align-items: center; gap: var(--s); font-size: var(--label); color: var(--body); }
+#gesture svg { width: 1.125rem; }
 #motion[hidden], #motion .play, #motion.still .pause { display: none; }
 #motion.still .play { display: block; }
 #motion:hover { border-color: var(--ink); }
@@ -96,6 +104,10 @@ section[id] { scroll-margin-block-start: var(--l); }
 .meta { margin-block-start: var(--xs); }
 .meta span:first-child { color: var(--link); }
 .filters { gap: var(--m); flex-wrap: wrap; }
+#measure { display: flex; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+#measure button { min-height: 44px; padding-inline: var(--l); font-weight: 500; border-radius: calc(var(--radius) - 1px); color: var(--body); }
+#measure button[aria-pressed="true"] { background: var(--surface); color: var(--link); box-shadow: 0 0 0 1px currentColor; }
+#measure button:hover { color: var(--link); }
 label { display: flex; align-items: center; gap: var(--s); color: var(--body); font-size: var(--label); }
 select { min-height: 46px; max-width: 100%; padding-inline: var(--m); border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: var(--radius); font-size: 1rem; }
 select, .button:not(.primary), #motion { border-color: color-mix(in srgb, var(--body) 50%, var(--bg)); }
@@ -166,7 +178,7 @@ footer .brand { margin-inline-end: auto; }
   .lead, .lead:lang(ar) { max-width: 46ch; margin-block-start: var(--l); }
   .actions { margin-block-start: var(--xl); }
   .scene { width: min(100vw, 740px); margin-inline-start: 0; margin-block-start: max(0px, 4.5rem - 11vw); }
-  #motion { inset-inline-end: var(--gutter); }
+  .lens-controls { padding-inline: var(--gutter); }
   .feature { grid-template-columns: 1fr; }
   .command { flex-direction: column; align-items: start; }
   .filters label { flex-direction: column; align-items: stretch; gap: var(--xs); }
@@ -175,6 +187,8 @@ footer .brand { margin-inline-end: auto; }
 @media (max-width: 760px) {
   .toolbar, .metric, #empty, #error, #loading, .command, #explanation { padding: var(--l); }
   .filters { width: 100%; }
+  #measure { width: 100%; }
+  #measure button { flex: 1; }
   .filters label { flex: 1 0 auto; max-width: 100%; }
   #breakdown { gap: var(--s); }
   .details { font-size: var(--label); }
@@ -193,7 +207,7 @@ footer .brand { margin-inline-end: auto; }
   .actions .button { flex: 1 0 auto; max-width: 100%; padding-inline: var(--m); }
   .scene { margin-block-start: max(1.75rem, 4.5rem - 11vw); }
   #reading { inset-inline-start: var(--gutter); }
-  #motion { inset-block-end: var(--s); }
+  .lens-controls { padding-block-end: var(--m); }
   #preview { aspect-ratio: 780 / 2188; }
   figure { max-width: 360px; margin-inline: auto; }
 }
@@ -203,6 +217,7 @@ footer .brand { margin-inline-end: auto; }
   .metric { padding: var(--l); }
 }
 @container (max-width: 21rem) {
+  #measure { flex-wrap: wrap; }
   .metrics { grid-template-columns: 1fr; }
   .metric:last-child .value { margin: 0; }
 }

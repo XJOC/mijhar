@@ -4,8 +4,9 @@
   const page = document.documentElement;
   const canvas = document.querySelector("#terrain");
   const ctx = canvas.getContext("2d");
-  const scene = canvas.parentElement;
+  const scene = canvas.closest(".scene");
   const control = document.querySelector("#motion");
+  const points = document.querySelector("#points");
   const reading = document.querySelector("#reading");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const field = document.createElement("canvas");
@@ -74,9 +75,17 @@
   }
 
   function rim(r) {
+    const edge = ctx.createLinearGradient(-r, -r, r, r);
+    for (const [stop, color] of [[0, "ink"], [.22, "ice"], [.44, "sky"], [.65, "bg"], [.92, "aqua"], [1, "ink"]]) {
+      edge.addColorStop(stop, colors[color]);
+    }
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 4;
+    arc(0, 0, r + 2);
+    ctx.stroke();
     ctx.strokeStyle = colors.ink;
     ctx.globalAlpha = .75;
-    ctx.lineWidth = 1.35;
+    ctx.lineWidth = 1.25;
     arc(0, 0, r);
     ctx.stroke();
     for (let i = 0; i < 100; i++) {
@@ -84,7 +93,7 @@
       ctx.lineWidth = axis ? 2.5 : 1;
       ctx.globalAlpha = axis ? 1 : .65;
       ctx.beginPath();
-      ctx.moveTo(r + (axis ? 10 : -5), 0);
+      ctx.moveTo(r + (axis ? 13 : -5), 0);
       ctx.lineTo(r - (axis ? 14 : i % 5 ? 9 : 14), 0);
       ctx.stroke();
       ctx.rotate(tau / 100);
@@ -172,7 +181,7 @@
   }
 
   function focus(event) {
-    for (const point of document.querySelectorAll("#points button")) {
+    for (const point of points.children) {
       const pos = stops[Number(point.dataset.day) - 1];
       point.style.insetInlineEnd = pos.x / width * 100 + "%";
       point.style.insetBlockStart = pos.y / height * 100 + "%";
@@ -191,6 +200,53 @@
     paintField();
     sync();
   }
+
+  function choose(point, keyboard) {
+    if (!point) return;
+    if (keyboard) point.focus({ preventScroll: true });
+    if (point.getAttribute("aria-pressed") !== "true") point.click();
+  }
+
+  // The field is mirrored in English. Use the same visual order for touch and arrows.
+  function ordered() {
+    const nodes = Array.from(points.children);
+    return page.dir === "rtl" ? nodes : nodes.reverse();
+  }
+
+  let gesture;
+  points.addEventListener("pointerdown", event => {
+    if (event.isPrimary && event.button === 0 && points.childElementCount > 1) {
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  });
+  points.addEventListener("pointermove", event => {
+    if (gesture?.id !== event.pointerId) return;
+    if (!gesture.dragging) {
+      const dx = Math.abs(gesture.x - event.clientX);
+      if (dx < 6 || dx < Math.abs(gesture.y - event.clientY)) return;
+      points.setPointerCapture(event.pointerId);
+      gesture.dragging = true;
+    }
+    const bounds = points.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const probe = width * (page.dir === "rtl" ? x : 1 - x);
+    const distance = point => Math.abs(stops[Number(point.dataset.day) - 1].x - probe);
+    if (points.childElementCount) choose(ordered().reduce((a, b) => distance(a) <= distance(b) ? a : b), false);
+  });
+  function release(event) {
+    if (event.type === "lostpointercapture" && event.target !== points) return;
+    if (event.pointerId === gesture?.id) gesture = undefined;
+  }
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) {
+    points.addEventListener(name, release);
+  }
+  points.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    const nodes = ordered();
+    const index = nodes.indexOf(event.target);
+    event.preventDefault();
+    choose(nodes[index + (event.key === "ArrowLeft" ? -1 : 1)], true);
+  });
 
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   page.addEventListener("focus-order", focus);

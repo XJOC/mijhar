@@ -6,15 +6,24 @@ const arabic = new URLSearchParams(location.search).get("lang") === "ar";
 const t = (en, ar) => arabic ? ar : en;
 const assets = "../docs/assets/";
 const orders = [
-  { day: 1, region: "west", city: t("Jeddah", "جدة"), channel: "web", buyer: "B1", gross: 100 },
-  { day: 2, region: "east", city: t("Khobar", "الخبر"), channel: "shop", buyer: "B2", gross: 100 },
-  { day: 3, region: "west", city: t("Jeddah", "جدة"), channel: "shop", buyer: "B1", gross: 150 },
-  { day: 4, region: "west", city: t("Taif", "الطائف"), channel: "web", buyer: "B3", gross: 100 },
+  { day: 1, region: "west", city: t("Jeddah", "جدة"), channel: "web", buyer: "B1", gross: 100, refund: 10, discount: 5 },
+  { day: 2, region: "east", city: t("Khobar", "الخبر"), channel: "shop", buyer: "B2", gross: 100, refund: 0, discount: 5 },
+  { day: 3, region: "west", city: t("Jeddah", "جدة"), channel: "shop", buyer: "B1", gross: 150, refund: 20, discount: 10 },
+  { day: 4, region: "west", city: t("Taif", "الطائف"), channel: "web", buyer: "B3", gross: 100, refund: 0, discount: 0 },
 ];
 const channelNames = { web: t("Web", "الموقع"), shop: t("Shop", "المتجر") };
 const phone = matchMedia("(max-width: 520px)");
 
 let selected = orders[2];
+let net = false;
+
+function amount(row) {
+  return net ? row.gross - row.refund - row.discount : row.gross;
+}
+
+function money(value) {
+  return value + t(" SAR", " ريال");
+}
 
 function translate() {
   if (arabic) {
@@ -26,6 +35,7 @@ function translate() {
     for (const node of document.querySelectorAll("[data-doc]")) {
       node.href = "https://github.com/XJOC/mijhar/blob/main/" + node.dataset.doc;
     }
+    $("#measure").setAttribute("aria-label", "مقياس المبيعات");
     $("#menu").setAttribute("aria-label", "القائمة");
     $("#points").setAttribute("aria-label", "الطلبات التجريبية");
     $("#preview").alt = "افتح لوحة المبيعات اليومية حسب المدينة بحجمها الكامل";
@@ -76,7 +86,7 @@ function selectOrder(row) {
   $("#reading").hidden = !row;
   if (row) {
     const place = row.city + " · " + dayLabel(row.day);
-    const price = row.gross + t(" SAR", " ريال");
+    const price = (net ? t("Net ", "الصافي ") : "") + money(amount(row));
     $("#place").textContent = place;
     $("#price").textContent = price;
     $("#reading").setAttribute("aria-label", t("View order, ", "عرض الطلب، ") + place + t(", ", "، ") + price);
@@ -92,10 +102,11 @@ function selectOrder(row) {
 
 function points(rows) {
   $("#points").replaceChildren();
+  $("#gesture").hidden = rows.length < 2;
   for (const row of rows) {
     const point = document.createElement("button");
     point.dataset.day = row.day;
-    point.title = [row.city, dayLabel(row.day), row.gross + t(" SAR", " ريال")].join(" · ");
+    point.title = [row.city, dayLabel(row.day), money(amount(row))].join(" · ");
     point.setAttribute("aria-label", point.title);
     point.onclick = () => selectOrder(row);
     $("#points").append(point);
@@ -104,7 +115,7 @@ function points(rows) {
 }
 
 function salesChart(rows) {
-  const days = orders.map(order => rows.find(row => row.day === order.day)?.gross ?? 0);
+  const days = orders.map(order => rows.includes(order) ? amount(order) : 0);
   const max = Math.max(...days);
   $("#columns").replaceChildren();
   $("#dates").replaceChildren();
@@ -136,10 +147,18 @@ function buyerChart(rows, total) {
   }
 }
 
+function calculation(rows, sum) {
+  const total = key => rows.reduce((value, row) => value + row[key], 0);
+  return t(
+    "Gross sales " + total("gross") + " − refunds " + total("refund") + " − discounts " + total("discount") + " = " + money(sum) + " net.",
+    "الإجمالي " + total("gross") + " ناقص " + total("refund") + " للمرتجعات و" + total("discount") + " للخصومات. الصافي " + money(sum) + "."
+  );
+}
+
 function render(rows) {
   const total = new Set(rows.map(row => row.buyer)).size;
-  const sum = rows.reduce((acc, row) => acc + row.gross, 0);
-  $("#gross").textContent = sum;
+  const sum = rows.reduce((acc, row) => acc + amount(row), 0);
+  $("#sales").textContent = sum;
   $("#count").textContent = rows.length;
   $("#buyers").textContent = total;
   salesChart(rows);
@@ -149,11 +168,11 @@ function render(rows) {
   for (const row of rows) {
     const tr = body.insertRow();
     tr.dataset.day = row.day;
-    for (const field of [row.day, row.buyer, row.city, channelNames[row.channel], row.gross]) {
+    for (const field of [row.day, row.buyer, row.city, channelNames[row.channel], amount(row)]) {
       tr.insertCell().textContent = field;
     }
   }
-  const message = total < rows.length
+  const message = net ? calculation(rows, sum) : total < rows.length
     ? t("Buyer B1 shopped online and in store. Both orders count toward sales, but B1 counts as one buyer.",
       "اشترى B1 عبر الموقع وفي المتجر. يدخل الطلبان في إجمالي المبيعات ويُحسب المشتري مرة واحدة.")
     : t("Each order here has a different buyer. Select West and all channels to find a repeat buyer.",
@@ -216,6 +235,16 @@ function menu(open) {
 }
 
 translate();
+for (const [index, button] of Array.from($("#measure").children).entries()) {
+  button.onclick = () => {
+    if (net === (index === 1)) return;
+    net = index === 1;
+    for (const item of $("#measure").children) item.setAttribute("aria-pressed", String(item === button));
+    $("#sales-title").textContent = net ? t("Net sales", "صافي المبيعات") : t("Gross sales", "إجمالي المبيعات");
+    $("#unit").textContent = net ? t("Net (SAR)", "الصافي بالريال") : t("SAR", "ريال");
+    update();
+  };
+}
 $("#menu").onclick = () => menu($("#menu").getAttribute("aria-expanded") !== "true");
 $("#navigation").onclick = () => menu(false);
 document.addEventListener("keydown", event => {
