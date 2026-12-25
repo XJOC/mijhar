@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { afterEach, expect, test } from 'vitest';
 
 import { ME_QUERY_KEY } from '../features/auth/useMe';
@@ -32,4 +33,16 @@ test('a lost right closes the page and drops what it showed', async () => {
   await refuse(new ApiError(403, 'forbidden'));
   expect(accessDenied()).toBe(true);
   expect(queryClient.getQueryData(board)).toBeUndefined();
+});
+
+test('without a connection a read and a save fail at once instead of waiting for one', async () => {
+  const unreachable = new TypeError('Failed to fetch');
+  onlineManager.setOnline(false);
+  try {
+    await expect(queryClient.fetchQuery({ queryKey: board, queryFn: () => Promise.reject(unreachable) })).rejects.toBe(unreachable);
+    const save = queryClient.getMutationCache().build(queryClient, { mutationFn: () => Promise.reject(unreachable) });
+    await expect(save.execute(undefined)).rejects.toBe(unreachable);
+  } finally {
+    onlineManager.setOnline(true);
+  }
 });
