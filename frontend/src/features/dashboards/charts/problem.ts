@@ -15,7 +15,8 @@ export type ChartProblem =
   | { kind: 'combo_kinds' }
   | { kind: 'funnel_first_zero' }
   | { kind: 'split_repeats' }
-  | { kind: 'percent_negative' };
+  | { kind: 'percent_negative' }
+  | { kind: 'plot_goal' };
 
 export function problemMessage(problem: ChartProblem): MessageKey {
   switch (problem.kind) {
@@ -47,5 +48,7 @@ export function problemMessage(problem: ChartProblem): MessageKey {
       return 'chart.split_repeats';
     case 'percent_negative':
       return 'chart.percent_negative';
+    case 'plot_goal':
+      return 'chart.plot_goal';
   }
 }

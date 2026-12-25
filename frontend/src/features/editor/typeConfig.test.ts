@@ -22,10 +22,10 @@ describe('visualFor: a card sends only the settings its type reads', () => {
     kpi: { ...plain, kpi_mode: 'series', better: 'down' },
     progress: { ...plain, better: 'down', goal: { value: '500000' } },
     gauge: { ...plain, better: 'down', range: { min: '0', max: '100', cuts: ['60', '80'] } },
-    combo: { ...plain, lines: ['rate'], second_axis: true },
-    line: plain,
-    area: plain,
-    bar: plain,
+    combo: { ...plain, lines: ['rate'], second_axis: true, goal: { value: '500000' } },
+    line: { ...plain, goal: { value: '500000' } },
+    area: { ...plain, goal: { value: '500000' } },
+    bar: { ...plain, goal: { value: '500000' } },
     hbar: plain,
     funnel: plain,
     pie: plain,
@@ -92,7 +92,7 @@ describe('visualOnType: a type picked starts valid', () => {
   });
 
   it('drops the settings of the type it leaves', () => {
-    expect(visualOnType('bar', full)).toEqual(plain);
+    expect(visualOnType('hbar', full)).toEqual(plain);
   });
 
   it('leaves the other types as they were', () => {

@@ -4,6 +4,7 @@ import { isNumericColumn, resolveAxes } from '../dashboards/charts/axes';
 import { filtersToSend } from '../dashboards/filters';
 import { periodCalendar } from './periodEditor';
 import { pivotSettings } from './pivotSettings';
+import { withPlot } from './plotSettings';
 import type { WidgetForm } from './widgetInput';
 
 export function usesBuilderSummary(visual: VisualConfig): boolean {
@@ -140,9 +141,10 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
 /**
  * What a picker's change saves. An axis the change did not touch keeps its
  * saved value, so an automatic axis stays empty; a changed axis is saved in full.
+ * A split or a stack names what it stands on, so both axes are then saved.
  */
 export function keepSaved(saved: VisualConfig, shown: VisualConfig, next: VisualConfig): VisualConfig {
-  if (usesBuilderSummary(saved) || usesBuilderSummary(next)) return next;
+  if (usesBuilderSummary(saved) || usesBuilderSummary(next) || next.col_col !== undefined || next.stack !== undefined) return next;
   return {
     ...next,
     x: next.x === shown.x ? saved.x : next.x,
@@ -150,7 +152,7 @@ export function keepSaved(saved: VisualConfig, shown: VisualConfig, next: Visual
   };
 }
 
-/** The axes back to automatic: empty x and no value columns. The other settings stay. */
+/** The axes back to automatic: empty x and no value columns, and nothing that stands on them. The other settings stay. */
 export function clearAxes(visual: VisualConfig): VisualConfig {
-  return { ...visual, x: null, y: [] };
+  return withPlot({ ...visual, x: null, y: [] }, { col_col: undefined, stack: undefined });
 }

@@ -4,6 +4,7 @@ import { computeCombo, secondAxisReason } from '../dashboards/charts/combo';
 import { t } from '../../i18n';
 import { Amounts, AxisSelect, HEADING, HINT, nameFace } from './columnControls';
 import { ChoiceSegmented } from './fieldControls';
+import { PlotOptions } from './PlotOptions';
 import { toggleSeries, setLineKind } from './typeConfig';
 import { valueColumns, xColumns } from './previewInput';
 import type { TypeColumnsProps } from './typeColumns';
@@ -78,6 +79,7 @@ export function ComboColumns({ visual, result, label, onVisual }: TypeColumnsPro
         reason={reason}
         onChange={(on) => onVisual({ ...visual, second_axis: on })}
       />
+      <PlotOptions type="combo" visual={visual} result={result} label={label} onVisual={onVisual} />
       <Amounts result={result} visual={visual} label={label} onVisual={onVisual} />
     </>
   );

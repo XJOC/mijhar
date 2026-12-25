@@ -13,6 +13,7 @@ import { HBarColumns } from './HBarColumns';
 import { KpiColumns } from './KpiColumns';
 import type { PeriodSource } from './periodEditor';
 import { clearAxes, keepSaved, needsAxes, shownAxes, toggleY, usesBuilderSummary, valueColumns, xColumns, type ShownAxes } from './previewInput';
+import { PlotOptions } from './PlotOptions';
 import { RareColumns } from './RareColumns';
 import { ProgressColumns } from './ProgressColumns';
 import type { TypeColumnsProps } from './typeColumns';
@@ -62,6 +63,7 @@ function PlainColumns({ type, visual, result, label, onVisual }: TypeColumnsProp
         label={label}
         onToggle={(column, on) => onVisual(pie ? { ...visual, y: [column] } : toggleY(yOptions, visual, column, on))}
       />
+      {!pie && <PlotOptions type={type} visual={visual} result={result} label={label} onVisual={onVisual} />}
       {amounts}
     </>
   );

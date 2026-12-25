@@ -6,6 +6,7 @@ import { problemMessage, type ChartProblem } from '../dashboards/charts/problem'
 import { linkFilterName, markColumn } from './boardLinkDraft';
 import type { EditorStatus } from './editorStatus';
 import { toggleY, usesBuilderSummary } from './previewInput';
+import { plotProblem, plotSettings } from './plotSettings';
 import { rareType, validAxes } from './rareAxes';
 import { hasMarks } from './rowsSource';
 
@@ -42,6 +43,7 @@ export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
   if (type === 'progress' && present(visual.goal)) {
     out.goal = visual.goal;
   }
+  Object.assign(out, plotSettings(type, visual));
   if (type === 'gauge' && present(visual.range)) {
     out.range = visual.range;
   }
@@ -211,9 +213,9 @@ export function configProblem(type: ChartType, visual: VisualConfig): ChartProbl
     case 'gauge':
       return readRange(visual.range) === null ? { kind: 'gauge_range' } : null;
     case 'combo':
-      return linesProblem(visual);
+      return linesProblem(visual) ?? plotProblem(type, visual);
     default:
-      return null;
+      return plotProblem(type, visual);
   }
 }
 
