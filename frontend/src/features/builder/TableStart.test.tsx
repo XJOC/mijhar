@@ -10,14 +10,15 @@ import { emptyDef } from './defOps';
 import { buildLabelIndex } from './labels';
 import { leadCount, startRows, TableStart } from './TableStart';
 import { shopSchema } from './testSchema';
-import { inBuilder, shopLabels } from './testShelf';
+import { inBuilder, schemaQuery, shopLabels } from './testShelf';
 
-function start(shape: Layout = 'seamed', onSql?: () => void, schema: Schema = shopSchema()): string {
+function start(shape: Layout = 'seamed', onSql?: () => void, schema: Schema = shopSchema(), state: 'ready' | 'loading' | 'failed' = 'ready'): string {
   const client = new QueryClient();
   client.setQueryData(SETTINGS_KEY, { board_layout: shape });
+  const page = <TableStart query={schemaQuery(state, schema)} head={<i>way back</i>} onSql={onSql} database={<b>database</b>} />;
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{inBuilder(emptyDef(), <TableStart onSql={onSql} head={<b>database</b>} />, {}, schema)}</MemoryRouter>
+      <MemoryRouter>{inBuilder(emptyDef(), page, {}, schema)}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -25,7 +26,6 @@ function start(shape: Layout = 'seamed', onSql?: () => void, schema: Schema = sh
 test('the page lists each table with its columns and rows, then the other ways to start', () => {
   const html = start('seamed', () => undefined);
   expect(html).toContain(t('shelf.start_title'));
-  expect(html).toContain('<b>database</b>');
   expect(html).toContain('Shop orders');
   expect(html).toContain('<bdi>Order amount</bdi>');
   expect(html).toContain('90,000');
@@ -36,14 +36,21 @@ test('the page lists each table with its columns and rows, then the other ways t
   expect(start()).not.toContain(t('shelf.sql'));
 });
 
-test('rows share seams or stand 12px apart, as the organization chose', () => {
-  expect(start('seamed')).toContain('border-b border-seam');
-  expect(start('seamed')).not.toContain('gap-3 rounded');
-  const spaced = start('spaced');
-  expect(spaced).toContain('data-shape="spaced"');
-  expect(spaced).toContain('flex flex-col gap-3');
-  expect(spaced).toContain('rounded-sheet');
-  expect(spaced).not.toContain('border-b border-seam');
+test('the way back and the choice of database stand through every state', () => {
+  for (const state of ['ready', 'loading', 'failed'] as const) {
+    const html = start('seamed', undefined, shopSchema(), state);
+    for (const kept of [t('shelf.start_title'), '<i>way back</i>', '<b>database</b>']) expect(html.split(kept)).toHaveLength(2);
+    expect(html.includes('Shop orders')).toBe(state === 'ready');
+    expect(html.includes('aria-busy="true"')).toBe(state === 'loading');
+    expect(html.includes(t('action.retry'))).toBe(state === 'failed');
+  }
+});
+
+test('the tables are one list: hairlines on the sheet, or one card on the ground, as the organization chose', () => {
+  const list = (html: string) => new RegExp(`aria-label="${t('builder.pick_table')}" class="([^"]*)"`).exec(html)?.[1] ?? '';
+  for (const shape of ['seamed', 'spaced'] as const) expect(list(start(shape))).toContain('divide-y divide-seam');
+  expect(list(start('seamed'))).not.toContain('bg-panel');
+  expect(list(start('spaced'))).toContain('rounded-sheet bg-panel');
 });
 
 test('named tables come first, then larger ones, and a column name finds its table', () => {
@@ -54,10 +61,19 @@ test('named tables come first, then larger ones, and a column name finds its tab
   expect(names('Home city')).toEqual(['customers']);
   expect(names('qty')).toEqual(['order_items']);
   expect(names('zzz')).toEqual([]);
+  // A column found by its own name alone is shown by it, before the others.
   const orders = startRows(schema.tables, labels, 'created_at')[0];
-  expect(orders?.columns).toHaveLength(6);
   expect(orders?.columns[0]).toBe('created_at');
-  expect(orders?.more).toBe(1);
+  expect(orders?.columns).toHaveLength(schema.tables.find((table) => table.name === 'orders')?.columns.length ?? 0);
+});
+
+test('a table found by its own name alone says it beside the one it goes by', () => {
+  const schema = shopSchema();
+  const labels = buildLabelIndex({ tables: [{ name: 'orders', label: 'Sales', columns: [] }] }, schema);
+  const raw = (text: string) => startRows(schema.tables, labels, text).find((row) => row.table.name === 'orders')?.raw;
+  expect(raw('')).toBe(false);
+  expect(raw('sales')).toBe(false);
+  expect(raw('orders')).toBe(true);
 });
 
 test('a database without tables says so', () => {

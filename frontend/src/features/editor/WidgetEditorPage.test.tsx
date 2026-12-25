@@ -198,7 +198,7 @@ test('a text card is not opened here, where there is no SQL for it', () => {
 
 test('a new card on a MySQL project opens in the question builder, asking which table first', () => {
   const html = render('/dashboards/3/cards/new');
-  expect(html).toContain(t('builder.pick_table'));
+  expect(html).toContain(t('shelf.start_title'));
   expect(html).toContain(t('editor.database'));
   expect(html).not.toContain(t('editor.find_column'));
   expect(html).not.toContain(t('editor.sql_label'));
@@ -207,14 +207,14 @@ test('a new card on a MySQL project opens in the question builder, asking which 
 test.each(['postgres', 'sqlite'] as const)('a new card on a %s project starts as SQL, with no switch', (kind) => {
   const other = projects.map((item) => ({ ...item, kind }));
   const html = render('/dashboards/3/cards/new', dashboard, other);
-  expect(html).not.toContain(t('builder.pick_table'));
+  expect(html).not.toContain(t('shelf.start_title'));
   expect(html).not.toContain(t('builder.sql_by_builder'));
   expect(html).toContain(t('editor.sql_label'));
 });
 
 test('a saved SQL card stays a SQL card even on a MySQL project', () => {
   const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
-  expect(html).not.toContain(t('builder.pick_table'));
+  expect(html).not.toContain(t('shelf.start_title'));
 });
 
 test('a saved builder card opens in the builder, with the SQL block its question writes', () => {

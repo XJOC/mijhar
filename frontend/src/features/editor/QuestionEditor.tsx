@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import type { Question, WorkspaceDatabase } from '../../api/types';
 import { runPath } from '../../api/questions';
@@ -125,7 +125,6 @@ export function QuestionEditor(props: QuestionEditorProps) {
   const state = useQuestionDraft(props);
   const { draft, filters, folderId, setFolderId, tab, setTab, looks } = state;
   const leads = valuesLead(tab, filters);
-  const place = useMemo(() => ({ folderId, onFolder: setFolderId }), [folderId, setFolderId]);
   const editor = (
     <WidgetEditor
       draft={draft}
@@ -149,5 +148,5 @@ export function QuestionEditor(props: QuestionEditorProps) {
       preview={null}
     />
   );
-  return <CatalogFolderContext value={place}>{editor}</CatalogFolderContext>;
+  return <CatalogFolderContext value={folderId}>{editor}</CatalogFolderContext>;
 }

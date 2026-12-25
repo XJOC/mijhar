@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 /** A search field over a list. */
 export function SearchField({ value, onChange, label }: { value: string; onChange: (text: string) => void; label: string }) {
   return (
-    <label className="mx-3 mb-1.5 flex h-field shrink-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel px-3 hover:border-muted focus-within:border-accent">
+    <label className="mx-3 mb-1.5 flex h-field shrink-0 items-center gap-2 rounded-md border border-seam-strong bg-panel px-3 hover:border-muted focus-within:border-accent">
       <Icon name="search" size={18} className="text-muted" />
       <input
         data-search
@@ -36,7 +36,11 @@ interface OptionProps {
   checked?: boolean;
 }
 
-/** A row that picks one thing: 40px, 44 on phones. */
+// 40px, 44 on phones.
+export const OPTION =
+  'flex min-h-10 w-full min-w-0 items-center gap-2.5 py-1 pe-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-checked:bg-accent-wash max-phone:min-h-11';
+
+/** A row that picks one thing. */
 export function OptionRow({ onPick, children, indent = false, checked }: OptionProps) {
   return (
     <button
@@ -45,7 +49,7 @@ export function OptionRow({ onPick, children, indent = false, checked }: OptionP
       role={checked === undefined ? undefined : 'radio'}
       aria-checked={checked}
       onClick={onPick}
-      className={`flex min-h-10 w-full min-w-0 items-center gap-2.5 py-1 pe-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-checked:bg-accent-wash max-phone:min-h-11 ${indent ? 'ps-9' : 'ps-3'}`}
+      className={`${OPTION} ${indent ? 'ps-9' : 'ps-3'}`}
     >
       {children}
     </button>

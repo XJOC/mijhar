@@ -70,7 +70,8 @@ function SavedChoice({ id, close }: { id: number; close: () => void }) {
         <h3 className="font-medium"><bdi>{question.title}</bdi></h3>
         {next ? <>
           <Hint>{t('builder.saved_hint')}</Hint>
-          <Button onClick={() => { onDef?.(next); close(); }}>{t('builder.next_stage')}</Button>
+          {/* The row that was pressed is gone, and this is what it led to. */}
+          <Button autoFocus onClick={() => { onDef?.(next); close(); }}>{t('builder.next_stage')}</Button>
         </> : <p role="alert" className="text-label text-down">{t('builder.saved_unavailable')}</p>}
       </div>;
     }}
@@ -81,17 +82,20 @@ function SavedList({ choose }: { choose: (id: number) => void }) {
   const { projectId } = useBuilderEnv();
   const [text, setText] = useState('');
   const query = useQuery(questionListQuery(null));
-  return <QueryView query={query} loading={<Skeleton lines={3} />}>
-    {(questions) => {
-      const found = nameSearch(text);
-      const matches = questions.filter((q) => q.project_id === projectId && found(q.title));
-      return <>
-        <SearchField label={t('builder.saved_search')} value={text} onChange={setText} />
-        {!matches.length && (text ? <NoMatches /> : <p className="p-3 text-label">{t('builder.no_saved')}</p>)}
-        {matches.map((q) => <OptionRow key={q.id} onPick={() => choose(q.id)}><bdi>{q.title}</bdi></OptionRow>)}
-      </>;
-    }}
-  </QueryView>;
+  // Over the list and not of it, so a name can be typed before the list is here.
+  return <>
+    <SearchField label={t('builder.saved_search')} value={text} onChange={setText} />
+    <QueryView query={query} loading={<Skeleton lines={3} />}>
+      {(questions) => {
+        const found = nameSearch(text);
+        const matches = questions.filter((q) => q.project_id === projectId && found(q.title));
+        return <>
+          {!matches.length && (text ? <NoMatches /> : <p className="p-3 text-label">{t('builder.no_saved')}</p>)}
+          {matches.map((q) => <OptionRow key={q.id} onPick={() => choose(q.id)}><bdi>{q.title}</bdi></OptionRow>)}
+        </>;
+      }}
+    </QueryView>
+  </>;
 }
 
 /** A question already saved, as what this one reads. `className` is the look of the other ways to start beside it. */

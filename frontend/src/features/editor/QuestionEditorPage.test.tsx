@@ -98,7 +98,7 @@ test('the word beside the folder choice keeps its width, since the header may br
 describe('NewQuestionPage SQL entry', () => {
   it('starts a MySQL question in the builder by default', () => {
     const html = render('/questions/new?folder=2');
-    expect(html).toContain(t('builder.pick_table'));
+    expect(html).toContain(t('shelf.start_title'));
     expect(html).toContain(t('editor.database'));
     expect(html).not.toContain(t('editor.find_column'));
     expect(html).not.toContain(t('editor.sql_label'));
@@ -145,7 +145,7 @@ describe('NewQuestionPage SQL entry', () => {
     expect(ready).not.toContain(t('question.note_blank_title'));
     expect(ready).toContain('placeholder="order items"');
     expect(ready).not.toContain(t('question.builder_note_blank'));
-    expect(render(address + '999')).toContain(t('builder.pick_table'));
+    expect(render(address + '999')).toContain(t('shelf.start_title'));
     for (const suffix of ['999', '3&sql=1', '4']) {
       expect(render(address + suffix)).not.toContain(t('builder.wait_view'));
     }

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import type { BuilderDef, ColumnRef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, Layout, Schema } from '../../api/types';
 import { QueryView } from '../../components/QueryView';
-import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { BuilderEnvProvider, type BuilderEnv } from './BuilderContext';
 import type { Zone } from './columnActions';
@@ -88,17 +87,10 @@ function useOpenPanel(def: BuilderDef, root: RefObject<HTMLDivElement | null>) {
 }
 
 /** With no table chosen the desk gives way to the start page. */
-function Start({ props, ready }: { props: DeskLayoutProps; ready: boolean }) {
+function Start({ schema, shape, head, database, onSql }: DeskLayoutProps) {
   return (
-    <div className={`desk overflow-auto max-phone:overflow-visible ${props.shape === 'seamed' ? 'on-sheet bg-panel' : ''}`}>
-      {ready ? (
-        <TableStart onSql={props.onSql} head={props.head} database={props.database} />
-      ) : (
-        <div className="px-6 py-4 max-phone:px-4">
-          <div className="flex flex-wrap items-center justify-end gap-3">{props.database}{props.head}</div>
-          <QueryView query={props.schema} loading={<Skeleton lines={8} />}>{() => null}</QueryView>
-        </div>
-      )}
+    <div className={`desk overflow-auto max-phone:min-h-[calc(100dvh-52px)] max-phone:overflow-visible ${shape === 'seamed' ? 'on-sheet bg-panel' : ''}`}>
+      <TableStart query={schema} head={head} database={database} onSql={onSql} />
     </div>
   );
 }
@@ -121,14 +113,12 @@ function Side({ props, ready, panel }: { props: DeskLayoutProps; ready: boolean;
 }
 
 /** The start page is gone with the button that was pressed, so focus goes on to the first step it opened. */
-function useFocusSteps(chosen: boolean, root: RefObject<HTMLDivElement | null>) {
-  const was = useRef(chosen);
+function useFocusSteps(fromStart: boolean, root: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (chosen && !was.current && document.activeElement === document.body) {
+    if (fromStart && document.activeElement === document.body) {
       root.current?.querySelector<HTMLElement>('[data-zone="measure"] [data-add]')?.focus();
     }
-    was.current = chosen;
-  }, [chosen, root]);
+  }, [fromStart, root]);
 }
 
 interface OpenColumn {
@@ -137,38 +127,46 @@ interface OpenColumn {
   onLabels: () => void;
 }
 
-/**
- * The desk (DESIGN.md, Question builder): the question's name, under it its steps in one column, and beside them its
- * answer. The open editor, its suggestions and the environment sit above them all.
- */
-export default function DeskLayout(props: DeskLayoutProps) {
+/** The question's name, under it its steps in one column, and beside them its answer. The open editor sits above them all. */
+function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean }) {
   const { def, shape, missing, onDef } = props;
   const root = useRef<HTMLDivElement>(null);
   const panel = useOpenPanel(def, root);
   const [column, setColumn] = useState<OpenColumn | null>(null);
   const suggestions = useValueSuggestions(props.projectId, props.admin);
   const settings = useDisplaySettings(props.display, root);
-  useFocusSteps(hasTable(def), root);
-  const builder = builderOf(props);
-  const ready = builder !== null;
+  useFocusSteps(fromStart, root);
+  const ready = props.schema.data !== undefined;
   const more = ready ? <DeskMore entries={props.entries} blocked={missing.length > 0 && !def.source} /> : null;
   // A second press on the head whose menu is open closes it.
   const onColumn: DeskControls['onColumn'] = (ref, anchor, onLabels) => setColumn((current) => (current?.anchor === anchor ? null : { column: ref, anchor, onLabels }));
   return (
-    <BuilderEnvProvider value={builder}>
-      {!hasTable(def) ? <Start props={props} ready={ready} /> : (
-        <DeskFrame ref={root} shape={shape} onBoard={props.onBoard} head={props.head} side={
-          <DeskSide settings={settings} database={props.database} display={props.display} back={t('desk.back_steps')}>
-            <Side props={props} ready={ready} panel={panel} />
-          </DeskSide>
-        }>
-          {props.drawer}
-          {props.answer({ settings, more, onColumn: ready ? onColumn : undefined })}
-        </DeskFrame>
-      )}
+    <>
+      <DeskFrame ref={root} shape={shape} onBoard={props.onBoard} head={props.head} side={
+        <DeskSide settings={settings} database={props.database} display={props.display} back={t('desk.back_steps')}>
+          <Side props={props} ready={ready} panel={panel} />
+        </DeskSide>
+      }>
+        {props.drawer}
+        {props.answer({ settings, more, onColumn: ready ? onColumn : undefined })}
+      </DeskFrame>
       {settings.panel}
       {ready && panel.open !== null && <PanelRouter open={panel.open} setOpen={panel.setOpen} onDef={onDef} suggestions={suggestions} />}
       {ready && column !== null && <ColumnMenu {...column} onStep={panel.goTo} onOpen={panel.onOpen} onClose={() => setColumn(null)} />}
+    </>
+  );
+}
+
+/**
+ * The question builder (DESIGN.md, Question builder): the page a question starts on, then the desk it is worked on. A desk
+ * is of one database: another starts it over, while the start page stays as it is around the select that changed it.
+ */
+export default function DeskLayout(props: DeskLayoutProps) {
+  const chosen = hasTable(props.def);
+  const [fromStart] = useState(!chosen);
+  return (
+    <BuilderEnvProvider value={builderOf(props)}>
+      {chosen ? <Desk key={props.projectId} fromStart={fromStart} {...props} /> : <Start {...props} />}
     </BuilderEnvProvider>
   );
 }

@@ -44,26 +44,27 @@ interface DatabaseSelectProps {
 }
 
 /**
- * The database the question reads (PROJECT_PLAN 2.13), at the head of the desk's side. One that is off stays in
- * the list, marked, so a card already on it opens as it is; its preview then says why it does not run.
+ * The database the question reads (PROJECT_PLAN 2.13), beside the start page's search or at the head of the desk's
+ * side. One that is off stays in the list, marked, so a card already on it opens as it is; its preview then says why it
+ * does not run.
  */
 export function DatabaseSelect({ value, databases, onChange, usedOnly }: DatabaseSelectProps) {
   const id = useId();
   return (
-    <section className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-seam px-4 py-0.5 max-phone:px-3.5 max-phone:py-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2">
       <label htmlFor={id} className="shrink-0 text-label font-medium text-ink-2">
         {t('editor.database')}
       </label>
       <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))}
-        className={`${SETTINGS_SELECT} min-w-0 flex-1 max-phone:h-11`}>
+        className={`${SETTINGS_SELECT} min-w-0 flex-1`}>
         {databases.map((database) => (
           <option key={database.id} value={database.id}>
             {database.is_active ? database.name : `${database.name} (${t('projects.inactive')})`}
           </option>
         ))}
       </select>
-      {usedOnly && <p className="w-full pb-1.5 text-label-small text-muted">{t('build.databases_used')}</p>}
-    </section>
+      {usedOnly && <p className="w-full py-1 text-label-small text-muted">{t('build.databases_used')}</p>}
+    </div>
   );
 }
 

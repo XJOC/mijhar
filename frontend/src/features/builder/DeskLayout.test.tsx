@@ -1,11 +1,9 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
-import { ApiError } from '../../api/client';
 import type { BuilderDef } from '../../api/builder';
-import type { DashboardFilter, Schema } from '../../api/types';
+import type { DashboardFilter } from '../../api/types';
 import { t } from '../../i18n';
 import { formula } from './ComputedPanel';
 import { emptyDef } from './defOps';
@@ -13,6 +11,7 @@ import { buildLabelIndex } from './labels';
 import { findMissing } from './missing';
 import DeskLayout, { type DeskLayoutProps } from './DeskLayout';
 import { shopSchema } from './testSchema';
+import { schemaQuery } from './testShelf';
 import { bareDef, contractDef } from './testDefs';
 
 // The start page is its own file with its own tests.
@@ -20,24 +19,13 @@ vi.mock('./TableStart', () => ({ TableStart: () => 'start-stub' }));
 
 const filters: DashboardFilter[] = [{ name: 'city', label: 'المدينة', kind: 'text', multiple: true, allowed_values: [] }];
 
-function query(state: 'ready' | 'loading' | 'failed', schema: Schema = shopSchema()): UseQueryResult<Schema> {
-  // Only the fields the view reads; the rest of a query result is not needed to draw it.
-  return {
-    isPending: state === 'loading',
-    isError: state === 'failed',
-    data: state === 'ready' ? schema : undefined,
-    error: state === 'failed' ? new ApiError(503, 'source_unreachable') : null,
-    refetch: () => Promise.resolve({}),
-  } as unknown as UseQueryResult<Schema>;
-}
-
 function desk(change: Partial<DeskLayoutProps>): string {
   const props: DeskLayoutProps = {
     def: contractDef(),
     onDef: () => undefined,
     projectId: 1,
     filters,
-    schema: query('ready'),
+    schema: schemaQuery('ready'),
     labels: new Map(),
     kept: [],
     missing: [],
@@ -60,7 +48,7 @@ function desk(change: Partial<DeskLayoutProps>): string {
 }
 
 function render(def: BuilderDef, state: 'ready' | 'loading' | 'failed' = 'ready', labels = buildLabelIndex(undefined, shopSchema())): string {
-  return desk({ def, schema: query(state), labels, missing: findMissing(def, shopSchema(), filters) });
+  return desk({ def, schema: schemaQuery(state), labels, missing: findMissing(def, shopSchema(), filters) });
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

@@ -8,15 +8,17 @@ import type { Me, Question, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { BuilderEnvProvider } from '../builder/BuilderContext';
+import { CatalogFolders } from '../builder/CatalogWay';
 import { emptyDef } from '../builder/defOps';
 import { TableStart } from '../builder/TableStart';
+import { schemaQuery } from '../builder/testShelf';
 import { QuestionEditor } from '../editor/QuestionEditor';
 import { schemaQueryKey } from '../explorer/schema';
 import { questionFolders } from '../questions/access';
 import { SubjectContext } from '../questions/words';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { CatalogFolderContext } from './catalogFolder';
-import { modelSetupPath } from './catalogRoute';
+import { catalogDestinations, modelSetupPath } from './catalogRoute';
 
 const author: Me = { id: 4, role: 'viewer', email: '', name: '', access_revision: 'one' };
 const admin: Me = { ...author, id: 1, role: 'admin' };
@@ -63,8 +65,8 @@ function start(subject: 'card' | 'question', folderId = 5) {
   const env = { projectId: 2, admin: false, def: emptyDef(), labels: new Map(), filters: [], schema: { tables: [] } };
   return (
     <SubjectContext value={subject}>
-      <CatalogFolderContext value={{ folderId, onFolder: () => undefined }}>
-        <BuilderEnvProvider value={env}><TableStart head={null} onSql={undefined} /></BuilderEnvProvider>
+      <CatalogFolderContext value={folderId}>
+        <BuilderEnvProvider value={env}><TableStart query={schemaQuery('ready', env.schema)} head={null} onSql={undefined} database={null} /></BuilderEnvProvider>
       </CatalogFolderContext>
     </SubjectContext>
   );
@@ -75,8 +77,6 @@ test('new questions use the live database and a buildable destination without re
   const html = render(path, author, start('question'));
   expect(html).toContain(t('shelf.saved'));
   expect(html).toContain(t('catalogHome.fromCatalog'));
-  expect(html).toContain(t('catalogHome.copy'));
-  expect(html).toContain(t('catalogHome.follow'));
   expect(html).toContain('href="/catalog?project=2&amp;folder=5"');
   expect(html).not.toContain('private');
   const restricted: WorkspaceTree = { ...tree, databases: tree.databases.map(db => ({ ...db, field_scope: 'selected' })) };
@@ -84,7 +84,7 @@ test('new questions use the live database and a buildable destination without re
     render(path, author, start('question'), restricted), render(path, author, start('question'), { ...tree, projects: [] }),
     render(path, author, start('card')), render('/questions/7/edit', author, start('question')),
   ]) {
-    expect(closed).not.toContain('/catalog');
+    expect(closed).not.toContain(t('catalogHome.fromCatalog'));
     expect(closed).toContain(t('shelf.saved'));
   }
 });
@@ -117,33 +117,30 @@ async function editor(folderId: number, path: string) {
   return new Response(stream).text();
 }
 
-test('the editor owns the only folder choice, even when the opening URL is stale or incomplete', async () => {
+test('with several folders the start page only offers the catalog, and names none of them', async () => {
   for (const [folder, path] of [[3, '/questions/new?folder=5&database=1'], [5, '/questions/new']] as const) {
     const html = await editor(folder, path);
-    expect(html).toContain(t('question.folder'));
     expect(html).toContain(t('shelf.saved'));
-    expect(html.match(/href="\/catalog[^"]*"/g)).toEqual([`href="/catalog?project=2&amp;folder=${String(folder)}"`]);
-    expect(html.match(/<select/g)).toHaveLength(1);
+    expect(html).toContain(t('catalogHome.fromCatalog'));
+    for (const early of ['href="/catalog', '<select', 'Packing', 'Shipping']) expect(html).not.toContain(early);
   }
 });
 
 test('losing the draft folder does not redirect to another writable folder from the URL', async () => {
   const html = await editor(6, '/questions/new?folder=5');
   expect(html).toContain(t('shelf.saved'));
-  expect(html).not.toContain('/catalog');
+  expect(html).not.toContain(t('catalogHome.fromCatalog'));
   expect(html).not.toContain('Restricted');
+  expect(render('/questions/new?folder=6', author, start('question', 6), workspace)).not.toContain(t('catalogHome.fromCatalog'));
 });
 
-test('the folder choice starts in the requested context and never switches a refused destination silently', () => {
-  const html = render('/questions/new?folder=5', author, start('question'), workspace);
-  expect(html).toMatch(/<option value="5" selected=""/);
-  expect(html).toContain('href="/catalog?project=2&amp;folder=5"');
-  expect(html).toContain('Packing');
-  expect(html).toContain('Shipping');
+test('asked which folder, each one theirs is its own way to the catalog, and the draft\'s is the one in hand', () => {
+  const { folders } = catalogDestinations(author, workspace, 2) ?? { folders: [] };
+  const html = render('/questions/new', author, <CatalogFolders projectId={2} folderId={5} folders={folders} origin="here" />, workspace);
+  const ways = html.match(/<a .*?<\/a>/g) ?? [];
+  expect(ways.map((way) => /folder=(\d+)/.exec(way)?.[1])).toEqual(['3', '5']);
+  expect(ways.map((way) => way.includes('data-first'))).toEqual([false, true]);
+  expect(ways[0]).toContain('Packing');
+  expect(ways[1]).toContain('Shipping');
   expect(html).not.toContain('Restricted');
-  // The choice stands on the line of the way that needs it, and nowhere else.
-  expect(html.match(/<select/g)).toHaveLength(1);
-  expect(html.slice(html.indexOf('href="/catalog')).split('</div>')[0]).toContain('<select');
-  expect(render('/questions/new?folder=6', author, start('question', 6), workspace)).not.toContain('/catalog');
-  expect(render('/questions/new', author, start('question', 3), workspace)).toContain('href="/catalog?project=2&amp;folder=3"');
 });

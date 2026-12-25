@@ -1,5 +1,5 @@
 import { IsRestoringProvider, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, useContext, useLayoutEffect } from 'react';
+import { act, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, Outlet, RouterProvider, useOutletContext } from 'react-router';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -8,31 +8,29 @@ import type { Me, WorkspaceTree } from '../../api/types';
 import { BuildGuard } from '../admin/AdminGuard';
 import { AuthGuard } from '../auth/AuthGuard';
 import { ME_QUERY_KEY } from '../auth/useMe';
-import type { EditorHeaderProps } from '../editor/EditorHeader';
 import { NewQuestionPage } from '../editor/QuestionEditorPage';
+import type { SaveQuestionDialog } from '../editor/SaveQuestionDialog';
 import type { WidgetEditorProps } from '../editor/WidgetEditor';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
-import { CatalogFolderContext } from './catalogFolder';
 import { CatalogWorkspace } from './lazyRoute';
 
 const start = '/questions/new?database=2&folder=5';
 const catalog = '/catalog?project=2&folder=3';
 
-let current: { title: string; setTitle: (title: string) => void; folder: number | null; pick: (id: number) => void } | null = null;
+let current: { title: string; setTitle: (title: string) => void; folder: number; pick: (id: number) => void } | null = null;
 
-// Exercise the real question draft and its header callbacks without mounting browser controls.
+// Exercise the real question draft through its save dialog, which asks for both the name and the folder, without mounting
+// browser controls.
 vi.mock('../../components/AppLayout', () => ({ AppLayout: () => <Outlet /> }));
 vi.mock('../editor/WidgetEditor', () => ({
-  WidgetEditor: ({ header }: WidgetEditorProps) => header,
+  WidgetEditor: ({ asking }: WidgetEditorProps) => asking?.dialog(() => undefined, () => undefined),
 }));
-vi.mock('../editor/EditorHeader', () => ({
-  EditorHeader({ draft: { form, setForm } }: EditorHeaderProps) {
-    const place = useContext(CatalogFolderContext);
+vi.mock('../editor/SaveQuestionDialog', () => ({
+  SaveQuestionDialog({ draft: { form, setForm }, folderId, onFolder }: Parameters<typeof SaveQuestionDialog>[0]) {
     useLayoutEffect(() => {
-      if (place === null) throw new Error('Missing folder choice');
-      current = { title: form.title, setTitle: (title) => setForm({ ...form, title }), folder: place.folderId, pick: place.onFolder };
+      current = { title: form.title, setTitle: (title) => setForm({ ...form, title }), folder: folderId, pick: onFolder };
       return () => { current = null; };
-    }, [form, setForm, place]);
+    }, [form, setForm, folderId, onFolder]);
     return null;
   },
 }));

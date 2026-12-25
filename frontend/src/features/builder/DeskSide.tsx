@@ -55,6 +55,9 @@ export function SettingsToggle({ settings: { open, toggle } }: { settings: Pick<
   );
 }
 
+/** The database's line at the head of the side; no line where there is nothing to choose. */
+export const SIDE_DATABASE = 'shrink-0 border-b border-seam px-4 py-0.5 empty:hidden max-phone:px-3.5 max-phone:py-1';
+
 interface DeskSideProps {
   settings: DisplaySettings;
   /** The database select; null when there is nothing to choose. */
@@ -71,7 +74,7 @@ export function DeskSide({ settings, database, display, back, children }: DeskSi
   const id = useId();
   return (
     <aside aria-label={t('desk.side')} className="flex min-h-0 min-w-0 flex-col">
-      {database}
+      <div className={SIDE_DATABASE}>{database}</div>
       {/* Kept while the settings are open, so the way back finds everything where it was. */}
       <div hidden={settings.beside} className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">{children}</div>
       {settings.beside && (

@@ -59,9 +59,12 @@
     block-size: var(--picker-height, fit-content);
     margin: auto;
   }
+  /* From the middle of the screen towards its pill, as far as the screen lets the whole panel show. */
   .builder-panel:is([data-side="after"], [data-side="before"]) {
+    --panel-shift: clamp(50% + 12px - 50dvh, var(--panel-tip), 50dvh - 12px - 50%);
     inset-inline-end: auto;
     margin-inline: 0;
+    translate: 0 var(--panel-shift);
   }
   .builder-panel[data-side] {
     inset-inline-start: var(--panel-start);
@@ -89,7 +92,7 @@
   }
   .builder-panel:is([data-side="after"], [data-side="before"])::before {
     inset-inline-start: -6px;
-    inset-block-start: clamp(12px, calc(50% + var(--panel-tip) - 6px), calc(100% - 24px));
+    inset-block-start: clamp(12px, 50% + var(--panel-tip) - var(--panel-shift) - 6px, 100% - 24px);
     border-width: 0 0 1px 1px;
   }
   .builder-panel[data-side="before"]::before {

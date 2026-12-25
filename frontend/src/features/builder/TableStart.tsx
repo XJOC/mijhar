@@ -1,46 +1,40 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useMatch } from 'react-router';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { Layout, SchemaTable } from '../../api/types';
+import type { Schema, SchemaTable } from '../../api/types';
 import { ChartTypeIcon } from '../../components/ChartTypeIcon';
 import { Icon } from '../../components/icons';
+import { QueryView } from '../../components/QueryView';
 import { t } from '../../i18n';
-import { useMe } from '../auth/useMe';
-import { CatalogFolderContext } from '../catalog/catalogFolder';
-import { catalogDestinations, catalogPath } from '../catalog/catalogRoute';
-import { LINE_ACTION } from '../dashboards/cardTools';
 import { formatNumber } from '../dashboards/charts/format';
-import { useBoardLayout } from '../dashboards/useBoardLayout';
-import { FolderPick } from '../editor/FolderPick';
-import { useSubject } from '../questions/words';
-import { folderOf } from '../workspace/treeModel';
-import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { useBuilderEnv } from './BuilderContext';
+import { CatalogWay } from './CatalogWay';
 import { columnLabel, nameSearch, rowsHeld, tableLabel, type LabelIndex } from './labels';
 import { NoMatches, SearchField } from './Options';
 import { suggestedName } from './outputNames';
+import { SearchLoading, StartFrame, StartLine, TablesLoading, useStartList } from './StartFrame';
 import { rowsOf, starters } from './starters';
 import { FromQuestion } from './TablePanel';
 import { Id } from './ui';
 
-const SHOWN_COLUMNS = 6;
+// More than its line has room for, so a long table's names always end in the sign that there are others.
+const MOST_COLUMNS = 12;
 const FIRST_ROWS = 8;
-
-// Joined: hairlines on the one sheet. Spaced: each table is a card of its own on the ground.
-const SHAPES: Record<Layout, { list: string; row: string }> = {
-  seamed: { list: 'border-t border-seam', row: 'border-b border-seam' },
-  spaced: { list: 'flex flex-col gap-3', row: 'rounded-sheet bg-panel px-5' },
-};
 
 const WAY =
   'inline-flex min-h-field items-center gap-2.5 rounded-sm border border-seam-strong bg-panel px-3.5 text-start text-control font-medium transition-colors duration-150 ease-standard hover:border-ink';
 
+// Across: a sign, the name, what the table holds, and how much of it. A phone has its columns under the name.
+const ROW =
+  'grid min-h-15 w-full grid-cols-[auto_minmax(0,15rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-2.5 text-start transition-colors duration-150 ease-standard hover:bg-nav-hover focus-visible:-outline-offset-2 max-phone:grid-cols-[auto_minmax(0,1fr)_auto] max-phone:gap-x-3';
+
 export interface StartRow {
   table: SchemaTable;
   named: boolean;
-  /** Up to six column names, those the search matched first. */
+  /** The search found it by its own name alone, which is then said beside the one it goes by. */
+  raw: boolean;
+  /** Its columns, those the search found first. */
   columns: string[];
-  more: number;
 }
 
 /** The tables the search matches by any name of the table or its columns: named tables first, then the larger ones. */
@@ -49,17 +43,15 @@ export function startRows(tables: readonly SchemaTable[], labels: LabelIndex, te
   const found = nameSearch(text);
   const rows: StartRow[] = [];
   for (const table of tables) {
-    const hit = (name: string) => searching && found(name, columnLabel(labels, table.name, name));
+    const called = (name: string) => columnLabel(labels, table.name, name);
+    const hit = (name: string) => searching && found(name, called(name));
     const names = table.columns.map((column) => column.name);
     const label = tableLabel(labels, table.name);
     if (!found(table.name, label) && !names.some(hit)) continue;
+    // One found by its own name alone is shown by it.
+    const words = (name: string) => (hit(name) && !found(called(name)) ? name : (called(name) ?? name));
     const ordered = [...names.filter(hit), ...names.filter((name) => !hit(name))];
-    rows.push({
-      table,
-      named: label !== null,
-      columns: ordered.slice(0, SHOWN_COLUMNS).map((name) => columnLabel(labels, table.name, name) ?? name),
-      more: Math.max(0, names.length - SHOWN_COLUMNS),
-    });
+    rows.push({ table, named: label !== null, raw: searching && label !== null && found(table.name) && !found(label), columns: ordered.slice(0, MOST_COLUMNS).map(words) });
   }
   // A view has no count: it comes after the tables known to hold rows, and before those known to hold none.
   const size = (row: StartRow) => row.table.approx_rows ?? 0.5;
@@ -76,67 +68,61 @@ export function leadCount(rows: readonly StartRow[]): number {
   return named + Math.min(filled, Math.max(0, FIRST_ROWS - named)) || Math.min(FIRST_ROWS, rows.length);
 }
 
-/** One table, read across: its name, what it holds, and how much of it there is. */
-function TableRow({ row: { table, columns, more }, shape, onPick }: { row: StartRow; shape: Layout; onPick: (table: string) => void }) {
+/** One table, read across. */
+function TableRow({ row: { table, raw, columns }, onPick }: { row: StartRow; onPick: (table: string) => void }) {
   const { labels } = useBuilderEnv();
   const label = tableLabel(labels, table.name);
   return (
-    <button
-      type="button"
-      onClick={() => onPick(table.name)}
-      className={`group grid grid-cols-[minmax(0,17rem)_minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-0.5 py-3.75 text-start max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:gap-x-4 ${SHAPES[shape].row}`}
-    >
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 underline-offset-6 group-hover:underline">
-        {label !== null && <bdi className="text-title font-bold">{label}</bdi>}
-        <Id className={label === null ? 'text-code font-semibold' : 'text-ink-2'}>{table.name}</Id>
+    <button type="button" onClick={() => onPick(table.name)} className={ROW}>
+      <Icon name="table" className="text-muted" />
+      <span title={table.name} className="flex min-w-0 items-baseline gap-x-2.5">
+        {label === null ? <Id className="text-code font-semibold">{table.name}</Id> : <bdi className="truncate text-title font-bold">{label}</bdi>}
+        {raw && <Id className="text-muted">{table.name}</Id>}
       </span>
-      <span className="min-w-0 text-control text-ink-2 wrap-anywhere max-phone:col-span-2 max-phone:row-start-2">
+      <span className="truncate text-label text-muted max-phone:col-span-2 max-phone:col-start-2 max-phone:row-start-2">
         {columns.map((name, index) => (
           <span key={name + String(index)}>
             {index > 0 && `${t('list.comma')} `}
             <bdi>{name}</bdi>
           </span>
         ))}
-        {more > 0 && ` ${t('shelf.more_columns').replace('{count}', String(more))}`}
-        {table.columns.length === 0 && t('shelf.no_columns')}
+        {columns.length === 0 && t('shelf.no_columns')}
       </span>
-      <span className="text-control font-semibold whitespace-nowrap">{rowsHeld(table.approx_rows)}</span>
+      <span className="text-label whitespace-nowrap text-ink-2">{rowsHeld(table.approx_rows)}</span>
     </button>
   );
 }
 
 /** The tables worth a first look, and a named button for the rest. */
-function TableRows({ rows, shape, onPick, searching }: { rows: StartRow[]; shape: Layout; onPick: (table: string) => void; searching: boolean }) {
-  const [all, setAll] = useState(false);
+function TableRows({ rows, onPick, searching }: { rows: StartRow[]; onPick: (table: string) => void; searching: boolean }) {
+  const look = useStartList();
+  const [opened, open] = useState<number | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const first = leadCount(rows);
   // The search always reads every table.
-  const cut = !searching && !all && rows.length > first;
+  const cut = !searching && opened === null && rows.length > first;
   // The button leaves with the press, so focus goes to the first row it brought.
   useEffect(() => {
-    if (all) list.current?.querySelectorAll('button')[first]?.focus();
-  }, [all, first]);
+    if (opened !== null) list.current?.querySelectorAll('button')[opened]?.focus();
+  }, [opened]);
   return (
-    <>
-      <div ref={list} role="group" aria-label={t('builder.pick_table')} className={`grid ${SHAPES[shape].list}`}>
-        {(cut ? rows.slice(0, first) : rows).map((row) => (
-          <TableRow key={row.table.name} row={row} shape={shape} onPick={onPick} />
-        ))}
-      </div>
+    <div ref={list} role="group" aria-label={t('builder.pick_table')} className={look}>
+      {rows.length === 0 && <NoMatches />}
+      {(cut ? rows.slice(0, first) : rows).map((row) => <TableRow key={row.table.name} row={row} onPick={onPick} />)}
       {cut && (
-        <button type="button" onClick={() => setAll(true)} className={`${LINE_ACTION} -ms-2.75 mt-1`}>
-          <Icon name="chevronDown" />
-          {t('shelf.all_tables').replace('{count}', formatNumber(rows.length))}
+        <button type="button" onClick={() => open(first)} className={`${ROW} text-control text-ink-2`}>
+          <Icon name="chevronDown" className="text-muted" />
+          <span className="col-span-2 max-phone:col-span-1">{t('shelf.all_tables').replace('{count}', formatNumber(rows.length))}</span>
         </button>
       )}
-    </>
+    </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Ways({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-8">
-      <h3 className="mb-3 text-title font-bold">{title}</h3>
+    <section className="mt-7">
+      <h2 className="mb-2.5 text-control font-semibold text-ink-2">{title}</h2>
       <div className="flex flex-wrap gap-2.5">{children}</div>
     </section>
   );
@@ -148,113 +134,94 @@ function Ready({ rows }: { rows: StartRow[] }) {
   const choices = starters({ tables: rows.map((row) => row.table) });
   if (choices.length === 0) return null;
   return (
-    <Section title={t('builder.starters')}>
+    <Ways title={t('builder.starters')}>
       {choices.map((def) => (
         <button key={JSON.stringify(def)} type="button" onClick={() => onDef?.(def)} className={WAY}>
           <ChartTypeIcon type={def.breakdowns.some((b) => b.bucket !== null) ? 'line' : 'hbar'} />
           {suggestedName(def, { labels, schema })}
         </button>
       ))}
-    </Section>
+    </Ways>
   );
 }
 
-/** The catalog, for a new question whose author may write in the folder it is headed for; null where it has no place. */
-function useCatalogWay() {
-  const { projectId } = useBuilderEnv();
-  const place = useContext(CatalogFolderContext);
-  const asked = useMatch('/questions/new') !== null;
-  const subject = useSubject();
-  const me = useMe();
-  const tree = useWorkspaceTree();
-  if (place === null || !asked || subject !== 'question' || !me.isSuccess || me.isFetching || !tree.isSuccess || tree.isFetching) return null;
-  const folders = catalogDestinations(me.data, tree.data, projectId)?.folders ?? [];
-  // A folder no longer theirs offers nothing: another one is never put in its place in silence.
-  if (!folders.some((path) => folderOf(path).id === place.folderId)) return null;
-  return { ...place, folders, to: catalogPath({ projectId, folderId: place.folderId }) };
+/** With a pointer the page opens ready to be typed in. A finger's keyboard would cover the tables. */
+function useSearchFocus() {
+  const search = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches && document.activeElement === document.body) {
+      search.current?.querySelector('input')?.focus({ preventScroll: true });
+    }
+  }, []);
+  return search;
 }
 
-/** One way to start and what comes of it: two of them keep a tie to what they start from, in different ways. */
-function Way({ children, note, choice }: { children: ReactNode; note: string; choice?: ReactNode }) {
+/** Enter takes the one table left. */
+function TableSearch({ text, onText }: { text: string; onText: (text: string) => void }) {
+  const { schema, labels, onDef } = useBuilderEnv();
+  const search = useSearchFocus();
+  if (schema.tables.length === 0) return null;
   return (
-    <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1.5">
-      {children}
-      <p className="min-w-0 text-control text-ink-2 text-pretty max-phone:basis-full">{note}</p>
-      {choice}
+    <div
+      ref={search}
+      className="*:m-0"
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        const [only, other] = startRows(schema.tables, labels, text);
+        if (only !== undefined && other === undefined) onDef?.(rowsOf(only.table.name, schema));
+      }}
+    >
+      <SearchField value={text} onChange={onText} label={t('shelf.start_search')} />
     </div>
   );
 }
 
-/** "أو بطريقة أخرى": from a saved question, from the model catalog, or in SQL. */
-function OtherWays({ onSql }: { onSql: (() => void) | undefined }) {
-  const catalog = useCatalogWay();
-  const origin = useLocation().key;
-  const sql = onSql && <button type="button" onClick={onSql} className={WAY}><Icon name="sql" />{t('shelf.sql')}</button>;
-  if (catalog === null) {
-    return <Section title={t('shelf.other_ways')}><FromQuestion className={WAY} />{sql}</Section>;
-  }
-  // The catalog keeps its questions in a folder, so the choice stands on the line of the way that needs it.
-  const folder = catalog.folders.length > 1 && <FolderPick folders={catalog.folders} value={catalog.folderId} onChange={catalog.onFolder} />;
+/** What answers it: the tables, a line each, then a ready question, then the other ways to start. */
+function Answers({ text, onSql }: { text: string; onSql: (() => void) | undefined }) {
+  const { projectId, schema, labels, onDef } = useBuilderEnv();
+  const rows = startRows(schema.tables, labels, text);
+  const searching = text.trim() !== '';
   return (
-    <Section title={t('shelf.other_ways')}>
-      <Way note={t('catalogHome.copy')}><FromQuestion className={WAY} /></Way>
-      <Way note={t('catalogHome.follow')} choice={folder}>
-        <Link to={catalog.to} state={origin} className={`${WAY} text-ink no-underline`}><Icon name="link" />{t('catalogHome.fromCatalog')}</Link>
-      </Way>
-      {sql}
-    </Section>
+    <>
+      {schema.tables.length === 0
+        ? <p className="py-6 text-body text-ink-2">{t('shelf.no_tables')}</p>
+        : <TableRows key={projectId} rows={rows} onPick={(table) => onDef?.(rowsOf(table, schema))} searching={searching} />}
+      {!searching && (
+        <>
+          <Ready rows={rows} />
+          <Ways title={t('shelf.other_ways')}>
+            <FromQuestion className={WAY} />
+            <CatalogWay className={WAY} />
+            {onSql && <button type="button" onClick={onSql} className={WAY}><Icon name="sql" />{t('shelf.sql')}</button>}
+          </Ways>
+        </>
+      )}
+    </>
   );
 }
 
 interface TableStartProps {
-  onSql: (() => void) | undefined;
-  /** The way back, at the end of the title's line. */
+  query: UseQueryResult<Schema>;
   head: ReactNode;
   /** The database select; null when there is nothing to choose. */
-  database?: ReactNode;
+  database: ReactNode;
+  onSql: (() => void) | undefined;
 }
 
-/** "من أي جدول تأخذ الجواب؟": the tables with what they hold, then a ready question, then the other ways to start. */
-export function TableStart({ onSql, head, database = null }: TableStartProps): ReactNode {
-  const shape = useBoardLayout();
-  const { schema, labels, onDef } = useBuilderEnv();
+/**
+ * The page a new question starts on. One line holds the search and the database through every state, so the select keeps
+ * its focus as another database is read, and one whose tables could not be read leaves the way to the others.
+ */
+export function TableStart({ query, head, database, onSql }: TableStartProps) {
   const [text, setText] = useState('');
-  const rows = startRows(schema.tables, labels, text);
-  const searching = text.trim() !== '';
-  const pick = (table: string) => onDef?.(rowsOf(table, schema));
+  const ready = query.data !== undefined;
   return (
-    <section data-shape={shape} className="mx-auto w-full max-w-7xl px-6 pt-5 pb-15 max-phone:px-4 max-phone:pt-4">
-      <div className="flex items-start justify-between gap-x-4">
-        <h2 className="page-title min-w-0">{t('shelf.start_title')}</h2>
-        {head}
-      </div>
-      {schema.tables.length === 0 ? (
-        <>{database}<p className="py-6 text-body text-ink-2">{t('shelf.no_tables')}</p></>
-      ) : (
-        <>
-          <p className="text-body text-ink-2">{t('shelf.start_lead')}</p>
-          <div className="my-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div
-              className="min-w-0 flex-[1_1_18rem] [&>label]:m-0 [&>label]:max-w-xl"
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                if (rows.length === 1 && rows[0]) pick(rows[0].table.name);
-              }}
-            >
-              <SearchField value={text} onChange={setText} label={t('shelf.start_search')} />
-            </div>
-            {database}
-          </div>
-          {rows.length === 0 ? <NoMatches /> : <TableRows rows={rows} shape={shape} onPick={pick} searching={searching} />}
-        </>
-      )}
-      {!searching && (
-        <>
-          <Ready rows={rows} />
-          <OtherWays onSql={onSql} />
-        </>
-      )}
-    </section>
+    <StartFrame head={head}>
+      <StartLine database={database}>
+        {ready ? <TableSearch text={text} onText={setText} /> : query.isPending && <SearchLoading />}
+      </StartLine>
+      {ready ? <Answers text={text} onSql={onSql} /> : <QueryView query={query} loading={<TablesLoading />}>{() => null}</QueryView>}
+    </StartFrame>
   );
 }

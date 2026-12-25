@@ -6,6 +6,8 @@ import { t, type MessageKey } from '../../i18n';
 import { DeskFrame } from '../builder/DeskFrame';
 import type { DeskControls } from '../builder/DeskLayout';
 import type { MoreEntry } from '../builder/DeskMore';
+import { SIDE_DATABASE } from '../builder/DeskSide';
+import { SearchLoading, StartFrame, StartLine, TablesLoading } from '../builder/StartFrame';
 import { StepsLoading } from '../builder/Step';
 import type { VisualReason } from '../builder/suggestVisual';
 import { hasPeriod } from '../dashboards/AnalyticCard';
@@ -71,20 +73,18 @@ export function BuilderDesk(props: BuilderDeskProps) {
   const answer = (desk: DeskControls) => <DeskAnswer draft={draft} runPrimary={runPrimary} frame={frame} desk={desk} slot={slot} notice={tools.notice} />;
   // While the builder's chunk loads, what the editor already has stands where the desk will have it.
   const loading = def.table === '' ? (
-    <div>
-      {head}
-      {database}
-      <div role="status" aria-busy="true" aria-label={t('builder.loading_schema')} className="px-6 py-3 text-muted max-phone:px-4">{t('builder.pick_table')}</div>
-    </div>
+    <StartFrame head={head}>
+      <StartLine database={database}><SearchLoading /></StartLine>
+      <TablesLoading />
+    </StartFrame>
   ) : (
-    <DeskFrame shape={shape} onBoard={frame !== null} head={head} side={<aside aria-label={t('desk.side')}>{database}<StepsLoading /></aside>}>
+    <DeskFrame shape={shape} onBoard={frame !== null} head={head} side={<aside aria-label={t('desk.side')}><div className={SIDE_DATABASE}>{database}</div><StepsLoading /></aside>}>
       {answer(NO_CONTROLS)}
     </DeskFrame>
   );
   return (
     <Suspense fallback={loading}>
       <DeskLayout
-        key={form.project_id}
         def={def}
         onDef={builder.setDef}
         projectId={form.project_id}
