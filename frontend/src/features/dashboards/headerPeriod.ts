@@ -6,6 +6,7 @@ import { drawsBarList } from './charts/barLayout';
 import { axisLabels, toChartData } from './charts/chartData';
 import { omittedYear, writesDays, writtenDate } from './charts/dates';
 import { computeKpiSeries } from './charts/kpiSeries';
+import { namesSeries } from './charts/splitData';
 
 // What these draw against dates names days and months without their year when it is one for all.
 const OVER_TIME: readonly ChartType[] = ['line', 'area', 'bar', 'combo', 'hbar', 'pie', 'waterfall'];
@@ -25,12 +26,13 @@ function headerUnit(type: ChartType, visual: VisualConfig, result: QueryResult):
   if (!checked.ok) {
     return null;
   }
-  const { series, stack } = checked.data;
+  const { data } = checked;
+  const { series, stack } = data;
   if (stack === 'percent') {
     return null;
   }
   const money = series.length > 0 && series.every((one) => one.money);
-  const carried = series.length === 1 && (type !== 'bar' || drawsBarList(type, visual, result));
+  const carried = !namesSeries(data) && (type !== 'bar' || drawsBarList(type, visual, result));
   return money && !carried ? writtenUnit() : null;
 }
 

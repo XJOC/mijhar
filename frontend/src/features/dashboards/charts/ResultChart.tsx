@@ -20,7 +20,7 @@ import { plotFace, wordWidth } from './plotFace';
 import { PieNames } from './PieNames';
 import { PieTotal } from './PieTotal';
 import { pieShares, pieSum } from './pieSum';
-import { leftOut } from './splitData';
+import { leftOut, namesSeries } from './splitData';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
 import { useSize } from './useSize';
@@ -68,7 +68,7 @@ function CanvasPlot({ data, type, label, cols, rows, plot }: CanvasPlotProps) {
   const reading = pie !== null && names !== 'none' && inspected !== null && inspected < data.shown.length ? inspected : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar' || data.stack !== undefined} note={leftOut(data)} />}
+      {pie === null && legend && namesSeries(data) && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar' || data.stack !== undefined} note={leftOut(data)} />}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
           one row tall gives it what is left, so nothing is cut. Keyed by the reading of the
           tokens, the type and the face, because its plugins keep what they were made with. A pie's names sit beside that

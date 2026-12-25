@@ -4,6 +4,7 @@ import type { Cell, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { toChartData } from './chartData';
 import { isQuietSeries } from './palette';
+import { plotFace } from './plotFace';
 
 const visual: VisualConfig = { x: 'day', y: ['total'], col_col: 'status', money: [] };
 
@@ -69,4 +70,12 @@ test('a value goes by the name the card gives it, and one called like a comparis
   expect(isQuietSeries(data(rows), 0)).toBe(false);
   const values = { z: 'مدفوع' };
   expect(data(rows, { table_columns: [{ name: 'status', label: 'الحالة', hidden: false, values }] }).series.map(({ name }) => name)).toContain('مدفوع');
+});
+
+test('a filter that leaves one value keeps the axes, where a lone series writes on its columns', () => {
+  const rows = [['2026-12-01', 'paid', 5], ['2026-12-02', 'paid', 6]];
+  const room = { width: 600, height: 300 };
+  const lone = toChartData({ columns: ['day', 'status', 'total'], rows, truncated: false }, { x: 'day', y: ['total'], money: [] }, 'bar');
+  expect(lone.ok && plotFace(lone.data, 'bar', room, (text) => text.length * 8)).not.toBe('axes');
+  expect(plotFace(data(rows), 'bar', room, (text) => text.length * 8)).toBe('axes');
 });

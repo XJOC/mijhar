@@ -112,7 +112,7 @@ function Body({ hbar, title, rows, marks }: { hbar: HBar; title: string; rows: n
   const more = dropped > 0 ? plural('hbar.more', dropped, formatNumber(dropped)) : '';
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
-      {rows >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares />}
+      {rows >= 2 && data.series.length > 1 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares />}
       <ul
         ref={list}
         aria-label={hbarText(title, hbar)}

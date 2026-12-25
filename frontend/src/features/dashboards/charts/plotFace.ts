@@ -3,6 +3,7 @@ import type { ChartTheme } from './chartConfig';
 import type { ChartData, PlotType } from './chartData';
 import { formatMark } from './format';
 import { leadingRow } from './hbar';
+import { namesSeries } from './splitData';
 
 /**
  * How a plot says what it shows (DESIGN.md, Plots that write their own values). One series writes its names and values
@@ -42,10 +43,10 @@ export interface PlotWords {
   leading: number;
 }
 
-/** The words of a plot with one series; null when several share it. */
+/** The words of a plot of one series; null where series have names, which their marks have no room for. */
 export function plotWords(data: ChartData, lit: number | null): PlotWords | null {
-  const [series, second] = data.series;
-  if (series === undefined || second !== undefined) {
+  const [series] = data.series;
+  if (series === undefined || namesSeries(data)) {
     return null;
   }
   const largest = Math.max(0, ...series.values.map((value) => Math.abs(value ?? 0)));

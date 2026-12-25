@@ -7,6 +7,7 @@ import { MenuOpenContext } from '../drillContext';
 import { seriesLabel, type ChartData, type Series } from './chartData';
 import type { Direction } from './chartConfig';
 import { formatFixed } from './format';
+import { namesSeries } from './splitData';
 import { pileShare, pileTotal, shareText } from './stack';
 import { tipLeft, type ChartTip } from './tooltip';
 
@@ -147,7 +148,7 @@ function TipPanel(props: ChartTooltipProps) {
       style={position}
       className={`pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 ${FLOATING} px-2.75 py-2.25 whitespace-nowrap`}
     >
-      {data.series.length === 1 && only !== undefined ? (
+      {!namesSeries(data) && only !== undefined ? (
         <Reading label={label} row={only} share={share} pie={pie} />
       ) : (
         <>
