@@ -73,14 +73,13 @@ function text(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 }
 
-test('a dashboard with tabs lists the tabs and the cards of the open one only', () => {
+test('a dashboard with tabs shows the tabs and the cards of the open one only', () => {
   const html = render(tabbed, '?tab=11');
-  expect(text(html)).toContain(t('tabs.section_title'));
+  expect(html).toContain(`aria-label="${t('tabs.cards_of').replace('{name}', 'نظرة عامة')}"`);
   expect(html.match(/role="tab"/g)).toHaveLength(2);
   expect(text(html)).toContain('الإيرادات');
   expect(text(html)).toContain('كيف تُحسب');
   expect(text(html)).not.toContain('أداء المدن');
-  expect(text(html)).toContain(t('tabs.cards_of').replace('{name}', 'نظرة عامة'));
 });
 
 test('the address names the tab the editor opens on, as the board does', () => {
@@ -89,12 +88,13 @@ test('the address names the tab the editor opens on, as the board does', () => {
   expect(text(html)).not.toContain('الإيرادات');
 });
 
-test('names a text card by its first line and a heading by its text, with their kind in words and the heading with no size', () => {
+test('a text card is named by its first line and says its kind; a heading is its own words over the cards it closes', () => {
   const overview = text(render(tabbed, '?tab=11'));
-  expect(overview).toContain(`${t('widgets.type_text')}، ${t('card_size.three_quarters')} و${'صفان'}`);
-  const cities = text(render(tabbed, '?tab=12'));
-  expect(cities).toContain(t('widgets.type_heading'));
-  expect(cities).not.toContain(`${t('widgets.type_heading')}،`);
+  expect(overview).toMatch(new RegExp(`كيف تُحسب.*${t('widgets.type_text')}`));
+  expect(overview).not.toContain('تفاصيل');
+  const cities = render(tabbed, '?tab=12');
+  expect(cities.indexOf('>المدن</a>')).toBeLessThan(cities.indexOf('<ol class="grid'));
+  expect(text(cities)).not.toContain(t('widgets.type_heading'));
 });
 
 test('every card has the select that moves it to another tab, naming the card', () => {
@@ -110,21 +110,23 @@ test('a tab has a menu button naming it, and the strip can add a tab', () => {
   expect(html).toContain(`aria-label="${t('tabs.add')}"`);
 });
 
-test('the add menu offers a query card, a text and a heading for the open tab', () => {
-  const html = render(tabbed, '?tab=12');
-  expect(text(html)).toContain(t('tabs.add_card_to_tab'));
-});
-
-test('a dashboard without tabs says so and offers to split, with the list titled by what it holds', () => {
+test('a dashboard without tabs counts its cards and offers the first tab, with nowhere to move a card', () => {
   const html = render(dashboard([], [card(1, null, 'kpi', { title: 'الإيرادات' })]));
-  expect(text(html)).toContain(t('tabs.untabbed'));
-  expect(text(html)).toContain(t('tabs.split'));
+  expect(text(html)).toMatch(new RegExp(`${t('widgets.title')}\\s+1\\s`));
+  expect(text(html)).toContain(t('tabs.add'));
+  expect(text(html)).toContain(t('widgets.add'));
   expect(html).not.toContain('role="tablist"');
   expect(html).not.toContain(`aria-label="${t('tabs.card_move_label').replace('{card}', 'الإيرادات')}"`);
-  expect(text(html)).toContain(t('widgets.add'));
 });
 
-test('an empty tab says where the cards come from', () => {
+test('an empty tab says where the cards come from, with the one way to add there and nothing to arrange', () => {
   const html = render(dashboard([OVERVIEW, CITIES], [card(1, OVERVIEW, 'kpi')]), '?tab=12');
-  expect(text(html)).toContain(t('tabs.empty_list').replace('{name}', 'المدن'));
+  expect(html).toContain(t('tabs.empty_title'));
+  expect(html).toContain(t('tabs.empty_list'));
+  expect(html.split(`${t('widgets.add')}</button>`)).toHaveLength(2);
+  expect(html).not.toContain(t('board.arrange'));
+});
+
+test('arranging opens on the same tab', () => {
+  expect(render(tabbed, '?tab=12')).toContain('href="/dashboards/3?tab=12"');
 });

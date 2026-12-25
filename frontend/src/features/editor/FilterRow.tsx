@@ -1,5 +1,4 @@
 import type { FilterKind } from '../../api/types';
-import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { t, type MessageKey } from '../../i18n';
 import { LockLine } from '../dashboards/Lock';
@@ -30,14 +29,13 @@ interface FilterRowProps {
   /** The dashboard's project, where a new values query starts. */
   defaultProjectId: number | null;
   onChange: (draft: FilterDraft) => void;
-  onRemove: () => void;
   preview: Preview;
   previewPrimary: boolean;
   queryLocked: boolean;
 }
 
-/** One filter of the dashboard; nothing is sent until the whole list is saved. A held one is only read. */
-export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary, queryLocked, link }: FilterRowProps) {
+/** One filter's fields; nothing is sent until the whole list is saved. A held one is only read. */
+export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, preview, previewPrimary, queryLocked, link }: FilterRowProps) {
   const held = draft.kept !== undefined;
   const subject = useSubject();
   // A query of a database they do not use says so under its source instead.
@@ -50,6 +48,8 @@ export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoi
         {(props) => (
           <input
             {...props}
+            // A new filter starts with its name.
+            autoFocus={draft.name === ''}
             dir="ltr"
             value={draft.name}
             onChange={(event) => onChange({ ...draft, name: event.target.value })}
@@ -66,13 +66,6 @@ export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoi
       <RangeToField draft={draft} choices={rangeChoices} error={rangeError === undefined ? undefined : subjectKey(subject, rangeError)} onChange={onChange} />
       </fieldset>
       <ValuesSourceGroup link={link} draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} queryLocked={queryLocked} />
-      {!held && (
-        <div className="@min-[560px]:col-span-2">
-          <Button variant="danger" onClick={onRemove}>
-            {t('filters.remove')}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

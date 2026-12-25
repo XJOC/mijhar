@@ -51,9 +51,14 @@ function useRename(dashboard: DashboardView, actions: Actions) {
 }
 
 /** Deleting a tab: the panel that asks what becomes of its cards, then the request and what the line says after it. */
-function useDelete(dashboard: DashboardView, actions: Actions, open: (tabId: number) => void) {
+function useDelete(dashboard: DashboardView, actions: Actions, open: (tabId: number) => void, onClosed: () => void) {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const tabs = dashboard.tabs;
+
+  function close() {
+    setDeletingId(null);
+    onClosed();
+  }
 
   function remove(tab: Tab, moveTo: number | null, cardCount: number) {
     const moved = tabs.find((item) => item.id === moveTo);
@@ -68,7 +73,7 @@ function useDelete(dashboard: DashboardView, actions: Actions, open: (tabId: num
       done: () => (hasTabs(remaining) ? base : `${base} ${t('tabs.deleted_untabbed')}`),
       context: 'target',
       then: () => {
-        setDeletingId(null);
+        close();
         if (next !== undefined) {
           open(next.id);
         }
@@ -83,19 +88,20 @@ function useDelete(dashboard: DashboardView, actions: Actions, open: (tabId: num
       actions.setStatus(null);
       setDeletingId(id);
     },
-    cancelDelete: () => setDeletingId(null),
+    cancelDelete: close,
     remove,
   };
 }
 
 /**
  * The tab strip's state and what each of its controls does. `open` makes a
- * tab the one the page shows.
+ * tab the one the page shows; `onClosed` runs when a button closes the panel
+ * that asks about a delete, and goes with it.
  */
-export function useTabEditing(dashboard: DashboardView, open: (tabId: number) => void) {
+export function useTabEditing(dashboard: DashboardView, open: (tabId: number) => void, onClosed: () => void) {
   const actions = useTabActions(dashboard);
   const renaming = useRename(dashboard, actions);
-  const deleting = useDelete(dashboard, actions, open);
+  const deleting = useDelete(dashboard, actions, open, onClosed);
   const tabs = dashboard.tabs;
 
   function reorder(id: number, index: number) {

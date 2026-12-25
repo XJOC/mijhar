@@ -73,21 +73,22 @@ interface AddCardMenuProps {
   onAddQuestion: () => void;
 }
 
-/** The region's one primary action: a query card, a saved question, a text, or a heading, added to the open tab. */
+/** The page's one primary action: a query card, a saved question, a text, or a heading, added to the open tab. */
 export function AddCardMenu({ dashboardId, tab, noDatabase, onAddQuestion }: AddCardMenuProps) {
   return (
     <Popover
       align="end"
+      sheet
       triggerClassName={buttonClass('primary')}
       trigger={
         <>
           <Icon name="plus" size={16} />
-          {tab === null ? t('widgets.add') : t('tabs.add_card_to_tab')}
+          {t('widgets.add')}
         </>
       }
     >
       {(close) => (
-        <div className="w-65">
+        <div className="phone:w-75">
           {entries(dashboardId, tab).map((entry) => (
             <Entry
               key={entry.label}

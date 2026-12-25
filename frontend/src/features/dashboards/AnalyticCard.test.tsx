@@ -7,7 +7,8 @@ import { expect, test, vi } from 'vitest';
 import type { DashboardView, FilterValues, QueryResult, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
-import { WidgetRow } from '../editor/WidgetRow';
+import { BoardPlan } from '../editor/BoardPlan';
+import { TileTools } from '../editor/TileTools';
 import type { QueryWidget } from './cardKind';
 import { DashboardContent } from './DashboardContent';
 import { DrillContext } from './drillContext';
@@ -98,16 +99,18 @@ test('a source pivot retains aggregate downloads and sharing, but no alert on a 
   expect(render([plain])).toContain('/settings/alerts/new');
 });
 
-test('the list can remove a placement without opening or submitting it as SQL', () => {
+test('the edit page can remove a placement without opening or submitting it as SQL', () => {
   const noop = () => undefined;
   const html = render([metric], (
-    <WidgetRow widget={metric} tabs={board.tabs} invalidate={[]} foreign={false} first last saving={false}
-      movable onSave={noop} onMove={noop} onMoveToTab={noop} />
+    <BoardPlan
+      widgets={[metric]}
+      foreign={() => false}
+      tools={(widget) => <TileTools widget={widget} tabs={board.tabs} moving={false} onMoveToTab={noop} invalidate={[]} onDeleted={noop} />}
+    />
   ));
   expect(html).toContain(t('cardSafety.metric'));
   expect(html).not.toMatch(/\/cards\/9\/edit|<select/);
-  expect(html).not.toContain(t('widgets.move_up'));
-  expect(html).toContain(t('action.delete'));
+  expect(html).toContain(t('widgets.delete_named').replace('{name}', metric.title));
 });
 
 async function settle() {

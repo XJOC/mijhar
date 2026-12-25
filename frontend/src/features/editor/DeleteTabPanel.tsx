@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Tab } from '../../api/types';
 import { Button } from '../../components/Button';
 import { plural, t } from '../../i18n';
 import { LockLine } from '../dashboards/Lock';
+import { OpenPanel } from './OpenPanel';
 import { tabErrorMessage } from './tabInput';
 
 interface DeleteTabPanelProps {
@@ -25,9 +26,12 @@ export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, er
   const [moves, setMoves] = useState(true);
   const [target, setTarget] = useState(others[0]?.id ?? null);
   const lastOther = others.length === 1 ? others[0] : undefined;
+  const panel = useRef<HTMLDivElement>(null);
+  // The menu that asked for it is gone, and the focus with it.
+  useEffect(() => panel.current?.focus(), []);
 
   return (
-    <div role="alertdialog" aria-label={t('tabs.delete_title').replace('{name}', tab.name)} className="mt-2 rounded-md border border-seam-strong bg-panel px-4 pt-3.5 pb-4">
+    <OpenPanel ref={panel} tabIndex={-1} role="alertdialog" aria-label={t('tabs.delete_title').replace('{name}', tab.name)}>
       <h3 className="text-title font-semibold">{t('tabs.delete_title').replace('{name}', tab.name)}</h3>
       {cardCount === 0 ? (
         <p className="mt-1 text-control text-ink-2">{t('tabs.delete_empty')}</p>
@@ -77,7 +81,7 @@ export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, er
           </span>
         )}
       </div>
-    </div>
+    </OpenPanel>
   );
 }
 

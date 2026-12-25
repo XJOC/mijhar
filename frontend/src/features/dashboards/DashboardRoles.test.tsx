@@ -109,7 +109,7 @@ describe('the title row and the cards', () => {
 
   test('editing and adding a card keep their whole names beside the short words a phone shows', () => {
     const html = render(person, board());
-    for (const [name, word] of [[t('board.edit'), t('action.edit')], [t('board.add_card'), t('board.short_card')]]) {
+    for (const [name, word] of [[t('board.edit'), t('action.edit')], [t('widgets.add'), t('board.short_card')]]) {
       expect(html).toContain(`aria-label="${String(name)}"`);
       expect(html).toContain(`<span class="phone:hidden">${String(word)}</span>`);
     }
@@ -125,7 +125,7 @@ describe('the title row and the cards', () => {
 
   test('a viewer is offered nothing to change and told of no lock', () => {
     const html = render(person, board({ can_build: false }));
-    for (const part of [SHARE, EDIT_LINK, MENU, '/cards/', t('board.edit'), t('board.add_card'), t('lock.dashboard'), t('lock.card')]) {
+    for (const part of [SHARE, EDIT_LINK, MENU, '/cards/', t('board.edit'), t('widgets.add'), t('lock.dashboard'), t('lock.card')]) {
       expect(html).not.toContain(part);
     }
   });

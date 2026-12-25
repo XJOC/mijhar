@@ -1,6 +1,8 @@
 import type { KeyboardEvent } from 'react';
 
+import { Button } from '../../components/Button';
 import { t } from '../../i18n';
+import { FilterList } from './FilterList';
 import { FilterWorkbench } from './FilterWorkbench';
 import type { QuestionFilterList } from './useQuestionFilters';
 
@@ -19,26 +21,32 @@ interface QuestionFiltersProps {
   queryLocked: boolean;
 }
 
-/** "فلاتر السؤال": the dashboard editor's workbench over the question's own list, saved with the question. */
+/** "فلاتر السؤال": the dashboard editor's list and workbench over the question's own filters, saved with the question. */
 export function QuestionFilters({ filters, projectId, previewPrimary, queryLocked }: QuestionFiltersProps) {
   const { drafts, selected } = filters;
+  const current = drafts[selected];
   return (
     <div onKeyDown={keepEnter} className="flex flex-col gap-3 border-b border-seam px-6 py-3 max-sheet:px-4.5 max-phone:px-3.5">
       <p className="max-w-[75ch] text-label text-muted text-pretty">{t('question.filters_intro')}</p>
-      <FilterWorkbench
-        drafts={drafts}
-        selected={selected}
-        current={drafts[selected]}
-        errors={filters.errors}
-        defaultProjectId={projectId}
-        preview={filters.preview}
-        previewPrimary={previewPrimary}
-        queryLocked={queryLocked}
-        onSelect={filters.select}
-        onAdd={filters.add}
-        onChange={(next) => filters.change(drafts.map((item, at) => (at === selected ? next : item)))}
-        onRemove={() => filters.remove(selected)}
-      />
+      <FilterList drafts={drafts} selected={selected} onSelect={filters.select} onAdd={filters.add} />
+      {current !== undefined && (
+        <FilterWorkbench
+          drafts={drafts}
+          selected={selected}
+          current={current}
+          errors={filters.errors}
+          defaultProjectId={projectId}
+          preview={filters.preview}
+          previewPrimary={previewPrimary}
+          queryLocked={queryLocked}
+          onChange={(next) => filters.change(drafts.map((item, at) => (at === selected ? next : item)))}
+        />
+      )}
+      {current !== undefined && current.kept === undefined && (
+        <Button variant="danger" onClick={() => filters.remove(selected)} className="self-start">
+          {t('filters.remove')}
+        </Button>
+      )}
     </div>
   );
 }

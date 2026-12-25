@@ -57,6 +57,8 @@ const PATHS = {
   bookmarkPlus: 'M7 4h10v16l-5-3.5L7 20zM12 7.5v5M9.5 10h5',
   // Leaves for another page; the caller mirrors it in rtl.
   open: 'M14 5h5v5M19 5l-8 8M18 14v5H5V6h5',
+  // Into another place, such as a card into another tab; the caller mirrors it in rtl.
+  moveInto: 'M13 5h7v14h-7M4 12h10M10.5 8.5L14 12l-3.5 3.5',
   // A card opened large: four corners pointing out.
   enlarge: 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5',
   // The favourite mark: drawn open, filled by the caller (fill="currentColor") when on.

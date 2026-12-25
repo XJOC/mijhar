@@ -1,5 +1,5 @@
 /*
- * A size changed outside arrange mode, in the card editor or the card list. On an arranged tab the cards it then
+ * A size changed outside arrange mode, in the card editor. On an arranged tab the cards it then
  * covers move by arrange mode's rule, and that arrangement is stored before the card itself is.
  */
 import type { Arrangement, Widget } from '../../../api/types';

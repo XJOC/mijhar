@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
 
+import type { Tab } from '../../../api/types';
+import { withOpenTab } from '../tabs';
+
 // How long "saved" stays in the title row after the mode closes.
 const SAVED_MS = 4000;
 
@@ -8,6 +11,12 @@ export type ArrangeTarget = 'board' | 'map';
 
 // Keep a separate history entry for Back, without putting editing mode in shared board links.
 const INLINE = 'arrange-on-board';
+
+/** The same two ways in from another page, which leaving the mode comes back to. */
+export function arrangeLink(dashboardId: number, tab: Pick<Tab, 'id'> | null, phone: boolean) {
+  const board = { pathname: `/dashboards/${String(dashboardId)}`, search: tab === null ? '' : withOpenTab(new URLSearchParams(), tab).toString() };
+  return phone ? { to: { ...board, pathname: `${board.pathname}/arrange` }, state: { fromBoard: true } } : { to: board, state: INLINE };
+}
 
 export function useArrangeEntry(dashboardId: number, allowed: boolean) {
   const here = useMatch('/dashboards/:id/arrange') !== null;

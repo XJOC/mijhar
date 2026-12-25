@@ -20,6 +20,9 @@ function defaultDatabase(dashboard: DashboardView, admin: boolean, databases: re
   return first ?? startingDatabase(databases, readLastDatabase());
 }
 
+/** No filter is open. */
+export const NONE = -1;
+
 type Errors = (MessageKey | undefined)[];
 
 /** What the last attempt to save found wrong, by each filter's place in the list. */
@@ -34,13 +37,13 @@ function useDraftErrors() {
       setSources([]);
       setRanges([]);
     },
-    /** True when nothing is wrong. */
+    /** Marks what is wrong, and returns the first filter that has any of it. */
     check: (drafts: readonly FilterDraft[]) => {
       const found = [validateFilterNames(drafts), validateValuesSource(drafts), validateRange(drafts)] as const;
       setNames(found[0]);
       setSources(found[1]);
       setRanges(found[2]);
-      return found.flat().every((error) => error === undefined);
+      return drafts.findIndex((_, index) => found.some((errors) => errors[index] !== undefined));
     },
   };
 }
@@ -52,7 +55,7 @@ function useDraftErrors() {
 export function useFilterList(initial: () => FilterDraft[], onChanged?: (linkChanged: boolean) => void, access?: LinkAccess) {
   const [drafts, setDrafts] = useState<FilterDraft[]>(initial);
   const found = useDraftErrors();
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(NONE);
   const preview = usePreview();
 
   function change(next: FilterDraft[]) {
@@ -72,7 +75,7 @@ export function useFilterList(initial: () => FilterDraft[], onChanged?: (linkCha
   function remove(index: number) {
     change(drafts.filter((_, at) => at !== index));
     preview.reset();
-    setSelected(Math.max(0, Math.min(selected, drafts.length - 2)));
+    setSelected(NONE);
   }
 
   function add() {
@@ -81,20 +84,32 @@ export function useFilterList(initial: () => FilterDraft[], onChanged?: (linkCha
     setSelected(drafts.length);
   }
 
-  /** Goes back to these drafts, with the first open and nothing found wrong. */
+  /** Goes back to these drafts, with none open and nothing found wrong. */
   function reset(next: FilterDraft[]) {
     setDrafts(next);
-    setSelected(0);
+    setSelected(NONE);
     preview.reset();
     found.clear();
   }
 
-  const check = () => found.check(drafts) && linkProblem(drafts, access) === undefined;
+  /** Before a save: what is wrong is marked, and the first filter that has it opens. */
+  function check(): boolean {
+    const wrong = found.check(drafts);
+    if (wrong !== NONE) {
+      select(wrong);
+      return false;
+    }
+    return linkProblem(drafts, access) === undefined;
+  }
+
   return { drafts, setDrafts, selected, preview, errors: found.at(selected), check, change, select, remove, add, reset };
 }
 
-/** The dashboard's filters: the list, and what saving and cancelling do to it. */
-export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
+/**
+ * The dashboard's filters: the list, and what saving and cancelling do to it. `onClosed` runs when a button closes the
+ * open filter's settings, and goes with them.
+ */
+export function useFilterDrafts(dashboard: DashboardView, admin: boolean, onClosed: () => void) {
   const held = (list: FilterDraft[], saved: DashboardView['filters']) => (admin ? list : holdDrafts(list, saved, dashboard.filters_locked));
   const tree = useWorkspaceTree();
   const databases = tree.isSuccess ? tree.data.databases.filter((db) => !db.builder_only && authorable(db)) : [];
@@ -120,32 +135,42 @@ export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
     list.select(index);
   }
 
+  /** Without the filter, or at the one tied to it, which has to be untied first. */
   function remove(index: number) {
     const child = linkedChild(drafts, index);
-    if (child >= 0) select(child, 'unlink');
-    else list.remove(index);
+    if (child >= 0) {
+      select(child, 'unlink');
+      return;
+    }
+    list.remove(index);
+    onClosed();
   }
 
   function submit() {
     if (update.isPending) return;
-    if (link.problem !== undefined) select(link.problem, 'invalid');
-    else if (list.check()) {
-      update.mutate(toFiltersUpdate(dashboard, drafts), {
-        onSuccess: () => {
-          // What was added is saved now, and may be held like the rest.
-          const next = held(drafts, toFilters(drafts));
-          setSaved(true);
-          list.setDrafts(next);
-          setBaseline(next);
-        },
-      });
+    if (link.problem !== undefined) {
+      select(link.problem, 'invalid');
+      return;
     }
+    setFocus(undefined);
+    if (!list.check()) return;
+    update.mutate(toFiltersUpdate(dashboard, drafts), {
+      onSuccess: () => {
+        // What was added is saved now, and may be held like the rest.
+        const next = held(drafts, toFilters(drafts));
+        setSaved(true);
+        list.reset(next);
+        setBaseline(next);
+        onClosed();
+      },
+    });
   }
 
   function cancel() {
     setFocus(undefined);
     update.reset();
     list.reset(baseline);
+    onClosed();
   }
 
   const dirty = JSON.stringify(drafts) !== JSON.stringify(baseline);

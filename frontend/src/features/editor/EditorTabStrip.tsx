@@ -77,6 +77,8 @@ interface EditorTabProps extends Pick<EditorTabStripProps, 'onOpen' | 'onStartRe
 /** One tab: its name (a button, or the field while it is renamed), and its "⋯". It is also a drag handle and a drop target. */
 function EditorTab({ tab, open, renaming, draggable, drag, onDrag, menuOpen, onMenu, ...handlers }: EditorTabProps) {
   const dropTarget = drag.overId === tab.id && drag.dragId !== tab.id;
+  // A name finished from the keyboard leaves the focus on its tab; one left by a press leaves it where the press was.
+  const [keyed, setKeyed] = useState(false);
   return (
     <div
       aria-current={open}
@@ -99,16 +101,27 @@ function EditorTab({ tab, open, renaming, draggable, drag, onDrag, menuOpen, onM
       className={`${ETAB} ${drag.dragId === tab.id ? 'opacity-45' : ''} ${dropTarget ? 'bg-accent-wash shadow-[inset_0_0_0_1px_var(--color-accent)]' : ''}`}
     >
       {renaming ? (
-        <RenameInput tab={tab} onRename={handlers.onRename} onCancel={handlers.onCancelRename} />
+        <RenameInput
+          tab={tab}
+          onRename={(id, name, leaving) => {
+            setKeyed(!leaving);
+            handlers.onRename(id, name, leaving);
+          }}
+          onCancel={() => {
+            setKeyed(true);
+            handlers.onCancelRename();
+          }}
+        />
       ) : (
         <button
           type="button"
           role="tab"
+          autoFocus={keyed}
           aria-selected={open}
           title={tab.name}
           onClick={() => handlers.onOpen(tab.id)}
           onDoubleClick={() => handlers.onStartRename(tab.id)}
-          className="h-full max-w-[24ch] truncate rounded-sm px-0.5 text-control aria-selected:font-medium"
+          className="h-full max-w-[24ch] truncate rounded-sm px-0.5 text-control aria-selected:font-semibold"
         >
           {tab.name}
         </button>
@@ -132,7 +145,7 @@ export function EditorTabStrip(props: EditorTabStripProps) {
   const menuTab = tabs.find((tab) => tab.id === menu?.tabId);
 
   return (
-    <div ref={bar} className="relative flex items-stretch gap-1 border-b border-seam">
+    <div ref={bar} className="relative flex min-w-0 max-w-full items-stretch gap-1 border-b border-seam max-phone:w-full">
       <div role="tablist" aria-label={t('tabs.list_label')} className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => (
           <EditorTab

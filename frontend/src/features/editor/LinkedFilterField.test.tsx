@@ -7,12 +7,13 @@ import type { DashboardView } from '../../api/types';
 import { t } from '../../i18n';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { EMPTY_FILTER, toFilters, type FilterDraft } from './filterInput';
-import { FiltersSection } from './FiltersSection';
+import { FilterList } from './FilterList';
+import { FilterPanel } from './FiltersSection';
 import { FilterWorkbench } from './FilterWorkbench';
 import { linkEditor, type LinkEditor } from './linkedFilters';
 import { LinkedFilterField } from './LinkedFilterField';
 import { LinkedFilterQuery } from './LinkedFilterQuery';
-import { useFilterDrafts } from './useFilterDrafts';
+import { NONE, useFilterDrafts } from './useFilterDrafts';
 import type { Preview } from './usePreview';
 
 function query(name: string, label: string): FilterDraft {
@@ -37,14 +38,25 @@ const preview: Preview = {
 };
 
 function render(drafts: FilterDraft[], link?: LinkEditor) {
+  const [current] = drafts;
+  if (!current) throw new Error('Missing filter');
   return renderToStaticMarkup(
     <FilterWorkbench
-      drafts={drafts} selected={0} current={drafts[0]} defaultProjectId={3} link={link}
+      drafts={drafts} selected={0} current={current} defaultProjectId={3} link={link}
       errors={{ name: undefined, source: undefined, range: undefined }}
-      preview={preview} previewPrimary={false} queryLocked={false}
-      onSelect={idle} onAdd={idle} onChange={idle} onRemove={idle}
+      preview={preview} previewPrimary={false} queryLocked={false} onChange={idle}
     />,
   );
+}
+
+/** The dashboard's first filter, pressed open. */
+function OpenFilter({ view }: { view: DashboardView }) {
+  const work = useFilterDrafts(view, false, idle);
+  if (work.selected === NONE) {
+    work.select(0);
+    return null;
+  }
+  return <FilterPanel work={work} />;
 }
 
 describe('dashboard-only choice restriction', () => {
@@ -54,7 +66,7 @@ describe('dashboard-only choice restriction', () => {
       client.setQueryData(WORKSPACE_TREE_KEY, { projects: [], databases: access.databases });
       return renderToStaticMarkup(
         <QueryClientProvider client={client}>
-          <FiltersSection dashboard={{ ...dashboard, filters: toFilters([child, parent]), filters_locked: locked }} admin={false} />
+          <OpenFilter view={{ ...dashboard, filters: toFilters([child, parent]), filters_locked: locked }} />
         </QueryClientProvider>,
       );
     }
@@ -69,9 +81,10 @@ describe('dashboard-only choice restriction', () => {
     const hidden = query('hidden', 'Unavailable');
     hidden.kept = { name: 'hidden', label: hidden.label, kind: 'text', multiple: false, values_query: { project_id: 4 }, allowed_values: [] };
     const items = [city, parent, query('district', 'Region'), hidden];
-    const list = render(items, linkEditor(items, 0, access)).split('</nav>')[0];
+    const list = renderToStaticMarkup(<FilterList drafts={items} selected={NONE} onSelect={idle} onAdd={idle} />);
     expect(list).toContain('Region (district)');
-    expect(list).not.toContain('>hidden</code>');
+    expect(list).toContain('>Unavailable<');
+    expect(list).not.toContain('hidden</');
   });
 });
 
@@ -79,10 +92,14 @@ function removalScenario(unlink: boolean) {
   const client = new QueryClient();
   client.setQueryData(WORKSPACE_TREE_KEY, { projects: [], databases: access.databases });
   function Scenario() {
-    const work = useFilterDrafts(dashboard, false);
+    const work = useFilterDrafts(dashboard, false, idle);
     const [step, setStep] = useState(0);
     const draft = work.drafts[work.selected];
-    if (!draft) throw new Error('Missing selected filter');
+    if (!draft) {
+      if (step > 0) throw new Error('Missing selected filter');
+      work.select(0);
+      return null;
+    }
     const edit = (change: Partial<FilterDraft>) =>
       work.change(work.drafts.map((item) => item === draft ? { ...item, ...change } : item));
     // Reproduce the editor echoing the selected child's SQL after focus has moved.

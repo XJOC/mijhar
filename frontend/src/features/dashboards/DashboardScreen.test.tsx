@@ -128,7 +128,7 @@ test('a board with no cards offers the first one to whoever builds here, and onl
   }
   expect(built).toContain(t('dashboard.no_widgets_build'));
   // The header's own button, and the one in the middle of the page.
-  expect(text(built).split(t('board.add_card'))).toHaveLength(3);
+  expect(text(built).split(t('widgets.add'))).toHaveLength(3);
   expect(viewed).toContain(t('dashboard.no_widgets_viewer'));
-  expect(viewed).not.toContain(t('board.add_card'));
+  expect(viewed).not.toContain(t('widgets.add'));
 });

@@ -11,8 +11,10 @@ import { contractDef } from '../builder/testDefs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { DashboardEditorPage } from './DashboardEditorPage';
+import { FilterPanel } from './FiltersSection';
 import { holdDrafts, toDrafts, toFiltersUpdate, validateFilterNames, validateValuesSource } from './filterInput';
 import { toPreviewBody } from './previewInput';
+import { NONE, useFilterDrafts } from './useFilterDrafts';
 import { EditWidgetPage } from './WidgetEditorPage';
 
 // Someone who is not an admin writes SQL on the databases their role uses, and on no other.
@@ -59,10 +61,21 @@ function render(path: string, view: DashboardView = board(), seen: WorkspaceTree
         <Routes>
           <Route path="/cards/:id/edit" element={<EditWidgetPage />} />
           <Route path="/dashboards/:id/edit" element={<DashboardEditorPage />} />
+          <Route path="/filter" element={<FirstFilter view={view} />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/** The dashboard's first filter, as the edit page has it once it is pressed. */
+function FirstFilter({ view }: { view: DashboardView }) {
+  const work = useFilterDrafts(view, false, () => undefined);
+  if (work.selected === NONE) {
+    work.select(0);
+    return null;
+  }
+  return <FilterPanel work={work} />;
 }
 
 const open = (id: number) => `/cards/${String(id)}/edit?dashboard=3`;
@@ -132,7 +145,7 @@ describe('edit mode for a builder', () => {
     const html = render('/dashboards/3/edit', board({ lock: 'public_link' }));
     expect(html).toContain(t('lock.dashboard'));
     expect(html).not.toContain(t('filters.title'));
-    expect(html).not.toContain(t('tabs.section_title'));
+    expect(html).not.toContain(t('widgets.title'));
   });
 
   test('an alert card is marked and keeps no controls, and a card on a database of no one’s role says so', () => {
@@ -145,27 +158,34 @@ describe('edit mode for a builder', () => {
     expect(html).toContain(t('lock.delete.alerts'));
   });
 
+  test('no filter is open until it is pressed', () => {
+    const html = render('/dashboards/3/edit', board({ filters: [typed] }));
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('>Status<');
+    expect(html).not.toContain('<form');
+  });
+
   test('a held filter is read, with no way to remove it', () => {
-    const html = render('/dashboards/3/edit', board({ filters: [typed], filters_locked: true }));
+    const html = render('/filter', board({ filters: [typed], filters_locked: true }));
     expect(html).toContain(t('lock.filter'));
     expect(html).toContain('<fieldset disabled=""');
     expect(html).not.toContain(t('filters.remove'));
   });
 
   test('a filter of their own may be changed, and given a query on a database they use', () => {
-    const html = render('/dashboards/3/edit', board({ filters: [typed] }));
+    const html = render('/filter', board({ filters: [typed] }));
     expect(html).not.toContain(t('lock.filter'));
     expect(html).toContain(t('filters.remove'));
     expect(html).not.toContain(t('lock.values_none'));
   });
 
   test('with no database to write on, a query is not theirs to give', () => {
-    const html = render('/dashboards/3/edit', board({ filters: [typed] }), { ...tree, databases: [] });
+    const html = render('/filter', board({ filters: [typed] }), { ...tree, databases: [] });
     expect(html).toContain(t('lock.values_none'));
   });
 
   test('a query of a database they do not use is held, and says why once', () => {
-    const html = render('/dashboards/3/edit', board({ filters: [queried] }));
+    const html = render('/filter', board({ filters: [queried] }));
     expect(html).toContain(t('lock.values'));
     expect(html).not.toContain(t('lock.filter'));
     expect(html).not.toContain(t('filters.remove'));

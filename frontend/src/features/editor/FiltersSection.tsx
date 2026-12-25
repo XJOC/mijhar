@@ -1,10 +1,13 @@
+import { useRef } from 'react';
+
 import type { DashboardView } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/form';
 import { t } from '../../i18n';
-import { AdminSection } from '../admin/AdminPage';
+import { FilterList } from './FilterList';
 import { FilterWorkbench } from './FilterWorkbench';
 import type { FilterDraft } from './filterInput';
+import { OpenPanel } from './OpenPanel';
 import { useFilterDrafts } from './useFilterDrafts';
 
 /** The preview button leads while the values were never previewed, the SQL moved on, or the last preview failed. */
@@ -12,38 +15,33 @@ export function previewLeads(draft: FilterDraft | undefined, ranSql: string | nu
   return draft?.source === 'query' && draft.kept === undefined && (ranSql === null || ranSql !== draft.querySql || failed);
 }
 
+type Work = ReturnType<typeof useFilterDrafts>;
+
 /**
- * The dashboard's filters as a workbench: the list, the selected filter's
- * form, and the values preview, saved with one PUT (DESIGN.md, Filter values
- * source). Exactly one button is primary: the preview while it leads, else save.
+ * The open filter's settings and the save of them all, with one PUT. It stays while anything is unsaved, also with
+ * every filter closed. Exactly one button is primary: the preview while it leads, else save.
  */
-export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
-  const work = useFilterDrafts(dashboard, admin);
+export function FilterPanel({ work }: { work: Work }) {
   const { drafts, selected, preview, update, writesSql, link } = work;
   const current = drafts[selected];
   const previewPrimary = !link.member && !work.unlinked && previewLeads(current, preview.ranSql, preview.error !== null);
-  const note = update.isPending || work.saved || !work.dirty ? null : t('editor.note_dirty');
   const actions = (
     <>
-      <Button onClick={work.cancel} disabled={update.isPending || !work.dirty}>
+      <Button onClick={work.cancel} disabled={update.isPending}>
         {t('action.cancel')}
       </Button>
-      {note !== null && <span className="text-label text-muted">{note}</span>}
+      {!update.isPending && work.dirty && <span className="text-label text-muted">{t('editor.note_dirty')}</span>}
+      {current !== undefined && current.kept === undefined && (
+        <Button variant="danger" onClick={() => work.remove(selected)} disabled={update.isPending} className="order-1 phone:ms-auto">
+          {t('filters.remove')}
+        </Button>
+      )}
     </>
   );
   return (
-    <AdminSection title={t('filters.title')}>
-      {/* Without a database to write SQL on, a filter is tied to a card through its question. */}
-      <p className="text-control text-muted">{t(writesSql ? 'filters.intro' : 'build.filters_intro')}</p>
-      <div className="min-w-0 [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_[role=group]]:max-w-full [&_[role=group]]:flex-wrap [&_[role=group]_button]:h-auto [&_[role=group]_button]:text-control">
-        <Form
-          onSubmit={work.submit}
-          submitLabel={t('filters.save')}
-          pending={update.isPending}
-          error={update.error}
-          actions={actions}
-          primary={!previewPrimary && work.dirty}
-        >
+    <OpenPanel>
+      <Form onSubmit={work.submit} submitLabel={t('filters.save')} pending={update.isPending} error={update.error} actions={actions} primary={!previewPrimary && work.dirty}>
+        {current !== undefined && (
           <div inert={update.isPending}>
             <FilterWorkbench
               link={link}
@@ -55,22 +53,35 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
               preview={preview}
               previewPrimary={previewPrimary}
               queryLocked={!writesSql}
-              onSelect={work.select}
-              onAdd={work.add}
               onChange={(next) => work.change(drafts.map((item, at) => (at === selected ? next : item)))}
-              onRemove={() => work.remove(selected)}
             />
           </div>
-          {link.problem !== undefined && !link.member && (
-            <p role="alert" className="text-control text-down">{t(link.blocked ? 'filterEditor.pinned' : 'filterEditor.invalid')}</p>
-          )}
-        </Form>
+        )}
+        {link.problem !== undefined && !link.member && (
+          <p role="alert" className="text-control text-down">
+            {t(link.blocked ? 'filterEditor.pinned' : 'filterEditor.invalid')}
+          </p>
+        )}
+      </Form>
+    </OpenPanel>
+  );
+}
+
+/** The dashboard's filters, in a line over its cards as a reader has them; the one pressed opens its settings under it. */
+export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
+  const section = useRef<HTMLElement>(null);
+  const work = useFilterDrafts(dashboard, admin, () => section.current?.focus());
+  const { drafts, selected } = work;
+  return (
+    <section ref={section} tabIndex={-1} aria-label={t('filters.title')} className="flex flex-col gap-3 outline-none">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <h2 className="text-title font-semibold">{t('filters.title')}</h2>
+        <FilterList drafts={drafts} selected={selected} onSelect={work.select} onAdd={work.add} />
+        <span role="status" className="text-label text-up empty:absolute">
+          {work.saved ? t('filters.saved') : ''}
+        </span>
       </div>
-      {work.saved && (
-        <p role="status" className="text-control text-up">
-          {t('filters.saved')}
-        </p>
-      )}
-    </AdminSection>
+      {(drafts[selected] !== undefined || work.dirty) && <FilterPanel work={work} />}
+    </section>
   );
 }

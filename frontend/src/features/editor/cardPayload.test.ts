@@ -7,7 +7,7 @@ import { cardAccess } from './cardAccess';
 import { holdDrafts, toDrafts, toFilters } from './filterInput';
 import { questionToPreview } from './useBuilderCard';
 import { sentCard, toWidgetBody, widgetToForm } from './widgetInput';
-import { toWidgetUpdate } from './widgetList';
+import { moveToTab } from './widgetList';
 
 // What goes back to the server is what it keeps: it reads a missing rows source as "delete it" and a blank query as
 // "as saved" only from someone who does not use the card's database (PROJECT_PLAN 2.32).
@@ -67,14 +67,14 @@ describe('what is sent of a card', () => {
     expect(sentCard(edited(question), 'admin')).toEqual(edited(question));
   });
 
-  test('a size picked in the card list keeps the same rules', () => {
-    const resized = (card: Widget) => {
-      const body = toWidgetUpdate(card, { width: 4 });
+  test('a card moved to another tab keeps the same rules', () => {
+    const moved = (card: Widget) => {
+      const { body } = moveToTab(card, { id: 5, name: 'b', position: 1 }, []);
       return 'builder' in body ? sentCard(body, 'uses') : body;
     };
-    expect(resized(written)).toMatchObject({ width: 4, sql_query: 'SELECT city FROM orders', rows_sql: 'SELECT * FROM orders' });
-    expect(resized(question)).toMatchObject({ width: 4, sql_query: '', rows_sql: 'SELECT * FROM orders' });
-    expect(resized(unread)).toMatchObject({ width: 4, sql_query: '', rows_sql: null });
+    expect(moved(written)).toMatchObject({ tab_id: 5, sql_query: 'SELECT city FROM orders', rows_sql: 'SELECT * FROM orders' });
+    expect(moved(question)).toMatchObject({ tab_id: 5, sql_query: '', rows_sql: 'SELECT * FROM orders' });
+    expect(moved(unread)).toMatchObject({ tab_id: 5, sql_query: '', rows_sql: null });
   });
 });
 

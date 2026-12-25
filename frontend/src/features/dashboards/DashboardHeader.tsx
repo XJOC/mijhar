@@ -73,9 +73,9 @@ function EditActions({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | 
         <Icon name="build" />
         <ActionWords full={t('board.edit')} short={t('action.edit')} />
       </Link>
-      <Link to={newCardAddress(dashboard.id, location)} aria-label={t('board.add_card')} className={NAMED_ACTION}>
+      <Link to={newCardAddress(dashboard.id, location)} aria-label={t('widgets.add')} className={NAMED_ACTION}>
         <Icon name="plus" />
-        <ActionWords full={t('board.add_card')} short={t('board.short_card')} />
+        <ActionWords full={t('widgets.add')} short={t('board.short_card')} />
       </Link>
     </>
   );

@@ -24,34 +24,16 @@ export interface WidgetChange {
   body: CardUpdate;
 }
 
-/** What a list action may change; everything else goes back as saved. */
-type Change = Partial<Pick<WidgetUpdate, 'position' | 'width' | 'height'>> & { tab_id?: number | null };
-
-/** PUT replaces the whole widget, so everything not changed goes back as saved. */
-export function toWidgetUpdate(widget: Widget, change: Change): CardUpdate {
-  const place = {
-    position: change.position ?? widget.position,
-    tab_id: change.tab_id === undefined ? widget.tab_id : change.tab_id,
-  };
+/** The card's own content as its PUT takes it, which replaces the whole card: everything goes back as saved. */
+function contentOf(widget: Widget) {
   // A saved question's content is changed on its own page: from a board only its place and size are written.
   const asked = widget.question ?? null;
   if (asked !== null) {
-    return { question_id: asked.id, width: change.width ?? widget.width, height: change.height ?? widget.height, ...place };
+    return { question_id: asked.id };
   }
   const card = cardOf(widget);
   if (card.kind === 'text') {
-    const heading = card.widget.chart_type === 'heading';
-    return {
-      title: '',
-      chart_type: card.widget.chart_type,
-      sql_query: '',
-      body: widget.body ?? '',
-      visual_config: { x: null, y: [] },
-      // A heading spans the board in one row, whatever was asked.
-      width: heading ? widget.width : (change.width ?? widget.width),
-      height: heading ? widget.height : (change.height ?? widget.height),
-      ...place,
-    };
+    return { title: '' as const, chart_type: card.widget.chart_type, sql_query: '' as const, body: widget.body ?? '', visual_config: { x: null, y: [] } };
   }
   return {
     title: widget.title,
@@ -63,31 +45,8 @@ export function toWidgetUpdate(widget: Widget, change: Change): CardUpdate {
     // Left out, the server would take a builder card for a SQL card and drop its question.
     builder: widget.builder ?? null,
     visual_config: widget.visual_config,
-    width: change.width ?? widget.width,
-    height: change.height ?? widget.height,
     project_id: databaseOf(widget),
-    ...place,
   };
-}
-
-/**
- * Moves the widget at `index` one step up (-1) or down (+1). Positions may
- * repeat (they default to 0), so the list is renumbered 0, 1, 2… and only
- * the widgets whose number changed are sent, as the folders screen does. On
- * a dashboard with tabs the list is one tab's cards.
- */
-export function moveWidget(widgets: readonly Widget[], index: number, step: -1 | 1): WidgetChange[] {
-  const moving = widgets[index];
-  const other = widgets[index + step];
-  if (moving === undefined || other === undefined) {
-    return [];
-  }
-  const order = [...widgets];
-  order[index] = other;
-  order[index + step] = moving;
-  return order.flatMap((widget, position) =>
-    widget.position === position ? [] : [{ id: widget.id, body: toWidgetUpdate(widget, { position }) }],
-  );
 }
 
 /** A new widget goes after the last one. */
@@ -97,5 +56,6 @@ export function nextPosition(widgets: readonly Widget[]): number {
 
 /** A card moved to another tab goes to the end of it, at its own size. */
 export function moveToTab(widget: Widget, target: Tab, targetWidgets: readonly Widget[]): WidgetChange {
-  return { id: widget.id, body: toWidgetUpdate(widget, { tab_id: target.id, position: nextPosition(targetWidgets) }) };
+  const place = { tab_id: target.id, position: nextPosition(targetWidgets), width: widget.width, height: widget.height };
+  return { id: widget.id, body: { ...contentOf(widget), ...place } };
 }

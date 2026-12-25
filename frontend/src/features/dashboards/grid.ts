@@ -107,11 +107,20 @@ export function aloneOnPhone(widgets: readonly Pick<Widget, 'id' | 'width' | 'he
   return alone;
 }
 
+/** Half or the whole of a board that is not a phone's but has no room for the 24 columns. */
+function narrowSpan(width: number, kind: Widget['chart_type']): string {
+  return halfOnPhone(width, kind) ? 'phone:@max-[720px]/board:col-span-12' : 'phone:@max-[720px]/board:col-span-24';
+}
+
+/** The column span of a widget above phones. */
+export function wideSpan(width: number, kind: Widget['chart_type']): string {
+  return `${columnSpan(width)} ${narrowSpan(width, kind)}`;
+}
+
 /** The column span of a widget: its width on 24 columns, and one or both of the two a phone has (`halfOnPhone`, `aloneOnPhone`). */
 export function spanClass(width: number, kind: Widget['chart_type'], visual?: Pick<VisualConfig, 'period'>, alone = false): string {
   const phone = halfOnPhone(width, kind, visual) && !alone ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
-  const narrow = halfOnPhone(width, kind) ? 'phone:@max-[720px]/board:col-span-12' : 'phone:@max-[720px]/board:col-span-24';
-  return `${columnSpan(width)} ${phone} ${narrow}`;
+  return `${columnSpan(width)} ${phone} ${narrowSpan(width, kind)}`;
 }
 
 /**

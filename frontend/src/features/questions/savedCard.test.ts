@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { placeQuestion, saveCardAsQuestion } from '../../api/questions';
 import type { DashboardView, Widget } from '../../api/types';
 import { sentCard } from '../editor/widgetInput';
-import { moveToTab, moveWidget, toWidgetUpdate } from '../editor/widgetList';
+import { moveToTab } from '../editor/widgetList';
 import { questionPath } from './path';
 import { placing } from './placing';
 
@@ -43,25 +43,15 @@ function stubFetch(reply: unknown = {}) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a saved question’s card sends its place and nothing else', () => {
-  const place = { question_id: 7, tab_id: null, position: 0, width: 2, height: 2 };
+  const tab = { id: 5, name: 'b', position: 1 };
 
-  it('when it is sized', () => {
-    expect(toWidgetUpdate(saved, { width: 4 })).toEqual({ ...place, width: 4 });
-    expect(toWidgetUpdate(saved, { height: 3 })).toEqual({ ...place, height: 3 });
-  });
-
-  it('when it is moved up or down, beside a card that sends itself whole', () => {
-    const [first, second] = moveWidget([saved, own], 0, 1);
-    expect(first).toEqual({ id: 2, body: expect.objectContaining({ position: 0, sql_query: own.sql_query }) });
-    expect(second).toEqual({ id: 1, body: { ...place, position: 1 } });
-  });
-
-  it('when it moves to another tab', () => {
-    expect(moveToTab(saved, { id: 5, name: 'b', position: 1 }, [own])).toEqual({ id: 1, body: { ...place, tab_id: 5, position: 2 } });
+  it('when it moves to another tab, beside a card that sends itself whole', () => {
+    expect(moveToTab(saved, tab, [own])).toEqual({ id: 1, body: { question_id: 7, tab_id: 5, position: 2, width: 2, height: 2 } });
+    expect(moveToTab(own, tab, []).body).toMatchObject({ tab_id: 5, sql_query: own.sql_query });
   });
 
   it('even for a builder who does not use its database, whose own card is blanked instead', () => {
-    const body = toWidgetUpdate(saved, {});
+    const { body } = moveToTab(saved, tab, []);
     expect('builder' in body).toBe(false);
     expect('sql_query' in body).toBe(false);
     expect(sentCard({ sql_query: 'SELECT 1', rows_sql: 'SELECT 2', builder: null }, 'looks')).toEqual({ sql_query: '', rows_sql: null, builder: null });

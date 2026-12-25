@@ -34,7 +34,6 @@ const QUESTION: Partial<Record<MessageKey, MessageKey>> = {
   'editor.tab_card': 'question.tab_chart',
   'editor.rows_hint_no_column': 'question.rows_hint_no_column',
   'editor.rows_empty': 'question.rows_empty',
-  'filters.empty': 'question.filters_empty',
   'filters.title': 'question.filters_list',
   'filters.list': 'question.filters_list',
   'widget.render_failed': 'question.render_failed',

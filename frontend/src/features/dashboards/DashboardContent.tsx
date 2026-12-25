@@ -54,7 +54,7 @@ function EmptyBoard({ dashboardId, editable }: { dashboardId: number; editable: 
       {editable && (
         <Link to={newCardAddress(dashboardId, location)} className={`${buttonClass('primary')} mt-1 no-underline`}>
           <Icon name="plus" />
-          {t('board.add_card')}
+          {t('widgets.add')}
         </Link>
       )}
     </EmptyBlock>
