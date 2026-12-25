@@ -1285,6 +1285,7 @@
   "chart.gauge_range": "The band limits must fall between the start and end of the range, in order.",
   "chart.combo_kinds": "A combo chart needs at least one bar series and one line series.",
   "chart.funnel_first_zero": "The first funnel step is zero, so step percentages cannot be computed.",
+  "chart.split_repeats": "The query returns more than one row for the same mark, and adding them up would give a wrong figure. Return one row for each pair of values.",
   "chart.no_value": "Pick the value column",
   "chart.periods.one": "1 period",
   "chart.periods.other": "{count} periods",

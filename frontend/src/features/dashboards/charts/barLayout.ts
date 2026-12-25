@@ -66,8 +66,8 @@ export function drawsBarList(type: ChartType, visual: VisualConfig, result: Quer
     return false;
   }
   if (result === undefined) {
-    return visual.y.length === 1;
+    return visual.y.length === 1 && visual.col_col === undefined;
   }
   const { x, y } = resolveAxes(result, type, visual);
-  return y.length === 1 && (x === null || barLayout(axisLabels(result, x)) === 'list');
+  return y.length === 1 && visual.col_col === undefined && (x === null || barLayout(axisLabels(result, x)) === 'list');
 }

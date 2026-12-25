@@ -27,6 +27,9 @@ export const CSS_PALETTE: Palette = {
   rest: [2, 3, 4, 5].map((slice) => `var(--color-slice-${String(slice)})`),
 };
 
+// DESIGN.md, Chart Palette: five slots; a sixth series and beyond fold into one.
+export const PALETTE_SLOTS = 5;
+
 // A series compared against, as the KPI names it (`previous_value`): the
 // previous period is drawn in prev and takes no slot.
 const COMPARISON = /^previous_/i;
@@ -71,7 +74,7 @@ function colorsFor(palette: Palette, fixed: readonly boolean[]): string[] {
 /** The previous period or "أخرى": drawn in prev, and as a thinner line. */
 export function isQuietSeries(data: ChartData, index: number): boolean {
   const series = data.series[index];
-  return series !== undefined && (isComparison(series.name) || (data.other && index === data.series.length - 1));
+  return series !== undefined && ((data.split === undefined && isComparison(series.name)) || (data.other && index === data.series.length - 1));
 }
 
 /** Whether a pie has few enough slices to be told apart by one colour and its paler steps, in the order of its names. */

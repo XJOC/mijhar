@@ -13,7 +13,8 @@ export type ChartProblem =
   | { kind: 'progress_goal' }
   | { kind: 'gauge_range' }
   | { kind: 'combo_kinds' }
-  | { kind: 'funnel_first_zero' };
+  | { kind: 'funnel_first_zero' }
+  | { kind: 'split_repeats' };
 
 export function problemMessage(problem: ChartProblem): MessageKey {
   switch (problem.kind) {
@@ -41,5 +42,7 @@ export function problemMessage(problem: ChartProblem): MessageKey {
       return 'chart.combo_kinds';
     case 'funnel_first_zero':
       return 'chart.funnel_first_zero';
+    case 'split_repeats':
+      return 'chart.split_repeats';
   }
 }

@@ -36,7 +36,7 @@ function byTime(a: Cell, b: Cell): number {
 const alphabet = new Intl.Collator(language.code, { numeric: true });
 
 /** How a column's values follow each other, NULLs aside. One that the card writes as a word is read as that word. */
-function comparing(cells: readonly Cell[], column: TableColumn | undefined): Compare {
+export function comparing(cells: readonly Cell[], column: TableColumn | undefined): Compare {
   if (column?.values === undefined) {
     if (cells.every((cell) => typeof cell === 'boolean' || isNumericCell(cell))) {
       return bySize;

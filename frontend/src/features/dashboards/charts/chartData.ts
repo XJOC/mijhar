@@ -3,8 +3,9 @@ import { t } from '../../../i18n';
 import { resolveAxes } from './axes';
 import { formatDateLabels } from './dates';
 import { columnDecimals, toNumber } from './format';
-import { isComparison } from './palette';
+import { isComparison, PALETTE_SLOTS } from './palette';
 import type { ChartProblem } from './problem';
+import { splitData, type Split } from './splitData';
 
 /** The chart types ResultChart draws on a canvas; every other type has its own component. */
 export type PlotType = Extract<ChartType, 'line' | 'bar' | 'area' | 'pie'>;
@@ -30,8 +31,10 @@ export interface ChartData {
   series: Series[];
   /** The last series (the last slice in a pie) is the combined "أخرى" entry. */
   other: boolean;
-  /** Original query rows of individually selectable slices when small slices were combined. */
+  /** The query's row each label came from, where rows were combined. */
   sliceRows?: number[];
+  /** The series are the values of a second column. */
+  split?: Split;
 }
 
 /** The data while series and slices are folded; the shown labels follow from the result. */
@@ -41,9 +44,6 @@ type Folding = Omit<ChartData, 'shown'>;
 export function seriesLabel({ label, name }: Series): string {
   return label ?? name;
 }
-
-// DESIGN.md, Chart Palette: five slots; a sixth series and beyond fold into one.
-const PALETTE_SLOTS = 5;
 
 export type ChartDataResult = { ok: true; data: ChartData } | { ok: false; problem: ChartProblem };
 
@@ -73,12 +73,18 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
   if (type === 'pie' && y.length > 1) {
     return { ok: false, problem: { kind: 'pie_multiple_values' } };
   }
-  const missing = [x, ...y].find((column) => !result.columns.includes(column));
+  const [value] = y;
+  const by = type !== 'pie' && y.length === 1 ? visual.col_col : undefined;
+  const missing = [x, ...y, ...(by === undefined ? [] : [by])].find((column) => !result.columns.includes(column));
   if (missing !== undefined) {
     return { ok: false, problem: { kind: 'missing_column', column: missing } };
   }
   if (result.rows.length === 0) {
     return { ok: false, problem: { kind: 'empty' } };
+  }
+  if (by !== undefined && value !== undefined) {
+    const split = splitData(result, { x, y: value, split: by }, visual);
+    return 'kind' in split ? { ok: false, problem: split } : { ok: true, data: { ...split, shown: formatDateLabels(split.labels) } };
   }
   const labels = axisLabels(result, x);
   const series = y.map((name) => {
