@@ -18,7 +18,7 @@ export interface ColumnsInView {
 }
 
 // Every column keeps this much room at either side of its words, so one that goes no further under its neighbour says all of them.
-const OWN_ROOM = 10;
+export const OWN_ROOM = 10;
 
 /** The columns that can be read between `from` and `to`; null while all of them are, or where there is no room for even one. */
 export function columnsInView(columns: readonly Edges[], from: number, to: number): ColumnsInView | null {
@@ -37,6 +37,19 @@ export function cutColumns(columns: readonly Edges[], view: ColumnsInView | null
     start: before === undefined ? 0 : Math.max(0, before.end - view.from),
     end: after === undefined ? 0 : Math.max(0, view.to - after.start),
   };
+}
+
+/**
+ * How far to scroll for the nearest column that is not whole on that side to stand beside the names, or beside the
+ * totals. A column wider than the view is passed one view at a time.
+ */
+export function step(side: Side, columns: readonly Edges[], from: number, to: number): number {
+  if (side === 'end') {
+    const next = columns.find(({ start, end }) => end > to + OWN_ROOM && start > from + OWN_ROOM);
+    return Math.min(next?.start ?? to, to) - from;
+  }
+  const next = columns.filter(({ start, end }) => start < from - OWN_ROOM && end < to - OWN_ROOM).at(-1);
+  return Math.max(next?.end ?? from, from) - to;
 }
 
 function measured(region: HTMLElement) {
@@ -73,37 +86,42 @@ function layEdges(region: HTMLElement, columns: readonly Edges[], view: ColumnsI
   }
 }
 
+/** Scrolls until the nearest column that is out of view on that side stands whole beside the names, or beside the totals. */
+export function bringIn(region: HTMLElement, side: Side) {
+  const { rtl, columns, from, to } = measured(region);
+  const by = step(side, columns, from, to);
+  region.scrollBy({ left: rtl ? -by : by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+/** Calls `read` now, and again whenever `region` scrolls or changes size, or what it holds does. */
+export function watchView(region: HTMLElement, read: () => void): () => void {
+  read();
+  const observer = new ResizeObserver(read);
+  observer.observe(region);
+  // Its columns widen when a font arrives.
+  if (region.firstElementChild !== null) observer.observe(region.firstElementChild);
+  region.addEventListener('scroll', read, { passive: true });
+  return () => {
+    observer.disconnect();
+    region.removeEventListener('scroll', read);
+  };
+}
+
 /** Which columns of a table that scrolls sideways can be read, and a way to bring in the ones beside them. */
 export function useColumnsInView(region: RefObject<HTMLElement | null>, content: unknown) {
   const [view, setView] = useState<ColumnsInView | null>(null);
   useLayoutEffect(() => {
     const element = region.current;
     if (element === null) return undefined;
-    const read = () => {
+    return watchView(element, () => {
       const { columns, from, to } = measured(element);
       const next = columnsInView(columns, from, to);
       layEdges(element, columns, next);
       setView((now) => (now?.first === next?.first && now?.last === next?.last && now?.from === next?.from && now?.to === next?.to ? now : next));
-    };
-    read();
-    const observer = new ResizeObserver(read);
-    observer.observe(element);
-    // Its columns widen when a font arrives.
-    if (element.firstElementChild !== null) observer.observe(element.firstElementChild);
-    element.addEventListener('scroll', read, { passive: true });
-    return () => {
-      observer.disconnect();
-      element.removeEventListener('scroll', read);
-    };
+    });
   }, [region, content]);
-  /** Scrolls until the nearest column that is out of view on that side stands whole beside the names, or beside the totals. */
   function reach(side: Side) {
-    if (region.current === null || view === null) return;
-    const { rtl, columns, from, to } = measured(region.current);
-    const next = side === 'end' ? columns[view.last + 1] : columns[view.first - 1];
-    if (next === undefined) return;
-    const by = side === 'end' ? next.start - from : next.end - to;
-    region.current.scrollBy({ left: rtl ? -by : by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (region.current !== null) bringIn(region.current, side);
   }
   return { view, reach };
 }

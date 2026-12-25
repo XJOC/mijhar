@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject, type UIEventHandler } from 'react';
 
 import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
 import { displayedCell, dateLengths, keyLengths, layoutColumns, shownLengths } from './tableColumns';
@@ -9,6 +9,7 @@ import { formatCell, formatNumber, isIdColumn, isNumericCell } from '../features
 import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, scrolledTo, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
+import { FurtherColumns } from './FurtherColumns';
 import { Icon } from './icons';
 import { Amount } from './Riyal';
 
@@ -55,6 +56,7 @@ const FRAME = { card: '', framed: 'rounded-md border border-seam bg-panel', page
 // 24rem. On a page it grows with its rows up to the room left, and stops at 24rem on
 // phones, where the page itself scrolls.
 const VIEW = { card: 'min-h-0 flex-1', framed: 'max-h-96', page: 'min-h-0 max-phone:max-h-96' } as const;
+const PLACE = { card: 'flex-1', framed: '', page: '' } as const;
 
 // The outer columns start and end on a card's own padding, under its title.
 const EDGE = 'first:ps-(--cell-x,14px) last:pe-(--cell-x,14px)';
@@ -176,6 +178,26 @@ function TableFooter({ result, variant }: Pick<DataTableProps, 'result' | 'varia
   );
 }
 
+interface TableRegionProps {
+  region: RefObject<HTMLDivElement | null>;
+  variant: keyof typeof FRAME;
+  layout: Layout;
+  onScroll: UIEventHandler<HTMLDivElement>;
+  children: ReactNode;
+}
+
+/** The frame of a table with rows: the part that scrolls, and the way to the columns past its end. */
+function TableRegion({ region, variant, layout, onScroll, children }: TableRegionProps) {
+  return (
+    <div className={`relative flex min-h-0 flex-col overflow-hidden ${PLACE[variant]} ${FRAME[variant]}`}>
+      <div ref={region} onScroll={onScroll} className={`@container overflow-auto ${VIEW[variant]}`}>
+        {children}
+      </div>
+      <FurtherColumns region={region} content={layout} />
+    </div>
+  );
+}
+
 interface TableHeadProps {
   layout: Layout;
   resize?: ResizeColumn | undefined;
@@ -200,6 +222,7 @@ function TableHead({ layout, resize, numeric = [], rowRef, sorting, columnHeader
               scope="col"
               title={name}
               aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
+              data-column-name=""
               style={{ width: width ?? content ?? fluid }}
               className={`h-field ${content !== undefined ? 'w-48' : 'w-40'} relative truncate border-b border-seam px-3.5 ${EDGE} text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
             >
@@ -356,10 +379,11 @@ export function DataTable({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div
-        ref={viewRef}
+      <TableRegion
+        region={viewRef}
+        variant={variant}
+        layout={layout}
         onScroll={(event) => setViewport(follow(event.currentTarget, headRef.current, rowRef.current, result.rows.length))}
-        className={`@container overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
       >
         <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
           <TableHead layout={layout} resize={resize} numeric={numeric} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
@@ -369,7 +393,7 @@ export function DataTable({
             {visible.after > 0 && <tr aria-hidden="true" style={{ height: visible.after }} />}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
       {footer && <TableFooter result={result} variant={variant} />}
     </div>
   );
