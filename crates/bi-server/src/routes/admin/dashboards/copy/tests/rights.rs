@@ -159,8 +159,9 @@ async fn a_saved_question_takes_what_placing_it_takes() {
     assert_refused(&world, &cookie, "question not seen").await;
 
     let world = World::empty().await;
-    placed(&world, world.from, world.project).await;
-    let cookie = builder(&world, &[]).await;
+    let other = fixtures::project(world.pool(), "other", true).await.id;
+    placed(&world, world.from, other).await;
+    let cookie = builder(&world, &[(other, true)]).await;
     assert_refused(&world, &cookie, "database not used").await;
 
     let world = World::empty().await;
@@ -195,8 +196,14 @@ async fn opening_the_board_and_building_where_it_goes_are_asked_first() {
     assert_eq!((sent.status, sent.body), forbidden);
     let only_from = roles::role(pool, "Only from", &[(world.from, true)], &[]).await;
     let (_user, cookie) = roles::holder(pool, "f@x.com", only_from).await;
+    let before = world.rows().await;
     let sent = world.copy_as(&cookie).await;
     assert_eq!((sent.status, sent.body), forbidden);
+    assert_eq!(
+        world.rows().await,
+        before,
+        "nothing lands where one may not build"
+    );
 }
 
 /// A viewer of the board is sent none of its SQL, which a copy in a folder of
