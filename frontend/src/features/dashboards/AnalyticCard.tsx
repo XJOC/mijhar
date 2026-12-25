@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 
-import { isForbidden, isUnauthenticated } from '../../api/errors';
+import { canRetry, isForbidden, isUnauthenticated } from '../../api/errors';
 import type { QueryResult, Widget } from '../../api/types';
 import { isDecimalText } from './charts/format';
 
@@ -25,15 +25,24 @@ type Face = Source & Pick<Widget, 'chart_type'>;
 type CardState =
   | { kind: 'loading'; result?: never }
   | { kind: 'error'; result?: never }
-  | { kind: 'empty' | 'data'; result: QueryResult };
+  | { kind: 'empty' | 'data'; result: QueryResult; stale: boolean };
+
+/**
+ * A refresh that failed for a passing reason leaves the last answer worth showing. A refusal does not, and neither
+ * does a private card, whose answer must have been checked against the access held now.
+ */
+export function keptAnswer(widget: Source, run: UseQueryResult<QueryResult>): boolean {
+  return run.isRefetchError && canRetry(run.error) && !isPrivateCard(widget) && run.data.period === undefined;
+}
 
 /** The body and its timestamps must agree. A failed refetch may still carry the previous data. */
-export function cardState(widget: Face, run: UseQueryResult<QueryResult>): CardState {
+export function cardState(widget: Face, run: UseQueryResult<QueryResult>, keeps = false): CardState {
+  const stale = keeps && keptAnswer(widget, run);
   const guarded = isPrivateCard(widget) || run.data?.period !== undefined;
   if (run.isPending || run.isPlaceholderData || (guarded && run.fetchStatus !== 'idle')) return { kind: 'loading' };
-  if (run.isError || (widget.shared_metric && !matchesMetric(widget, run.data))) return { kind: 'error' };
+  if ((run.isError && !stale) || run.data === undefined || (widget.shared_metric && !matchesMetric(widget, run.data))) return { kind: 'error' };
   const empty = run.data.rows.length === 0 && !hasPeriod(widget, run.data);
-  return { kind: empty ? 'empty' : 'data', result: run.data };
+  return { kind: empty ? 'empty' : 'data', result: run.data, stale };
 }
 
 /** A shared amount is a single published value. Never use the first cell of an impact preview. */

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 
 import { useIsPhone } from '../../components/useIsPhone';
 
-// Pixels: the name's own row, and the phone's top bar, which is already stuck above the board.
+// Pixels.
 const NAME_ROW = 32;
-const TOP_BAR = 52;
 // Between the name and the first filter, and between two filters.
 const NAME_GAP = 16;
 const FILTER_GAP = 8;
+
+/** The height of what is stuck above the board on a phone. */
+const topBar = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--phone-bar')) || 0;
 
 /**
  * Whether the page's title has left the top, so the bar says which dashboard this is. Looked up with each render: the
@@ -22,7 +24,7 @@ function useTitleGone(bar: RefObject<HTMLDivElement | null>, phone: boolean, bes
       return undefined;
     }
     // On a phone the document scrolls; above it the board's own box does.
-    const above = (phone ? TOP_BAR : 0) + (beside ? 0 : NAME_ROW);
+    const above = (phone ? topBar() : 0) + (beside ? 0 : NAME_ROW);
     const observer = new IntersectionObserver(([entry]) => setGone(entry?.isIntersecting === false), {
       root: phone ? null : scroller,
       rootMargin: `-${String(above)}px 0px 100% 0px`,
@@ -61,11 +63,11 @@ function useFit(bar: RefObject<HTMLDivElement | null>, phone: boolean): boolean 
       element.removeAttribute('data-split');
       setBeside(fitsBeside(element));
       const whole = element.offsetHeight;
-      const split = whole + (phone ? TOP_BAR : 0) > window.innerHeight / 4;
+      const split = whole + (phone ? topBar() : 0) > window.innerHeight / 4;
       if (split) element.setAttribute('data-split', '');
       const tabs = element.querySelector<HTMLElement>('[role="tablist"]')?.parentElement;
       const stuck = split ? NAME_ROW + (tabs?.offsetHeight ?? 0) : whole;
-      scroller.style.setProperty('--bar-h', `${String(stuck + (phone ? TOP_BAR : 0))}px`);
+      scroller.style.setProperty('--bar-h', `${String(stuck + (phone ? topBar() : 0))}px`);
     };
     const uncover = (event: FocusEvent) => {
       const target = event.target;
@@ -115,12 +117,12 @@ export function BoardBar({ title, children }: { title: string; children: ReactNo
       ref={bar}
       data-board-bar=""
       data-stuck={stuck ? '' : undefined}
-      className="group/bar pointer-events-none sticky -top-4.5 z-10 -mx-6 *:pointer-events-auto has-[[aria-expanded=true]]:z-40 data-split:contents max-phone:top-13 max-phone:-mx-3.5"
+      className="group/bar pointer-events-none sticky -top-4.5 z-10 -mx-6 *:pointer-events-auto has-[[aria-expanded=true]]:z-40 data-split:contents max-phone:top-(--phone-bar) max-phone:-mx-3.5"
     >
       {!beside && (
         <div
           aria-hidden="true"
-          className="invisible -mt-8 flex h-8 items-end bg-page px-6 group-data-split/bar:sticky group-data-split/bar:-top-4.5 group-data-split/bar:z-10 group-data-split/bar:-mx-6 group-data-stuck/bar:visible max-phone:px-3.5 max-phone:group-data-split/bar:top-13 max-phone:group-data-split/bar:-mx-3.5"
+          className="invisible -mt-8 flex h-8 items-end bg-page px-6 group-data-split/bar:sticky group-data-split/bar:-top-4.5 group-data-split/bar:z-10 group-data-split/bar:-mx-6 group-data-stuck/bar:visible max-phone:px-3.5 max-phone:group-data-split/bar:top-(--phone-bar) max-phone:group-data-split/bar:-mx-3.5"
         >
           {name}
         </div>

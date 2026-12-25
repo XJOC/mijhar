@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import { accessRefused, cardState, isPrivateCard, useRetryFocus } from './AnalyticCard';
 import type { QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
-import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
+import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, CardStale, type CardActions } from './CardStates';
 import { ErrorBoundary } from './ErrorBoundary';
 import { WidgetBody } from './WidgetBody';
 
@@ -22,7 +22,7 @@ interface CardBodyProps {
 export function CardBody({ widget, run, actions }: CardBodyProps) {
   const kind = widget.chart_type;
   const focus = useRetryFocus();
-  const state = cardState(widget, run);
+  const state = cardState(widget, run, actions.keepsStale);
   if (state.kind === 'loading') {
     return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} rows={widget.height} />;
   }
@@ -36,12 +36,26 @@ export function CardBody({ widget, run, actions }: CardBodyProps) {
         actions={refused ? { describeError: safe.describeError } : safe} />
     );
   }
+  const note = state.stale && (
+    // A table reaches the cell's edges; its note keeps the text's margin.
+    <div className={kind === 'table' ? 'px-(--cell-x)' : ''}>
+      <CardStale at={run.dataUpdatedAt} />
+    </div>
+  );
   if (state.kind === 'empty') {
-    return <CardEmpty truncated={state.result.truncated} kind={kind} rows={widget.height} actions={safe} />;
+    return (
+      <>
+        {note}
+        <CardEmpty truncated={state.result.truncated} kind={kind} rows={widget.height} actions={safe} />
+      </>
+    );
   }
   return (
-    <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={() => focus.retry(reset)} />}>
-      <WidgetBody widget={widget} result={state.result} onReady={focus.ready} />
-    </ErrorBoundary>
+    <>
+      {note}
+      <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={() => focus.retry(reset)} />}>
+        <WidgetBody widget={widget} result={state.result} onReady={focus.ready} />
+      </ErrorBoundary>
+    </>
   );
 }

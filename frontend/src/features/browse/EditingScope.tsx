@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useMe } from '../auth/useMe';
 import { buildsSomewhere } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { CopyHost } from './CopyHost';
 import { EditingContext, mayOpen, NOT_EDITING, type Editing } from './editing';
 import { MoveHost } from './MoveHost';
 
@@ -16,6 +17,7 @@ export function EditingScope({ initial = NOT_EDITING, children }: { initial?: Ed
     <EditingContext value={{ editing: mayOpen(editing, admin, projects) ? editing : NOT_EDITING, edit, admin }}>
       {children}
       {builds && <MoveHost />}
+      {builds && <CopyHost />}
     </EditingContext>
   );
 }

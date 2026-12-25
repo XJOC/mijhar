@@ -39,6 +39,7 @@ function Menu({ dashboard, leading, onArrange }: DashboardMenuProps) {
     arrange: onArrange,
     rename: () => onFolderPage({ renameDashboard: dashboard.id }),
     move: () => edit({ kind: 'move', dashboardId: dashboard.id }),
+    copy: () => edit({ kind: 'copy', dashboardId: dashboard.id }),
     // Deleting is irreversible, so it confirms on the folder page, under the tile it removes.
     remove: () => onFolderPage({ confirmDashboard: dashboard.id }),
     nowhere,

@@ -17,12 +17,16 @@ import { newCardAddress } from '../create/newChoices';
 import { useShell } from '../workspace/shell';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { ActionWords } from './ActionWords';
+import { useAutoRefresh, withoutRefresh } from './autoRefresh';
 import { isPrivateCard } from './AnalyticCard';
 import { isQueryCard } from './cardKind';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
 import { BoardRefresh } from './BoardRefresh';
 import { LEADING_ACTION, MORE_ACTION, NAME_ROOM, NAMED_ACTION, NAMED_ACTIONS } from './cardTools';
+import { DisplayMenu, useRefreshChoice } from './DisplayMenu';
 import { downloadDashboardYaml } from './exportYaml';
+import { useFullBoard } from './fullBoard';
+import { FullBoardLine } from './FullBoardLine';
 import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
 import { PublicTag } from './share/PublicTag';
@@ -30,7 +34,7 @@ import { SharePanel } from './share/SharePanel';
 import { hasTabs, openTabLink } from './tabs';
 
 // The current address already includes the applied filters.
-function useCopyLink(tab: Tab | null) {
+function useCopyLink(tab: Tab | null, filters: DashboardView['filters']) {
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
   useEffect(() => {
     if (notice === null) return;
@@ -39,7 +43,7 @@ function useCopyLink(tab: Tab | null) {
   }, [notice]);
   async function copy() {
     try {
-      const url = window.location.href;
+      const url = withoutRefresh(window.location.href, filters);
       await navigator.clipboard.writeText(tab === null ? url : openTabLink(url, tab));
       const text = tab === null ? t('dashboard.link_copied') : t('tabs.link_copied').replace('{name}', tab.name);
       setNotice({ text, failed: false });
@@ -132,10 +136,15 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard, ph
   );
 }
 
+// A phone's one line holds six actions, and the narrowest phones five: more of them take a second line rather than
+// shrink below a finger. The row's own one-line rule is the more specific, hence the marks.
+const TWO_ROWS =
+  'max-phone:has-[>:nth-child(7)]:grid-flow-row! max-phone:has-[>:nth-child(7)]:grid-cols-4 max-[360px]:has-[>:nth-child(6)]:grid-flow-row! max-[360px]:has-[>:nth-child(6)]:grid-cols-4';
+
 /** Keep actions on the current board ahead of export and public sharing. */
 function HeaderActions(props: ActionsProps) {
   const { dashboard, admin, tab, running, applied, saved, onArrange, exporter, shareOpen, onShareOpen, privateBoard } = props;
-  const copy = useCopyLink(tab);
+  const copy = useCopyLink(tab, dashboard.filters);
   const phone = useIsPhone();
   return (
     <div data-many={dashboard.can_build ? '' : undefined} className="flex flex-wrap items-center justify-end gap-x-2 stacked:w-full">
@@ -143,7 +152,7 @@ function HeaderActions(props: ActionsProps) {
         {saved ? t('arrange.saved') : ''}
       </span>
       {copy.notice}
-      <div role="group" aria-label={t('dashboard.actions')} className={NAMED_ACTIONS}>
+      <div role="group" aria-label={t('dashboard.actions')} className={`${NAMED_ACTIONS} ${TWO_ROWS}`}>
         {dashboard.can_build && <EditActions dashboard={dashboard} tab={tab} />}
         {dashboard.can_build && dashboard.lock === null && !phone && (
           <button type="button" aria-label={t('arrange.menu')} title={t('arrange.menu')} onClick={() => onArrange('board')} className={NAMED_ACTION}>
@@ -160,6 +169,7 @@ function HeaderActions(props: ActionsProps) {
         {!privateBoard && <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />}
         {admin && !privateBoard && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
         {running.length > 0 && <BoardRefresh widgets={running} tabbed={tab !== null} />}
+        <DisplayMenu filters={dashboard.filters} />
         {dashboard.can_build && <MoreMenu {...props} copy={copy} phone={phone} />}
       </div>
     </div>
@@ -189,30 +199,44 @@ export function DashboardHeader(props: HeaderProps) {
   return <BoardHeader key={privateBoard ? 'private' : 'regular'} {...props} privateBoard={privateBoard} />;
 }
 
+function BoardTitle({ dashboard, admin, privateBoard, full, onShare }: { dashboard: DashboardView; admin: boolean; privateBoard: boolean; full: boolean; onShare: () => void }) {
+  return (
+    <div className={NAME_ROOM}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {/* The star follows the name's last word, also where the name takes two lines. */}
+        <div className="page-title min-w-0">
+          <h1 className="inline wrap-anywhere">{dashboard.title}</h1>
+          {!full && (
+            <span className="-my-2 ms-3 inline-block align-middle">
+              <DashboardStar dashboard={dashboard} />
+            </span>
+          )}
+        </div>
+        {!full && admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={onShare} />}
+      </div>
+      {!full && <BoardDescription dashboard={dashboard} />}
+    </div>
+  );
+}
+
 function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
-  const { dashboard, admin, tab, applied, privateBoard } = props;
+  const { dashboard, admin, tab, applied, running, privateBoard } = props;
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
+  const full = useFullBoard(useLocation().pathname);
+  useAutoRefresh(useRefreshChoice(dashboard.filters).minutes);
   return (
     <>
-      <BoardCrumbs dashboardId={dashboard.id} />
+      {!full && <BoardCrumbs dashboardId={dashboard.id} />}
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        <div className={NAME_ROOM}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {/* The star follows the name's last word, also where the name takes two lines. */}
-            <div className="page-title min-w-0">
-              <h1 className="inline wrap-anywhere">{dashboard.title}</h1>
-              <span className="-my-2 ms-3 inline-block align-middle">
-                <DashboardStar dashboard={dashboard} />
-              </span>
-            </div>
-            {admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
-          </div>
-          <BoardDescription dashboard={dashboard} />
-        </div>
-        <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
+        <BoardTitle dashboard={dashboard} admin={admin} privateBoard={privateBoard} full={full} onShare={() => setShareOpen(true)} />
+        {full ? (
+          <FullBoardLine filters={dashboard.filters} widgets={running} />
+        ) : (
+          <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
+        )}
       </div>
-      {dashboard.lock !== null && <LockLine className="mt-3">{t('lock.dashboard')}</LockLine>}
+      {!full && dashboard.lock !== null && <LockLine className="mt-3">{t('lock.dashboard')}</LockLine>}
       {!privateBoard && (
         <ReceiptStrip
           state={exporter.state}

@@ -252,6 +252,14 @@
   color-scheme: light;
 }
 
+/* What a phone keeps stuck at the top, which the board's own bars stop under. A board that fills the screen has none. */
+:root {
+  --phone-bar: 52px;
+}
+:root[data-full-board] {
+  --phone-bar: 0px;
+}
+
 /* A finger needs more room than a pointer: on phones every control is as high as a field. */
 @media (width < 761px) {
   :root {

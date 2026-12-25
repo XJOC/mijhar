@@ -5,14 +5,24 @@ import { t } from '../../i18n';
 import { NAMED_ACTION } from './cardTools';
 import { RefreshAction } from './RefreshAction';
 
-/** The arrival of the oldest answer on show; null while none has arrived. */
+/** The arrival of the oldest answer on show, also one a failed refresh left there; null while none has arrived. */
 function oldestAnswer(client: QueryClient, widgets: readonly number[]): number | null {
   // By what is mounted and not by key: a private card's run is kept under a longer one of its own.
   const shown = client.getQueryCache().findAll({
     type: 'active',
-    predicate: ({ queryKey: [kind, id, op], state }) => kind === 'widgets' && op === 'run' && widgets.some((one) => one === id) && state.status === 'success',
+    predicate: ({ queryKey: [kind, id, op], state }) => kind === 'widgets' && op === 'run' && widgets.some((one) => one === id) && state.data !== undefined,
   });
   return shown.length === 0 ? null : Math.min(...shown.map(({ state }) => state.dataUpdatedAt));
+}
+
+export function useOldestAnswer(widgets: readonly number[]): number | null {
+  const client = useQueryClient();
+  const subscribe = useCallback((notify: () => void) => client.getQueryCache().subscribe(notify), [client]);
+  return useSyncExternalStore(
+    subscribe,
+    () => oldestAnswer(client, widgets),
+    () => null,
+  );
 }
 
 /**
@@ -22,12 +32,7 @@ function oldestAnswer(client: QueryClient, widgets: readonly number[]): number |
  */
 export function BoardRefresh({ widgets, tabbed }: { widgets: readonly number[]; tabbed: boolean }) {
   const client = useQueryClient();
-  const subscribe = useCallback((notify: () => void) => client.getQueryCache().subscribe(notify), [client]);
-  const oldest = useSyncExternalStore(
-    subscribe,
-    () => oldestAnswer(client, widgets),
-    () => null,
-  );
+  const oldest = useOldestAnswer(widgets);
   return (
     <RefreshAction
       at={oldest}

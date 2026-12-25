@@ -46,6 +46,7 @@ export function TileMenu({ dashboard }: { dashboard: WorkspaceDashboard }) {
   const actions: Actions = {
     rename: () => edit({ kind: 'rename-dashboard', dashboardId: dashboard.id }),
     move: () => edit({ kind: 'move', dashboardId: dashboard.id }),
+    copy: () => edit({ kind: 'copy', dashboardId: dashboard.id }),
     remove: () => edit({ kind: 'confirm-dashboard', dashboardId: dashboard.id }),
     nowhere,
   };
