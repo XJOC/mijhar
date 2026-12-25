@@ -30,20 +30,17 @@ test('columns with no room for words keep their axes', () => {
   expect(plotFace(data([80, 100], LONG), 'bar', { width: 200, height: 100 }, width)).toBe('axes');
 });
 
-test('an area, or a line that reaches down to half of its highest, is a body named at its foot', () => {
+test('an area, or a line that reaches down to half of its highest, is a body on zero', () => {
   expect(plotFace(data([80, 100]), 'area', room, width)).toBe('body');
   expect(plotFace(data([40, 100]), 'line', room, width)).toBe('body');
+  expect(plotFace(data([1, 100]), 'line', room, width)).toBe('body');
 });
 
-test('a body too low to hold its names has them below', () => {
-  expect(plotFace(data([1, 100]), 'line', room, width)).toBe('body-under');
-});
-
-test('a line that stays above half of its highest keeps its axis', () => {
+test('a line that stays above half of its highest keeps its own range', () => {
   expect(plotFace(data([80, 100]), 'line', room, width)).toBe('axes');
 });
 
-test('several series, a negative value, a small box, an unmeasured one and a pie keep their axes', () => {
+test('several series, a negative value, a small box, an unmeasured one and a pie have no words of their own', () => {
   const two = data([80, 100]);
   expect(plotFace({ ...two, series: [...two.series, ...two.series] }, 'bar', room, width)).toBe('axes');
   expect(plotFace(data([-5, 100]), 'bar', room, width)).toBe('axes');

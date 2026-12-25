@@ -91,8 +91,8 @@ export function columnWords(theme: ChartTheme, face: PlotFace): Plugin<AxisType>
   };
 }
 
-/** The periods at a plot's foot: inside its body, else under the plot. */
-export function footWords(theme: ChartTheme, face: PlotFace, color: string): Plugin<AxisType> {
+/** The periods under a plot that stands beside an axis. */
+export function footWords(theme: ChartTheme): Plugin<AxisType> {
   return {
     id: 'footWords',
     afterDatasetsDraw(chart) {
@@ -104,11 +104,10 @@ export function footWords(theme: ChartTheme, face: PlotFace, color: string): Plu
       ctx.save();
       ctx.direction = theme.dir;
       ctx.font = wordFont(theme, false);
-      ctx.fillStyle = face === 'body' ? color : theme.text;
-      // A body's names keep off the card's edge; beside an axis the end names stand flush with the plot's ends.
-      const [from, to] = face === 'axes' ? [chartArea.left - EDGE, chartArea.right + EDGE] : [0, chart.width];
-      for (const { name, x } of footNames(foot, (at) => axis.getPixelForValue(at), (text) => ctx.measureText(text).width, from, to)) {
-        footName(ctx, name, x, chartArea.bottom, face !== 'body');
+      ctx.fillStyle = theme.text;
+      // The end names stand flush with the plot's ends.
+      for (const { name, x } of footNames(foot, (at) => axis.getPixelForValue(at), (text) => ctx.measureText(text).width, chartArea.left - EDGE, chartArea.right + EDGE)) {
+        footName(ctx, name, x, chartArea.bottom, true);
       }
       ctx.restore();
     },
@@ -272,8 +271,7 @@ export function pointWords(theme: ChartTheme, face: PlotFace, solid: boolean): P
         dot(ctx, peak.x, peak.y, theme);
       }
       if (end !== undefined) {
-        // A body with its names inside keeps the value off their line.
-        const floor = chartArea.bottom - (face === 'body' ? WORD_GAP + theme.fontSize + 4 : 2);
+        const floor = chartArea.bottom - 2;
         const width = amount(ctx, theme, words, last, null);
         const at = endPlace(end.y, before?.y ?? end.y, width, { chartWidth: chart.width, floor, font: theme.fontSize, taken });
         ctx.fillStyle = solid && face !== 'axes' && onBody(points, at, theme.fontSize) ? theme.onAccent : theme.ink;

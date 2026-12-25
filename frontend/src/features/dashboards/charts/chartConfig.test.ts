@@ -137,11 +137,11 @@ test('x labels lie flat and are thinned evenly on line, area and bar charts', ()
   }
 });
 
-test('the value axis carries at most four labels on line, area and bar charts', () => {
+test('the value axis carries at most six labels on line, area and bar charts', () => {
   for (const type of ['line', 'area', 'bar'] as const) {
     const y = chartConfig(points(10), type, theme, noTip, rows).options?.scales?.y;
     // Gridlines are drawn at the labels, so they thin with them.
-    expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(4);
+    expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(6);
     expect(y?.grid?.display, type).not.toBe(false);
   }
 });
@@ -155,12 +155,27 @@ describe('a card one row tall leaves room for the plot and its x labels', () => 
     }
   });
 
-  test('at two rows the legend and four value labels stay', () => {
+  test('at two rows the legend and six value labels stay', () => {
     expect(chartRoom(2).legend).toBe(true);
     for (const type of ['line', 'area', 'bar'] as const) {
-      expect(chartConfig(points(10), type, theme, noTip, 2).options?.scales?.y?.ticks?.maxTicksLimit, type).toBe(4);
+      expect(chartConfig(points(10), type, theme, noTip, 2).options?.scales?.y?.ticks?.maxTicksLimit, type).toBe(6);
     }
   });
+});
+
+test('a line or an area on zero stands beside its value axis, whose labels are round steps up to the highest mark', () => {
+  for (const type of ['line', 'area'] as const) {
+    const config = chartConfig(points(10), type, theme, noTip, rows, undefined, 'body');
+    expect(config.options?.scales?.y, type).toMatchObject({ display: true, position: 'left', beginAtZero: true, max: 9, ticks: { includeBounds: false } });
+    expect(config.data.datasets[0], type).toMatchObject({ fill: 'origin' });
+  }
+  // Under a solid area the lines its values are read by would be hidden.
+  const layer = (type: 'line' | 'area') => chartConfig(points(10), type, theme, noTip, rows, undefined, 'body').options?.scales?.y?.grid?.z;
+  expect([layer('line'), layer('area')]).toEqual([0, 1]);
+});
+
+test('columns that carry their own values have no value axis', () => {
+  expect(chartConfig(points(3), 'bar', theme, noTip, rows, undefined, 'flat').options?.scales?.y).toMatchObject({ display: false });
 });
 
 test('the pie names are drawn by the card, never by Chart.js', () => {

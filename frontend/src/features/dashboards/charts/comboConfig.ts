@@ -120,6 +120,6 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
         ...(secondAxis ? { y1: valueScale('right', valuesOf(data, combo, 'line'), steps, theme, valueLabels) } : {}),
       },
     },
-    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme, 'axes', theme.text), crosshair(theme.baseline)],
+    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme), crosshair(theme.baseline)],
   };
 }

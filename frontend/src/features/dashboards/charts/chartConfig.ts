@@ -51,13 +51,13 @@ export interface ChartRoom {
 
 /**
  * Chart.js's default of 11 puts a label on every gridline of a narrow range
- * (148 to 158 thousand); four still lands on round steps and leaves the eye to
- * the marks. A card one row tall (`rows`, its height in board rows) has room
- * for the plot and its x labels only, so it drops the legend and keeps three
- * (DESIGN.md, Chart axes).
+ * (148 to 158 thousand); six still lands on round steps, near enough to read
+ * any point against. A card one row tall (`rows`, its height in board rows) has
+ * room for the plot and its x labels only, so it drops the legend and keeps
+ * three (DESIGN.md, Chart axes).
  */
 export function chartRoom(rows: number): ChartRoom {
-  return rows <= 1 ? { legend: false, valueLabels: 3 } : { legend: true, valueLabels: 4 };
+  return rows <= 1 ? { legend: false, valueLabels: 3 } : { legend: true, valueLabels: 6 };
 }
 
 /**
@@ -193,7 +193,7 @@ function lineLook(color: string, type: PlotType, alone: boolean, face: PlotFace)
   if (type === 'area') {
     return alone ? { width: 0, fill: color } : { width: 2.5, fill: withAlpha(color, AREA_ALPHA) };
   }
-  return { width: alone ? 3 : 2.5, fill: alone && face !== 'axes' ? withAlpha(color, BODY_ALPHA) : null };
+  return { width: alone ? 3 : 2.5, fill: alone && face === 'body' ? withAlpha(color, BODY_ALPHA) : null };
 }
 
 export function lineDataset(series: Series, color: string, theme: ChartTheme, { width, fill }: LineLook): ChartDataset<'line'> {
@@ -257,9 +257,6 @@ function datasetsFor(data: ChartData, type: PlotType, theme: ChartTheme, face: P
   });
 }
 
-// What the peak's dot needs before the plot's start to be drawn whole.
-const DOT_ROOM = 7;
-
 /**
  * The names at the foot of a plot over time, and of a lone line. An axis would thin them from the first and leave the last
  * period out. Null for names of things, which the axis cuts to their slots, and for columns that carry their own.
@@ -270,18 +267,17 @@ export function footOf(data: ChartData, lone: boolean): Foot | null {
 
 /** What the words of a plot take around it: the values over flat columns, and above a line the values of its points. */
 function wordRoom(type: PlotType, face: PlotFace, words: PlotWords | null, foot: Foot | null) {
-  const bottom = face === 'flat-under' || face === 'body-under' || (face === 'axes' && foot !== null) ? WORD_LINE : 0;
+  const bottom = face === 'flat-under' || foot !== null ? WORD_LINE : 0;
   if (words === null || type === 'bar') {
     return { top: face === 'flat' || face === 'flat-under' ? WORD_LINE : 0, bottom };
   }
-  // The last point has no dot, so the plot runs to its end.
-  return { top: WORD_LINE + 4, bottom, left: words.leading === 0 ? DOT_ROOM : 0 };
+  return { top: WORD_LINE + 4, bottom };
 }
 
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom, face: PlotFace, drill?: ChartDrill): ChartConfiguration<AxisType> {
   const font = { family: theme.font, size: theme.fontSize };
   const words = plotWords(data, drill?.lit ?? null);
-  const written = face !== 'axes';
+  const written = face !== 'axes' && face !== 'body';
   const foot = type === 'bar' && written ? null : footOf(data, type !== 'bar' && words !== null);
   const plot = { labels: data.labels, datasets: datasetsFor(data, type, theme, face, words) };
   return {
@@ -300,20 +296,23 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
         x: { display: !written, ticks: { ...xTicks(theme, data), display: foot === null }, grid: { display: false }, border: { color: theme.baseline } },
-        // Bars and filled areas are read against zero; a line with an axis is read by its shape.
+        // Bars and filled bodies are read against zero; a line in its own range by its shape.
         y: {
           display: !written,
           position: 'left',
-          beginAtZero: written || type !== 'line',
+          beginAtZero: face !== 'axes' || type !== 'line',
           // The highest mark reaches the top: nothing above it needs an axis step.
-          ...(written ? { max: Math.max(...data.series.flatMap((series) => series.values.map((value) => value ?? 0))) } : {}),
+          ...(face !== 'axes' ? { max: Math.max(...data.series.flatMap((series) => series.values.map((value) => value ?? 0))) } : {}),
           ticks: {
             color: theme.text,
             font,
             maxTicksLimit: room.valueLabels,
+            // The highest mark says its own value; the axis keeps to round steps.
+            includeBounds: false,
             callback: valueLabel,
           },
-          grid: { color: theme.grid },
+          // A solid area would hide the lines its values are read by.
+          grid: { color: theme.grid, z: type === 'area' && words !== null ? 1 : 0 },
           border: { display: false },
         },
       },
@@ -324,7 +323,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
 
 /** Bars dim beside a hovered or lit one when they can be clicked; lines keep their crosshair and the lit dot. Words come last. */
 function axisPlugins(type: PlotType, theme: ChartTheme, face: PlotFace, drill?: ChartDrill): Plugin<AxisType>[] {
-  const foot = footWords(theme, face, type === 'area' ? theme.onAccent : theme.ink);
+  const foot = footWords(theme);
   if (type === 'bar') {
     const dimmed = drill === undefined ? [] : [dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), face === 'axes' ? drill.lit : null)];
     return [...dimmed, face === 'axes' ? foot : columnWords(theme, face)];

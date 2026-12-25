@@ -6,11 +6,11 @@ import { leadingRow } from './hbar';
 /**
  * How a plot says what it shows (DESIGN.md, Plots that write their own values). One series writes its names and values
  * on its marks: `flat` columns carry the value above and the name inside their foot, `upright` ones carry both inside,
- * reading up, and a `body` is a line or an area that stands on zero with its periods named at its foot. The `-under`
- * faces write the names below marks too short to hold them. `axes` is every other plot: several series, negative
- * values, or no room for words.
+ * reading up, and `flat-under` ones have the name below, being too short to hold it. Those write every value, so they
+ * have no axes. A `body` is a line or an area that stands on zero beside its axis. `axes` is every other plot: several
+ * series, negative values, or no room for words.
  */
-export type PlotFace = 'flat' | 'flat-under' | 'upright' | 'body' | 'body-under' | 'axes';
+export type PlotFace = 'flat' | 'flat-under' | 'upright' | 'body' | 'axes';
 
 /** The width of a word on the plot, in pixels; values are written `strong`. */
 export type WordWidth = (text: string, strong: boolean) => number;
@@ -68,7 +68,7 @@ export const COLUMN_SHARE = 0.84;
 export const THICKEST_COLUMN = 112;
 // An upright word needs its own line height across the column.
 const UPRIGHT_FROM = 18;
-// A line or an area keeps its axes in a plot smaller than this.
+// A line keeps its own range in a plot smaller than this.
 const BODY_FROM = { width: 220, height: 96 };
 
 interface PlotRoom {
@@ -107,5 +107,5 @@ export function plotFace(data: ChartData, type: PlotType, room: PlotRoom | null,
   if (known.length < 2 || room.width < BODY_FROM.width || room.height < BODY_FROM.height || (type === 'line' && lowest > 0.5)) {
     return 'axes';
   }
-  return (room.height - WORD_LINE) * lowest >= WORD_LINE + WORD_GAP ? 'body' : 'body-under';
+  return 'body';
 }

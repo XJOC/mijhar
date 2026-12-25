@@ -82,8 +82,6 @@ function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {
   const { legend } = chartRoom(rows);
   const names = pieNames(cols, rows);
   const reading = pie !== null && names !== 'none' && inspected !== null && inspected < data.shown.length ? inspected : null;
-  // A line's or an area's body with its words on it runs to the cell's edges and foot, as a number's trend does.
-  const bleed = (type === 'line' || type === 'area') && face !== 'axes';
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar'} />}
@@ -92,9 +90,8 @@ function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {
           tokens, the type and the face, because its plugins keep what they were made with. A pie's names sit beside that
           parent, never inside it, so the ring stays centred in it, under its total. */}
       <div dir="ltr" className={pie !== null ? `flex min-h-0 flex-1 gap-4 ${names === 'side' ? 'max-phone:flex-col @max-[420px]:flex-col' : 'flex-col'}` : 'contents'}>
-        {/* The face is chosen from this box, which the bleed leaves alone, so the choice cannot undo itself. */}
         <div ref={ref} className={`flex min-w-0 flex-1 flex-col ${legend ? 'min-h-30' : 'min-h-0'} ${pie !== null ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
-          <div className={`relative min-h-0 flex-1 ${bleed ? '-mx-(--cell-x,0px) -mb-(--cell-b,0px)' : ''}`}>
+          <div className="relative min-h-0 flex-1">
             <ChartCanvas key={`${look.key}-${type}-${face}`} config={config} label={label} activeIndex={pie !== null ? reading ?? active : marks.active ? active : undefined} />
             {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
             {pie !== null && pie.total !== null && <PieTotal total={pie.total} money={first?.money === true} decimals={first?.decimals ?? null} />}
