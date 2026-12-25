@@ -79,6 +79,7 @@
 - `PROJECT_PLAN.md` (القسم 7، قائمة الحارس، والقسم 4-د ونسخته في `AGENTS.md`)
 - الإصدار: `Cargo.toml` و`Cargo.lock`، و`README.md` و`README.ar.md`، و`docs/releases/v2.12.1.md`، و`docs/progress.md`
 - `docs/tracks/deep-sql.md` و`docs/reports/deep-sql.md`
+- بعد النشر: `docs/releases/history.json` و`history.md` بأمر `release-history.mjs --refresh` من سجل `v2.12.1` المنشور وحده، ولا يُكتب فيهما رقم بيد
 
 **الفحوص**
 
