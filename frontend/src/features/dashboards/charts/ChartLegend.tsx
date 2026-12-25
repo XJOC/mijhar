@@ -4,10 +4,12 @@ interface ChartLegendProps {
   colors: readonly string[];
   /** Bars take square swatches, lines short strokes. */
   squares?: boolean;
+  /** What the plot leaves out, after the names. */
+  note?: string | null;
 }
 
 /** Above the plot, in the page's own text (DESIGN.md, Line chart). One series needs none. */
-export function ChartLegend({ names, colors, squares = false }: ChartLegendProps) {
+export function ChartLegend({ names, colors, squares = false, note = null }: ChartLegendProps) {
   if (names.length < 2) {
     return null;
   }
@@ -19,6 +21,7 @@ export function ChartLegend({ names, colors, squares = false }: ChartLegendProps
           {name}
         </li>
       ))}
+      {note !== null && <li className="text-muted">{note}</li>}
     </ul>
   );
 }

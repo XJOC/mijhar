@@ -1,8 +1,7 @@
-/** One value under the pointer: which series, which row, and the value drawn. */
+/** One value under the pointer: which series, and which row. */
 export interface TipPoint {
   series: number;
   index: number;
-  value: number | null;
 }
 
 /**
@@ -32,7 +31,7 @@ interface Model {
   opacity: number;
   caretX: number;
   caretY: number;
-  dataPoints: { datasetIndex: number; dataIndex: number; raw: unknown }[];
+  dataPoints: { datasetIndex: number; dataIndex: number }[];
 }
 
 interface TipChart {
@@ -49,7 +48,6 @@ export function readTip(model: Model, width: number, plotTop: number, pie: boole
     points: model.dataPoints.map((point) => ({
       series: point.datasetIndex,
       index: point.dataIndex,
-      value: typeof point.raw === 'number' ? point.raw : null,
     })),
     x: model.caretX,
     box: width,

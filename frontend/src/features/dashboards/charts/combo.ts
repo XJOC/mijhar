@@ -8,7 +8,7 @@ export interface Combo {
   data: ChartData;
   /** One per series of `data`, in the order of `visual_config.y`. */
   kinds: SeriesKind[];
-  /** Lines get their own axis at the plot's right; bars keep the left. */
+  /** Lines get their own axis at the plot's right; bars keep the left. Always so beside shares, which share no unit with a line. */
   secondAxis: boolean;
 }
 
@@ -57,7 +57,7 @@ export function computeCombo(result: QueryResult, visual: VisualConfig): ComboRe
   if (!kinds.includes('line') || !kinds.includes('bar')) {
     return { ok: false, problem: { kind: 'combo_kinds' } };
   }
-  return { ok: true, combo: { data, kinds, secondAxis: visual.second_axis ?? autoSecondAxis(data, kinds) } };
+  return { ok: true, combo: { data, kinds, secondAxis: data.stack === 'percent' || (visual.second_axis ?? autoSecondAxis(data, kinds)) } };
 }
 
 const NICE_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 10] as const;

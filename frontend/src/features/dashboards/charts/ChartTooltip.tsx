@@ -6,6 +6,7 @@ import { t } from '../../../i18n';
 import { seriesLabel, type ChartData } from './chartData';
 import type { Direction } from './chartConfig';
 import { formatFixed } from './format';
+import { pileShare, pileTotal, shareText } from './stack';
 import { tipLeft, type ChartTip } from './tooltip';
 
 interface ChartTooltipProps {
@@ -29,20 +30,34 @@ interface TipRow {
   value: number | null;
   money: boolean;
   decimals: number | null;
+  /** Its part of the pile, where the plot draws shares. */
+  share: string | null;
 }
 
 function tipRows({ tip, data, colors, pie, squares = [] }: ChartTooltipProps): TipRow[] {
-  return tip.points.map((point) => {
+  const rows = tip.points.map((point) => {
     const series = data.series[pie ? 0 : point.series];
+    const share = data.stack === 'percent' ? pileShare(data.series, point.series, point.index) : null;
     return {
       name: series === undefined ? '' : seriesLabel(series),
       color: colors[pie ? point.index : point.series],
       square: squares[point.series] === true,
-      value: point.value,
+      value: series?.values[point.index] ?? null,
       money: series?.money === true,
       decimals: series?.decimals ?? null,
+      share: share === null ? null : shareText(share),
     };
   });
+  // A value with no row here is not one that is empty.
+  return data.split === undefined ? rows : rows.filter(({ value }) => value !== null);
+}
+
+/** The whole of a pile, which its height shows and no part says. */
+function totalRow({ tip, data }: ChartTooltipProps): TipRow | null {
+  const index = tip.points[0]?.index;
+  const [first] = data.series;
+  const total = data.stack === undefined || index === undefined ? null : pileTotal(data.series, index);
+  return total === null || first === undefined ? null : { name: t('chart.total'), color: undefined, square: false, value: total, money: first.money, decimals: first.decimals, share: null };
 }
 
 function TipValue({ row }: { row: TipRow }) {
@@ -105,6 +120,7 @@ export function ChartTooltip(props: ChartTooltipProps) {
   const share = first && props.shares?.[first.index];
   const rows = tipRows(props);
   const [only] = rows;
+  const total = totalRow(props);
   const { ref, position } = useTipPosition(tip);
   return (
     <div
@@ -126,8 +142,17 @@ export function ChartTooltip(props: ChartTooltipProps) {
               <span dir="ltr" className={FIGURE}>
                 <TipValue row={row} />
               </span>
+              {row.share !== null && <span dir="ltr" className="font-figure text-muted">{row.share}</span>}
             </p>
           ))}
+          {total !== null && (
+            <p className="flex items-center gap-1.5 border-t border-seam pt-1.5 text-label text-ink-2">
+              {total.name}
+              <span dir="ltr" className={`${FIGURE} font-semibold`}>
+                <TipValue row={total} />
+              </span>
+            </p>
+          )}
         </>
       )}
       {props.hint !== undefined && props.hint !== null && <p className="border-t border-seam pt-1.5 text-label-small whitespace-normal text-muted wrap-anywhere">{props.hint}</p>}

@@ -65,9 +65,11 @@ export function drawsBarList(type: ChartType, visual: VisualConfig, result: Quer
   if (type !== 'bar') {
     return false;
   }
+  // A list has neither a second series nor a scale for a goal to stand on.
+  const plain = visual.col_col === undefined && visual.goal === undefined;
   if (result === undefined) {
-    return visual.y.length === 1 && visual.col_col === undefined;
+    return visual.y.length === 1 && plain;
   }
   const { x, y } = resolveAxes(result, type, visual);
-  return y.length === 1 && visual.col_col === undefined && (x === null || barLayout(axisLabels(result, x)) === 'list');
+  return y.length === 1 && plain && (x === null || barLayout(axisLabels(result, x)) === 'list');
 }

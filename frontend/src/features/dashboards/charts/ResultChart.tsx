@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { t } from '../../../i18n';
+import { fill } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
 import { addsUp } from './addsUp';
 import { BarList } from './BarList';
@@ -10,6 +12,7 @@ import { CanvasMarks } from './CanvasMarks';
 import { ChartCanvas } from './ChartCanvas';
 import type { ChartDrill } from './chartDrill';
 import { figureText } from './figure';
+import { formatNumber } from './format';
 import { chartConfig, chartRoom, pieNames } from './chartConfig';
 import { drawnAs, seriesLabel, toChartData, type ChartData, type PlotType, type Series } from './chartData';
 import { ChartLegend } from './ChartLegend';
@@ -54,6 +57,11 @@ function chartDrill(marks: Marks, series: Series | undefined): ChartDrill {
   };
 }
 
+/** How many values a split chart draws of all it has, when it cannot add up the rest. */
+function leftOut({ split, series }: ChartData): string | null {
+  return split === undefined || split.left === 0 ? null : fill(t('chart.split_left'), { shown: formatNumber(series.length), count: formatNumber(series.length + split.left) });
+}
+
 interface CanvasPlotProps extends Omit<ResultChartProps, 'result' | 'visual'> {
   data: ChartData;
   marks: Marks;
@@ -84,7 +92,7 @@ function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {
   const reading = pie !== null && names !== 'none' && inspected !== null && inspected < data.shown.length ? inspected : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar'} />}
+      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar' || data.stack !== undefined} note={leftOut(data)} />}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
           one row tall gives it what is left, so nothing is cut. Keyed by the reading of the
           tokens, the type and the face, because its plugins keep what they were made with. A pie's names sit beside that

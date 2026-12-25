@@ -8,8 +8,10 @@ import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
 import { pieConfig } from './pieConfig';
 import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_LINE, type PlotFace, type PlotWords } from './plotFace';
+import { goalLine } from './goalLine';
 import { crosshair, DIMMED_ALPHA, dimOthers, litPoint } from './plotMarks';
 import { columnWords, footWords, pointWords, standOn, writeOn } from './plotWords';
+import { piled, shareLabel } from './stack';
 import { htmlTooltip, type OnTip } from './tooltip';
 
 /** Colors and fonts, which the component reads from tokens.css. */
@@ -245,6 +247,10 @@ function datasetsFor(data: ChartData, type: PlotType, theme: ChartTheme, face: P
   const colors = plotColors(theme, data, type);
   return data.series.map((series, index): ChartDataset<AxisType> => {
     const color = colors[index] ?? theme.accent;
+    if (data.stack !== undefined) {
+      const flat = type === 'bar' ? barDataset(series, color) : lineDataset(series, color, theme, { width: 0, fill: color });
+      return piled(flat, data.series, index, data.stack, theme.panel);
+    }
     if (words !== null && type === 'bar' && face !== 'axes') {
       return writeOn(writtenColumns(series, color, theme, words), words);
     }
@@ -272,6 +278,15 @@ function wordRoom(type: PlotType, face: PlotFace, words: PlotWords | null, foot:
     return { top: face === 'flat' || face === 'flat-under' ? WORD_LINE : 0, bottom };
   }
   return { top: WORD_LINE + 4, bottom };
+}
+
+/** Where the value axis ends: at the highest mark of a plot that says its values, at the whole of shares, and never below the goal. */
+function highestMark(data: ChartData, face: PlotFace) {
+  if (data.stack === 'percent') {
+    return { max: 1 };
+  }
+  const goal = data.goal ?? 0;
+  return face === 'axes' ? { suggestedMax: goal } : { max: Math.max(goal, ...data.series.flatMap((series) => series.values.map((value) => value ?? 0))) };
 }
 
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom, face: PlotFace, drill?: ChartDrill): ChartConfiguration<AxisType> {
@@ -302,22 +317,22 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
           position: 'left',
           beginAtZero: face !== 'axes' || type !== 'line',
           // The highest mark reaches the top: nothing above it needs an axis step.
-          ...(face !== 'axes' ? { max: Math.max(...data.series.flatMap((series) => series.values.map((value) => value ?? 0))) } : {}),
+          ...highestMark(data, face),
           ticks: {
             color: theme.text,
             font,
             maxTicksLimit: room.valueLabels,
             // The highest mark says its own value; the axis keeps to round steps.
             includeBounds: false,
-            callback: valueLabel,
+            callback: data.stack === 'percent' ? shareLabel : valueLabel,
           },
           // A solid area would hide the lines its values are read by.
-          grid: { color: theme.grid, z: type === 'area' && words !== null ? 1 : 0 },
+          grid: { color: theme.grid, z: type === 'area' && (words !== null || data.stack !== undefined) ? 1 : 0 },
           border: { display: false },
         },
       },
     },
-    plugins: axisPlugins(type, theme, face, drill),
+    plugins: [...axisPlugins(type, theme, face, drill), ...(data.goal === undefined ? [] : [goalLine(theme, data.goal)])],
   };
 }
 

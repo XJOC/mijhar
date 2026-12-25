@@ -14,7 +14,8 @@ export type ChartProblem =
   | { kind: 'gauge_range' }
   | { kind: 'combo_kinds' }
   | { kind: 'funnel_first_zero' }
-  | { kind: 'split_repeats' };
+  | { kind: 'split_repeats' }
+  | { kind: 'percent_negative' };
 
 export function problemMessage(problem: ChartProblem): MessageKey {
   switch (problem.kind) {
@@ -44,5 +45,7 @@ export function problemMessage(problem: ChartProblem): MessageKey {
       return 'chart.funnel_first_zero';
     case 'split_repeats':
       return 'chart.split_repeats';
+    case 'percent_negative':
+      return 'chart.percent_negative';
   }
 }

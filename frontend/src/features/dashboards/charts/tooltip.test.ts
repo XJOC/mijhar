@@ -14,8 +14,8 @@ function model(caretX: number, raws: unknown[]) {
 test('an axis tooltip sits at the top of the plot and flips past 55% of the width', () => {
   expect(readTip(model(100, [1200, null]), 400, 24, false)).toEqual({
     points: [
-      { series: 0, index: 3, value: 1200 },
-      { series: 1, index: 3, value: null },
+      { series: 0, index: 3 },
+      { series: 1, index: 3 },
     ],
     x: 100,
     box: 400,

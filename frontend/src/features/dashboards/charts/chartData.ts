@@ -35,6 +35,10 @@ export interface ChartData {
   sliceRows?: number[];
   /** The series are the values of a second column. */
   split?: Split;
+  /** The series stand on each other, as amounts or as shares of their sum. */
+  stack?: 'stacked' | 'percent';
+  /** A fixed value the plot marks with a line. */
+  goal?: number;
 }
 
 /** The data while series and slices are folded; the shown labels follow from the result. */
@@ -84,7 +88,7 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
   }
   if (by !== undefined && value !== undefined) {
     const split = splitData(result, { x, y: value, split: by }, visual);
-    return 'kind' in split ? { ok: false, problem: split } : { ok: true, data: { ...split, shown: formatDateLabels(split.labels) } };
+    return 'kind' in split ? { ok: false, problem: split } : withSettings({ ...split, shown: formatDateLabels(split.labels) }, visual, type);
   }
   const labels = axisLabels(result, x);
   const series = y.map((name) => {
@@ -104,7 +108,17 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
   }
   const data = { labels, series, other: false };
   const folded = type === 'pie' ? foldSlices(data) : foldSeries(data);
-  return { ok: true, data: { ...folded, shown: formatDateLabels(folded.labels) } };
+  return withSettings({ ...folded, shown: formatDateLabels(folded.labels) }, visual, type);
+}
+
+/** Stacking and the goal, where the type draws them. One series alone has nothing to stand on. */
+function withSettings(data: ChartData, visual: VisualConfig, type: PlotType): ChartDataResult {
+  const stack = (type === 'bar' || type === 'area') && data.series.length > 1 ? visual.stack : undefined;
+  if (stack === 'percent' && data.series.some(({ values }) => values.some((value) => value !== null && value < 0))) {
+    return { ok: false, problem: { kind: 'percent_negative' } };
+  }
+  const goal = type !== 'pie' && visual.stack !== 'percent' && visual.goal !== undefined && 'value' in visual.goal ? Number(visual.goal.value) : undefined;
+  return { ok: true, data: { ...data, ...(stack === undefined ? {} : { stack }), ...(goal === undefined ? {} : { goal }) } };
 }
 
 /** Adds up a row across series; NULL where every one is NULL, as a gap stays a gap. */

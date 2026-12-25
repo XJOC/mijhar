@@ -1,14 +1,16 @@
 import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 
-import type { ChartData } from './chartData';
+import type { ChartData, Series } from './chartData';
 import { barDataset, chartRoom, footOf, lineDataset, valueLabel, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
 import { drillOptions, type ChartDrill } from './chartDrill';
 import { axisBounds, type Combo } from './combo';
 import { NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
 import { WORD_LINE } from './plotFace';
+import { goalLine } from './goalLine';
 import { crosshair, DIMMED_ALPHA, dimOthers } from './plotMarks';
 import { footWords, standOn } from './plotWords';
+import { piled, pileTotal, shareLabel } from './stack';
 import { htmlTooltip, type OnTip } from './tooltip';
 
 // Bars are drawn before lines (a higher `order` is drawn first), so a line stays readable over a bar.
@@ -84,6 +86,19 @@ function valuesOf(data: ChartData, combo: Combo, kind: 'bar' | 'line' | 'all'): 
   return data.series.flatMap((series, index) => (kind === 'all' || combo.kinds[index] === kind ? series.values.map((value) => value ?? 0) : []));
 }
 
+/** What the first axis has to hold: its values, the piles they make, and the goal. */
+function firstAxis(combo: Combo, bars: readonly Series[]): number[] {
+  const { data, secondAxis } = combo;
+  const piles = data.stack === 'stacked' ? data.labels.map((_, index) => pileTotal(bars, index) ?? 0) : [];
+  return [...valuesOf(data, combo, secondAxis ? 'bar' : 'all'), ...piles, data.goal ?? 0];
+}
+
+/** Shares run from nothing to the whole, whatever the values are. */
+function shareScale(theme: ChartTheme, labels: number) {
+  const scale = valueScale('left', [1], 4, theme, labels);
+  return { ...scale, ticks: { ...scale.ticks, callback: shareLabel } };
+}
+
 /**
  * The Chart.js configuration for bars with a line, in a card `rows` board rows
  * tall. Both axes have the same number of steps, so the right axis's labels
@@ -94,10 +109,12 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
   const colors = plotColors(theme, data, 'bar');
   const steps = rows <= 1 ? 2 : 4;
   const { valueLabels } = chartRoom(rows);
+  const bars = data.series.filter((_, index) => kinds[index] === 'bar');
   const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
     const color = colors[index] ?? theme.accent;
     if (kinds[index] === 'bar') {
-      return { ...barDataset(series, color), order: BARS_FIRST, hoverBackgroundColor: color, yAxisID: 'y' };
+      const bar = { ...barDataset(series, color), order: BARS_FIRST, hoverBackgroundColor: color, yAxisID: 'y' };
+      return data.stack === undefined || bars.length < 2 ? bar : piled(bar, bars, bars.indexOf(series), data.stack, theme.panel);
     }
     return { ...lineDataset(series, color, theme, { width: 2.5, fill: null }), order: LINES_LAST, yAxisID: secondAxis ? 'y1' : 'y' };
   });
@@ -116,10 +133,10 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
         x: { ticks: { ...xTicks(theme, data), display: foot === null }, grid: { display: false }, border: { color: theme.baseline } },
-        y: valueScale('left', valuesOf(data, combo, secondAxis ? 'bar' : 'all'), steps, theme, valueLabels),
+        y: data.stack === 'percent' ? shareScale(theme, valueLabels) : valueScale('left', firstAxis(combo, bars), steps, theme, valueLabels),
         ...(secondAxis ? { y1: valueScale('right', valuesOf(data, combo, 'line'), steps, theme, valueLabels) } : {}),
       },
     },
-    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme), crosshair(theme.baseline)],
+    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme), crosshair(theme.baseline), ...(data.goal === undefined ? [] : [goalLine(theme, data.goal)])],
   };
 }

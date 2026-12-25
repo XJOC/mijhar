@@ -96,7 +96,7 @@ function columnFace(words: PlotWords, lowest: number, room: PlotRoom, width: Wor
 export function plotFace(data: ChartData, type: PlotType, room: PlotRoom | null, width: WordWidth): PlotFace {
   const words = type === 'pie' ? null : plotWords(data, null);
   const known = (data.series[0]?.values ?? []).filter((value) => value !== null);
-  const highest = Math.max(0, ...known);
+  const highest = Math.max(0, data.goal ?? 0, ...known);
   const lowest = known.length === 0 ? 0 : Math.min(...known) / highest;
   if (words === null || room === null || highest === 0 || lowest < 0) {
     return 'axes';
