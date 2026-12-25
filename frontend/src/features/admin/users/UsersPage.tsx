@@ -1,88 +1,88 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { Skeleton } from '../../../components/Skeleton';
-import { headCellClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
-import { AdminSection } from '../AdminPage';
 import { FailedBox } from '../roles/FailedBox';
+import { roleLabel } from '../roles/roleName';
+import { RowsLoading } from '../roles/RowsLoading';
 import { useRoleData, type RoleData } from '../roles/useRoleData';
-import { NewUserForm } from './NewUserForm';
+import { AddPerson } from './AddPerson';
 import { PersonAccess } from './PersonAccess';
+import { PersonRow } from './PersonRow';
+import { PersonSettings } from './PersonSettings';
 import { roleSentences } from './roleSentences';
-import { UserRow } from './UserRow';
 
 /** Each person and their one role: the first view of the people and permissions page. */
 export function UsersPage() {
   const loaded = useRoleData();
+  const [params] = useSearchParams();
+  // `user` is what the removed per-person screen took; its old links land on the person's row.
+  const asked = params.get('focus') ?? params.get('user');
   return (
     <div className="flex min-w-0 flex-col gap-4 wrap-anywhere max-phone:[&_:focus-visible:not(dialog_*)]:scroll-mt-28
       max-phone:[&_button:not(dialog_button)]:min-h-11 max-phone:[&_button:not(dialog_button)]:h-auto max-phone:[&_button:not(dialog_button)]:whitespace-normal">
       <h2 className="sr-only">{t('admin.users')}</h2>
-      <p className="text-control text-muted text-pretty">{t('users.lede')}</p>
-      {loaded.status === 'loading' && <Skeleton lines={8} />}
+      {loaded.status === 'loading' && <RowsLoading label={t('users.loading')} />}
       {loaded.status === 'error' && <FailedBox title={t('users.failed_title')} error={loaded.error} onRetry={loaded.retry} />}
-      {loaded.status === 'ready' && <People data={loaded.data} />}
+      {loaded.status === 'ready' && <People key={asked} data={loaded.data} asked={asked === null ? null : Number(asked)} />}
     </div>
   );
 }
 
-function People({ data }: { data: RoleData }) {
+/** Whose row opened without a press on it: a link asked for them, or they were added a moment ago. */
+interface Arrival {
+  id: number;
+  by: 'link' | 'adding';
+}
+
+function People({ data, asked }: { data: RoleData; asked: number | null }) {
+  const me = useMe();
   const sentences = useMemo(() => roleSentences(data.index, data.databases, data.roles), [data.index, data.databases, data.roles]);
+  const [open, setOpen] = useState(asked);
+  const [arrival, setArrival] = useState<Arrival | null>(asked === null ? null : { id: asked, by: 'link' });
+  /** Whose access the dialog shows. */
+  const [shown, setShown] = useState<number | null>(null);
+  const roleOf = (id: number) => data.roles.find((role) => role.id === id);
+  const arrived = (id: number, by: Arrival['by']) => arrival?.id === id && arrival.by === by;
+  const person = data.users.find((user) => user.id === shown);
+  const role = person && roleOf(person.role_id);
+
   return (
     <>
-      <AdminSection title={t('users.add')}>
-        <NewUserForm roles={data.roles} sentences={sentences} />
-      </AdminSection>
-      <AdminSection title={t('users.list')}>
-        <UsersTable data={data} sentences={sentences} />
-      </AdminSection>
-    </>
-  );
-}
-
-function UsersTable({ data, sentences }: { data: RoleData; sentences: ReadonlyMap<number, string> }) {
-  const me = useMe();
-  const [selected, setSelected] = useState<number | null>(null);
-  const person = selected === null ? undefined : data.users.find((user) => user.id === selected);
-  const role = person && data.roles.find((item) => item.id === person.role_id);
-  const [params] = useSearchParams();
-  // `user` is what the removed per-person screen took; its old links land on the person's row.
-  const focus = params.get('focus') ?? params.get('user');
-  if (data.users.length === 0) {
-    return <p className="text-control text-muted">{t('users.empty')}</p>;
-  }
-  return (
-    // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
-    // `relative` holds the header's sr-only text inside the scrolling box; outside it, it would widen the page on a phone.
-    <div role="region" aria-label={t('users.list')} tabIndex={0} className="relative -mx-5 -mb-5 overflow-x-auto max-phone:-mx-4 max-phone:-mb-4">
-      <table className="w-full border-separate border-spacing-0 text-control max-phone:block">
-        <thead className="max-phone:hidden">
-          <tr>
-            <th className={headCellClass}>{t('users.name')}</th>
-            <th className={headCellClass}>{t('users.email')}</th>
-            <th className={headCellClass}>{t('users.role')}</th>
-            <th className={headCellClass}>{t('users.status')}</th>
-            <th className={`${headCellClass} max-sheet:hidden`}>{t('users.password')}</th>
-            <th className={headCellClass}>
-              <span className="sr-only">{t('users.actions')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="max-phone:block">
-          {data.users.map((user) => (
-            <UserRow
-              key={user.id} user={user} isSelf={user.id === me.data?.id} roles={data.roles}
-              gives={sentences.get(user.role_id)} focused={String(user.id) === focus}
-              showAccess={() => setSelected(user.id)}
-            />
-          ))}
-        </tbody>
-      </table>
+      <AddPerson
+        roles={data.roles}
+        sentences={sentences}
+        onAdded={(user) => {
+          setArrival({ id: user.id, by: 'adding' });
+          setOpen(user.id);
+        }}
+      />
+      <ul aria-label={t('users.list')} className="divide-y divide-grid overflow-hidden rounded-sheet bg-panel">
+        {data.users.map((user) => {
+          const isSelf = user.id === me.data?.id;
+          const held = roleOf(user.role_id);
+          const gives = sentences.get(user.role_id);
+          return (
+            <PersonRow
+              key={user.id} user={user} isSelf={isSelf} role={held === undefined ? t('users.role_written') : roleLabel(held)} gives={gives}
+              open={open === user.id} added={arrived(user.id, 'adding')}
+              onToggle={() => {
+                setArrival(null);
+                setOpen(open === user.id ? null : user.id);
+              }}
+            >
+              <PersonSettings
+                user={user} isSelf={isSelf} roles={data.roles} gives={gives}
+                asked={arrived(user.id, 'link')} added={arrived(user.id, 'adding')} showAccess={() => setShown(user.id)}
+              />
+            </PersonRow>
+          );
+        })}
+      </ul>
       {person && role && (
-        <PersonAccess user={person} role={role} index={data.index} databases={data.databases} onClose={() => setSelected(null)} />
+        <PersonAccess user={person} role={role} index={data.index} databases={data.databases} onClose={() => setShown(null)} />
       )}
-    </div>
+    </>
   );
 }

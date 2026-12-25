@@ -7,7 +7,7 @@ import { Icon } from '../../../components/icons';
 import { plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 
-const ROW = 'relative grid grid-cols-[minmax(0,1fr)_220px_76px] items-center gap-4 border-b border-grid px-4 py-2.75 last:border-b-0 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:gap-x-2.5 max-phone:gap-y-1 max-phone:px-3 max-[320px]:grid-cols-1';
+const ROW = 'relative grid grid-cols-[minmax(0,1fr)_220px_76px] items-center gap-4 border-b border-grid px-5 py-2.75 last:border-b-0 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:gap-x-2.5 max-phone:gap-y-1 max-phone:px-4 max-[320px]:grid-cols-1';
 
 const firstNames = (holders: readonly User[]) => holders.map((user) => (user.name === '' ? user.email : (user.name.split(' ')[0] ?? user.name))).join(t('roles.name_separator'));
 

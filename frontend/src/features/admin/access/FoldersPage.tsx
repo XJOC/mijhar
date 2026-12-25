@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { WrittenRole } from '../../../api/types';
-import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { useWorkspaceTree } from '../../workspace/useWorkspaceTree';
@@ -10,6 +9,7 @@ import { useRoles } from '../adminQueries';
 import { FailedBox } from '../roles/FailedBox';
 import { indexFolders, type FolderIndex } from '../roles/folderIndex';
 import { FolderName } from '../roles/FolderName';
+import { RowsLoading } from '../roles/RowsLoading';
 import { SearchField } from '../roles/SearchField';
 import { quoted } from '../roles/sentence';
 import { FolderRoles } from './FolderRoles';
@@ -64,18 +64,6 @@ function Folders({ index, roles }: { index: FolderIndex; roles: readonly Written
   );
 }
 
-function Loading() {
-  return (
-    <div role="status" aria-busy="true" aria-label={t('access.loading')} className="overflow-hidden rounded-sheet bg-panel">
-      {['w-2/5', 'w-3/5', 'w-1/2', 'w-4/6', 'w-1/2', 'w-3/6'].map((width, row) => (
-        <div key={row} className="border-b border-grid px-4 py-4 last:border-b-0">
-          <SkeletonBar className={width} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Who sees each folder, worked out in the browser from the roles and the tree: two requests, however many folders. */
 export function FoldersPage() {
   const roles = useRoles();
@@ -92,7 +80,7 @@ export function FoldersPage() {
       ) : failed.length > 0 ? (
         <FailedBox title={t('access.failed_title')} error={failed[0]?.error} onRetry={() => failed.forEach((query) => void query.refetch())} />
       ) : (
-        <Loading />
+        <RowsLoading label={t('access.loading')} />
       )}
     </div>
   );

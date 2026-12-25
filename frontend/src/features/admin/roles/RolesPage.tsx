@@ -6,7 +6,6 @@ import { ApiError, apiSend } from '../../../api/client';
 import type { WrittenRole } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
-import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { AssistantPolicy } from '../../assistant/Policy';
@@ -16,6 +15,7 @@ import { FailedBox } from './FailedBox';
 import { grantsOf } from './grants';
 import { ReadyRow, RoleListRow } from './RoleListRow';
 import { roleLabel } from './roleName';
+import { RowsLoading } from './RowsLoading';
 import { oneLine, quoted } from './sentence';
 import { useRoleData, type RoleData } from './useRoleData';
 
@@ -26,7 +26,7 @@ const CREATE_SIZE = 'max-phone:h-auto max-phone:min-h-11 max-phone:max-w-full ma
 function Group({ title, note, label, children }: { title: string; note: ReactNode; label: string; children: ReactNode }) {
   return (
     <section aria-label={label} className="mt-4 rounded-sheet bg-panel">
-      <div className="flex min-h-field flex-wrap items-center gap-x-2 rounded-t-sheet border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
+      <div className="flex min-h-field flex-wrap items-center gap-x-2 rounded-t-sheet border-b border-seam bg-bg/50 px-5 text-label text-muted max-phone:px-4">
         <b className="font-semibold text-ink">{title}</b>
         <span className="ms-auto">{note}</span>
       </div>
@@ -37,7 +37,7 @@ function Group({ title, note, label, children }: { title: string; note: ReactNod
 
 function Empty() {
   return (
-    <div className="flex flex-col items-start gap-2 px-4 py-7">
+    <div className="flex flex-col items-start gap-2 px-5 py-7 max-phone:px-4">
       <h3 className="text-control font-semibold">{t('roles.empty_title')}</h3>
       <p className="max-w-[56ch] text-control text-ink-2 text-pretty">{t('roles.empty_text')}</p>
       <Link to="/settings/people/roles/new" className={`${buttonClass()} ${CREATE_SIZE} no-underline`}>
@@ -131,7 +131,7 @@ function Lists({ data }: { data: RoleData }) {
 function Header({ count }: { count: number | null }) {
   const full = count !== null && count >= MAX_ROLES;
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
       <p className="max-w-[78ch] text-control text-muted text-pretty">{t('roles.lede')}</p>
       {count !== null && (
         <div className="flex flex-wrap items-center gap-2">
@@ -160,25 +160,17 @@ function Header({ count }: { count: number | null }) {
   );
 }
 
-function Loading() {
-  return (
-    <div role="status" aria-busy="true" aria-label={t('roles.loading')} className="mt-4 overflow-hidden rounded-sheet bg-panel">
-      {['w-2/5', 'w-3/5', 'w-1/2', 'w-4/6', 'w-1/2', 'w-3/6'].map((width, row) => (
-        <div key={row} className="border-b border-grid px-4 py-4 last:border-b-0">
-          <SkeletonBar className={width} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function RolesPage() {
   const loaded = useRoleData();
   return (
     <div className="wrap-anywhere">
       <h2 className="sr-only">{t('admin.roles')}</h2>
       <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
-      {loaded.status === 'loading' && <Loading />}
+      {loaded.status === 'loading' && (
+        <div className="mt-4">
+          <RowsLoading label={t('roles.loading')} />
+        </div>
+      )}
       {loaded.status === 'error' && <FailedBox title={t('roles.failed_title')} error={loaded.error} onRetry={loaded.retry} />}
       {loaded.status === 'ready' && <Lists data={loaded.data} />}
     </div>

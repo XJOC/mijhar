@@ -10,7 +10,7 @@ import { fill } from '../../dashboards/drill';
 import { PersonMark } from './PersonMark';
 import { quoted } from './sentence';
 
-const STRIP = 'border-b border-grid bg-panel-2 px-4 pt-3 pb-3.5 text-control last:border-b-0';
+const STRIP = 'border-b border-grid bg-panel-2 px-5 pt-3 pb-3.5 max-phone:px-4 text-control last:border-b-0';
 
 /** Focus starts on the safe button of whichever strip opened. */
 function useSafeFocus() {
@@ -43,7 +43,7 @@ export function HeldStrip({ role, holders, onClose }: { role: WrittenRole; holde
                 {user.name === '' ? user.email : user.name}
                 {!user.is_active && <span className="rounded-xs border border-seam-strong px-1.5 text-label-small font-normal text-muted">{t('users.inactive')}</span>}
               </b>
-              <small dir="ltr" className="block truncate text-end font-mono text-mono-small text-muted">
+              <small dir="ltr" className="block truncate text-label text-muted rtl:text-end">
                 {user.email}
               </small>
             </span>
