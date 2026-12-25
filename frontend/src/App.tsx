@@ -46,6 +46,7 @@ import {
   LazyDataTablePage,
   LazyFolderBrowsePage,
   LazyHomePage,
+  LazyNewProjectPage,
   LazyProjectPage,
   LazyProjectsPage,
 } from './features/workspace/lazyPages';
@@ -126,6 +127,7 @@ const router = createBrowserRouter(
             <Route path="people/roles/new" element={<LazyRoleEditorPage />} />
             <Route path="people/roles/:id" element={<LazyRoleEditorPage />} />
             <Route path="databases" element={<LazyProjectsPage />} />
+            <Route path="databases/new" element={<LazyNewProjectPage />} />
             <Route path="databases/:id" element={<LazyProjectPage />} />
             <Route path="databases/:id/fields" element={<LazyFieldsPage />} />
             <Route path="metabase-layouts" element={<LazyMetabaseLayoutsPage />} />

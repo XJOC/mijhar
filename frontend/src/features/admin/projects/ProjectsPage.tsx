@@ -1,82 +1,85 @@
 import { Link } from 'react-router';
 
-import { apiSend } from '../../../api/client';
-import type { Project, ProjectFields } from '../../../api/types';
+import type { Project } from '../../../api/types';
+import { buttonClass } from '../../../components/Button';
+import { EmptyBlock } from '../../../components/EmptyState';
+import { Icon } from '../../../components/icons';
 import { QueryView } from '../../../components/QueryView';
-import { Skeleton } from '../../../components/Skeleton';
-import { t } from '../../../i18n';
-import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
-import { AdminPage, AdminSection } from '../AdminPage';
-import { adminKeys, useAdminMutation, useProjects } from '../adminQueries';
+import { t, type MessageKey } from '../../../i18n';
+import { Monogram } from '../../workspace/Monogram';
+import { AdminPage } from '../AdminPage';
+import { useProjects } from '../adminQueries';
+import { RowNote } from '../RowNote';
 import { revealSourceLink } from '../roles/ProtectedDatabase';
-import { ProjectForm } from './ProjectForm';
-import { EMPTY_PROJECT } from './projectInput';
+import { RowsLoading } from '../roles/RowsLoading';
+import { projectAddress } from './address';
 
-export function ProjectsPage() {
-  const projects = useProjects();
-  const create = useAdminMutation(
-    (body: ProjectFields) => apiSend<Project>('POST', '/admin/projects', body),
-    [adminKeys.projects, WORKSPACE_TREE_KEY],
-  );
-
+function AddLink() {
   return (
-    <AdminPage title={t('admin.projects')}>
-      <AdminSection title={t('projects.list')}>
-        <QueryView
-          query={projects}
-          empty={{ when: (data) => data.length === 0, message: t('projects.empty') }}
-          loading={<Skeleton lines={4} />}
-        >
-          {(data) => <ProjectsTable projects={data} />}
-        </QueryView>
-      </AdminSection>
-      <AdminSection title={t('projects.add')}>
-        <ProjectForm
-          initial={EMPTY_PROJECT}
-          hasPassword={false}
-          submitLabel={t('projects.add')}
-          pending={create.isPending}
-          error={create.error}
-          onSubmit={(body, saved) => create.mutate(body, { onSuccess: saved.reset })}
-        />
-      </AdminSection>
-    </AdminPage>
+    <Link to="/settings/databases/new" className={`${buttonClass('primary')} no-underline`}>
+      <Icon name="plus" />
+      {t('projects.add')}
+    </Link>
   );
 }
 
-const sourceLink = 'inline-flex min-h-control scroll-mt-16 scroll-mb-2 items-center font-medium text-accent-text max-[320px]:scroll-mt-28';
+/** What keeps a database from running. One that runs says nothing. */
+function projectNotes({ is_active, connection }: Project): MessageKey[] {
+  const notes: MessageKey[] = [];
+  if (!is_active) notes.push('projects.inactive');
+  if (connection !== null && !connection.has_password) notes.push('projects.no_password');
+  return notes;
+}
 
-function ProjectsTable({ projects }: { projects: Project[] }) {
+const SOURCE_LINK = 'scroll-mt-16 scroll-mb-2 no-underline max-[320px]:scroll-mt-28';
+
+/** One database: its name, which leads to its page from anywhere on the row, and how it is reached. */
+function ProjectRow({ project }: { project: Project }) {
+  const to = `/settings/databases/${String(project.id)}`;
   return (
-    <ul className="flex flex-col divide-y divide-seam">
-      {projects.map((project) => (
-        <li key={project.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 wrap-anywhere">
-          <Link
-            to={`/settings/databases/${String(project.id)}`}
-            onFocus={(event) => revealSourceLink(event.currentTarget)}
-            className={sourceLink}
-          >
+    <li className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-5 py-3 transition-colors duration-150 ease-standard hover:bg-panel-2 has-[[data-row-link]:focus-visible]:outline-2 has-[[data-row-link]:focus-visible]:-outline-offset-2 has-[[data-row-link]:focus-visible]:outline-accent phone:grid-cols-[auto_minmax(0,1fr)_auto_auto] max-phone:px-4">
+      <Monogram name={project.name} size="lg" />
+      <div className="min-w-0 wrap-anywhere">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body font-semibold">
+          <Link to={to} data-row-link onFocus={(event) => revealSourceLink(event.currentTarget)} className={`${SOURCE_LINK} text-ink outline-none after:absolute after:inset-0`}>
             {project.name}
           </Link>
-          <code dir="ltr" className="text-control text-muted">
-            {project.slug}
-          </code>
-          <code dir="ltr" className="text-control text-muted">
-            {project.connection === null ? project.env_url_key : `${project.connection.host}:${String(project.connection.port)}`}
-          </code>
-          {!project.is_active && <span className="text-control text-down">{t('projects.inactive')}</span>}
-          {project.kind === 'mysql' && (
-            <Link
-              to={`/settings/databases/${String(project.id)}/fields`}
-              onFocus={(event) => revealSourceLink(event.currentTarget)}
-              className={`${sourceLink} ms-auto text-control`}
-            >
-              {t('fieldNav.title')}
-              <span className="sr-only"> {project.name}</span>
-            </Link>
-          )}
-        </li>
-      ))}
-    </ul>
+          {projectNotes(project).map((note) => <RowNote key={note}>{t(note)}</RowNote>)}
+        </p>
+        <bdi dir="ltr" className="block text-label text-muted rtl:text-end">{projectAddress(project)}</bdi>
+      </div>
+      {project.kind === 'mysql' && (
+        <Link
+          to={`${to}/fields`} onFocus={(event) => revealSourceLink(event.currentTarget)}
+          className={`${SOURCE_LINK} relative z-1 inline-flex min-h-control items-center justify-self-start text-control font-medium text-accent-text hover:underline max-phone:col-start-2 max-phone:row-start-2`}
+        >
+          {t('fieldNav.title')}
+          <span className="sr-only"> {project.name}</span>
+        </Link>
+      )}
+      <Icon name="chevronForward" size={16} className="text-muted max-phone:col-start-3 max-phone:row-start-1 phone:col-start-4 rtl:rotate-180" />
+    </li>
+  );
+}
+
+/** The databases that are read from, a line each. A press opens one; adding is a page of its own. */
+export function ProjectsPage() {
+  const projects = useProjects();
+  // With none, the way to add one is in the middle of the page.
+  const some = projects.data !== undefined && projects.data.length > 0;
+  return (
+    <AdminPage title={t('admin.projects')} lede={t('projects.lede')} action={some && <AddLink />}>
+      <QueryView query={projects} loading={<RowsLoading label={t('state.loading')} />}>
+        {(data) => data.length === 0 ? (
+          <EmptyBlock title={t('projects.empty')}>
+            <AddLink />
+          </EmptyBlock>
+        ) : (
+          <ul aria-label={t('projects.list')} className="divide-y divide-grid overflow-hidden rounded-sheet bg-panel">
+            {data.map((project) => <ProjectRow key={project.id} project={project} />)}
+          </ul>
+        )}
+      </QueryView>
+    </AdminPage>
   );
 }

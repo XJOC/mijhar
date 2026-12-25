@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Project } from '../../../api/types';
-import { EMPTY_PROJECT, parseProjectForm, passwordRequired, projectToForm } from './projectInput';
+import { EMPTY_PROJECT, keptFields, parseProjectForm, passwordRequired, projectToForm, suggestedSlug } from './projectInput';
 
 const screen = {
   ...EMPTY_PROJECT,
@@ -28,7 +28,6 @@ describe('parseProjectForm from this screen', () => {
         connection: { host: 'db.example.com', port: 3306, user: 'reader', password: null },
         db_name: 'sales',
         ...LIMITS,
-        is_active: true,
       },
     });
   });
@@ -99,7 +98,6 @@ describe('parseProjectForm from an environment variable', () => {
         connection: null,
         db_name: 'sales',
         ...LIMITS,
-        is_active: true,
       },
     });
   });
@@ -121,12 +119,58 @@ describe('parseProjectForm shared fields', () => {
     });
   });
 
-  it('rejects limits that are not whole numbers above zero', () => {
-    const result = parseProjectForm({ ...screen, max_rows: '0', query_timeout_ms: '1.5' });
+  it('rejects counts that are not whole numbers above zero, and amounts that are not above it', () => {
+    const result = parseProjectForm({ ...screen, max_rows: '0', max_connections: '1.5', max_bytes: '0', query_timeout_ms: 'ten' });
     expect(result).toEqual({
       ok: false,
-      errors: { max_rows: 'projects.limit_invalid', query_timeout_ms: 'projects.limit_invalid' },
+      errors: {
+        max_rows: 'projects.limit_invalid',
+        max_connections: 'projects.limit_invalid',
+        max_bytes: 'projects.limit_amount_invalid',
+        query_timeout_ms: 'projects.limit_amount_invalid',
+      },
     });
+  });
+
+  it('counts bytes and milliseconds for the megabytes and seconds that are typed', () => {
+    const result = parseProjectForm({ ...screen, max_bytes: ' 0.5 ', query_timeout_ms: '1.5' });
+    expect(result.ok && result.body.max_bytes).toBe(524_288);
+    expect(result.ok && result.body.query_timeout_ms).toBe(1500);
+  });
+
+  it('refuses an identifier or a variable that another database has', () => {
+    const others = [{ slug: 'sales', env_url_key: 'SALES_DB_URL' }] as Project[];
+    expect(parseProjectForm(screen, null, others)).toEqual({ ok: false, errors: { slug: 'projects.slug_taken' } });
+    expect(parseProjectForm({ ...envMethod, slug: 'other' }, null, others)).toEqual({ ok: false, errors: { env_url_key: 'projects.env_key_taken' } });
+  });
+});
+
+describe('suggestedSlug', () => {
+  const others = [{ slug: 'shop' }, { slug: 'shop-2' }] as Project[];
+
+  it('writes the database name in the characters an identifier takes', () => {
+    expect(suggestedSlug({ ...screen, db_name: ' Sales_DB 2026 ' }, [])).toBe('sales-db-2026');
+    expect(suggestedSlug({ ...screen, db_name: 'المبيعات' }, [])).toBe('');
+  });
+
+  it('numbers a name that is taken', () => {
+    expect(suggestedSlug({ ...screen, db_name: 'shop' }, others)).toBe('shop-3');
+  });
+
+  it('takes the variable of a file, whose database is always main', () => {
+    expect(suggestedSlug({ kind: 'sqlite', db_name: 'main', env_url_key: 'SALES_DB_FILE' }, others)).toBe('sales-db-file');
+  });
+});
+
+describe('keptFields', () => {
+  it('sends a saved database back as it is, with its password left where it is', () => {
+    const project: Project = {
+      id: 7, name: 'Sales', slug: 'sales', kind: 'mysql', env_url_key: null,
+      connection: { host: 'db.example.com', port: 3307, user: 'reader', has_password: true }, db_name: 'sales', ...LIMITS, is_active: false,
+    };
+    const { id, ...rest } = project;
+    expect(id).toBe(7);
+    expect(keptFields(project)).toEqual({ ...rest, connection: { host: 'db.example.com', port: 3307, user: 'reader', password: null } });
   });
 });
 
@@ -152,8 +196,8 @@ describe('projectToForm', () => {
     };
     const form = projectToForm(project);
     expect(form).toMatchObject({ method: 'screen', host: 'db.example.com', port: '3307', user: 'reader', password: '' });
-    const { id, ...rest } = project;
-    expect(id).toBe(7);
+    const { id, is_active, ...rest } = project;
+    expect([id, is_active]).toEqual([7, false]);
     expect(parseProjectForm(form)).toEqual({
       ok: true,
       body: { ...rest, connection: { host: 'db.example.com', port: 3307, user: 'reader', password: null } },
@@ -164,8 +208,8 @@ describe('projectToForm', () => {
     const project: Project = { ...base, env_url_key: 'SALES_DB_URL', connection: null };
     const form = projectToForm(project);
     expect(form).toMatchObject({ method: 'env', env_url_key: 'SALES_DB_URL', port: '3306' });
-    const { id, ...fields } = project;
-    expect(id).toBe(7);
+    const { id, is_active, ...fields } = project;
+    expect([id, is_active]).toEqual([7, false]);
     expect(parseProjectForm(form)).toEqual({ ok: true, body: { ...fields, connection: null } });
   });
 });
@@ -226,7 +270,6 @@ describe('parseProjectForm for a SQLite file', () => {
         connection: null,
         db_name: 'main',
         ...LIMITS,
-        is_active: true,
       },
     });
     expect(parseProjectForm({ ...lite, env_url_key: 'not valid' })).toEqual({

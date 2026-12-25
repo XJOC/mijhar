@@ -7,6 +7,7 @@ import { useScreen } from '../../startup';
 // holds the shell and the dashboard only.
 const AssistantPage = lazy(() => import('../assistant/AssistantPage').then((module) => ({ default: module.AssistantPage })));
 const ProjectsPage = lazy(() => import('../admin/projects/ProjectsPage').then((module) => ({ default: module.ProjectsPage })));
+const NewProjectPage = lazy(() => import('../admin/projects/NewProjectPage').then((module) => ({ default: module.NewProjectPage })));
 const ProjectPage = lazy(() => import('../admin/projects/ProjectPage').then((module) => ({ default: module.ProjectPage })));
 const FolderBrowsePage = lazy(() => import('../browse/FolderMapPage').then((module) => ({ default: module.FolderMapPage })));
 const DatabasesPage = lazy(() => import('./data/DatabasesPage').then((module) => ({ default: module.DatabasesPage })));
@@ -19,6 +20,7 @@ function Loading({ children }: { children: ReactNode }) {
 
 export const LazyAssistantPage = () => <Loading><AssistantPage /></Loading>;
 export const LazyProjectsPage = () => <Loading><ProjectsPage /></Loading>;
+export const LazyNewProjectPage = () => <Loading><NewProjectPage /></Loading>;
 export const LazyProjectPage = () => <Loading><ProjectPage /></Loading>;
 export const LazyFolderBrowsePage = () => <Loading><FolderBrowsePage /></Loading>;
 export const LazyDatabasesPage = () => <Loading><DatabasesPage /></Loading>;

@@ -170,7 +170,7 @@ test('with no database used before, a new card starts on the first by name', () 
 test('with no database added, a new card says to add one first', () => {
   const html = render('/dashboards/3/cards/new', dashboard, []);
   expect(html).toContain(t('editor.no_database'));
-  expect(html).toContain('href="/settings/databases"');
+  expect(html).toContain('href="/settings/databases/new"');
 });
 
 const CITIES = { id: 12, name: 'Cities', position: 1 };

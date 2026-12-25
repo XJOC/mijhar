@@ -29,7 +29,7 @@ export function NewLog() {
       title={t('querylog.new_title')}
       actions={
         <>
-          <Link to="/settings/databases" className={`${buttonClass('primary')} no-underline`}>
+          <Link to="/settings/databases/new" className={`${buttonClass('primary')} no-underline`}>
             {t('querylog.add_database')}
           </Link>
           <Link to="/" className={`${buttonClass()} no-underline`}>

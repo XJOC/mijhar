@@ -43,10 +43,10 @@ test('offers the connections page to an admin only', () => {
   expect(render('viewer', databases)).not.toContain('href="/settings/databases"');
 });
 
-test('with none, tells an admin where to add the first, and shows nothing to anyone else', () => {
+test('with none, leads an admin to add the first, and shows nothing to anyone else', () => {
   const html = render('admin', []);
   expect(html).toContain(t('data.none'));
-  expect(html.match(/href="\/settings\/databases"/g)).toHaveLength(1);
+  expect(html.match(/href="\/settings\/databases[^"]*"/g)).toEqual(['href="/settings/databases/new"']);
   expect(render('viewer', [])).toBe('');
 });
 

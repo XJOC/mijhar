@@ -14,8 +14,10 @@ export type ConnectionMethod = 'screen' | 'env';
 export type ProjectForm = Record<TextKey | LimitKey, string> & {
   kind: SourceKind;
   method: ConnectionMethod;
-  is_active: boolean;
 };
+
+/** What the form sends. It does not ask whether the database is enabled, so the page that sends it says that. */
+export type ProjectBody = Omit<ProjectFields, 'is_active'>;
 
 export const DEFAULT_PORT = '3306';
 
@@ -26,7 +28,10 @@ const MAX_HOST = 255;
 const MAX_USER = 80;
 const MAX_PASSWORD = 256;
 
-/** The defaults of the projects table (PROJECT_PLAN.md section 6). */
+/** What one unit typed on the screen is to the server, which counts bytes and milliseconds. */
+const LIMIT_UNITS: Record<LimitKey, number> = { max_connections: 1, max_rows: 1, max_bytes: 1024 * 1024, query_timeout_ms: 1000 };
+
+/** The defaults of the projects table (PROJECT_PLAN.md section 6): eight megabytes and ten seconds. */
 export const EMPTY_PROJECT: ProjectForm = {
   name: '',
   slug: '',
@@ -40,12 +45,34 @@ export const EMPTY_PROJECT: ProjectForm = {
   db_name: '',
   max_connections: '3',
   max_rows: '5000',
-  max_bytes: '8388608',
-  query_timeout_ms: '10000',
-  is_active: true,
+  max_bytes: '8',
+  query_timeout_ms: '10',
 };
 
-export const LIMIT_KEYS: readonly LimitKey[] = ['max_connections', 'max_rows', 'max_bytes', 'query_timeout_ms'];
+export const LIMIT_KEYS: readonly LimitKey[] = ['max_rows', 'max_bytes', 'query_timeout_ms', 'max_connections'];
+
+/** A limit as the server counts it, or null when what was typed is not one. Half a second can be meant, half a row cannot. */
+export function limitValue(key: LimitKey, text: string): number | null {
+  const unit = LIMIT_UNITS[key];
+  if (unit === 1) return parsePositiveInt(text);
+  const value = /^\d+(\.\d+)?$/.test(text.trim()) ? Math.round(Number(text) * unit) : 0;
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+/**
+ * The identifier a database gets until somebody writes one: its own name, or for a file the variable
+ * that holds its path, in the characters the server takes, with a number when another database has it.
+ */
+export function suggestedSlug(form: Pick<ProjectForm, 'kind' | 'db_name' | 'env_url_key'>, others: readonly Project[]): string {
+  const text = form.kind === 'sqlite' ? form.env_url_key : form.db_name;
+  const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const taken = new Set(others.map((other) => other.slug));
+  let next = slug;
+  for (let count = 2; slug !== '' && taken.has(next); count += 1) {
+    next = `${slug}-${String(count)}`;
+  }
+  return next;
+}
 
 export function projectToForm(project: Project): ProjectForm {
   return {
@@ -61,8 +88,24 @@ export function projectToForm(project: Project): ProjectForm {
     db_name: project.db_name,
     max_connections: String(project.max_connections),
     max_rows: String(project.max_rows),
-    max_bytes: String(project.max_bytes),
-    query_timeout_ms: String(project.query_timeout_ms),
+    max_bytes: String(project.max_bytes / LIMIT_UNITS.max_bytes),
+    query_timeout_ms: String(project.query_timeout_ms / LIMIT_UNITS.query_timeout_ms),
+  };
+}
+
+/** The body that keeps a saved database as it is; no password in it means the saved one stays. */
+export function keptFields({ connection, ...project }: Project): ProjectFields {
+  return {
+    name: project.name,
+    slug: project.slug,
+    kind: project.kind,
+    env_url_key: project.env_url_key,
+    connection: connection && { host: connection.host, port: connection.port, user: connection.user, password: null },
+    db_name: project.db_name,
+    max_connections: project.max_connections,
+    max_rows: project.max_rows,
+    max_bytes: project.max_bytes,
+    query_timeout_ms: project.query_timeout_ms,
     is_active: project.is_active,
   };
 }
@@ -85,7 +128,7 @@ export function passwordRequired(form: ProjectForm, saved: SavedAddress | null):
 }
 
 export type ProjectFormResult =
-  | { ok: true; body: ProjectFields }
+  | { ok: true; body: ProjectBody }
   | { ok: false; errors: FieldErrors<TextKey | LimitKey> };
 
 function characters(text: string): number {
@@ -115,8 +158,11 @@ function connectionErrors(
   return { host, port: port ?? 0, user, password: form.password === '' ? null : form.password };
 }
 
-/** Checks the form the way the server does and builds the request body when nothing is wrong. */
-export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null = null): ProjectFormResult {
+/**
+ * Checks the form the way the server does and builds the request body when nothing is wrong.
+ * `others` are the databases already there: no two share an identifier or a variable.
+ */
+export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null = null, others: readonly Project[] = []): ProjectFormResult {
   const errors: FieldErrors<TextKey | LimitKey> = {};
   const slug = form.slug.trim();
   const envKey = form.env_url_key.trim();
@@ -125,19 +171,21 @@ export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null =
   if (form.kind !== 'sqlite' && isBlank(form.db_name)) errors.db_name = 'form.required';
   if (slug === '') errors.slug = 'form.required';
   else if (!isSlug(slug)) errors.slug = 'projects.slug_invalid';
+  else if (others.some((other) => other.slug === slug)) errors.slug = 'projects.slug_taken';
 
   let connection: ProjectConnectionInput | null = null;
   if (form.method === 'env') {
     if (envKey === '') errors.env_url_key = 'form.required';
     else if (!isEnvKey(envKey)) errors.env_url_key = 'projects.env_key_invalid';
+    else if (others.some((other) => other.env_url_key === envKey)) errors.env_url_key = 'projects.env_key_taken';
   } else {
     connection = connectionErrors(form, errors, saved);
   }
 
   const limits = {} as Record<LimitKey, number>;
   for (const key of LIMIT_KEYS) {
-    const value = parsePositiveInt(form[key]);
-    if (value === null) errors[key] = 'projects.limit_invalid';
+    const value = limitValue(key, form[key]);
+    if (value === null) errors[key] = LIMIT_UNITS[key] === 1 ? 'projects.limit_invalid' : 'projects.limit_amount_invalid';
     else limits[key] = value;
   }
   if (Object.keys(errors).length > 0) {
@@ -153,7 +201,6 @@ export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null =
       connection,
       db_name: form.kind === 'sqlite' ? SQLITE_DB_NAME : form.db_name.trim(),
       ...limits,
-      is_active: form.is_active,
     },
   };
 }

@@ -29,6 +29,7 @@ test('people, roles and who sees each folder are one page, one line in the sideb
 test('only a page under a section leads back to it: a section and its views have their name in the headline', () => {
   expect(settingsParent('/settings/databases/7')?.to).toBe('/settings/databases');
   expect(settingsParent('/settings/databases/7/fields')?.to).toBe('/settings/databases');
+  expect(settingsParent('/settings/databases/new')?.to).toBe('/settings/databases');
   for (const path of ['/settings/databases', '/settings/people', '/settings/people/roles', '/settings/reports/4', '/settings/nowhere']) {
     expect(settingsParent(path)).toBeUndefined();
   }
