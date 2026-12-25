@@ -23,5 +23,5 @@ export const projectItemClass = `${ROW} ps-7 max-phone:ps-11 font-semibold text-
 /** A group label such as "المشاريع". */
 export const groupHeadClass = 'mb-1.5 flex items-center justify-between ps-2 pe-1.5 text-label font-medium text-muted';
 
-/** A count at inline-end of a row. */
-export const countClass = 'ms-auto font-figure text-figure-small font-normal text-muted';
+/** A count at inline-end of a row; the open row's fill asks for a darker one. */
+export const countClass = 'ms-auto font-figure text-figure-small font-normal text-muted group-aria-[current=page]:text-ink-2';

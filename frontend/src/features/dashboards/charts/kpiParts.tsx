@@ -26,12 +26,12 @@ export function fitToCell(em: number): string {
 export const COMPARE_TEXT =
   'text-label [--compare:max(var(--text-label),min(2.2cqi,calc(var(--figure-max,64px)*0.115)))] text-(length:--compare)';
 
-/** A large figure's whole part and, small, what follows the point. */
+/** A large figure's whole part and, small, what follows the point. In a narrow lead tile it is too small to be tinted: a paler one would not be read on the brand's colour. */
 export function Split({ whole, fraction }: { whole: string; fraction: string }) {
   return (
     <>
       {whole}
-      {fraction !== '' && <span className="text-[length:0.46em] font-medium opacity-80">{fraction}</span>}
+      {fraction !== '' && <span className="text-[length:0.46em] font-medium opacity-80 @max-[360px]:in-data-lead:opacity-100">{fraction}</span>}
     </>
   );
 }
