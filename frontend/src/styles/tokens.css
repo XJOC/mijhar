@@ -487,6 +487,14 @@
     }
   }
 
+  /* What a page still waits for, once the button that waits has led there: a press of the mouse leaves no ring of the browser's own. */
+  button[data-wanted]:focus,
+  label:has([type='checkbox'][data-wanted]:focus),
+  fieldset:has([type='radio'][data-wanted]:focus) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;

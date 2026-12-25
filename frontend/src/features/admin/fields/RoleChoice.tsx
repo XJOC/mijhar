@@ -97,7 +97,7 @@ export function RoleChoice({ projectId, settings, role, decision, onChange, onKe
     none: undefined,
   };
   return (
-    <fieldset className="min-w-0 px-2 pb-3 max-phone:px-1">
+    <fieldset className="mx-2 mb-3 min-w-0 rounded-md max-phone:mx-1">
       <legend className="px-3 pb-1 text-control text-ink-2">{fill(t('fieldRoles.question'), { name: quoted(role.name) })}</legend>
       <div className="grid gap-1">
         {MODES.map((mode, index) => (

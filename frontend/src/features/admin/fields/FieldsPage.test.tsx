@@ -13,10 +13,8 @@ import type { Decision, Settings } from './api';
 import { FieldsPage, editFields, initialEdit } from './FieldsPage';
 import { fieldKey, refreshAccess } from './useFieldSettings';
 
-vi.mock('./RoleDecisions', () => ({
-  RoleDecisions: () => <div>role choices</div>,
-  waiting: () => [],
-}));
+const waiting = vi.hoisted(() => vi.fn((): { id: number; name: string }[] => []));
+vi.mock('./RoleDecisions', () => ({ RoleDecisions: () => <div>role choices</div>, waiting }));
 vi.mock('./ImpactReview', () => ({ ImpactReview: () => <div>review</div> }));
 
 const me: Me = { id: 1, role: 'admin', name: '', email: '', access_revision: 'a' };
@@ -33,7 +31,10 @@ beforeEach(() => {
   client.setQueryData(ME_QUERY_KEY, me);
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  waiting.mockReset().mockReturnValue([]);
+});
 
 function page(id = '7', state?: { saved: boolean }) {
   return renderToStaticMarkup(
@@ -87,6 +88,20 @@ test.each(['legacy', 'protected', 'suspended'] as const)('shows only relevant ac
   expect(html.includes(t('fieldPage.preview'))).toBe(state !== 'protected');
   expect(html.includes(t('fieldRevoke.suspend_now'))).toBe(state === 'protected');
   expect(html).not.toContain('>review<');
+});
+
+test('the review names the role it waits for, and says nothing once none is left', () => {
+  client.setQueryData(adminKeys.projects, [project]);
+  client.setQueryData(key, settings);
+  expect(page()).not.toContain('fields-left');
+  waiting.mockReturnValue([{ id: 3, name: 'Sales' }]);
+  const one = page();
+  expect(one).toMatch(/aria-describedby="fields-left"/);
+  expect(one.slice(one.indexOf('id="fields-left"'))).toContain('Sales');
+  waiting.mockReturnValue([{ id: 3, name: 'Sales' }, { id: 4, name: 'Viewers' }]);
+  const two = page();
+  expect(two.slice(two.indexOf('id="fields-left"'))).toContain('Sales');
+  expect(two).not.toContain('Viewers');
 });
 
 test('a page opened by its own save says so beside the protection, and one opened from elsewhere does not', () => {

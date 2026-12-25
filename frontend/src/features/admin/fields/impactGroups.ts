@@ -10,10 +10,15 @@ export interface RoleImpact {
   contents: Content[];
 }
 
+/** A link, a report, an alert or the assistant: one line for each kind and lot, with how many. */
+export interface Channel extends Pick<ImpactItem, 'kind' | 'effect' | 'role_id' | 'count'> {
+  /** What they are called, a link by its board. The assistant's have no names of their own. */
+  names: Set<string>;
+}
+
 export interface Impact {
   roles: RoleImpact[];
-  /** Links, mail and the assistant: one line for each kind, with how many. */
-  channels: ImpactItem[];
+  channels: Channel[];
 }
 
 const WHOLE = new Set(['dashboard', 'question']);
@@ -23,13 +28,15 @@ const PART = new Set(['filter', 'placement']);
 /** The impact as it is read: by role, then what stops for everyone. */
 export function groupImpact(items: readonly ImpactItem[]): Impact {
   const roles = new Map<number, RoleImpact>();
-  const channels = new Map<string, ImpactItem>();
+  const channels = new Map<string, Channel>();
   for (const item of items) {
     const { kind, role_id: roleId, effect } = item;
     if (roleId === null || (kind !== 'role' && !WHOLE.has(kind) && !PART.has(kind))) {
       const key = [kind, effect, roleId].join();
-      const same = channels.get(key);
-      channels.set(key, same ? { ...same, count: same.count + item.count } : item);
+      const line = channels.get(key) ?? { kind, effect, role_id: roleId, count: 0, names: new Set<string>() };
+      line.count += item.count;
+      if (item.title !== '') line.names.add(item.title);
+      channels.set(key, line);
       continue;
     }
     const group = roles.get(roleId) ?? { roleId, role: undefined, contents: [] };

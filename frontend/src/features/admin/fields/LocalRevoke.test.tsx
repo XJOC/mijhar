@@ -5,6 +5,7 @@ import { t } from '../../../i18n';
 import { readCatalog, readSettings, revokeFields, type Settings } from './api';
 import { LocalRevoke, loadGrant, removalPlan } from './LocalRevoke';
 import { SuspendSource } from './SuspendSource';
+import { Tick } from './Tick';
 
 vi.mock('./api', () => ({
   readSettings: vi.fn(),
@@ -66,6 +67,14 @@ test('the last column removes the grant and empty selection cannot submit', asyn
   expect(plan.remaining).toBe(0);
   await plan.save?.();
   expect(revokeFields).toHaveBeenCalledWith(5, 12, 3, 'all');
+});
+
+test('a tick that takes something away is red and strikes its words, and one that agrees is neither', () => {
+  const draw = (removes: boolean, checked: boolean) => renderToStaticMarkup(<Tick removes={removes} checked={checked} onChange={vi.fn()}>city</Tick>);
+  expect(draw(true, true)).toContain('accent-down');
+  expect(draw(true, true)).toContain('line-through');
+  expect(draw(true, false)).not.toContain('line-through');
+  expect(draw(false, true)).not.toMatch(/accent-down|line-through/);
 });
 
 test('failed or stale reads require another lookup and never revoke', async () => {

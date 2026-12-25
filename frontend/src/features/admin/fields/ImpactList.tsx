@@ -7,7 +7,7 @@ import { quotedList } from '../roles/sentence';
 import type { Decision, Draft, ImpactItem, Role, Settings } from './api';
 import { ColumnNames } from './ColumnNames';
 import { columnCount, grows, unchanged } from './decisions';
-import { groupImpact, type Content, type RoleImpact } from './impactGroups';
+import { groupImpact, type Channel, type Content, type RoleImpact } from './impactGroups';
 import { tableName } from './names';
 
 function label(value: string) {
@@ -94,15 +94,20 @@ function Contents({ contents, effect }: { contents: Content[]; effect: string })
   );
 }
 
-type Verdict = 'reduced' | 'contentLoss' | 'more' | 'unchanged';
+type Verdict = 'reduced' | 'contentLoss' | 'more' | 'unchanged' | 'returns';
 
 /**
  * What becomes of the role in two words. The server says whether a role loses, and of each thing it held whether it
  * stays: for the admin's, for which nothing is chosen, it says only the second.
  */
-function verdictOf({ impact: { role: item, contents }, role, decision }: Pick<RoleGroupProps, 'impact' | 'role' | 'decision'>): Verdict {
+function verdictOf({ impact: { role: item, contents }, role, decision, state }: Pick<RoleGroupProps, 'impact' | 'role' | 'decision' | 'state'>): Verdict {
   const has = (wanted: string) => contents.some(({ effect }) => effect === wanted);
   const wider = role !== undefined && grows(role, decision);
+  if (state === 'suspended' && role?.mode !== 'none') {
+    // Nobody sees the database now, so to the server all of them gain. A role is held against what it had before.
+    if (wider) return 'more';
+    return !role || unchanged(role, decision) || (role.mode === 'selected' && decision?.mode === 'selected') ? 'returns' : 'reduced';
+  }
   if (item?.effect === 'hide' || has('hide')) return role && !wider && !unchanged(role, decision) ? 'reduced' : 'contentLoss';
   return wider || has('gain') ? 'more' : 'unchanged';
 }
@@ -111,6 +116,7 @@ function RoleGroup(props: RoleGroupProps) {
   const { impact: { role: item, contents }, role, name, decision, state, names } = props;
   const people = item?.count ?? role?.users;
   const verdict = verdictOf(props);
+  const lot = { more: 'gain', unchanged: 'keep', returns: 'keep', reduced: 'hide', contentLoss: 'hide' }[verdict];
   return (
     <li className="grid gap-1.5 px-5 py-3.5 max-phone:px-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -118,7 +124,7 @@ function RoleGroup(props: RoleGroupProps) {
           <bdi>{name}</bdi>
           {people !== undefined && <span className="ms-2 text-label font-normal text-muted">{plural('roles.people', people, String(people))}</span>}
         </h3>
-        <strong className={`font-medium ${effectStyle(verdict === 'more' ? 'gain' : verdict === 'unchanged' ? 'keep' : 'hide')}`}>{label(verdict)}</strong>
+        <strong className={`font-medium ${effectStyle(lot)}`}>{label(verdict)}</strong>
       </div>
       <dl className="grid gap-1">
         {role && <RoleAccess role={role} decision={decision} state={state} names={names} />}
@@ -150,19 +156,20 @@ function Roles({ groups }: { groups: RoleGroupProps[] }) {
   );
 }
 
-/** A link, a report, an alert or the assistant: what it is, how many, and whose when it belongs to a role. */
-function Channel({ item, nameOf }: { item: ImpactItem; nameOf: (roleId: number) => string }) {
+/** What it is, how many, and whose when it belongs to a role. */
+function ChannelWords({ channel: { kind, count, role_id: roleId }, nameOf }: { channel: Channel; nameOf: (roleId: number) => string }) {
   return (
     <>
-      {label(item.kind)}
-      {item.count > 1 && ` (${formatNumber(item.count)})`}
-      {item.role_id !== null && <> · <bdi>{nameOf(item.role_id)}</bdi></>}
+      {label(kind)}
+      {count > 1 && ` (${formatNumber(count)})`}
+      {roleId !== null && <> · <bdi>{nameOf(roleId)}</bdi></>}
     </>
   );
 }
 
-function Channels({ channels, nameOf }: { channels: ImpactItem[]; nameOf: (roleId: number) => string }) {
-  const key = (item: ImpactItem) => [item.kind, item.effect, item.role_id].join();
+/** What stops or is revoked, always by name, and what stays, only counted. */
+function Channels({ channels, nameOf }: { channels: Channel[]; nameOf: (roleId: number) => string }) {
+  const key = (item: Channel) => [item.kind, item.effect, item.role_id].join();
   const lost = channels.filter((item) => item.effect !== 'keep');
   const kept = channels.filter((item) => item.effect === 'keep');
   return (
@@ -173,7 +180,10 @@ function Channels({ channels, nameOf }: { channels: ImpactItem[]; nameOf: (roleI
           <ul className="divide-y divide-grid">
             {lost.map((item) => (
               <li key={key(item)} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
-                <span className="min-w-0"><Channel item={item} nameOf={nameOf} /></span>
+                <span className="min-w-0 flex-1">
+                  <ChannelWords channel={item} nameOf={nameOf} />
+                  {item.names.size > 0 && <span className="font-medium"> {quotedList([...item.names])}</span>}
+                </span>
                 <strong className={`font-medium ${effectStyle(item.effect)}`}>{label(item.effect)}</strong>
               </li>
             ))}
@@ -183,7 +193,7 @@ function Channels({ channels, nameOf }: { channels: ImpactItem[]; nameOf: (roleI
       {kept.length > 0 && (
         <p className="text-muted">
           {t('fieldImpact.channels_kept')}{' '}
-          {kept.map((item, index) => <span key={key(item)}>{index > 0 && `${t('list.comma')} `}<Channel item={item} nameOf={nameOf} /></span>)}
+          {kept.map((item, index) => <span key={key(item)}>{index > 0 && `${t('list.comma')} `}<ChannelWords channel={item} nameOf={nameOf} /></span>)}
         </p>
       )}
     </section>
@@ -216,7 +226,6 @@ export function ImpactList({ items, settings, draft, adminRole, names }: ImpactL
       <h2 ref={heading} tabIndex={-1} className="scroll-mt-20 outline-none max-phone:scroll-mt-16 max-[320px]:scroll-mt-28">
         <span className="text-title font-semibold">{t('fieldImpact.title')}</span>
       </h2>
-      <p className="max-w-[78ch] text-ink-2 text-pretty">{t('fieldImpact.warning')} {t('fieldImpact.dependencies')}</p>
       {items.length === 0 && <p className="font-medium">{t('fieldImpact.empty')}</p>}
       {groups.length > 0 && (
         <Roles groups={groups.map((impact) => ({
@@ -224,6 +233,8 @@ export function ImpactList({ items, settings, draft, adminRole, names }: ImpactL
           name: impact.role?.title ?? nameOf(impact.roleId),
         }))} />
       )}
+      {/* Why a whole board goes, under the names of those it goes for. */}
+      {groups.length > 0 && <p className="max-w-[78ch] text-ink-2 text-pretty">{t('fieldImpact.warning')} {t('fieldImpact.dependencies')}</p>}
       {channels.length > 0 && <Channels channels={channels} nameOf={nameOf} />}
     </div>
   );

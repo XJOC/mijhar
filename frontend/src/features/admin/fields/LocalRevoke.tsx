@@ -104,12 +104,12 @@ function Columns({ projectId, grant, selected, remaining, onChange }: ColumnsPro
   return (
     <>
       <p className="text-pretty">{t('fieldRevoke.check')}</p>
-      <div className="max-h-72 w-full overflow-auto rounded-md border border-seam px-3">
+      <div className="max-h-72 w-full overflow-auto rounded-md border border-seam px-3 pt-2">
         {grant.tables.map(({ name, columns, start }) => (
           <fieldset key={name} className="min-w-0 py-2">
             <legend className="max-w-full font-medium"><bdi><NamePair name={displayName(tableLabel(names, name), name)} /></bdi></legend>
             {columns.map((column, i) => (
-              <Tick key={column} checked={selected.has(start + i)} onChange={() => toggle(start + i)}>
+              <Tick key={column} removes checked={selected.has(start + i)} onChange={() => toggle(start + i)}>
                 <bdi><NamePair name={displayName(columnLabel(names, name, column), column)} /></bdi>
               </Tick>
             ))}

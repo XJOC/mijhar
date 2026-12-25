@@ -192,14 +192,13 @@ function renderRole(roles: Draft['roles'], role = previous, state: Settings['sta
   );
 }
 
-test('the list opens on its heading, clear of both header rows, with the warning before the roles', () => {
+test('the list opens on its heading, clear of both header rows, with the reason under the roles', () => {
   const html = renderRole([]);
-  const start = html.indexOf('<h2');
-  const warning = html.indexOf(t('fieldImpact.warning'));
+  const [start, roles, warning] = ['<h2', '<ol', t('fieldImpact.warning')].map((part) => html.indexOf(part));
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(warning).toBeGreaterThan(start);
-  expect(html.indexOf('<ol')).toBeGreaterThan(warning);
-  const heading = html.slice(start, warning);
+  expect(roles).toBeGreaterThan(start ?? 0);
+  expect(warning).toBeGreaterThan(roles ?? 0);
+  const heading = html.slice(start, roles);
   expect(heading).toContain('tabindex="-1"');
   expect(heading).toContain('max-phone:scroll-mt-16');
   expect(heading).toContain('max-[320px]:scroll-mt-28');
@@ -207,6 +206,7 @@ test('the list opens on its heading, clear of both header rows, with the warning
   expect(html).not.toContain(t('fieldImpact.empty'));
   const none = renderToStaticMarkup(<ImpactList items={[]} settings={{ roles: [previous], state: 'protected', revision: 3 }} draft={draft} adminRole={1} names={names} />);
   expect(none).toContain(t('fieldImpact.empty'));
+  expect(none).not.toContain(t('fieldImpact.warning'));
 });
 
 test('the admin, whom the settings do not list, is named and loses nothing', () => {
@@ -288,7 +288,48 @@ test('a suspended grant is only a saved scope until reopening', () => {
   expect(html).not.toContain(t('fieldImpact.retained'));
 });
 
-test('what stops is listed with how many, and what stays as it is only in a quiet line', () => {
+test.each([
+  ['returns', { mode: 'all', builder_only: false }],
+  // More than nothing, and less than it had.
+  ['reduced', { mode: 'all', builder_only: true }],
+  ['reduced', { mode: 'none' }],
+] as const)('a role that is let in again is held against what it had: %s', (verdict, decision) => {
+  const gained = { ...item, effect: 'gain' };
+  const own = { ...item, kind: 'role', id: 7, title: previous.name, effect: 'keep' };
+  const html = renderToStaticMarkup(
+    <ImpactList
+      items={decision.mode === 'none' ? [own] : [gained, own]} settings={{ roles: [previous], state: 'suspended', revision: 3 }}
+      draft={{ revision: 3, roles: [{ role_id: 7, ...decision }] }} adminRole={1} names={names}
+    />,
+  );
+  for (const words of ['returns', 'reduced', 'more', 'unchanged'] as const) {
+    expect(html.includes(`>${t(`fieldImpact.${words}`)}<`)).toBe(words === verdict);
+  }
+});
+
+test('opened again, a role that had nothing sees more, and the admin gets back what everyone lost', () => {
+  const gained = { ...item, effect: 'gain' };
+  const render = (role: Role, roles: Draft['roles'], items: Preview['impact']['items']) => renderToStaticMarkup(
+    <ImpactList items={items} settings={{ roles: [role], state: 'suspended', revision: 3 }} draft={{ revision: 3, roles }} adminRole={1} names={names} />,
+  );
+  const nothing: Role = { ...previous, mode: 'none', builder_only: null };
+  expect(render(nothing, [{ role_id: 7, mode: 'all', builder_only: true }], [gained])).toContain(t('fieldImpact.more'));
+  const admin = render(nothing, [{ role_id: 7, mode: 'none' }], [{ ...gained, role_id: 1 }]);
+  expect(admin).toContain(t('fieldImpact.returns'));
+  expect(admin).not.toContain(t('fieldImpact.more'));
+});
+
+test('what stops is named, and what stays is only counted', () => {
+  const alert = { kind: 'alert', id: 1, role_id: null, title: 'Below target', effect: 'stop', count: 1 };
+  const html = renderItems([alert, { ...alert, id: 2, title: 'Late orders' }, { ...alert, id: 3, title: 'Quiet', effect: 'keep' }]);
+  const lost = html.slice(html.indexOf(t('fieldImpact.channels_title')), html.indexOf(t('fieldImpact.channels_kept')));
+  expect(lost).toContain(`${t('fieldImpact.alert')} (2)`);
+  expect(lost).toContain('Below target');
+  expect(lost).toContain('Late orders');
+  expect(html).not.toContain('Quiet');
+});
+
+test('what an older server does not name is listed with how many, and what stays as it is only in a quiet line', () => {
   const link = { kind: 'link', id: 1, role_id: null, title: '', effect: 'revoke', count: 1 };
   const html = renderItems([link, { ...link, id: 2 }, { ...link, kind: 'alert', effect: 'keep' }]);
   expect(html).toContain(t('fieldImpact.channels_title'));

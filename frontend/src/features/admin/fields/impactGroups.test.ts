@@ -24,16 +24,17 @@ test('a part with another lot than its board is named on its own', () => {
   expect(roles[0]?.contents.map(({ kind, effect }) => [kind, effect])).toEqual([['filter', 'keep'], ['dashboard', 'hide']]);
 });
 
-test('links and mail are one line for each kind and lot, the assistant one for each role', () => {
-  const all = { role_id: null, title: '', count: 1 };
+test('links and mail are one line for each kind and lot with their names, the assistant one for each role', () => {
+  const all = { role_id: null, count: 1 };
   const { channels, roles } = groupImpact([
-    item('link', 1, '', { ...all, effect: 'revoke' }), item('link', 2, '', { ...all, effect: 'revoke' }),
-    item('alert', 1, '', { ...all, effect: 'stop' }), item('alert', 2, '', { ...all, effect: 'keep' }),
+    item('link', 1, 'Store', { ...all, effect: 'revoke' }), item('link', 2, 'Store', { ...all, effect: 'revoke' }), item('link', 3, 'Year', { ...all, effect: 'revoke' }),
+    item('alert', 1, 'Below target', { ...all, effect: 'stop' }), item('alert', 2, 'Late orders', { ...all, effect: 'keep' }),
     item('assistant', 7, '', { effect: 'revoke', count: 2 }), item('assistant', 8, '', { role_id: 8, effect: 'keep', count: 1 }),
   ]);
   expect(roles).toEqual([]);
-  expect(channels.map(({ kind, effect, role_id, count }) => [kind, effect, role_id, count])).toEqual([
-    ['link', 'revoke', null, 2], ['alert', 'stop', null, 1], ['alert', 'keep', null, 1],
+  // Two links to one board are two, under its one name.
+  expect(channels.map(({ kind, effect, role_id, count, names }) => [kind, effect, role_id, count, ...names])).toEqual([
+    ['link', 'revoke', null, 3, 'Store', 'Year'], ['alert', 'stop', null, 1, 'Below target'], ['alert', 'keep', null, 1, 'Late orders'],
     ['assistant', 'revoke', 7, 2], ['assistant', 'keep', 8, 1],
   ]);
 });

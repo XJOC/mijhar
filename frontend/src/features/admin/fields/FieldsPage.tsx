@@ -12,6 +12,7 @@ import { plural, t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
 import { AdminPage } from '../AdminPage';
 import { useProjects } from '../adminQueries';
+import { fill } from '../../dashboards/drill';
 import { quoted } from '../roles/sentence';
 import { RowsLoading } from '../RowsLoading';
 import { parsePositiveInt } from '../validate';
@@ -156,6 +157,8 @@ function FieldEditor({ projectId, settings, onSaved }: EditorProps) {
   const shared = { projectId, settings, onSaved };
   const draft = makeDraft(settings, edit.changes);
   const left = waiting(settings, edit.changes);
+  /** The role the button leads to while something is left to choose: the open one when it waits too. */
+  const next = left.find((role) => role.id === open) ?? left[0];
 
   if (edit.draft) return <ImpactReview {...shared} draft={edit.draft} onBack={() => dispatch({ type: 'back' })} />;
   if (roles.length === 0) {
@@ -171,7 +174,6 @@ function FieldEditor({ projectId, settings, onSaved }: EditorProps) {
   /** With something left to choose the button leads to it, so it is never a dead end. */
   function goOn() {
     if (draft) return dispatch({ type: 'preview', draft });
-    const next = left.find((role) => role.id === open) ?? left[0];
     setOpen(next?.id);
     requestAnimationFrame(() => sheet.current?.querySelector<HTMLElement>('[data-wanted]')?.focus());
   }
@@ -193,9 +195,13 @@ function FieldEditor({ projectId, settings, onSaved }: EditorProps) {
       {/* While protected there is nothing to look at until a role is changed. */}
       {(state !== 'protected' || edit.changes.size > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button variant="primary" autoFocus={edit.returned} aria-describedby={left.length > 0 ? 'fields-left' : undefined} onClick={goOn}>{t('fieldPage.preview')}</Button>
+          <Button variant="primary" autoFocus={edit.returned} aria-describedby={next && 'fields-left'} onClick={goOn}>{t('fieldPage.preview')}</Button>
           {edit.changes.size > 0 && <Button onClick={dropChoices}>{t('action.cancel')}</Button>}
-          {left.length > 0 && <p id="fields-left" className="text-label text-muted">{plural('fieldPage.left', left.length, String(left.length))}</p>}
+          {next && (
+            <p id="fields-left" className="text-label text-ink-2">
+              {fill(plural('fieldPage.left', left.length, String(left.length)), { name: quoted(next.name) })}
+            </p>
+          )}
         </div>
       )}
       <SuspendSource {...shared} />
