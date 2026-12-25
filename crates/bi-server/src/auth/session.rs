@@ -7,7 +7,7 @@ use bi_store::models::User;
 use bi_store::repos::sessions;
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
-use sqlx::types::chrono::Utc;
+use sqlx::types::chrono::{NaiveDateTime, Utc};
 
 use crate::auth::{cookie, hex};
 use crate::error::AppError;
@@ -101,9 +101,27 @@ impl FromRequestParts<AppState> for AdminUser {
 /// Stores a new session for `user_id` and returns the cookie that carries it.
 pub async fn start(pool: &SqlitePool, user_id: i64) -> Result<Cookie<'static>, AppError> {
     let id = new_session_id()?;
-    let expires_at = Utc::now().naive_utc() + SESSION_TTL;
-    sessions::create(pool, &stored_id(&id), user_id, expires_at).await?;
+    sessions::create(pool, &stored_id(&id), user_id, expiry()).await?;
     cookie::build(SESSION_COOKIE, id, SESSION_PATH, SESSION_TTL)
+}
+
+/// `start` for a password sign-in, whose check takes a while: refused when
+/// the password of `user` was replaced meanwhile or the account disabled.
+pub(super) async fn start_verified(
+    pool: &SqlitePool,
+    user: &User,
+) -> Result<Cookie<'static>, AppError> {
+    let verified = user.password_hash.as_deref();
+    let verified = verified.ok_or(AppError::InvalidCredentials)?;
+    let id = new_session_id()?;
+    if !sessions::create_verified(pool, &stored_id(&id), user.id, verified, expiry()).await? {
+        return Err(AppError::InvalidCredentials);
+    }
+    cookie::build(SESSION_COOKIE, id, SESSION_PATH, SESSION_TTL)
+}
+
+fn expiry() -> NaiveDateTime {
+    Utc::now().naive_utc() + SESSION_TTL
 }
 
 /// Deletes the session named by the cookie, if any, and returns the jar with

@@ -1,12 +1,13 @@
-use std::time::Duration;
+use std::convert::Infallible;
 
 use axum::http::{Method, StatusCode};
 use bi_store::models::{Role, User};
 use bi_store::repos::{sessions, users};
 use serde_json::{Value, json};
 
+use crate::log_capture::Capture;
 use crate::state::AppState;
-use crate::test_support::{self, Sent, api_request, call, send, signed_in};
+use crate::test_support::{self, Sent, api_request, call, queued, send, signed_in};
 
 const OLD: &str = "correct horse battery";
 const NEW: &str = "another long password";
@@ -116,6 +117,26 @@ async fn a_wrong_current_password_changes_nothing() {
 
 /// Refused before a hash or an attempt is spent: six in a row never reach the
 /// limit of five.
+/// Every level and every library, the statements of the store included.
+#[tokio::test]
+async fn the_log_names_the_person_and_never_a_password_or_its_hash() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (user, cookie) = owner(&state).await;
+    let (log, _guard) = Capture::start();
+    change(&state, &cookie, "a wrong password", NEW).await;
+    let sent = change(&state, &cookie, OLD, NEW).await;
+    assert_eq!(sent.status, StatusCode::NO_CONTENT);
+    let log = log.text();
+    let line = log
+        .lines()
+        .find(|l| l.contains("password changed by its owner"))
+        .unwrap();
+    assert!(line.contains(&format!("user_id={}", user.id)), "{line}");
+    for secret in [OLD, NEW, "a wrong password", "$argon2"] {
+        assert!(!log.contains(secret), "{secret} is in the log");
+    }
+}
+
 #[tokio::test]
 async fn a_new_password_of_a_bad_length_is_refused_before_anything_is_spent() {
     let (_dir, state) = test_support::state().await.unwrap();
@@ -204,32 +225,35 @@ async fn the_write_refuses_what_changed_since_the_password_was_read() {
     assert_eq!(write(&verified, &session).await, Done);
 }
 
-/// A sign-in that verified the old password while it was being replaced gets no
-/// session.
+/// A sign-in that proved the old password while a new one was being set gets no
+/// session, whoever set it.
 #[tokio::test]
-async fn a_sign_in_overtaken_by_a_change_opens_no_session() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (user, _cookie) = owner(&state).await;
-    let replaced = hashed(&state, NEW).await;
-    let guard = state.confirmations.lock().await;
-    let waiting = tokio::spawn({
-        let state = state.clone();
-        async move { sign_in(&state, OLD).await }
-    });
-    // Long enough for the password check, which ends at the held lock.
-    tokio::time::sleep(Duration::from_secs(2)).await;
-    users::set_password_hash(&state.pool, user.id, &replaced, None)
-        .await
-        .unwrap();
-    drop(guard);
-    let sent = waiting.await.unwrap();
-    assert_eq!(
-        answer(&sent),
-        (StatusCode::UNAUTHORIZED, "invalid_credentials")
-    );
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
-        .fetch_one(&state.pool)
-        .await
-        .unwrap();
-    assert_eq!(count, 0);
+async fn a_sign_in_overtaken_by_a_new_password_opens_no_session() {
+    for (by_owner, left) in [(true, 1), (false, 0)] {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (user, cookie) = owner(&state).await;
+        let waiting = sign_in(&state, OLD);
+        tokio::pin!(waiting);
+        // The password check ends at this lock.
+        let lock = async || Ok::<_, Infallible>(state.confirmations.lock().await);
+        queued(lock, waiting.as_mut()).await;
+        if by_owner {
+            let sent = change(&state, &cookie, OLD, NEW).await;
+            assert_eq!(sent.status, StatusCode::NO_CONTENT);
+        } else {
+            let hash = hashed(&state, NEW).await;
+            users::set_password_hash(&state.pool, user.id, &hash, None)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            answer(&waiting.await),
+            (StatusCode::UNAUTHORIZED, "invalid_credentials")
+        );
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(count, left, "only the session that asked stays");
+    }
 }

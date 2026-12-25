@@ -44,8 +44,6 @@ pub(crate) async fn change(
         return Err(AppError::WrongPassword);
     }
     let hash = state.hasher.hash(input.password).await?;
-    // Held so a sign-in with the old password cannot open a session after this.
-    let _guard = state.confirmations.lock().await;
     match users::replace_password_hash(&state.pool, user.id, &stored, &hash, &session).await? {
         PasswordReplaced::Done => {}
         PasswordReplaced::SessionEnded => return Err(AppError::Unauthenticated),
