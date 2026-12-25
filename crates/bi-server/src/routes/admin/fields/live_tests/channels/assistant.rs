@@ -60,11 +60,11 @@ impl Links {
     }
 
     pub(super) fn check_preview(&self, live: &Live, items: &[Value]) {
-        impact(items, "policy", live.sales.id, "revoke", 1);
-        impact(items, "review", live.sales.id, "revoke", 1);
-        impact(items, "assistant", live.sales.id, "revoke", 2);
-        impact(items, "assistant", live.matching.id, "revoke", 1);
-        impact(items, "assistant", self.independent, "keep", 1);
+        impact(items, "policy", live.sales.id, "", "revoke", 1);
+        impact(items, "review", live.sales.id, "", "revoke", 1);
+        impact(items, "assistant", live.sales.id, "", "revoke", 2);
+        impact(items, "assistant", live.matching.id, "", "revoke", 1);
+        impact(items, "assistant", self.independent, "", "keep", 1);
         assert_eq!(items.iter().filter(|i| i["kind"] == "assistant").count(), 3);
     }
 
