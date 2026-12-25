@@ -99,7 +99,7 @@ function SortButton({ name, header, numeric, sort, onSort }: { name: string; hea
     <button
       type="button"
       onClick={() => onSort(name)}
-      className={`flex w-full items-center gap-1 font-medium text-ink-2 hover:text-ink ${columnAlign(numeric).flex}`}
+      className={`-my-px flex min-h-field w-full items-center gap-1 font-medium text-ink-2 hover:text-ink ${columnAlign(numeric).flex}`}
     >
       <span className="truncate">{header}</span>
       {order !== 'none' && (
@@ -199,7 +199,8 @@ function TableHead({ layout, resize, numeric = [], rowRef, sorting, columnHeader
       <tr ref={rowRef}>
         {layout.columns.map(({ name, index, width, content, pref, units }) => {
           const header = columnHeader === undefined ? (pref?.label ?? name) : columnHeader(name, numeric[index] === true);
-          const fluid = `calc(var(--spacing) * ${String(units)} + (100% - ${layout.minimum}) / ${String(layout.count)})`;
+          // Measured against the view and not in percent, which a cell of a fixed table reads as no width at all.
+          const fluid = `calc(var(--spacing) * ${String(units)} + max(0px, 100cqw - ${layout.minimum}) / ${String(layout.count)})`;
           return (
             <th
               key={index}
@@ -235,7 +236,7 @@ function EmptyTable({ layout, resize, sorting, message, frame, columnHeader }: E
   }
   return (
     <div className="flex flex-col gap-2">
-      <div className={`overflow-auto ${frame}`}>
+      <div className={`@container overflow-auto ${frame}`}>
         <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
           <TableHead layout={layout} resize={resize} rowRef={null} sorting={sorting} columnHeader={columnHeader} />
         </table>
@@ -361,7 +362,7 @@ export function DataTable({
       <div
         ref={viewRef}
         onScroll={(event) => setViewport(measureView(event.currentTarget, headRef.current, rowRef.current))}
-        className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
+        className={`@container overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
       >
         <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
           <TableHead layout={layout} resize={resize} numeric={numeric} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />

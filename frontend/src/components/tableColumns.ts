@@ -94,18 +94,20 @@ function keyWidth(name: string, characters: number): string {
   return `max(${String(header)}px, ${contentWidth(characters * DIGIT_EM)})`;
 }
 
-// A column's equal share, and the least one takes; a wide letter in ems, at the text's size of 16.5px, in spacing units.
+// A column's equal share, and the least and the most one takes by its values: a person's three names are read whole.
+// A wide letter at the text's size of 16.5px. All in spacing units.
 const SHARE_UNITS = 40;
 const LEAST_UNITS = 22;
+const MOST_UNITS = 48;
 const LETTER_UNITS = 2.4;
 
-/** The room of a column of words or amounts, in spacing units: what its longest value or written name takes, up to the equal share. */
+/** The room of a column of words or amounts, in spacing units: what its longest value or written name takes, or the equal share where that is not known. */
 function shareUnits(characters: number | undefined, pref: TableColumn | undefined): number {
   if (characters === undefined) {
     return SHARE_UNITS;
   }
   const written = [pref?.label ?? '', ...Object.values(pref?.values ?? {})].map((text) => text.length);
-  return Math.min(SHARE_UNITS, Math.max(LEAST_UNITS, Math.ceil(Math.max(characters, ...written) * LETTER_UNITS) + PADDING_UNITS));
+  return Math.min(MOST_UNITS, Math.max(LEAST_UNITS, Math.ceil(Math.max(characters, ...written) * LETTER_UNITS) + PADDING_UNITS));
 }
 
 /**

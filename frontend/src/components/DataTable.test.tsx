@@ -229,12 +229,24 @@ test('an amount is written to the halala, with the exact one on it, and any othe
   expect(renderToStaticMarkup(<DataTable result={{ ...result, rows: [['0.0375', '1']] }} money={['average']} />)).toContain('0.0375');
 });
 
-test('in an answer a column of short words takes less than an equal share, and a long one no more', () => {
+test('in an answer a column of short words takes less than an equal share, and one of names enough to read them', () => {
   const result = { columns: ['city', 'total', 'note'], rows: [['Riyadh', '1234567.50', 'a note much longer than its column']], truncated: false };
   const widths = (html: string) => [...html.matchAll(/<th [^>]*style="width:calc\(var\(--spacing\) \* (\d+)/g)].map(([, units]) => Number(units));
   const [city = 0, total = 0, note = 0] = widths(renderToStaticMarkup(<DataTable result={result} variant="card" money={['total']} />));
   expect(city).toBeLessThan(total);
   expect(total).toBeLessThanOrEqual(note);
-  expect(note).toBe(40);
+  // Longer text is cut past three names' width.
+  expect(note).toBe(48);
   expect(widths(renderToStaticMarkup(<DataTable result={result} />))).toEqual([40, 40, 40]);
+});
+
+test('a column shares what the view leaves in its own unit, because a fixed table ignores a width that mixes in percent', () => {
+  const html = renderToStaticMarkup(<DataTable result={{ columns: ['city', 'total'], rows: [['Riyadh', 1]], truncated: false }} />);
+  const widths = [...html.matchAll(/<th [^>]*style="width:([^"]*)"/g)].map(([, width]) => width);
+  expect(widths).toHaveLength(2);
+  for (const width of widths) {
+    expect(width).toContain('100cqw');
+    expect(width).not.toContain('%');
+  }
+  expect(html).toContain('@container');
 });
