@@ -60,6 +60,41 @@ test('rows, numbers and columns with a line take a new calculation in, with its 
   expect(heldDrawing(drawn('table', before, { money: [] }), before, { ...before, limit: 5 }, money)?.money).toEqual([]);
 });
 
+test('a calculation of something else takes its unit from the question, and one of the same amount keeps the person’s', () => {
+  const before = asked([sum]);
+  const bars = drawn('bar', before, { money: ['sum_total'] });
+  const unit = (measure: BuilderMeasure, form = bars) => heldDrawing(form, before, asked([measure]), measure.fn === 'count' ? [] : [measure.as])?.money;
+  expect(unit({ fn: 'count', as: 'sum_total' })).toEqual([]);
+  expect(unit({ fn: 'count', as: 'orders' })).toEqual([]);
+  expect(unit({ ...sum, column: { table: 'orders', name: 'fee' }, as: 'sum_fee' })).toEqual(['sum_fee']);
+  expect(unit(avg)).toEqual(['avg_total']);
+  // Taken off the sum of a column, it stays off its average.
+  expect(unit(avg, drawn('bar', before, { money: [] }))).toEqual([]);
+});
+
+test('columns with a line go back to the question once one of the two is gone', () => {
+  const both = asked([sum, avg]);
+  const combo = drawn('combo', both);
+  expect(heldDrawing(combo, both, asked([sum]), money)).toBeNull();
+  expect(heldDrawing(combo, both, asked([avg]), money)).toBeNull();
+  // Still being set up, it waits for the person.
+  const half = { ...combo, visual_config: { ...combo.visual_config, lines: [] } };
+  expect(heldDrawing(half, both, { ...both, limit: 5 }, money)).toEqual(half.visual_config);
+});
+
+test('the goal and the link of a mark follow their column', () => {
+  const both = asked([sum, avg], []);
+  const progress = drawn('progress', both, { y: ['sum_total'], goal: { column: 'avg_total' } });
+  expect(heldDrawing(progress, both, asked([sum, { ...avg, as: 'goal' }], []), money)).toMatchObject({ y: ['sum_total'], goal: { column: 'goal' } });
+  expect(heldDrawing(progress, both, asked([sum], []), money)).toBeNull();
+  const link = { dashboard_id: 4, column: 'month', target: 'month', filters: [] };
+  const before = asked([sum]);
+  const renamed = asked([sum], [{ ...month, as: 'when' }]);
+  expect(heldDrawing(drawn('bar', before, { board_link: link }), before, renamed, money)).toMatchObject({ x: 'when', board_link: { ...link, column: 'when' } });
+  expect(heldDrawing(drawn('table', before, { board_link: link }), before, renamed, money)?.board_link?.column).toBe('when');
+  expect(heldDrawing(drawn('table', before, { board_link: link }), before, asked([sum], []), money)?.board_link?.column).toBe('month');
+});
+
 test('a renamed column is followed, one that went is dropped, and a drawing with nothing left goes back', () => {
   const both = asked([sum, avg]);
   const bars = drawn('bar', both, { money });
