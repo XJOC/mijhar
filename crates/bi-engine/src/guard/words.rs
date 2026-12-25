@@ -9,8 +9,9 @@ use sqlparser::tokenizer::{Token, TokenWithSpan};
 
 use crate::source::SourceKind;
 
-/// These give a query its shape, and none is a name to any of the three
-/// databases unless it is in quotes or comes right after a period.
+/// These give a query its shape, and none is a name unless it is in quotes or
+/// comes right after a period. Only MySQL knows `STRAIGHT_JOIN`, and the others
+/// lose no name that anyone gives.
 const SHAPE: [Keyword; 15] = [
     Keyword::AS,
     Keyword::FROM,
