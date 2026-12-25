@@ -46,7 +46,8 @@ impl Guard<'_> {
         match factor {
             TableFactor::Table { alias, .. }
             | TableFactor::Function { alias, .. }
-            | TableFactor::UNNEST { alias, .. } => alias
+            | TableFactor::UNNEST { alias, .. }
+            | TableFactor::OpenJsonTable { alias, .. } => alias
                 .iter()
                 .flat_map(|TableAlias { columns, .. }| columns)
                 .filter_map(|column| column.data_type.as_ref())
@@ -118,6 +119,7 @@ mod tests {
             "SELECT * FROM jsonb_to_record('{}') AS r(id int, s other.secret)",
             "SELECT * FROM orders, LATERAL jsonb_to_record('{}') AS r(s other.secret)",
             "SELECT * FROM unnest(ARRAY[ROW(1)]) AS r(s other.secret)",
+            "SELECT * FROM openjson('{}') AS r(s other.secret)",
             "SELECT * FROM XMLTABLE('/a' PASSING '<a/>' COLUMNS s other.secret PATH 's')",
             "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS(s other.secret PATH '$')) AS r",
             "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS(NESTED PATH '$' \

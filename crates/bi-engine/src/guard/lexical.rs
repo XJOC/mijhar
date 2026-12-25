@@ -31,8 +31,9 @@ pub(super) fn check(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
             end
         } else {
             check_code(rest)?;
-            // Nothing starts inside a word, nor with the second sign of `@@`. A
-            // step for every byte would read a long word again for each `$` in it.
+            // A word is one step, or a long one would be read again for each `$`
+            // in it. What a server starts inside of one, `check_cuts` refuses. The
+            // second sign of `@@` starts nothing.
             let signs = if rest.starts_with("@@") { 2 } else { 1 };
             i + split_word(rest).0.len().max(signs)
         };

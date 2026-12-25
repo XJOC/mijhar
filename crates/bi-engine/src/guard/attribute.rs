@@ -30,7 +30,10 @@ impl Guard<'_> {
     pub(super) fn note_table(&mut self, factor: &TableFactor) {
         self.seen.function_in_from |= match factor {
             TableFactor::Table { name, args, .. } => args.is_some() || is_bare_function(name),
-            TableFactor::Function { .. } | TableFactor::UNNEST { .. } => true,
+            // `openjson` is a name like any other to PostgreSQL.
+            TableFactor::Function { .. }
+            | TableFactor::UNNEST { .. }
+            | TableFactor::OpenJsonTable { .. } => true,
             _ => false,
         };
     }
@@ -99,6 +102,7 @@ mod tests {
             "SELECT s.pg_sleep FROM generate_series(1, 2) AS s",
             "SELECT s.\"pg_sleep\" FROM generate_series(1, 2) AS s(n)",
             "SELECT s.ts_stat FROM unnest(ARRAY['x']) AS s",
+            "SELECT s.ts_stat FROM openjson('x') AS s",
             "SELECT 1 FROM orders AS o, LATERAL unnest(o.tags) AS s WHERE s.to_regclass IS NULL",
             "SELECT id FROM orders ORDER BY (SELECT s.nextval FROM coalesce('x') AS s)",
             "WITH q AS (SELECT s.pg_sleep FROM generate_series(1, 2) AS s) SELECT * FROM q",

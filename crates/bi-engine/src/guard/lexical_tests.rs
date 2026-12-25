@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
-use super::cut_end;
+use super::{check, cut_end};
+use crate::EngineError::SqlUnsupported;
 use crate::guard::{MAX_BYTES, check_for};
 use crate::source::SourceKind::{MySql, Postgres, Sqlite};
 
@@ -9,6 +10,27 @@ use crate::source::SourceKind::{MySql, Postgres, Sqlite};
 fn a_sign_inside_a_word_starts_nothing() {
     let sql = "SELECT a$b(id), $a FROM orders AS c$d";
     assert_eq!(check_for(sql, "db_x", Sqlite), Ok(()));
+}
+
+/// The number ends before the letter to PostgreSQL 14, and the marker before the
+/// `$` to SQLite. The check sees one word, and the cuts of the parser do not.
+#[test]
+fn a_word_that_a_server_ends_sooner_is_refused() {
+    for (kind, sql) in [
+        (Postgres, "SELECT 1U&\"a\""),
+        (Sqlite, "SELECT ?1$a(') FROM sqlite_master --'"),
+    ] {
+        assert_eq!(check_for(sql, "db_x", kind), Err(SqlUnsupported), "{sql}");
+    }
+}
+
+/// Asked of the check alone: the parser refuses two of the signs by itself.
+#[test]
+fn a_variable_takes_a_bracket_along() {
+    for sign in ["@", "$", ":", "#"] {
+        let sql = format!("SELECT {sign}a(')");
+        assert_eq!(check(&sql, Sqlite), Err(SqlUnsupported), "{sql}");
+    }
 }
 
 /// As in SQLite, which then refuses the text.
