@@ -7,7 +7,7 @@ import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { roleLabel } from '../roles/roleName';
 import { quoted } from '../roles/sentence';
-import { PersonLine } from './PersonLine';
+import { SettingLine } from '../SettingLine';
 import { RoleSelect } from './RoleSelect';
 
 const WAY = 'inline-flex min-h-control items-center font-medium text-accent-text hover:underline';
@@ -46,7 +46,7 @@ export function RoleLine({ user, isSelf, roles, gives, showAccess, sending, erro
   const name = user.name === '' ? user.email : user.name;
 
   return (
-    <PersonLine label={t('users.role')}>
+    <SettingLine label={t('users.role')}>
       {isSelf ? (
         <span className="font-medium">{role && roleLabel(role)}</span>
       ) : (
@@ -86,6 +86,6 @@ export function RoleLine({ user, isSelf, roles, gives, showAccess, sending, erro
         </p>
       )}
       <RequestError error={error} />
-    </PersonLine>
+    </SettingLine>
   );
 }

@@ -2,6 +2,7 @@ import type { SignInSettings } from '../../../api/types';
 import { QueryView } from '../../../components/QueryView';
 import { Skeleton } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
+import { AdminPage } from '../AdminPage';
 import { useSignIn } from '../adminQueries';
 import { GoogleSettings } from './GoogleSettings';
 import { SignInForm } from './SignInForm';
@@ -36,11 +37,7 @@ function SignInStatus({ settings }: { settings: SignInSettings }) {
 export function SignInPage() {
   const settings = useSignIn();
   return (
-    <section className="flex max-w-5xl flex-col gap-4">
-      <div>
-        <h1 className="page-title">{t('signin.title')}</h1>
-        <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('signin.desc')}</p>
-      </div>
+    <AdminPage title={t('signin.title')} lede={t('signin.desc')}>
       <QueryView query={settings} loading={<Skeleton lines={6} />}>
         {(data) => (
           <>
@@ -54,6 +51,6 @@ export function SignInPage() {
           </>
         )}
       </QueryView>
-    </section>
+    </AdminPage>
   );
 }

@@ -2,13 +2,23 @@ import type { ReactNode } from 'react';
 
 interface AdminPageProps {
   title: string;
+  /** What the page is for, or what its subject is, in a line under the name. */
+  lede?: ReactNode;
+  /** The one thing to begin from here, at the end of the header. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
-export function AdminPage({ title, children }: AdminPageProps) {
+export function AdminPage({ title, lede, action, children }: AdminPageProps) {
   return (
-    <section className="flex max-w-5xl flex-col gap-6">
-      <h1 className="page-title">{title}</h1>
+    <section className="flex max-w-5xl flex-col gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="page-title wrap-anywhere">{title}</h1>
+          {lede !== undefined && <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{lede}</p>}
+        </div>
+        {action}
+      </header>
       {children}
     </section>
   );

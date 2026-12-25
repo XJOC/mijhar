@@ -5,9 +5,9 @@ import { RequestError } from '../../../components/form';
 import { t } from '../../../i18n';
 import { SuccessLine } from '../../auth/authUi';
 import { adminKeys, useAdminMutation } from '../adminQueries';
+import { Locked, SettingLine } from '../SettingLine';
 import { LinkLine } from './LinkLine';
 import { PasswordLine } from './PasswordLine';
-import { Locked, PersonLine } from './PersonLine';
 import { RoleLine } from './RoleLine';
 import { userUpdate } from './userInput';
 
@@ -21,7 +21,7 @@ interface AccountLineProps {
 
 function AccountLine({ user, isSelf, pending, error, onChange }: AccountLineProps) {
   return (
-    <PersonLine label={t('users.account')}>
+    <SettingLine label={t('users.account')}>
       <span role="status">{t(user.is_active ? 'users.active' : 'users.inactive')}</span>
       {isSelf ? (
         <Locked>{t('users.self_locked')}</Locked>
@@ -32,7 +32,7 @@ function AccountLine({ user, isSelf, pending, error, onChange }: AccountLineProp
         </Button>
       )}
       <RequestError error={error} />
-    </PersonLine>
+    </SettingLine>
   );
 }
 

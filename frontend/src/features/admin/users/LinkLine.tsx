@@ -5,7 +5,7 @@ import type { User } from '../../../api/types';
 import { ConfirmAction } from '../../../components/ConfirmAction';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
-import { Locked, PersonLine } from './PersonLine';
+import { Locked, SettingLine } from '../SettingLine';
 
 interface LinkLineProps {
   /** Only a linked person has a sign-in account to free. */
@@ -22,7 +22,7 @@ export function LinkLine({ user, isSelf }: LinkLineProps) {
     return null;
   }
   return (
-    <PersonLine label={t('users.sign_in')}>
+    <SettingLine label={t('users.sign_in')}>
       {/* The refreshed list says they are unlinked, which would take the line away; it stays to say what happened. */}
       <span ref={state} role="status" tabIndex={-1} className={unlink.isSuccess ? 'text-up' : ''}>
         {t(unlink.isSuccess ? 'users.unlinked' : 'users.linked')}
@@ -39,6 +39,6 @@ export function LinkLine({ user, isSelf }: LinkLineProps) {
           onConfirm={() => unlink.mutate(undefined, { onSuccess: () => state.current?.focus() })}
         />
       )}
-    </PersonLine>
+    </SettingLine>
   );
 }

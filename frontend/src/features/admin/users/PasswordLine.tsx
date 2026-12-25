@@ -4,7 +4,7 @@ import type { User } from '../../../api/types';
 import { Button } from '../../../components/Button';
 import { t } from '../../../i18n';
 import { SuccessLine } from '../../auth/authUi';
-import { PersonLine } from './PersonLine';
+import { SettingLine } from '../SettingLine';
 
 // Only an admin who opens it downloads the dialog.
 const PasswordDialog = lazy(() => import('./PasswordDialog').then((module) => ({ default: module.PasswordDialog })));
@@ -23,7 +23,7 @@ export function PasswordLine({ user, isSelf }: { user: User; isSelf: boolean }) 
     wasOpen.current = open;
   }, [open]);
   return (
-    <PersonLine label={t('users.password')}>
+    <SettingLine label={t('users.password')}>
       <span>{t(user.has_password ? 'users.password_set' : 'users.password_unset')}</span>
       <Button ref={opener} onClick={() => setOpen(true)}>
         {t(user.has_password ? 'users.change_password' : 'users.set_password')}
@@ -42,6 +42,6 @@ export function PasswordLine({ user, isSelf }: { user: User; isSelf: boolean }) 
           />
         </Suspense>
       )}
-    </PersonLine>
+    </SettingLine>
   );
 }

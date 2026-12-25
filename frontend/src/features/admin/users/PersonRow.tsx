@@ -4,6 +4,7 @@ import type { User } from '../../../api/types';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
 import { PersonMark } from '../roles/PersonMark';
+import { RowNote } from '../RowNote';
 
 /** What is out of the ordinary about a person. An active account with a way in is what is expected, and says nothing. */
 export function personNotes(user: User): MessageKey[] {
@@ -53,9 +54,7 @@ export function PersonRow({ user, isSelf, role, gives, open, added, onToggle, ch
               <bdi className="wrap-anywhere">{user.name === '' ? user.email : user.name}</bdi>
               {isSelf && <span className="text-label font-normal whitespace-nowrap text-muted">({t('users.self')})</span>}
               {personNotes(user).map((note) => (
-                <span key={note} className="rounded-xs border border-seam-strong px-1.5 text-label-small font-normal whitespace-nowrap text-ink-2">
-                  {t(note)}
-                </span>
+                <RowNote key={note}>{t(note)}</RowNote>
               ))}
             </span>
             {user.name !== '' && (

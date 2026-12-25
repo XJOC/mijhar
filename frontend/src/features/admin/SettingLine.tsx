@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { Icon } from '../../../components/icons';
+import { Icon } from '../../components/icons';
 
-/** One thing about a person: its name, what it is now, and beside that the way to change it. */
-export function PersonLine({ label, children }: { label: string; children: ReactNode }) {
+/** One thing that is set about a person or a database: its name, what it is now, and beside that the way to change it. */
+export function SettingLine({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid items-start gap-x-4 border-t border-grid py-2.5 first:border-t-0 phone:grid-cols-[8rem_minmax(0,1fr)]">
       <dt className="flex items-center text-control text-muted phone:min-h-control">{label}</dt>
