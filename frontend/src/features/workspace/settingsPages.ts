@@ -59,9 +59,15 @@ export function settingsItemOf(pathname: string): SettingsItem | undefined {
   );
 }
 
+const UNDER_AN_ITEM = ['/settings/databases/:id', '/settings/databases/:id/fields'];
+
+/** The item's page that this one was opened from, when it is neither that page nor one of its views. */
+export function settingsParent(pathname: string): SettingsItem | undefined {
+  return UNDER_AN_ITEM.some((pattern) => matchPath(pattern, pathname) !== null) ? settingsItemOf(pathname) : undefined;
+}
+
 // These pages draw their own header: an editor its breadcrumb, an email
-// preview its bar, the identity screen its headline. The settings trail would
-// be a second one.
+// preview its bar, the identity screen its headline.
 const OWN_HEADER = [
   '/settings/identity',
   '/settings/people/roles/new',

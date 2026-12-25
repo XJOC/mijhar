@@ -65,7 +65,7 @@ function Connection({ id, onReview }: { id: number | null; onReview: (items: Rev
       <p className="max-w-2xl text-label text-muted">{t('layouts.rules')}</p>
       {!reading && (
         <details className="border-t border-seam pt-3">
-          <summary className="cursor-pointer text-control font-medium text-accent-text">{t('layouts.live')}</summary>
+          <summary className="min-h-control cursor-pointer py-2 text-control font-medium text-accent-text">{t('layouts.live')}</summary>
           <div className="pt-3"><LiveConnection id={id} onReview={onReview} /></div>
         </details>
       )}
@@ -119,7 +119,7 @@ export default function MetabaseLayoutsPage() {
   const [params] = useSearchParams();
   const id = params.has('dashboard') ? Number(params.get('dashboard')) : null;
   return (
-    <section className="flex min-w-0 max-w-4xl flex-col gap-6">
+    <section className="flex min-w-0 max-w-5xl flex-col gap-6">
       <div>
         <h1 className="page-title">{t('layouts.title')}</h1>
         <p className="mt-1 max-w-2xl text-control text-pretty text-muted">{t('layouts.desc')}</p>

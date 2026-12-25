@@ -1,23 +1,23 @@
 import { Outlet, useLocation } from 'react-router';
 
-import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
+import { Breadcrumbs } from '../../components/Breadcrumbs';
+import { ShowColumnButton } from '../../components/ShowColumnButton';
 import { t } from '../../i18n';
 import { pageLayout } from './pageLayout';
-import { hasOwnHeader, settingsItemOf } from './settingsPages';
+import { hasOwnHeader, settingsParent } from './settingsPages';
 
-/** The settings pages under one trail: "الإعدادات" then the page. A database's own page links back to the list. */
+/**
+ * The settings pages. A section's own page has its name in its headline and lit in the menu beside it, so only a page
+ * under one, such as a database's, has a trail, which leads back.
+ */
 export function SettingsLayout() {
   const { pathname } = useLocation();
-  const item = settingsItemOf(pathname);
-  const crumbs: Crumb[] = [{ label: t('nav.settings') }];
-  if (item !== undefined) {
-    crumbs.push(pathname === item.to ? { label: t(item.label) } : { label: t(item.label), to: item.to });
-  }
+  const parent = settingsParent(pathname);
   // A page laid out edge to edge takes the whole height, and scrolls its own columns.
   const height = pageLayout(pathname).fullBleed ? 'h-full max-phone:h-auto' : '';
   return (
     <div className={`flex flex-col gap-3 ${height}`}>
-      {!hasOwnHeader(pathname) && <Breadcrumbs items={crumbs} />}
+      {!hasOwnHeader(pathname) && (parent === undefined ? <ShowColumnButton /> : <Breadcrumbs items={[{ label: t(parent.label), to: parent.to }]} />)}
       <Outlet />
     </div>
   );

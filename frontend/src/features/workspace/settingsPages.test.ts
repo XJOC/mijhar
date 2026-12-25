@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { hasOwnHeader, SETTINGS_MENU, settingsItemOf } from './settingsPages';
+import { hasOwnHeader, SETTINGS_MENU, settingsItemOf, settingsParent } from './settingsPages';
 
 test('a settings page is found by its address, a database page under databases', () => {
   expect(settingsItemOf('/settings/people')?.label).toBe('settings.group_people');
@@ -26,7 +26,15 @@ test('people, roles and who sees each folder are one page, one line in the sideb
   expect(hasOwnHeader('/settings/people/roles/4')).toBe(true);
 });
 
-test('sign-in is its own page, under people and permissions, with the settings trail above it', () => {
+test('only a page under a section leads back to it: a section and its views have their name in the headline', () => {
+  expect(settingsParent('/settings/databases/7')?.to).toBe('/settings/databases');
+  expect(settingsParent('/settings/databases/7/fields')?.to).toBe('/settings/databases');
+  for (const path of ['/settings/databases', '/settings/people', '/settings/people/roles', '/settings/reports/4', '/settings/nowhere']) {
+    expect(settingsParent(path)).toBeUndefined();
+  }
+});
+
+test('sign-in is its own page, under people and permissions', () => {
   expect(settingsItemOf('/settings/sign-in')?.label).toBe('signin.title');
   expect(hasOwnHeader('/settings/sign-in')).toBe(false);
 });

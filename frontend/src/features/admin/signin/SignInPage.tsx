@@ -36,10 +36,10 @@ function SignInStatus({ settings }: { settings: SignInSettings }) {
 export function SignInPage() {
   const settings = useSignIn();
   return (
-    <section className="flex max-w-3xl flex-col gap-4">
+    <section className="flex max-w-5xl flex-col gap-4">
       <div>
         <h1 className="page-title">{t('signin.title')}</h1>
-        <p className="mt-0.5 text-control text-muted text-pretty">{t('signin.desc')}</p>
+        <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('signin.desc')}</p>
       </div>
       <QueryView query={settings} loading={<Skeleton lines={6} />}>
         {(data) => (
