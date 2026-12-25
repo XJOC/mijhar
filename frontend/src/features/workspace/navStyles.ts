@@ -1,5 +1,5 @@
 const ROW =
-  'group flex min-h-control w-full min-w-0 items-center gap-2 rounded-md pe-2 text-start text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink max-phone:min-h-11';
+  'group flex min-h-control w-full min-w-0 items-center gap-2 rounded-md pe-2 text-start text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink';
 
 /** A row of the sidebar (DESIGN.md, Navigation): 40px (44px on phones), ink-2, a faint fill on hover. */
 const PLACE = `${ROW} ps-2 font-medium`;

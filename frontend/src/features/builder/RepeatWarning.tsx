@@ -23,7 +23,7 @@ export function RepeatWarning({ index }: { index: number }) {
       {key && onDef && !already && def.measures.length < 20 && (
         <button
           type="button"
-          className="min-h-option basis-full text-start text-accent-text underline underline-offset-3 max-phone:min-h-11"
+          className="min-h-option basis-full text-start text-accent-text underline underline-offset-3"
           onClick={() => onDef(saveMeasure(def, null, { fn: 'distinct', column: { table: source, name: key.name }, as: uniqueName('distinct_count', takenResultNames(def)) }))}
         >
           {t('builder.join_distinct')}: <TableName table={source} />

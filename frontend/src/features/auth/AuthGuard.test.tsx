@@ -60,7 +60,7 @@ test('a denied refresh drops warm answers and stops the page without logging out
   expect(page()).toContain('role="alert"');
   const home = page().match(/<a [^>]*>/)?.[0];
   expect(home).toContain('href="/"');
-  expect(home).toContain('max-phone:min-h-11');
+  expect(home).toContain('min-h-control');
   expect(home).toContain('h-auto!');
   expect(home).toContain('whitespace-normal!');
   expect(queryFn).toHaveBeenCalledOnce();

@@ -24,7 +24,7 @@ function Twist({ name, open, onFold }: { name: string; open: boolean; onFold: ()
       aria-expanded={open}
       aria-label={fill(t(open ? 'tree.collapse' : 'tree.expand'), { name })}
       onClick={onFold}
-      className="relative z-1 grid size-tool shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8 @max-[360px]/editor:size-11"
+      className="relative z-1 grid size-tool shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink before:absolute @max-[480px]:h-11 @max-[480px]:w-8 @max-[480px]:before:-inset-x-1.5 @max-[480px]:before:inset-y-0 @max-[360px]/editor:size-11"
     >
       <Icon name="chevronDown" size={16} className={`transition-transform duration-150 ease-standard ${open ? '' : 'rtl:rotate-90 ltr:-rotate-90'}`} />
     </button>

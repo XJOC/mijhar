@@ -17,7 +17,7 @@ import { Pills, Step } from './Step';
 import { TableName } from './ui';
 
 const ACTION =
-  'inline-flex min-h-option items-center gap-1.75 rounded-sm px-2 text-label text-ink-2 hover:bg-nav-hover hover:text-ink max-phone:min-h-11';
+  'inline-flex min-h-option items-center gap-1.75 rounded-sm px-2 text-label text-ink-2 hover:bg-nav-hover hover:text-ink';
 
 /** An icon and its word inside a pill. */
 function Face({ icon, children }: { icon: ReactNode; children: ReactNode }) {

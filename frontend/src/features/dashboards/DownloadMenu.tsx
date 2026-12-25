@@ -80,7 +80,7 @@ export function DownloadMenu({ tool, page = false, className, busy = false, butt
         aria-disabled={busy || undefined}
         className={
           page
-            ? (className ?? `${buttonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-60 max-phone:h-11`)
+            ? (className ?? `${buttonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`)
             : 'grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60'
         }
       >

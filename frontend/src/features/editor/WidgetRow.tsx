@@ -104,7 +104,7 @@ function RowName({ widget }: { widget: Widget }) {
     return <span className="truncate font-medium text-ink">{cardListTitle(widget)}</span>;
   }
   return (
-    <Link to={to} className="truncate font-medium text-accent-text">
+    <Link to={to} className="truncate font-medium text-accent-text max-phone:py-2">
       {cardListTitle(widget)}
     </Link>
   );

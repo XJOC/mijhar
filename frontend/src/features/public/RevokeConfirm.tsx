@@ -39,10 +39,10 @@ export function RevokeConfirm({ pending, failed, onConfirm, onUndo }: RevokeConf
         </p>
       )}
       <div className="flex flex-wrap gap-2 max-phone:flex-col-reverse">
-        <Button variant="danger" disabled={pending} onClick={onConfirm} className="max-phone:h-11">
+        <Button variant="danger" disabled={pending} onClick={onConfirm}>
           {t('share.revoke')}
         </Button>
-        <button ref={undo} type="button" disabled={pending} onClick={onUndo} className={`${buttonClass()} max-phone:h-11`}>
+        <button ref={undo} type="button" disabled={pending} onClick={onUndo} className={buttonClass()}>
           {t('share.revoke_undo')}
         </button>
       </div>

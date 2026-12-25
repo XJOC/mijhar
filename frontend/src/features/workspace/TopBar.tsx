@@ -27,7 +27,7 @@ function SettingsButton() {
       aria-label={t('nav.settings')}
       title={t('nav.settings')}
       aria-current={isSettingsPath(pathname) ? 'true' : undefined}
-      className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink aria-[current=true]:bg-nav-on aria-[current=true]:text-ink max-phone:size-11"
+      className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink aria-[current=true]:bg-nav-on aria-[current=true]:text-ink"
     >
       <Icon name="settings" size={20} />
     </Link>

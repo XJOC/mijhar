@@ -26,10 +26,10 @@ export function LeaveDialog({ onLeave, onStay }: { onLeave: () => void; onStay: 
         {t('roles.discard_question')}
       </p>
       <div className="flex items-center justify-between gap-2 border-t border-seam px-4 py-2.5">
-        <Button variant="danger" className="max-phone:h-11" onClick={onLeave}>
+        <Button variant="danger" onClick={onLeave}>
           {t('roles.discard')}
         </Button>
-        <Button ref={stay} className="max-phone:h-11" onClick={onStay}>
+        <Button ref={stay} onClick={onStay}>
           {t('roles.stay')}
         </Button>
       </div>

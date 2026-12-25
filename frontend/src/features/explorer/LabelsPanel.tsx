@@ -14,8 +14,6 @@ import { LabelField } from './LabelField';
 import { draftToInput, initialDraft, isDirty, type LabelDraft } from './labelsForm';
 import { labelsQueryKey, useLabels } from './labelsQuery';
 
-const PHONE_BUTTON = 'max-phone:h-11';
-
 interface PanelShellProps {
   title: string;
   onClose: () => void;
@@ -37,7 +35,7 @@ function PanelShell({ title, onClose, children }: PanelShellProps) {
           <p className="text-label text-muted">{t('explorer.names_hint')}</p>
           <p className="text-label text-muted">{t('explorer.names_hint_limits')}</p>
         </div>
-        <IconButton label={t('explorer.names_close')} onClick={onClose} className="max-phone:size-10">
+        <IconButton label={t('explorer.names_close')} onClick={onClose}>
           <Icon name="close" />
         </IconButton>
       </header>
@@ -122,19 +120,19 @@ function LabelsForm({ projectId, table, start, onClose, onSaved }: FormProps) {
               <span role="alert" className="text-control">
                 {t('explorer.names_discard')}
               </span>
-              <Button variant="danger" onClick={onClose} className={PHONE_BUTTON}>
+              <Button variant="danger" onClick={onClose}>
                 {t('explorer.names_discard_yes')}
               </Button>
-              <Button onClick={() => setConfirmingDiscard(false)} className={PHONE_BUTTON}>
+              <Button onClick={() => setConfirmingDiscard(false)}>
                 {t('explorer.names_keep_editing')}
               </Button>
             </>
           ) : (
             <>
-              <Button type="submit" variant="primary" disabled={save.isPending || !dirty} className={PHONE_BUTTON}>
+              <Button type="submit" variant="primary" disabled={save.isPending || !dirty}>
                 {save.isPending ? t('form.saving') : t('explorer.names_save')}
               </Button>
-              <Button onClick={leave} disabled={save.isPending} className={PHONE_BUTTON}>
+              <Button onClick={leave} disabled={save.isPending}>
                 {t('action.cancel')}
               </Button>
               <RequestError error={save.error} />

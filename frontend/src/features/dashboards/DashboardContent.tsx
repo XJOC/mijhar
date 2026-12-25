@@ -52,7 +52,7 @@ function EmptyBoard({ dashboardId, editable }: { dashboardId: number; editable: 
   return (
     <EmptyBlock title={t('dashboard.no_widgets')} message={t(editable ? 'dashboard.no_widgets_build' : 'dashboard.no_widgets_viewer')}>
       {editable && (
-        <Link to={newCardAddress(dashboardId, location)} className={`${buttonClass('primary')} mt-1 no-underline max-phone:h-11`}>
+        <Link to={newCardAddress(dashboardId, location)} className={`${buttonClass('primary')} mt-1 no-underline`}>
           <Icon name="plus" />
           {t('board.add_card')}
         </Link>

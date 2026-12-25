@@ -20,7 +20,7 @@ function Pick({ value, label, gone, onRemove }: { value: string; label: string |
   const asId = label === undefined && /^\d+$/.test(value);
   return (
     <div
-      className={`flex min-h-control items-center gap-1 rounded-sm ps-2 pe-0.5 text-control hover:bg-panel-2 max-phone:min-h-8.5 max-phone:border max-phone:border-seam-strong max-phone:bg-panel max-phone:ps-2.5 ${gone ? 'items-start py-1 max-phone:items-center max-phone:py-0' : ''}`}
+      className={`flex min-h-control items-center gap-1 rounded-sm ps-2 pe-0.5 text-control hover:bg-panel-2 max-phone:border max-phone:border-seam-strong max-phone:bg-panel max-phone:ps-2.5 ${gone ? 'items-start py-1 max-phone:items-center max-phone:py-0' : ''}`}
     >
       <span className="min-w-0 flex-1 max-phone:max-w-[52vw] max-phone:flex-none">
         <span className={`block truncate ${asId ? 'font-mono text-code' : ''}`}>{shown}</span>
@@ -31,7 +31,7 @@ function Pick({ value, label, gone, onRemove }: { value: string; label: string |
           </small>
         )}
       </span>
-      <IconButton size="card" label={t('valuelist.remove').replace('{name}', shown)} onClick={onRemove} className="hover:bg-nav-hover">
+      <IconButton size="card" label={t('valuelist.remove').replace('{name}', shown)} onClick={onRemove} className="hover:bg-nav-hover max-phone:size-control">
         <Icon name="close" size={16} />
       </IconButton>
     </div>

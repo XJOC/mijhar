@@ -267,7 +267,7 @@ function TableRows({ layout, result, numeric, kinds, first, last, rowRef, render
       {layout.columns.map(({ name, index, pref }) => (
         <td
           key={index}
-          className={`h-11 truncate border-b border-grid px-3.5 ${EDGE} ${columnAlign(numeric[index] === true).text}`}
+          className={`relative h-11 truncate border-b border-grid px-3.5 ${EDGE} ${columnAlign(numeric[index] === true).text}`}
         >
           {/* A value such as a DATETIME reads left to right inside a right-to-left cell, which
               would cut its start (the year). Its own box in its own direction cuts its end,

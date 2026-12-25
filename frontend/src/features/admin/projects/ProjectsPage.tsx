@@ -44,7 +44,7 @@ export function ProjectsPage() {
   );
 }
 
-const sourceLink = 'scroll-mt-16 scroll-mb-2 font-medium text-accent-text max-[320px]:scroll-mt-28';
+const sourceLink = 'inline-flex min-h-control scroll-mt-16 scroll-mb-2 items-center font-medium text-accent-text max-[320px]:scroll-mt-28';
 
 function ProjectsTable({ projects }: { projects: Project[] }) {
   return (
@@ -69,7 +69,7 @@ function ProjectsTable({ projects }: { projects: Project[] }) {
             <Link
               to={`/settings/databases/${String(project.id)}/fields`}
               onFocus={(event) => revealSourceLink(event.currentTarget)}
-              className={`${sourceLink} ms-auto inline-flex min-h-11 items-center text-control`}
+              className={`${sourceLink} ms-auto text-control`}
             >
               {t('fieldNav.title')}
               <span className="sr-only"> {project.name}</span>

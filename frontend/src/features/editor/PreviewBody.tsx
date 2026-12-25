@@ -86,7 +86,7 @@ export function PreviewBody({ form, preview, filtered, onRun, builder, writesSql
   }
   if (!hasPeriod(form, preview.result) && preview.result.rows.length === 0) {
     const empty = filtered ? t('editor.empty_values') : t(builder === undefined ? 'widget.empty' : 'builder.card_empty');
-    const drop = stage && onDropCondition && <Button onClick={onDropCondition} className="max-phone:h-11">{t('desk.drop_condition')}</Button>;
+    const drop = stage && onDropCondition && <Button onClick={onDropCondition}>{t('desk.drop_condition')}</Button>;
     return <Message stage={stage} action={drop}>{empty}</Message>;
   }
   return (

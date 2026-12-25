@@ -61,7 +61,7 @@ function ManualJoin({ anchor, initial, tables, back, onAdd, onClose }: ManualPro
         <bdi dir="ltr" className="min-w-0 truncate font-mono text-mono-small text-ink-2">
           {ready && `${column} = ${refColumn}`}
         </bdi>
-        <Button variant="primary" onClick={done} disabled={!ready} className="max-phone:h-11">{t('builder.join_manual_add')}</Button>
+        <Button variant="primary" onClick={done} disabled={!ready}>{t('builder.join_manual_add')}</Button>
       </div>
     </Panel>
   );

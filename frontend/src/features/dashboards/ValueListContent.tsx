@@ -122,10 +122,10 @@ export function ValueListContent({ name, linked, list, multiple, applied, fetche
       <ValueFooter list={list} matches={state.query.trim() === '' ? null : state.total} fetchedAt={fetchedAt}>
         {multiple && (
           <>
-            <Button onClick={onClose} className="max-phone:h-11">
+            <Button onClick={onClose}>
               {t('action.cancel')}
             </Button>
-            <Button variant={changed ? 'primary' : 'secondary'} disabled={!changed} onClick={() => onApply(state.draft)} className="max-phone:h-11 max-phone:flex-1">
+            <Button variant={changed ? 'primary' : 'secondary'} disabled={!changed} onClick={() => onApply(state.draft)} className="max-phone:flex-1">
               {t('valuelist.apply')}
             </Button>
           </>

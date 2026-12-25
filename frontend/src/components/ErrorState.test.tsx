@@ -47,7 +47,7 @@ test('a page that does not exist says so and links back home', () => {
 });
 
 function expectRecoveryTarget(tag: string | undefined) {
-  expect(tag).toContain('max-phone:min-h-11');
+  expect(tag).toContain('min-h-control');
   expect(tag).toContain('max-phone:min-w-11');
   expect(tag).toContain('h-auto!');
   expect(tag).toContain('max-w-full');

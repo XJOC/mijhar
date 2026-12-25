@@ -9,7 +9,7 @@ const VIEWS: readonly { to: string; label: MessageKey }[] = [
 ];
 
 const VIEW =
-  'inline-flex items-center border-b-2 border-transparent pt-2 pb-2 text-control text-muted no-underline transition-colors duration-150 ease-standard hover:text-ink aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-ink max-phone:min-h-11';
+  'inline-flex items-center justify-center border-b-2 border-transparent pt-2 pb-2 text-control text-muted no-underline transition-colors duration-150 ease-standard hover:text-ink aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-ink max-phone:min-h-11 max-phone:min-w-11';
 
 /** People, roles and permissions in one place: three views of the same thing, each at its own address. */
 export function AccessPage() {

@@ -17,7 +17,7 @@ export function PublicSkeleton() {
       <SkeletonBar className="mt-2.5 w-96 max-w-full" />
       <div className="mt-4.5 mb-3.5 flex flex-wrap gap-2">
         {[0, 1, 2].map((key) => (
-          <SkeletonBar key={key} className="h-option w-32" />
+          <SkeletonBar key={key} className="h-9 w-32" />
         ))}
       </div>
       <div className="flex h-10 items-center gap-5.5 border-b border-seam">

@@ -81,7 +81,7 @@ function SaveBar({ status, save, back }: SaveBarProps) {
       <Link to={back} className={LINE_ACTION}>
         {t('action.cancel')}
       </Link>
-      <Button type="submit" variant={status.primary ? 'primary' : 'secondary'} disabled={status.saveDisabled || save.isPending} className="ms-1 max-phone:h-11">
+      <Button type="submit" variant={status.primary ? 'primary' : 'secondary'} disabled={status.saveDisabled || save.isPending} className="ms-1">
         {save.isPending ? t('form.saving') : t('widgets.save')}
       </Button>
     </div>

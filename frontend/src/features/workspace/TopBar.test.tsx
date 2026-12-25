@@ -51,5 +51,5 @@ it('reserves phone touch targets and moves actions below navigation on narrow sc
   expect(bar).toContain('max-[320px]:grid-cols-[auto_minmax(0,1fr)_auto]');
   expect(bar).not.toContain('max-phone:h-13');
   expect(html).toContain('max-[320px]:col-span-full');
-  expect(button(html)).toContain('max-phone:size-11');
+  expect(button(html)).toContain('size-control');
 });

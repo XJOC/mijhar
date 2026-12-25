@@ -43,7 +43,7 @@ export function DeskAnswer({ draft, runPrimary, frame, desk, slot, notice }: Des
           views={<DeskShapes draft={draft} />}
           says={<>
             {frame === null && <Facts draft={draft} answer={answer} />}
-            {runs && <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} disabled={!builder.runnable} className="max-phone:h-11" />}
+            {runs && <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} disabled={!builder.runnable} />}
           </>}
         >
           <SettingsToggle settings={desk.settings} />

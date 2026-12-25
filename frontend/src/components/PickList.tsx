@@ -41,7 +41,7 @@ export function PickList({ label, items, chosen, onChoose }: PickListProps) {
   return (
     <>
       {items.length > FILTER_OVER && (
-        <label className="flex h-control shrink-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent max-phone:h-10">
+        <label className="flex h-control shrink-0 items-center gap-2 rounded-sm border border-seam-strong bg-panel ps-2.5 pe-2 text-muted focus-within:border-accent">
           <Icon name="search" />
           <input
             type="search"

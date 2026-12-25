@@ -54,10 +54,7 @@
   --text-mono-small: 13px;
   --text-mono-small--line-height: 1.6;
 
-  /*
-   * Control heights (DESIGN.md, Layout), used as `h-control`, `size-tool` and
-   * so on. Phone touch targets keep their own larger steps.
-   */
+  /* Control heights (DESIGN.md, Layout), used as `h-control`, `size-tool` and so on. Phones raise two of them below. */
   --spacing-topbar: 60px;
   --spacing-field: 44px;
   --spacing-control: 40px;
@@ -253,6 +250,14 @@
   --color-syntax-function: #7b4bb3;
   --color-syntax-comment: #5f6771;
   color-scheme: light;
+}
+
+/* A finger needs more room than a pointer: on phones every control is as high as a field. */
+@media (width < 761px) {
+  :root {
+    --spacing-control: 44px;
+    --spacing-option: 44px;
+  }
 }
 
 /* A failure that is all its page holds: first in `main`, before the page's foot, or alone in a full-bleed page's padded box. */

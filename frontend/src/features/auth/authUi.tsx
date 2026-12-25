@@ -266,7 +266,7 @@ export function PasswordField({
           aria-label={t('auth.show_password')}
           aria-pressed={visible}
           onClick={() => setShown(!shown)}
-          className="absolute end-1 grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
+          className="absolute end-1 grid size-control place-items-center max-phone:end-0 rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
         >
           <PathIcon d={visible ? EYE_OFF_PATH : EYE_PATH} />
         </button>

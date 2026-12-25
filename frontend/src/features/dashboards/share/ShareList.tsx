@@ -15,7 +15,7 @@ import { useRevoke } from '../../public/useRevoke';
 import { fill } from '../drill';
 
 const REVOKE_BUTTON =
-  'inline-flex h-control items-center rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash max-phone:h-10';
+  'inline-flex h-control items-center rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash';
 
 interface RowProps {
   link: PublicLink;
@@ -78,7 +78,7 @@ export function ShareList({ links, labelOf, onNew }: ShareListProps) {
         ))}
       </div>
       <div className="flex flex-col items-start gap-3">
-        <button data-autofocus type="button" onClick={onNew} className={`${buttonClass()} max-phone:h-11`}>
+        <button data-autofocus type="button" onClick={onNew} className={buttonClass()}>
           <Icon name="link" />
           {t('share.new')}
         </button>

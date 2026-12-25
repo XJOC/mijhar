@@ -101,14 +101,14 @@ const COLUMN =
   'max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-center max-phone:text-label max-phone:whitespace-normal';
 
 /** A named action in a page's row of them (a dashboard's head, a question's, the enlarged card's): icon and word, quiet until hover. */
-export const NAMED_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control ${COLUMN}`;
+export const NAMED_ACTION = `${ACTION} h-control gap-1.75 px-2.75 text-control ${COLUMN}`;
 
 /** The one action that leads such a row: the page's primary. */
 export const LEADING_ACTION = `${buttonClass('primary')} me-1.5 no-underline max-phone:me-0 ${COLUMN}`;
 
 /** Around a menu's "…" in such a row: its own trigger is sized for a tile or a list, and here it is one of the actions. */
 export const MORE_ACTION =
-  'flex justify-center [&>div>button]:size-10 max-phone:min-w-11 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full';
+  'flex justify-center [&>div>button]:size-control max-phone:min-w-11 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full';
 
 /**
  * A row of them: on a phone one line of columns as wide as their words, which wrap before they leave the page. Six of
@@ -121,7 +121,7 @@ export const NAMED_ACTIONS =
 export const NAME_ROOM = 'min-w-0 max-w-full grow';
 
 /** The same alone beside a title, or as one of a few choices: its icon and word stay on one line on phones too. */
-export const LINE_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control max-phone:h-11`;
+export const LINE_ACTION = `${ACTION} h-control gap-1.75 px-2.75 text-control`;
 
 /** The card editor's address; the dashboard id tells the editor which board the card sits on. */
 export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): string {

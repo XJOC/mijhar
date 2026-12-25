@@ -18,7 +18,7 @@ export function Run({ preview, stale = false, onRun, primary }: RunProps) {
   return (
     <>
       <RunMeta preview={preview} stale={stale} />
-      <RunButton onRun={onRun} pending={preview.pending} primary={primary} shortcut className="max-phone:h-11" />
+      <RunButton onRun={onRun} pending={preview.pending} primary={primary} shortcut />
     </>
   );
 }

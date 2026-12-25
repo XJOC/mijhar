@@ -43,7 +43,7 @@ function Loading() {
         <SkeletonBar className="h-8 w-72 max-w-full" />
       </div>
       <SkeletonBar className="mt-3 h-12 phone:hidden" />
-      <div className="my-3 flex min-h-control items-center max-phone:min-h-11">
+      <div className="my-3 flex min-h-control items-center">
         <SkeletonBar className="h-4 w-20" />
       </div>
       <div

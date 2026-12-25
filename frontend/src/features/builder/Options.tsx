@@ -154,7 +154,7 @@ export function NameSelect({ label, value, names, placeholder, onChange }: { lab
   return (
     <Field label={label}>
       {(id) => (
-        <span className="relative flex min-h-field items-center gap-2 rounded-md border border-seam-strong bg-panel px-2.5 py-1 hover:border-muted focus-within:border-accent max-phone:min-h-11">
+        <span className="relative flex min-h-field items-center gap-2 rounded-md border border-seam-strong bg-panel px-2.5 py-1 hover:border-muted focus-within:border-accent">
           {/* Native selects clip long identifiers. Mirror the value so it can wrap without hiding the arrow. */}
           <span aria-hidden="true" className="min-w-0 flex-1 font-mono text-code wrap-anywhere">
             {value ? <bdi dir="ltr">{value}</bdi> : <span className="font-ui text-control text-muted">{placeholder}</span>}

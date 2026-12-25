@@ -45,10 +45,10 @@ function Buttons({ item, lockId, busy, restoring, asking, onRestore, onPurge }: 
   const named = (key: 'trash.restore_named' | 'trash.purge_named') => t(key).replace('{name}', item.title);
   return (
     <div className="flex flex-wrap items-center gap-2 max-phone:ps-7">
-      <Button disabled={off} aria-label={named('trash.restore_named')} aria-describedby={lockId} onClick={onRestore} className="max-phone:h-11">
+      <Button disabled={off} aria-label={named('trash.restore_named')} aria-describedby={lockId} onClick={onRestore}>
         {restoring ? t('form.saving') : t('trash.restore')}
       </Button>
-      <Button variant="danger" disabled={off} aria-expanded={asking} aria-label={named('trash.purge_named')} aria-describedby={lockId} onClick={onPurge} className="max-phone:h-11">
+      <Button variant="danger" disabled={off} aria-expanded={asking} aria-label={named('trash.purge_named')} aria-describedby={lockId} onClick={onPurge}>
         {t('trash.purge')}
       </Button>
     </div>

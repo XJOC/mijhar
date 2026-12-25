@@ -32,7 +32,7 @@ function GivenBuild({ from }: { from: string }) {
       role="img"
       aria-label={fill(t('roles.level.build_from'), { name: quoted(from) })}
       title={fill(t('roles.level.from'), { name: quoted(from) })}
-      className="ms-33 inline-flex min-h-option w-20 items-center justify-center gap-1.25 rounded-sm bg-accent-wash text-label text-accent-text @max-[480px]:ms-0 @max-[480px]:min-h-10 @max-[480px]:w-16.5"
+      className="ms-33 inline-flex min-h-option w-20 items-center justify-center gap-1.25 rounded-sm bg-accent-wash text-label text-accent-text @max-[480px]:ms-0 @max-[480px]:min-h-11 @max-[480px]:w-16.5"
     >
       <Icon name="build" size={14} />
       {t('roles.level.build')}

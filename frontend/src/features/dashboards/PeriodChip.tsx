@@ -122,7 +122,7 @@ function CustomDates({ state, today, onApply }: { state: PeriodState; today: Dat
       <span id={ids[2]} role="status" className={`min-h-5 text-label ${problem === 'period.missing' ? 'text-muted' : 'text-down'}`}>
         {problem === null ? '' : t(problem)}
       </span>
-      <Button variant="primary" disabled={problem !== null} onClick={submit} className="self-start max-phone:h-10 max-phone:self-stretch">
+      <Button variant="primary" disabled={problem !== null} onClick={submit} className="self-start max-phone:self-stretch">
         {t('period.apply')}
       </Button>
     </div>

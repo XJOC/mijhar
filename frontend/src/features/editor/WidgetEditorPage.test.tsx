@@ -104,7 +104,7 @@ test('phone save actions stay in reading order before the settings without cover
   const header = html.slice(html.indexOf('builder-workbench'), save);
   expect(header).not.toMatch(/max-phone:(sticky|fixed|absolute|order-last)/);
   expect(header).toContain('max-phone:min-h-11');
-  expect(html).toMatch(/<button type="submit"[^>]*max-phone:min-h-11/);
+  expect(html).toMatch(/<button type="submit"[^>]*min-h-control/);
 });
 
 test('returning focus to the name clears the sticky phone top bar', () => {

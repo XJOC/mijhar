@@ -15,7 +15,7 @@ interface PagerProps {
 export function Pager({ state, hasNext, busy, onChange }: PagerProps) {
   return (
     <nav aria-label={t('explorer.pages')} className="flex flex-wrap items-center gap-3 text-control">
-      <Button className="max-phone:h-11" disabled={busy || state.page <= 1} onClick={() => onChange({ ...state, page: state.page - 1 })}>
+      <Button disabled={busy || state.page <= 1} onClick={() => onChange({ ...state, page: state.page - 1 })}>
         {t('explorer.previous')}
       </Button>
       <span>
@@ -24,7 +24,7 @@ export function Pager({ state, hasNext, busy, onChange }: PagerProps) {
           {state.page}
         </span>
       </span>
-      <Button className="max-phone:h-11" disabled={busy || hasNext !== true} onClick={() => onChange({ ...state, page: state.page + 1 })}>
+      <Button disabled={busy || hasNext !== true} onClick={() => onChange({ ...state, page: state.page + 1 })}>
         {t('explorer.next')}
       </Button>
       <label className="flex items-center gap-2">

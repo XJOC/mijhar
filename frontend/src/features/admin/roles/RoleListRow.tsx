@@ -40,7 +40,7 @@ export function RoleListRow({ id, name, gives, holders, sharing, deleting, onDel
       </div>
       <Holders holders={holders} />
       <div className="relative z-1 flex justify-end gap-0.5 min-[320px]:max-phone:col-start-2 min-[320px]:max-phone:row-span-2 min-[320px]:max-phone:row-start-1 min-[320px]:max-phone:flex-col min-[320px]:max-phone:justify-center">
-        <Link to={to} aria-label={fill(t('roles.edit'), { name })} title={t('action.edit')} className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink max-phone:size-11">
+        <Link to={to} aria-label={fill(t('roles.edit'), { name })} title={t('action.edit')} className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink">
           <Icon name="build" />
         </Link>
         <IconButton label={fill(t('roles.delete'), { name })} aria-expanded={deleting} data-delete-role={id} className="max-phone:size-11" onClick={onDelete}>

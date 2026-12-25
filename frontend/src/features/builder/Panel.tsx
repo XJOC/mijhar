@@ -192,7 +192,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
           <h3 id={titleId} className="min-w-0 flex-1 text-control font-semibold text-pretty wrap-anywhere">
             {title}
           </h3>
-          <IconButton label={t('builder.close')} onClick={onClose} className="size-option max-phone:size-10">
+          <IconButton label={t('builder.close')} onClick={onClose} className="size-option">
             <Icon name="close" size={16} />
           </IconButton>
         </div>
@@ -221,11 +221,11 @@ export function PanelFooter({ onRemove, onDone, doneDisabled = false, doneLabel 
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 border-t border-seam px-3 py-2.5">
       {onRemove === undefined ? <span /> : (
-        <Button variant="danger" onClick={onRemove} className="max-phone:h-10">
+        <Button variant="danger" onClick={onRemove}>
           {t('builder.remove')}
         </Button>
       )}
-      <Button variant="primary" onClick={onDone} disabled={doneDisabled} className="max-phone:h-10">
+      <Button variant="primary" onClick={onDone} disabled={doneDisabled}>
         {doneLabel ?? t('builder.done')}
       </Button>
     </div>

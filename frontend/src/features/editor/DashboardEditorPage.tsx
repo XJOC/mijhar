@@ -25,6 +25,8 @@ export function DashboardEditorPage() {
   );
 }
 
+const PLACE = 'inline-flex min-h-control items-center text-accent-text';
+
 function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
   const admin = useMe().data?.role === 'admin';
   return (
@@ -32,10 +34,10 @@ function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
       <DescriptionSection dashboard={dashboard} />
       <nav className="flex flex-wrap items-center gap-4 text-control">
         <ShowColumnButton />
-        <Link to="/" className="text-accent-text">
+        <Link to="/" className={PLACE}>
           {t('editor.back_to_dashboards')}
         </Link>
-        <Link to={`/dashboards/${String(dashboard.id)}`} className="text-accent-text">
+        <Link to={`/dashboards/${String(dashboard.id)}`} className={PLACE}>
           {t('editor.open_dashboard')}
         </Link>
       </nav>

@@ -115,7 +115,8 @@ function TableContent({ projectId, table, labels, navigation, shape }: ContentPr
       return <CellText cell={cell} raw={raw} />;
     }
     return (
-      <Link to={to} state={jumpState} className="text-accent-text">
+      // Under a finger the whole cell is the link: a key such as 3 is one digit wide.
+      <Link to={to} state={jumpState} className="text-accent-text pointer-coarse:after:absolute pointer-coarse:after:inset-0">
         <CellText cell={cell} raw={raw} />
       </Link>
     );

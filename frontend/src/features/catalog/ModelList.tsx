@@ -61,9 +61,9 @@ function Empty({ route, admin }: { route: CatalogRoute; admin: boolean }) {
   return (
     <EmptyBlock title={t('catalogHome.emptyTitle')} message={t(admin ? 'catalogHome.emptyAdmin' : 'catalogHome.empty')}>
       {canReturn && !admin ? (
-        <Button variant="primary" className="max-phone:h-11" onClick={() => void navigate(-1)}>{t('catalogHome.builder')}</Button>
+        <Button variant="primary" onClick={() => void navigate(-1)}>{t('catalogHome.builder')}</Button>
       ) : (
-        <Link to={admin ? `/folders/${String(route.folderId)}` : builder} className={`${buttonClass('primary')} no-underline max-phone:h-11`}>
+        <Link to={admin ? `/folders/${String(route.folderId)}` : builder} className={`${buttonClass('primary')} no-underline`}>
           {t(admin ? 'catalogHome.folder' : 'catalogHome.builder')}
         </Link>
       )}

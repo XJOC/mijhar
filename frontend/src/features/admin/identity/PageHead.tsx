@@ -42,14 +42,14 @@ function Actions({ note, busy, canSave, canCancel, onSave, onCancel, onPreview }
       <span role="status" className={`me-1.5 text-label max-phone:me-0 max-phone:basis-full max-phone:truncate ${TONES[note.tone]}`}>
         {note.text}
       </span>
-      <Button onClick={onPreview} className="hidden! max-phone:inline-flex! max-phone:h-10 max-phone:flex-1">
+      <Button onClick={onPreview} className="hidden! max-phone:inline-flex! max-phone:flex-1">
         {t('identity.preview_open')}
       </Button>
-      <Button aria-disabled={!canCancel} onClick={() => canCancel && onCancel()} className={`max-phone:h-10 max-phone:flex-1 ${OFF}`}>
+      <Button aria-disabled={!canCancel} onClick={() => canCancel && onCancel()} className={`max-phone:flex-1 ${OFF}`}>
         {t('action.cancel')}
       </Button>
       {/* The one primary action, and only while there is something to save and nothing refused. */}
-      <Button variant={canSave ? 'primary' : 'secondary'} aria-disabled={!canSave} onClick={() => canSave && onSave()} className={`max-phone:h-10 max-phone:flex-[1.6] ${canSave ? '' : OFF}`}>
+      <Button variant={canSave ? 'primary' : 'secondary'} aria-disabled={!canSave} onClick={() => canSave && onSave()} className={`max-phone:flex-[1.6] ${canSave ? '' : OFF}`}>
         {t(busy ? 'identity.saving' : 'action.save')}
       </Button>
     </div>

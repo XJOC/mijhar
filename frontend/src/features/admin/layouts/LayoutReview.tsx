@@ -85,7 +85,7 @@ function Details({ item }: { item: Review }) {
   const names = open ? new Map(item.tab_names) : null;
   return (
     <details className="min-w-0 flex-1" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer wrap-anywhere text-control font-medium hover:text-accent-text">
+      <summary className="min-h-control cursor-pointer py-2 wrap-anywhere text-control font-medium hover:text-accent-text">
         {item.title}
         {partial(item) && <Counts coverage={item.coverage} />}
       </summary>

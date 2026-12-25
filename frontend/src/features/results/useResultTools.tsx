@@ -75,7 +75,7 @@ function useCopy(result: QueryResult | null, partial: boolean, named: boolean) {
         <span className="phone:hidden">{t('question.short_copy')}</span>
       </button>
     ) : (
-      <Button {...press} className="max-phone:h-11">
+      <Button {...press}>
         <Icon name="copy" />
         <span className="max-phone:hidden @max-[1200px]:hidden">{label}</span>
         <span className="hidden @max-[1200px]:inline max-phone:inline">{t('question.short_copy')}</span>

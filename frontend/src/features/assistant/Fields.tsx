@@ -18,7 +18,7 @@ interface FieldProps {
 // A clipped operation or destination makes it impossible to review the choice on a phone.
 export function PolicySelect({ display, ...props }: ComponentProps<'select'> & { display: string }) {
   return (
-    <span className="relative flex min-h-field min-w-0 items-center gap-1 rounded-md border border-seam bg-panel px-2 py-1 text-control focus-within:border-accent focus-within:outline-2 focus-within:outline-accent max-phone:min-h-11">
+    <span className="relative flex min-h-field min-w-0 items-center gap-1 rounded-md border border-seam bg-panel px-2 py-1 text-control focus-within:border-accent focus-within:outline-2 focus-within:outline-accent">
       <span aria-hidden="true" className="min-w-0 flex-1 wrap-anywhere">{display}</span>
       <Icon name="chevronDown" size={16} className="shrink-0 text-ink-2" />
       <select {...props} className="absolute inset-0 h-full w-full cursor-pointer bg-panel text-ink opacity-0" />
@@ -88,7 +88,7 @@ export function Fields({ table, fields, onChange }: FieldProps) {
                   aria-label={`${t('assistant.label')} · ${field.column}`} dir="auto" maxLength={48} className={`${inputClass} min-w-0 self-center max-phone:min-h-11`}
                   value={field.label} onChange={e => edit(i, { label: e.target.value })} />}
               </Field>
-              <IconButton className="col-start-3 row-start-2 self-center max-phone:size-10" label={`${t('builder.remove')} · ${field.column} · ${i + 1}`}
+              <IconButton className="col-start-3 row-start-2 self-center" label={`${t('builder.remove')} · ${field.column} · ${i + 1}`}
                 onClick={() => onChange(fields.filter((_, j) => j !== i))}>
                 <Icon name="close" size={16} />
               </IconButton>

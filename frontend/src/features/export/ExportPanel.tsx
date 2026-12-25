@@ -139,11 +139,11 @@ function Sheet({ id, dashboard, openTab, applied, disabled, onStart, onClose }: 
               onClose();
               onStart(format, openId);
             }}
-            className={`${buttonClass('primary')} max-phone:h-11`}
+            className={buttonClass('primary')}
           >
             {t(chosen.run)}
           </button>
-          <button type="button" onClick={onClose} className={`${buttonClass()} max-phone:h-11`}>
+          <button type="button" onClick={onClose} className={buttonClass()}>
             {t('export.cancel')}
           </button>
           {empty && <p className="w-full text-label text-muted">{t(format === 'xlsx' ? 'export.no_query_cards' : 'export.no_cards')}</p>}
