@@ -125,3 +125,24 @@ async fn a_metric_card_takes_what_placing_the_metric_takes() {
     let code = found.map(|_| ()).map_err(|e| e.code());
     assert_eq!(code, Err("not_found"));
 }
+
+/// The copy's content does not hold what the metric reads, so the write asks
+/// for it again.
+#[tokio::test]
+async fn a_source_changed_after_its_check_stops_the_write() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (sales, browser, _builder, _card) = placed(&state).await;
+    let checked = checked(&state, &sales).await;
+    sqlx::query("UPDATE projects SET name = 'Moved'")
+        .execute(pool)
+        .await
+        .unwrap();
+    let browser = browser.after_write(pool).await.unwrap();
+    let builder = load(&state, browser.user.clone()).await;
+    let before = widget_count(&state).await;
+    let target = (builder.revision(), sales.board.folder_id);
+    let refused = write(pool, &browser, target, &checked, "Copy").await;
+    assert_eq!(refused.map_err(|e| e.code()), Err("conflict"));
+    assert_eq!(widget_count(&state).await, before);
+}
