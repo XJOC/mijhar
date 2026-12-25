@@ -71,27 +71,35 @@ test('the pointer marks the point under it against the one before, never the fir
   expect(markedPair(500, frame, 3)).toBe(2);
 });
 
+const TIP = { width: 168, height: 105 };
+const SCREEN = { width: 1200, height: 800 };
+const PLOT = { left: 200, top: 100, width: 600, height: 300 };
+
 test('the tooltip sits after the current point, and before the previous one past 55% of the width', () => {
-  const frame = trendFrame(600, 100);
-  const early = tipPlacement({ x: 100, previousX: 80, high: false }, frame);
-  expect(early).toEqual({ side: 'after', offset: 100 + 14, edge: 'top' });
-  const late = tipPlacement({ x: 500, previousX: 480, high: false }, frame);
-  expect(late).toEqual({ side: 'before', offset: 600 - 480 + 14, edge: 'top' });
+  expect(tipPlacement({ x: 100, previousX: 80, high: false }, PLOT, TIP, SCREEN)).toEqual({ left: 200 + 100 + 14, top: 108 });
+  expect(tipPlacement({ x: 500, previousX: 480, high: false }, PLOT, TIP, SCREEN)).toEqual({ left: 200 + 480 - 14 - 168, top: 108 });
 });
 
 test('the tooltip drops to the bottom of the plot when the pair is in its upper half', () => {
-  const frame = trendFrame(600, 100);
-  expect(tipPlacement({ x: 100, previousX: 80, high: true }, frame).edge).toBe('bottom');
+  expect(tipPlacement({ x: 100, previousX: 80, high: true }, PLOT, TIP, SCREEN).top).toBe(400 - 8 - 105);
+});
+
+test('a plot too low to hold the tooltip has it below, or above where the screen ends first', () => {
+  const low = { ...PLOT, top: 300, height: 40 };
+  expect(tipPlacement({ x: 100, previousX: 80, high: true }, low, TIP, SCREEN).top).toBe(340 + 8);
+  expect(tipPlacement({ x: 100, previousX: 80, high: true }, { ...low, top: 720 }, TIP, SCREEN).top).toBe(720 - 8 - 105);
 });
 
 test('when the preferred side has no room for the tooltip the other side is taken', () => {
-  // Past 55% it would go before the previous point, but only 86px lie there.
-  const placed = tipPlacement({ x: 340, previousX: 100, high: false }, trendFrame(600, 100));
-  expect(placed).toEqual({ side: 'after', offset: 340 + 14, edge: 'top' });
+  // Past 55% it would go before the previous point, but only 106px lie there.
+  expect(tipPlacement({ x: 340, previousX: 100, high: false }, { ...PLOT, left: 20 }, TIP, SCREEN).left).toBe(20 + 340 + 14);
 });
 
-test('when neither side has room the tooltip is held inside the plot', () => {
-  const placed = tipPlacement({ x: 254, previousX: 133, high: false }, trendFrame(260, 100));
-  expect(placed.side).toBe('before');
-  expect(placed.offset).toBe(260 - 168);
+test('when neither side has room the tooltip is held inside the plot, and a plot narrower than it leaves it on the screen', () => {
+  const phone = { left: 14, top: 300, width: 260, height: 200 };
+  const screen = { width: 288, height: 600 };
+  expect(tipPlacement({ x: 254, previousX: 133, high: false }, phone, TIP, screen).left).toBe(14 + 8);
+  expect(tipPlacement({ x: 60, previousX: 40, high: false }, phone, { ...TIP, width: 236 }, screen).left).toBe(14 + 260 - 236 - 8);
+  // Half a phone's row: the words go over the card beside it.
+  expect(tipPlacement({ x: 20, previousX: 0, high: false }, { ...phone, width: 130 }, TIP, screen).left).toBe(14 + 20 + 14);
 });

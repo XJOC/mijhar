@@ -132,31 +132,52 @@ export function markedPair(x: number, frame: TrendFrame, count: number): number 
   return Math.min(Math.max(Math.round(x / step), 1), count - 1);
 }
 
-export interface TipPlacement {
-  /** After the current point, or before the previous one. */
-  side: 'after' | 'before';
-  /** Pixels from the plot's left edge for `after`, from its right edge for `before`. */
-  offset: number;
-  /** At the plot's bottom when the pair sits in its upper half, so the tooltip never covers it. */
-  edge: 'top' | 'bottom';
+interface Pair {
+  /** Where the compared points stand across the plot, in pixels. */
+  x: number;
+  previousX: number;
+  /** They sit in the plot's upper half. */
+  high: boolean;
+}
+
+interface Size {
+  width: number;
+  height: number;
 }
 
 const FLIP_AT = 0.55;
 const TIP_GAP = 14;
-// The tooltip's own width (min-w-42 in TrendLine): a side needs this much room.
-const TIP_WIDTH = 168;
+// Kept free between the tooltip and the ends of what holds it: the plot, or the screen where the plot is too small.
+const TIP_EDGE = 8;
+
+/** `at`, moved as little as keeps `length` pixels off both ends of the span. */
+function inside(at: number, length: number, from: number, to: number): number {
+  return Math.max(from + TIP_EDGE, Math.min(at, to - length - TIP_EDGE));
+}
+
+/** At the end of the plot that the pair is not at. A plot too low for the tooltip has it below, so the card's figure stays in sight. */
+function tipTop(high: boolean, plot: { top: number; height: number }, tip: Size, screen: Size): number {
+  const foot = plot.top + plot.height;
+  if (tip.height + 2 * TIP_EDGE <= plot.height) {
+    return high ? foot - TIP_EDGE - tip.height : plot.top + TIP_EDGE;
+  }
+  const below = foot + TIP_EDGE;
+  return below + tip.height + TIP_EDGE <= screen.height ? below : plot.top - TIP_EDGE - tip.height;
+}
 
 /**
- * Where the tooltip sits: after the current point, or before the previous one
- * past 55% of the width, never over the pair. A side without room for the
- * tooltip gives way to the other; when neither has it, it stays inside the plot.
+ * Where the tooltip sits on the screen: after the current point, or before the
+ * previous one past 55% of the plot, never over the pair. A side without room
+ * for it gives way to the other; when neither has it, it stays inside.
  */
-export function tipPlacement(pair: { x: number; previousX: number; high: boolean }, frame: TrendFrame): TipPlacement {
-  const edge = pair.high ? 'bottom' : 'top';
-  const after: TipPlacement = { side: 'after', offset: pair.x + TIP_GAP, edge };
-  const before: TipPlacement = { side: 'before', offset: frame.width - pair.previousX + TIP_GAP, edge };
-  const fits = (placement: TipPlacement) => placement.offset + TIP_WIDTH <= frame.width;
-  const [preferred, other] = pair.x / frame.width > FLIP_AT ? [before, after] : [after, before];
-  const chosen = fits(preferred) || !fits(other) ? preferred : other;
-  return { ...chosen, offset: Math.max(0, Math.min(chosen.offset, frame.width - TIP_WIDTH)) };
+export function tipPlacement(pair: Pair, plot: Size & { left: number; top: number }, tip: Size, screen: Size): { left: number; top: number } {
+  const after = plot.left + pair.x + TIP_GAP;
+  const before = plot.left + pair.previousX - TIP_GAP - tip.width;
+  const [from, to] = tip.width + 2 * TIP_EDGE <= plot.width ? [plot.left, plot.left + plot.width] : [0, screen.width];
+  const fits = (left: number) => inside(left, tip.width, from, to) === left;
+  const [preferred, other] = pair.x / plot.width > FLIP_AT ? [before, after] : [after, before];
+  return {
+    left: inside(fits(preferred) || !fits(other) ? preferred : other, tip.width, from, to),
+    top: inside(tipTop(pair.high, plot, tip, screen), tip.height, 0, screen.height),
+  };
 }
