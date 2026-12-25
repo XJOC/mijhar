@@ -541,6 +541,7 @@
   "table.rows.one": "1 row",
   "table.rows.other": "{count} rows",
   "table.truncated": "The result was cut at the server limit and does not show every row",
+  "table.sorted_truncated": "Only the rows shown are in order, because the result was cut at the server limit",
   "action.cancel": "Cancel",
   "action.confirm_delete": "Yes, delete",
   "action.save": "Save",

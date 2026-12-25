@@ -1,13 +1,12 @@
 import type { Cell, SchemaRelation } from '../../api/types';
-
-export type SortDir = 'asc' | 'desc';
+import type { ColumnSort } from '../../components/tableSort';
 
 /** Everything that decides which rows a table page shows. All of it lives in the URL. */
 export interface TableState {
   /** From 1. */
   page: number;
   perPage: number;
-  sort: { column: string; dir: SortDir } | null;
+  sort: ColumnSort | null;
   search: { column: string; text: string } | null;
   filter: { column: string; value: string } | null;
 }
@@ -85,14 +84,6 @@ export function rowsQueryString(state: TableState): string {
   const params = new URLSearchParams({ page: String(state.page), per_page: String(state.perPage) });
   writePairs(state, params);
   return params.toString();
-}
-
-/** Clicking a header: ascending, then descending, then unsorted. Another column starts at ascending. */
-export function nextSort(current: TableState['sort'], column: string): TableState['sort'] {
-  if (current === null || current.column !== column) {
-    return { column, dir: 'asc' };
-  }
-  return current.dir === 'asc' ? { column, dir: 'desc' } : null;
 }
 
 export function tablePath(projectId: number, table: string, state: TableState = FIRST_PAGE): string {

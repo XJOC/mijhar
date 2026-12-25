@@ -553,6 +553,7 @@
   "table.rows.many": "{count} صفاً",
   "table.rows.other": "{count} صف",
   "table.truncated": "النتيجة مقطوعة عند حد الخادم، ولا تعرض كل الصفوف",
+  "table.sorted_truncated": "الترتيب للصفوف المعروضة وحدها، لأن النتيجة مقطوعة عند حد الخادم",
   "action.cancel": "إلغاء",
   "action.confirm_delete": "نعم، احذف",
   "action.save": "حفظ",

@@ -22,6 +22,11 @@ export function isDateTimeCell(cell: Cell): boolean {
 // MySQL DATE, DATETIME and TIMESTAMP as text, or a month such as '2026-11'.
 const DATE_PARTS = /^(\d{4})-(\d{2})(?:-(\d{2})(?:[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?)?)?$/;
 
+/** A date as MySQL sends it, whose text sorts as time does. */
+export function isDate(label: string): boolean {
+  return DATE_PARTS.test(label);
+}
+
 // The date is built in UTC and written in UTC, so no local time zone can move the day.
 const dayFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dayYearFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

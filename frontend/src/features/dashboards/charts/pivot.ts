@@ -1,5 +1,5 @@
 import type { QueryResult } from '../../../api/types';
-import { isDate } from './barLayout';
+import { isDate } from './dates';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 
 export const MAX_ROWS = 500;

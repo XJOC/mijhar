@@ -1,24 +1,19 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject, type UIEventHandler } from 'react';
+import { useContext, useMemo, type ReactNode, type Ref, type RefObject, type UIEventHandler } from 'react';
 
 import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
 import { displayedCell, dateLengths, keyLengths, layoutColumns, shownLengths } from './tableColumns';
+import type { ColumnSort } from './tableSort';
 import type { Cell, QueryResult, TableColumn } from '../api/types';
 import { formatFigure } from '../features/dashboards/charts/figure';
 import { formatDateTime, isMonthColumn, writtenDate } from '../features/dashboards/charts/dates';
 import { formatCell, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
-import { rowWindow, scrolledTo, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
 import { FurtherColumns } from './FurtherColumns';
 import { Icon } from './icons';
 import { Amount } from './Riyal';
+import { useRowsInView } from './useRowsInView';
 
-// A row with h-11, a header with h-field, and the max-h-96 view. Used until the
-// first scroll measures the real ones; the overscan covers a wrong guess.
-const FIRST_GUESS: Viewport = { offset: 0, height: 384, rowHeight: 44 };
-const FIRST_GUESS_HEAD = 40;
-// Rows drawn beyond each edge of the view, so fast scrolling shows no blank rows.
-const OVERSCAN_ROWS = 10;
 type Layout = ReturnType<typeof layoutColumns>;
 
 interface DataTableProps {
@@ -48,6 +43,8 @@ interface DataTableProps {
   variant?: 'card' | 'framed' | 'page';
   /** False when the screen writes its own footer, as the rows page does. */
   footer?: boolean;
+  /** What the footer says of a result the server cut. */
+  cut?: MessageKey;
 }
 
 const FRAME = { card: '', framed: 'rounded-md border border-seam bg-panel', page: 'rounded-sheet bg-panel' } as const;
@@ -60,11 +57,6 @@ const PLACE = { card: 'flex-1', framed: '', page: '' } as const;
 
 // The outer columns start and end on a card's own padding, under its title.
 const EDGE = 'first:ps-(--cell-x,14px) last:pe-(--cell-x,14px)';
-
-export interface ColumnSort {
-  column: string;
-  dir: 'asc' | 'desc';
-}
 
 interface SortProps {
   sort: ColumnSort | null;
@@ -169,11 +161,11 @@ export function numericColumns({ columns, rows }: QueryResult): boolean[] {
   );
 }
 
-function TableFooter({ result, variant }: Pick<DataTableProps, 'result' | 'variant'>) {
+function TableFooter({ result, variant, cut }: Pick<DataTableProps, 'result' | 'variant'> & { cut: MessageKey }) {
   return (
     <p className={`flex flex-wrap gap-x-3 text-label-small text-muted ${variant === 'card' ? 'px-(--cell-x,14px) pt-2 pb-3' : ''}`}>
       <span>{plural('table.rows', result.rows.length, formatNumber(result.rows.length))}</span>
-      {result.truncated && <span className="text-down">{t('table.truncated')}</span>}
+      {result.truncated && <span className="text-down">{t(cut)}</span>}
     </p>
   );
 }
@@ -304,31 +296,6 @@ function TableRows({ layout, result, numeric, kinds, first, last, rowRef, render
   ));
 }
 
-type Box = Pick<HTMLElement, 'offsetHeight'>;
-
-// The sticky header covers the top of the scroll area, so rows start below it.
-export function measureView(view: Pick<HTMLElement, 'scrollTop' | 'clientHeight'>, head: Box | null, row: Box | null): Viewport {
-  const headHeight = head?.offsetHeight ?? FIRST_GUESS_HEAD;
-  const rowHeight = row?.offsetHeight ?? FIRST_GUESS.rowHeight;
-  return { offset: view.scrollTop - headHeight, height: view.clientHeight, rowHeight };
-}
-
-function follow(view: HTMLElement, head: Box | null, row: Box | null, count: number) {
-  return scrolledTo(measureView(view, head, row), count, OVERSCAN_ROWS);
-}
-
-/**
- * Calls `measure` now and again whenever `view` changes size. A table laid out
- * in a hidden tab measures zero and draws no rows; when the tab opens, the
- * view's new size measures it again.
- */
-export function watchSize(view: Element, measure: () => void): () => void {
-  measure();
-  const observer = new ResizeObserver(() => measure());
-  observer.observe(view);
-  return () => observer.disconnect();
-}
-
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
 export function DataTable({
   result, columns: preferences, resize: onResize,
@@ -341,15 +308,13 @@ export function DataTable({
   emptyMessage = 'result.empty',
   variant = 'framed',
   footer = true,
+  cut = 'table.truncated',
 }: DataTableProps) {
   const editing = useContext(TableEditing);
   const resize = onResize ?? editing?.resize;
   const columnHeader = header ?? editing?.header;
   const columns = editing?.original === true ? undefined : preferences;
-  const viewRef = useRef<HTMLDivElement>(null);
-  const headRef = useRef<HTMLTableRowElement>(null);
-  const rowRef = useRef<HTMLTableRowElement>(null);
-  const [viewport, setViewport] = useState(FIRST_GUESS);
+  const { view, head, row, visible, onScroll } = useRowsInView(result, sort);
   const words = variant === 'card';
   const dates = useMemo(() => dateLengths(result, words), [result, words]);
   const kinds = useMemo(() => columnKinds(result, keyColumns, money), [result, keyColumns, money]);
@@ -361,40 +326,23 @@ export function DataTable({
   const shown = useMemo(() => (words ? shownLengths(result, kinds.money) : undefined), [words, result, kinds]);
   const layout = useMemo(() => layoutColumns(result.columns, dates, keys, columns, shown), [result.columns, dates, keys, columns, shown]);
 
-  // The first guess is a 24rem view; a taller one, on a page or in a tall card, is
-  // measured before the first paint so its lower rows are not blank until a scroll.
-  useLayoutEffect(() => {
-    const view = viewRef.current;
-    if (view === null) {
-      return undefined;
-    }
-    return watchSize(view, () => setViewport(follow(view, headRef.current, rowRef.current, result.rows.length)));
-  }, [result]);
-
   if (result.rows.length === 0) {
     return <EmptyTable layout={layout} resize={resize} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} columnHeader={columnHeader} />;
   }
 
-  const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
-
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <TableRegion
-        region={viewRef}
-        variant={variant}
-        layout={layout}
-        onScroll={(event) => setViewport(follow(event.currentTarget, headRef.current, rowRef.current, result.rows.length))}
-      >
+      <TableRegion region={view} variant={variant} layout={layout} onScroll={onScroll}>
         <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
-          <TableHead layout={layout} resize={resize} numeric={numeric} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
+          <TableHead layout={layout} resize={resize} numeric={numeric} rowRef={head} sorting={sorting} columnHeader={columnHeader} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
-            <TableRows layout={layout} result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} words={words} />
+            <TableRows layout={layout} result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={row} renderCell={renderCell} words={words} />
             {visible.after > 0 && <tr aria-hidden="true" style={{ height: visible.after }} />}
           </tbody>
         </table>
       </TableRegion>
-      {footer && <TableFooter result={result} variant={variant} />}
+      {footer && <TableFooter result={result} variant={variant} cut={cut} />}
     </div>
   );
 }

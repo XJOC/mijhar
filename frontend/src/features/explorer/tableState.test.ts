@@ -4,7 +4,6 @@ import {
   DEFAULT_PER_PAGE,
   FIRST_PAGE,
   jumpPath,
-  nextSort,
   readTableState,
   rowsQueryString,
   tablePath,
@@ -97,20 +96,6 @@ describe('rowsQueryString', () => {
       filter_col: 'customer_id',
       filter_val: '7',
     });
-  });
-});
-
-describe('nextSort', () => {
-  it('cycles ascending, descending, unsorted', () => {
-    const first = nextSort(null, 'id');
-    expect(first).toEqual({ column: 'id', dir: 'asc' });
-    const second = nextSort(first, 'id');
-    expect(second).toEqual({ column: 'id', dir: 'desc' });
-    expect(nextSort(second, 'id')).toBeNull();
-  });
-
-  it('starts another column at ascending', () => {
-    expect(nextSort({ column: 'id', dir: 'desc' }, 'customer_id')).toEqual({ column: 'customer_id', dir: 'asc' });
   });
 });
 

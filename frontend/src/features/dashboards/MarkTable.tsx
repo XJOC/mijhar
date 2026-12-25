@@ -1,7 +1,7 @@
 import { useCallback, useContext, useRef, type ReactNode } from 'react';
 
 import type { Cell, DashboardFilter, QueryResult, TableColumn } from '../../api/types';
-import { DataTable } from '../../components/DataTable';
+import { SortedTable } from '../../components/SortedTable';
 import { t } from '../../i18n';
 import { drillTarget, fill, isLit, moveMarkFocus, opensMenu, pointOf } from './drill';
 import { CardContext, cardRows, DrillContext, hintKey } from './drillContext';
@@ -45,7 +45,7 @@ export function MarkTable({ result, money, category, columns }: MarkTableProps) 
   const connected = result.columns.some((column) => link?.column === column || opensRows(column) || filters.some((filter) => filter.name === column));
 
   if (!connected) {
-    return <DataTable result={result} columns={columns} money={money} variant="card" />;
+    return <SortedTable result={result} columns={columns} money={money} variant="card" />;
   }
 
   function renderCell(column: string, cell: Cell, _raw: boolean, shown: ReactNode) {
@@ -85,7 +85,7 @@ export function MarkTable({ result, money, category, columns }: MarkTableProps) 
 
   return (
     <div onKeyDown={(event) => moveMarkFocus(event, 'grid')} className="flex min-h-0 flex-1 flex-col">
-      <DataTable result={result} columns={columns} money={money} variant="card" renderCell={renderCell} />
+      <SortedTable result={result} columns={columns} money={money} variant="card" renderCell={renderCell} />
     </div>
   );
 }

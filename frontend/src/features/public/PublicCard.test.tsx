@@ -42,7 +42,8 @@ test('a table in the public mode draws its rows with no clickable mark', () => {
   const html = render(card('table'));
   expect(html).toContain('الرياض');
   expect(html).not.toContain('data-mark');
-  expect(html).not.toContain('<button');
+  // Its headers order the rows already on the page; nothing under them can be pressed.
+  expect(html.slice(html.indexOf('<tbody>'))).not.toContain('<button');
 });
 
 test('the same table on the signed-in board does draw marks, so the test above proves something', () => {

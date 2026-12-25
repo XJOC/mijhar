@@ -2,6 +2,7 @@ import type { ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { resolveAxes } from './axes';
 import { axisLabels } from './chartData';
+import { isDate } from './dates';
 
 /** How one series of bars is drawn: a bar list (DESIGN.md, Bar list) or vertical columns on a canvas. */
 export type BarLayout = 'list' | 'columns';
@@ -9,15 +10,8 @@ export type BarLayout = 'list' | 'columns';
 // A list longer than this scrolls inside its card; columns stay readable at any count.
 const MAX_LIST_ROWS = 12;
 
-// MySQL DATE, DATETIME and TIMESTAMP as text, or a month such as DATE_FORMAT(d, '%Y-%m').
-const DATE = /^\d{4}-\d{2}(-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?)?$/;
 // MySQL TIME, whose hours may pass 24.
 const TIME = /^-?\d{1,3}:\d{2}(:\d{2}(\.\d+)?)?$/;
-
-/** A date as MySQL sends it, whose text sorts as time does. */
-export function isDate(label: string): boolean {
-  return DATE.test(label);
-}
 
 /** A date or a time as MySQL sends it, which reads as a sequence rather than a name. */
 export function isTime(label: string): boolean {

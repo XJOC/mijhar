@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test, vi } from 'vitest';
 
 import { t } from '../i18n';
-import { DataTable, measureView, watchSize } from './DataTable';
+import { DataTable } from './DataTable';
 import { rowWindow, type Viewport } from './DataTableWindow';
+import { measureView, watchSize } from './useRowsInView';
 
 const noRows = { columns: ['id', 'note'], rows: [], truncated: false };
 
