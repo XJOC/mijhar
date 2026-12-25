@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import type { Alert, VisualConfig } from '../../../api/types';
-import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, sentLimit, toBody, underWithToday, type CardRef } from './alertDraft';
+import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, plainLimit, previewKey, saveProblem, sentLimit, toBody, underWithToday, type CardRef } from './alertDraft';
 
 const VISUAL: VisualConfig = { x: 'day', y: ['revenue'], money: ['revenue'] };
 
@@ -101,6 +101,8 @@ describe('on a German page', () => {
     expect(german.normalizeLimit('1,250')).toBe('1.250');
     expect(german.isLimit('1,250,000')).toBe(false);
     expect(german.groupLimit('-1250000,5')).toBe('-1.250.000,5');
+    expect(german.plainLimit('-1.250.000,5')).toBe('-1250000,5');
+    expect(german.sentLimit({ op: 'gt', limit: `${german.plainLimit('1.000')}0` })).toBe('10000');
     // The server's own "10.500" is ten and a half, never ten thousand five hundred.
     const draft = german.draftFromAlert(SAVED);
     expect(draft.limit).toBe('10,500');
@@ -172,6 +174,20 @@ test('the limit gets its thousands separators when the field loses focus, and an
   expect(groupLimit('abc')).toBe('abc');
   expect(groupLimit('')).toBe('');
   expect(normalizeLimit(groupLimit('1250000.5'))).toBe('1250000.5');
+});
+
+test('a limit is typed without its separators, so a digit more or less is a digit of the number', () => {
+  const edits: [saved: string, edit: (text: string) => string, sent: string][] = [
+    ['1000', (text) => `${text}0`, '10000'],
+    ['10000', (text) => text.slice(0, -1), '1000'],
+    ['12500', (text) => `${text}0`, '125000'],
+    ['-1250000.5', (text) => `${text}5`, '-1250000.55'],
+  ];
+  for (const [saved, edit, sent] of edits) {
+    expect(sentLimit({ op: 'gt', limit: edit(plainLimit(groupLimit(saved))) }), saved).toBe(sent);
+  }
+  expect(plainLimit('12abc')).toBe('12abc');
+  expect(plainLimit('')).toBe('');
 });
 
 test('a limit is worth the same with its separators and without, and rows appear has none', () => {
