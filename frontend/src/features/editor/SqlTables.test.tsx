@@ -30,6 +30,11 @@ test('SQL search finds the containing tables by column as well as by table name'
   expect(matchingTables(tables, ' ')).toEqual(tables);
 });
 
+test('the empty tables stand after the ones that hold rows', () => {
+  const html = render([{ ...orders, name: 'a_log', approx_rows: 0 }, orders]);
+  expect(html.indexOf('orders')).toBeLessThan(html.indexOf('a_log'));
+});
+
 test('the browser uses the current schema and mounts columns only on expansion', () => {
   const html = render(tables);
   expect(html).toContain('orders');

@@ -22,12 +22,12 @@ import { authorable } from '../../questions/access';
 import { Monogram } from '../Monogram';
 import { folderOf } from '../treeModel';
 import { useWorkspaceTree } from '../useWorkspaceTree';
-import { byName, engineLabel, mostRows } from './dataModel';
+import { engineLabel, mostRows, usefulFirst } from './dataModel';
 import { CELL_COLUMNS, useGridShape } from './grids';
 import { TableCell } from './TableCell';
 
 function Cells({ projectId, schema, labels, text }: { projectId: number; schema: Schema; labels: LabelIndex; text: string }) {
-  const shown = byName(filterTables(schema.tables, text, (name) => tableLabel(labels, name)));
+  const shown = usefulFirst(filterTables(schema.tables, text, (name) => tableLabel(labels, name)), (name) => tableLabel(labels, name) !== null);
   const most = mostRows(schema.tables);
   const { grid, cell } = useGridShape();
   if (shown.length === 0) {
@@ -89,7 +89,7 @@ function CellSkeletons() {
 }
 
 /**
- * `/data/:id`: the tables of one database as a grid sorted by name,
+ * `/data/:id`: the tables of one database as a grid, the named ones first,
  * each with a rule of its row count. This page is the only list of them.
  */
 export function DatabasePage() {

@@ -24,7 +24,15 @@ export function mostRows(tables: readonly SchemaTable[]): number {
   return tables.reduce((most, table) => Math.max(most, table.approx_rows ?? 0), 0);
 }
 
-/** Tables by name, as the database page lists them. */
 export function byName(tables: readonly SchemaTable[]): SchemaTable[] {
   return [...tables].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The database page's order: the tables somebody named, then the rest that hold rows or cannot say, then the empty
+ * ones, which are mostly a system's logs. Each part is by name.
+ */
+export function usefulFirst(tables: readonly SchemaTable[], isNamed: (table: string) => boolean): SchemaTable[] {
+  const part = (table: SchemaTable) => (isNamed(table.name) ? 0 : table.approx_rows === 0 ? 2 : 1);
+  return byName(tables).sort((a, b) => part(a) - part(b));
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { SchemaTable } from '../../api/types';
 import { Icon } from '../../components/icons';
@@ -10,6 +10,7 @@ import { Panel } from '../builder/Panel';
 import { SIDE_HEAD } from '../builder/shelfAction';
 import { LINE_ACTION } from '../dashboards/cardTools';
 import type { useSchema } from '../explorer/schema';
+import { usefulFirst } from '../workspace/data/dataModel';
 
 export function matchingTables(tables: readonly SchemaTable[], text: string) {
   const needle = text.trim().toLocaleLowerCase();
@@ -35,7 +36,9 @@ function Columns({ table }: { table: SchemaTable }) {
 function TableList({ tables }: { tables: SchemaTable[] }) {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
-  const shown = matchingTables(tables, text);
+  // SQL knows only the technical names, so no table counts as named here.
+  const ordered = useMemo(() => usefulFirst(tables, () => false), [tables]);
+  const shown = matchingTables(ordered, text);
   return (
     <>
       <SearchField label={t('editor.find_column')} value={text} onChange={setText} />
