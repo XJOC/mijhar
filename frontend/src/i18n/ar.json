@@ -1774,6 +1774,8 @@
   "desk.remove_condition": "أزل هذا الشرط",
   "desk.preview_after": "معاينة: {step}",
   "desk.preview_join": "معاينة ربط {table}",
+  "desk.by": "حسب",
+  "desk.show_answer": "اعرض الجواب",
   "desk.row_breakdown": "قسّم حسب",
   "desk.row_condition": "احصر في",
   "desk.row_measure": "احسب",

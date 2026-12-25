@@ -9,6 +9,8 @@ import type { MoreEntry } from '../builder/DeskMore';
 import { SIDE_DATABASE } from '../builder/DeskSide';
 import { SearchLoading, StartFrame, StartLine, TablesLoading } from '../builder/StartFrame';
 import { StepsLoading } from '../builder/Step';
+import { StepsPage } from '../builder/StepsPage';
+import { hasSummary } from '../builder/defOps';
 import type { VisualReason } from '../builder/suggestVisual';
 import { hasPeriod } from '../dashboards/AnalyticCard';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
@@ -72,12 +74,13 @@ export function BuilderDesk(props: BuilderDeskProps) {
   if (def === null) return null;
   const answer = (desk: DeskControls) => <DeskAnswer draft={draft} runPrimary={runPrimary} frame={frame} desk={desk} slot={slot} notice={tools.notice} />;
   // While the builder's chunk loads, what the editor already has stands where the desk will have it.
+  const steps = draft.isNew && !hasSummary(def) ? <StepsPage shape={shape} head={head}><StepsLoading database={database} /></StepsPage> : null;
   const loading = def.table === '' ? (
     <StartFrame head={head}>
       <StartLine database={database}><SearchLoading /></StartLine>
       <TablesLoading />
     </StartFrame>
-  ) : (
+  ) : steps ?? (
     <DeskFrame shape={shape} onBoard={frame !== null} head={head} side={<aside aria-label={t('desk.side')}><div className={SIDE_DATABASE}>{database}</div><StepsLoading /></aside>}>
       {answer(NO_CONTROLS)}
     </DeskFrame>
@@ -104,6 +107,8 @@ export function BuilderDesk(props: BuilderDeskProps) {
         entries={entries}
         answer={answer}
         onBoard={frame !== null}
+        isNew={draft.isNew}
+        onShow={() => runPrimary && builder.runnable && draft.run()}
         onSql={builder.limited ? undefined : builder.startSql}
       />
     </Suspense>

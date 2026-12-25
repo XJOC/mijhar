@@ -14,6 +14,7 @@ import { Pill, StillPill } from './Pill';
 import type { StepProps } from './QuestionSteps';
 import { RepeatWarning } from './RepeatWarning';
 import { Pills, Step } from './Step';
+import { useStepsFace } from './stepsFace';
 import { TableName } from './ui';
 
 const ACTION =
@@ -47,8 +48,10 @@ const KEPT: Record<JoinKind, MessageKey | null> = { left: null, inner: 'builder.
 const isGone = (missing: readonly Missing[], kind: 'table' | 'column') => missing.some((item) => item.source.kind === kind);
 
 /** What the question reads: its table and which of its columns, the tables tied to it, and the columns written for it. */
-export function TableStep({ openKey, onOpen, missing }: StepProps) {
+export function TableStep({ openKey, onOpen, missing, database }: StepProps & { database?: ReactNode }) {
   const { def, limited } = useBuilderEnv();
+  // Which columns show is a matter of the answer, like its order.
+  const asking = useStepsFace();
   const pill = (key: string, state: PanelState, face: ReactNode, bad: boolean, linkKey: string | null = key) => (
     <Pill key={key} select linkKey={linkKey} open={openKey === key} bad={bad} onOpen={(anchor) => onOpen(state, anchor)}>{face}</Pill>
   );
@@ -56,11 +59,12 @@ export function TableStep({ openKey, onOpen, missing }: StepProps) {
   return (
     <Step name="table" foot={<TableActions onOpen={onOpen} />}>
       <Pills>
+        {database}
         {/* A later stage reads the answer of the one before it, which is no table to change. */}
         {def.source
           ? <StillPill>{t('builder.stage_source')}</StillPill>
           : pill('table', { kind: 'table' }, <Face icon={<Icon name="table" className="max-phone:hidden" />}><TableName table={def.table} struck={isGone(missing, 'table')} /></Face>, isGone(missing, 'table'))}
-        {!hasSummary(def) && pill('columns', { kind: 'columns' }, columns, isGone(missing, 'column'), null)}
+        {!asking && !hasSummary(def) && pill('columns', { kind: 'columns' }, columns, isGone(missing, 'column'), null)}
         {def.joins.map((join, index) => {
           const bad = missing.some(({ source }) => source.kind === 'join' && source.index === index);
           const kept = KEPT[join.kind];
