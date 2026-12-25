@@ -3,6 +3,7 @@
 
 mod rare;
 mod series;
+mod split;
 
 use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
 use bi_store::models::ChartType;
@@ -62,9 +63,11 @@ pub(crate) fn chart_type(display: &str) -> Option<ChartType> {
 pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
     let mut chart = drawn(card, output);
     // What the person saw and the chart does not have is said.
-    let goal = shows_goal(card) && chart.config.goal.is_none();
+    let options = (shows_goal(card) && chart.config.goal.is_none())
+        || split::is_lost(card, output, &chart.config)
+        || series::loses_a_choice(card, chart.chart_type, &chart.config);
     let pile = series::loses_a_pile(card, chart.chart_type, &chart.config.y);
-    for (lost, what) in [(goal, Ignored::ChartOptions), (pile, Ignored::Stacking)] {
+    for (lost, what) in [(options, Ignored::ChartOptions), (pile, Ignored::Stacking)] {
         if lost && !chart.ignored.contains(&what) {
             chart.ignored.push(what);
         }
@@ -103,8 +106,10 @@ fn drawn(card: &Card, output: Option<&Output>) -> Chart {
             ignored,
         };
     };
-    let chart_type = series::chart_type(card, named, &base.y);
-    let config = settings(card, chart_type, base.clone());
+    let (chart_type, config) = split::chart(card, named, &base.y, output).unwrap_or_else(|| {
+        let chart_type = series::chart_type(card, named, &base.y);
+        (chart_type, settings(card, chart_type, base.clone()))
+    });
     if visual_config_fits(chart_type, &config) {
         let config = with_options(card, chart_type, config);
         if config.stack.is_some() {
@@ -520,15 +525,38 @@ mod tests {
     }
 
     #[test]
-    fn a_second_dimension_leaves_the_card_its_own_chart() {
+    fn what_a_metric_saved_does_not_reach_the_series_of_a_second_dimension() {
         let settings = json!({"graph.dimensions": ["day", "status"], "graph.metrics": ["total"],
                               "series_settings": {"total": {"display": "line"}}});
-        assert_eq!(of("bar", settings.clone()).chart_type, ChartType::Bar);
-        let combo = of("combo", settings);
-        assert_eq!(
-            (combo.chart_type, combo.change, combo.config.lines),
-            (ChartType::Kpi, Some(Change::Kpi), None)
-        );
+        for display in ["bar", "combo"] {
+            let chart = of(display, settings.clone());
+            assert_eq!(
+                (chart.chart_type, chart.change, chart.config.lines),
+                (ChartType::Bar, None, None),
+                "{display}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_right_axis_that_only_some_series_have_is_reported_outside_a_combo() {
+        let on = |axes: [Option<&str>; 2]| json!({"series_settings": {"a": {"axis": axes[0]}, "b": {"axis": axes[1]}}});
+        let (left, right) = (Some("left"), Some("right"));
+        for (axes, told) in [
+            ([None, right], true),
+            ([right, left], true),
+            ([right, right], false),
+            ([left, None], false),
+        ] {
+            for display in ["bar", "line", "area"] {
+                let chart = series(display, on(axes));
+                let expected: &[Ignored] = if told { &[Ignored::ChartOptions] } else { &[] };
+                assert_eq!(chart.ignored, expected, "{display} {axes:?}");
+            }
+            assert!(series("combo", on(axes)).ignored.is_empty(), "{axes:?}");
+        }
+        let alone = json!({"graph.metrics": ["a"], "series_settings": {"a": {"axis": "right"}}});
+        assert!(of("bar", alone).ignored.is_empty());
     }
 
     #[test]

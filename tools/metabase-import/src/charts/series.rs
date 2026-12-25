@@ -2,19 +2,17 @@
 //! A card has one kind and any series may save its own, so a bar card with a
 //! series saved as a line is a combo in all but name.
 
-use bi_store::json_fields::Stack;
+use bi_store::json_fields::{Stack, VisualConfig};
 use bi_store::models::ChartType;
 use serde_json::Value;
 
-use crate::export::{self, Card, VisualizationSettings};
+use crate::export::{Card, VisualizationSettings};
 
 /// The chart that draws every series in its own kind. No chart here mixes
 /// lines with areas, so areas beside a line and no bar are lines too.
 pub(super) fn chart_type(card: &Card, named: ChartType, y: &[String]) -> ChartType {
     use ChartType::{Area, Bar, Combo, Line};
-    let dimensions = export::columns(card.visualization_settings.graph_dimensions.as_ref());
-    // The series of a second dimension are its values, which `y` does not name.
-    if !matches!(named, Area | Bar | Combo | Line) || y.is_empty() || dimensions.len() > 1 {
+    if !matches!(named, Area | Bar | Combo | Line) || y.is_empty() {
         return named;
     }
     let count = |kind| drawn_as(card, y, &[kind]).count();
@@ -52,6 +50,29 @@ fn kind<'a>(card: &'a Card, place: usize, column: &str) -> &'a str {
         _ if place == 0 => "line",
         _ => "bar",
     }
+}
+
+/// Whether a series has an axis or a kind of its own that the chart does not
+/// give it. A combo gives both.
+pub(super) fn loses_a_choice(card: &Card, chart_type: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Area, Bar, Line};
+    if !matches!(chart_type, Area | Bar | Line) {
+        return false;
+    }
+    let saved = card.visualization_settings.series_settings.as_ref();
+    let saved = || saved.and_then(Value::as_object).into_iter().flatten();
+    let on_right = |series: &Value| series.get("axis").is_some_and(|axis| axis == "right");
+    if config.col_col.is_none() {
+        let right = saved().filter(|(name, series)| config.y.contains(name) && on_right(series));
+        return (1..config.y.len()).contains(&right.count());
+    }
+    // The series are values, so an entry named after a metric is a leftover.
+    matches!(card.display.as_str(), "combo" | "row")
+        || saved().any(|(name, series)| {
+            let kind = series.get("display").and_then(Value::as_str);
+            !config.y.contains(name)
+                && (on_right(series) || kind.is_some_and(|kind| kind != card.display))
+        })
 }
 
 /// The stacking the card saved, where a `null` is a choice of none. Metabase
