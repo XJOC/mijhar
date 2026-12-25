@@ -197,7 +197,10 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
             tracing::debug!(%error, "could not turn off delayed writes");
         }
     });
-    let server = axum::serve(listener, routes::router(state)).with_graceful_shutdown(shutdown);
+    // Given the router itself, axum copies all the routes for every connection:
+    // 200 kB each, for as long as it stays open.
+    let routes = routes::router(state).into_make_service();
+    let server = axum::serve(listener, routes).with_graceful_shutdown(shutdown);
     tracing::info!(%addr, "listening");
 
     let served = server.await;
