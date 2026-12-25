@@ -41,7 +41,7 @@ describe('NewButton field scopes', () => {
 
   it('keeps folder creation but hides question actions for browse-only access', () => {
     const html = render('viewer', projects, [selected], '/data/1/orders');
-    expect(html).toContain(t('browse.new_folder'));
+    expect(html).toContain(t('find.kind_folder'));
     expect(html).not.toContain(t('question.new'));
     expect(html).not.toContain(t('new.sql'));
     expect(html).not.toContain(t('draft.title'));
@@ -72,14 +72,13 @@ describe('NewButton', () => {
       expect(html).toContain(t('question.new'));
       expect(html).toContain(t('new.sql'));
       expect(html).toContain(t('draft.title'));
-      expect(html).toContain(t('browse.new_folder'));
-      expect(html).toContain(t('new.in_project').replace('{name}', 'المبيعات'));
+      expect(html).toContain(t('find.kind_folder'));
     }
   });
 
   it('hides both "سؤال" and "استعلام SQL" when the person uses no database', () => {
     const builderNoDb = render('viewer', [folder(2, 'المبيعات', true)], []);
-    expect(builderNoDb).toContain(t('browse.new_dashboard'));
+    expect(builderNoDb).toContain(t('find.kind_dashboard'));
     expect(builderNoDb).not.toContain(t('question.new'));
     expect(builderNoDb).not.toContain(t('new.sql'));
     expect(builderNoDb).not.toContain(t('draft.title'));
@@ -96,8 +95,8 @@ describe('NewButton', () => {
 
   it('offers the first project by the same name as the dialog', () => {
     const html = render('admin', [], []);
-    expect(html).toContain(t('browse.new_project'));
-    expect(html).not.toContain(t('browse.new_folder'));
+    expect(html).toContain(t('find.kind_project'));
+    expect(html).not.toContain(t('find.kind_folder'));
   });
 
   it('hides draft import when no database is active', () => {
@@ -122,7 +121,7 @@ describe('NewButton popover', () => {
     expect(html).toContain('wrap-anywhere');
     expect(html).toContain('max-phone:size-11');
     const rows = html.match(/<button[^>]*role="menuitem"[^>]*>/g) ?? [];
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(5);
     for (const row of rows) expect(row).toContain('max-phone:min-h-12');
   });
 

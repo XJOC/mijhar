@@ -77,25 +77,33 @@ describe('what "جديد" offers', () => {
 });
 
 describe('who is offered "جديد › سؤال" and "جديد › استعلام SQL"', () => {
-  const keys = (choices: NewChoices | null) => choices && newItems(choices, true).map((item) => item.key);
+  const keys = (choices: NewChoices | null) => choices && newItems(choices, true).flat().map((item) => item.key);
 
   it('is a person who builds somewhere and uses a database, with the open folder suggested', () => {
     const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true);
-    expect(keys(choices)).toEqual(['dashboard', 'question', 'sql', 'draft', 'card', 'folder']);
+    expect(keys(choices)).toEqual(['question', 'sql', 'dashboard', 'folder', 'draft']);
     const suggested = choices?.question?.folder;
     expect(suggested && folderOf(suggested).name).toBe('الرياض');
   });
 
   it('is nobody without a database, and nobody who builds nowhere', () => {
-    expect(keys(newChoices(TREE(true), false, NOWHERE, false))).toEqual(['dashboard', 'card', 'folder']);
+    expect(keys(newChoices(TREE(true), false, NOWHERE, false))).toEqual(['dashboard', 'folder']);
     expect(newChoices(TREE(false), false, NOWHERE, true)).toBeNull();
   });
 
   it('is shut for an admin with nowhere to save yet', () => {
-    const [, question, sql, draft] = newItems(newChoices([], true, NOWHERE, true) as NewChoices, true);
-    expect(question).toMatchObject({ key: 'question', disabled: true });
-    expect(draft).toMatchObject({ key: 'draft', disabled: true });
-    expect(sql).toMatchObject({ key: 'sql', disabled: true });
+    const items = newItems(newChoices([], true, NOWHERE, true) as NewChoices, true).flat();
+    const off = items.filter((item) => item.shut !== undefined).map((item) => item.key);
+    expect(off).toEqual(['question', 'sql', 'dashboard', 'draft']);
+  });
+
+  it('starts with a card on the board on screen, and off a board there is none to offer', () => {
+    const first = (dashboardId: number | null) => newItems(newChoices(TREE(true), false, { dashboardId, folderId: null }, true) as NewChoices, true)[0]?.[0];
+    expect(first(11)).toMatchObject({ key: 'card', shut: undefined });
+    // Where they do not build, it stays and says so.
+    expect(first(21)?.key).toBe('card');
+    expect(first(21)?.shut).toBeTruthy();
+    expect(first(null)?.key).toBe('question');
   });
 });
 
@@ -110,14 +118,14 @@ describe('the new question’s address', () => {
     const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true) as NewChoices;
     const here = { pathname: '/data/7/order%20items', search: '' };
     const source = { databaseId: 7, table: 'order items' };
-    expect(newItemAddress({ key: 'question', disabled: false }, choices, here, source)).toBe('/questions/new?folder=4&database=7&table=order+items');
-    expect(newItemAddress({ key: 'sql', disabled: false }, choices, here, source)).toBe('/questions/new?folder=4&sql=1&database=7');
+    expect(newItemAddress({ key: 'question' }, choices, here, source)).toBe('/questions/new?folder=4&database=7&table=order+items');
+    expect(newItemAddress({ key: 'sql' }, choices, here, source)).toBe('/questions/new?folder=4&sql=1&database=7');
     expect(newQuestionAddress(4, { table: 'order items' })).toBe('/questions/new?folder=4');
   });
 
   it('routes "جديد › سؤال" and "جديد › استعلام SQL" with the suggested folder and no database override', () => {
     const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true) as NewChoices;
-    const items = newItems(choices, true);
+    const items = newItems(choices, true).flat();
     const addressOf = (key: string) => {
       const item = items.find((entry) => entry.key === key);
       return item === undefined ? null : newItemAddress(item, choices, { pathname: '/data/7', search: '' });
@@ -139,7 +147,7 @@ describe('the new card’s address', () => {
 it('keeps visual questions while omitting SQL and SQL drafts for a builder-only role', () => {
   const choices = newChoices(TREE(true), false, NOWHERE, true);
   if (!choices) throw new Error('Expected a buildable folder');
-  const keys = newItems(choices, false, false).map((item) => item.key);
+  const keys = newItems(choices, false, false).flat().map((item) => item.key);
   expect(keys).toContain('question');
   expect(keys).not.toContain('sql');
   expect(keys).not.toContain('draft');

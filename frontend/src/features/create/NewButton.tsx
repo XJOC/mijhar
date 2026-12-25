@@ -6,7 +6,7 @@ import type { WorkspaceDatabase } from '../../api/types';
 import { buttonClass } from '../../components/Button';
 import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
-import { MENU, MENU_ROW_TALL } from '../../components/menu';
+import { MENU, MENU_ROW, MENU_ROW_TALL } from '../../components/menu';
 import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
@@ -29,17 +29,28 @@ const TRIGGER = `${buttonClass()} max-phone:size-11 max-phone:border-0 max-phone
 // A menu under the button, and a sheet from the bottom of a phone. `!` beats the place the script gives it.
 const PANEL = `fixed inset-auto m-0 w-75 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain max-w-[calc(100vw-16px)] ${MENU} max-phone:inset-x-0! max-phone:top-auto! max-phone:bottom-0! max-phone:w-auto max-phone:max-w-none max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3 max-phone:backdrop:backdrop-brightness-50`;
 
-const ITEM = `${MENU_ROW_TALL} focus-visible:outline-none aria-disabled:cursor-default aria-disabled:text-muted max-phone:min-h-12`;
+const ITEM = 'focus-visible:outline-none aria-disabled:cursor-default aria-disabled:text-muted max-phone:min-h-12';
 
-function Items({ items, onChoose }: { items: NewItem[]; onChoose: (item: NewItem) => void }) {
-  return items.map((item) => (
-    <button key={item.key} type="button" role="menuitem" aria-disabled={item.disabled} onClick={() => !item.disabled && onChoose(item)} className={ITEM}>
+function Item({ item, onChoose }: { item: NewItem; onChoose: (item: NewItem) => void }) {
+  const off = item.shut !== undefined;
+  return (
+    <button type="button" role="menuitem" aria-disabled={off} onClick={() => !off && onChoose(item)} className={`${off ? MENU_ROW_TALL : MENU_ROW} ${ITEM}`}>
       <Icon name={item.icon} />
       <span className="min-w-0 wrap-anywhere">
-        <span className="block">{item.label}</span>
-        <span className="block text-label-small text-muted">{item.line}</span>
+        {item.label}
+        {off && <span className="block text-label-small text-muted">{item.shut}</span>}
       </span>
     </button>
+  );
+}
+
+function Items({ groups, onChoose }: { groups: NewItem[][]; onChoose: (item: NewItem) => void }) {
+  return groups.map((group, index) => (
+    <div key={group[0]?.key} className={index > 0 ? 'mt-1 border-t border-seam pt-1' : ''}>
+      {group.map((item) => (
+        <Item key={item.key} item={item} onChoose={onChoose} />
+      ))}
+    </div>
   ));
 }
 
@@ -50,7 +61,7 @@ export function focusNewMenu(panel: { scrollTop: number; querySelector(selector:
 }
 
 /** The button and its menu, a native popover: Escape and a press outside close it. */
-function NewMenu({ items, onChoose, buttonRef }: { items: NewItem[]; onChoose: (item: NewItem) => void; buttonRef: RefObject<HTMLButtonElement | null> }) {
+function NewMenu({ groups, onChoose, buttonRef }: { groups: NewItem[][]; onChoose: (item: NewItem) => void; buttonRef: RefObject<HTMLButtonElement | null> }) {
   const menuId = useId();
   const menu = useRef<HTMLDivElement>(null);
   useMenuFollowsButton(buttonRef, menu);
@@ -99,7 +110,7 @@ function NewMenu({ items, onChoose, buttonRef }: { items: NewItem[]; onChoose: (
         <div aria-hidden="true" className="mx-auto mt-1 mb-2 hidden h-1 w-9 rounded-hair bg-seam-strong max-phone:block" />
         <div role="menu" aria-label={t('new.button')} onKeyDown={onKeyDown}>
           <Items
-            items={items}
+            groups={groups}
             onChoose={(item) => {
               menu.current?.hidePopover();
               onChoose(item);
@@ -166,7 +177,7 @@ export function NewButton() {
 
   return (
     <>
-      <NewMenu items={newItems(choices, sqlDatabases.length > 0, allowSql)} onChoose={choose} buttonRef={button} />
+      <NewMenu groups={newItems(choices, sqlDatabases.length > 0, allowSql)} onChoose={choose} buttonRef={button} />
       {(creating === 'dashboard' || creating === 'folder' || (creating === 'draft' && sqlDatabases.length > 0)) && (
         <Creating
           kind={creating}
