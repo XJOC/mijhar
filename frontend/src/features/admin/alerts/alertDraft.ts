@@ -221,6 +221,11 @@ export function groupLimit(text: string): string {
   return isLimit(text) ? fieldLimit(normalizeLimit(text)) : text;
 }
 
+/** The limit without them, as the field holds it while someone types: a zero after "1,000" would leave "1,0000", which reads as one. */
+export function plainLimit(text: string): string {
+  return isLimit(text) ? normalizeLimit(text).replace('.', POINT) : text;
+}
+
 /**
  * "تحت" with "اليوم": today's number starts at zero and only grows, so a "below" condition holds every morning.
  * The editor warns, and saving stays possible (docs/design/alerts.md, Editor).

@@ -4,7 +4,7 @@ import { codeMessage } from '../../../api/errors';
 import { t } from '../../../i18n';
 import { shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
-import { isNumberCard, type AlertDraft, type CardRef } from './alertDraft';
+import { groupLimit, isNumberCard, type AlertDraft, type CardRef } from './alertDraft';
 import { alertSentence, filterWords, savedFilterWords, type Part } from './alertSentence';
 import { distance } from './alertOrder';
 
@@ -66,7 +66,7 @@ export function draftSentence(draft: AlertDraft, card: CardRef | null, defs: rea
     column: watchesColumn ? draft.column : null,
     pick: draft.pick,
     op: draft.op,
-    limit: draft.limit,
+    limit: groupLimit(draft.limit),
     people: draft.recipients.length,
     filters: filterWords(defs, draft.filters),
     frequency: draft.frequency,
