@@ -3,12 +3,13 @@ import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 import { isTime } from './barLayout';
 import { drillOptions, type ChartDrill } from './chartDrill';
 import type { ChartData, PlotType, Series } from './chartData';
+import { plotFoot, type Foot } from './foot';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
 import { pieConfig } from './pieConfig';
 import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_LINE, type PlotFace, type PlotWords } from './plotFace';
 import { crosshair, DIMMED_ALPHA, dimOthers, litPoint } from './plotMarks';
-import { columnWords, footNames, pointWords, writeOn } from './plotWords';
+import { columnWords, footWords, pointWords, standOn, writeOn } from './plotWords';
 import { htmlTooltip, type OnTip } from './tooltip';
 
 /** Colors and fonts, which the component reads from tokens.css. */
@@ -245,11 +246,17 @@ function datasetsFor(data: ChartData, type: PlotType, theme: ChartTheme, face: P
 // What the peak's dot needs before the plot's start to be drawn whole.
 const DOT_ROOM = 7;
 
+/**
+ * The names at the foot of a plot over time, and of a lone line. An axis would thin them from the first and leave the last
+ * period out. Null for names of things, which the axis cuts to their slots, and for columns that carry their own.
+ */
+export function footOf(data: ChartData, lone: boolean): Foot | null {
+  return lone || data.labels.every(isTime) ? plotFoot(data.labels, data.shown) : null;
+}
+
 /** What the words of a plot take around it: the values over flat columns, and above a line the values of its points. */
-function wordRoom(type: PlotType, face: PlotFace, words: PlotWords | null) {
-  // A lone line with an axis has its periods named under it by the card, not by the axis.
-  const named = face === 'axes' && type !== 'bar' && words !== null;
-  const bottom = face === 'flat-under' || face === 'body-under' || named ? WORD_LINE : 0;
+function wordRoom(type: PlotType, face: PlotFace, words: PlotWords | null, foot: Foot | null) {
+  const bottom = face === 'flat-under' || face === 'body-under' || (face === 'axes' && foot !== null) ? WORD_LINE : 0;
   if (words === null || type === 'bar') {
     return { top: face === 'flat' || face === 'flat-under' ? WORD_LINE : 0, bottom };
   }
@@ -261,23 +268,24 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
   const font = { family: theme.font, size: theme.fontSize };
   const words = plotWords(data, drill?.lit ?? null);
   const written = face !== 'axes';
+  const foot = type === 'bar' && written ? null : footOf(data, type !== 'bar' && words !== null);
+  const plot = { labels: data.labels, datasets: datasetsFor(data, type, theme, face, words) };
   return {
     type: type === 'bar' ? 'bar' : 'line',
-    data: { labels: data.labels, datasets: datasetsFor(data, type, theme, face, words) },
+    data: foot === null ? plot : standOn(plot, foot),
     options: {
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
       // Chart.js keeps half a line's width free around the plot, which would frame a body that runs to the card's edges.
-      layout: { autoPadding: !written, padding: wordRoom(type, face, words) },
+      layout: { autoPadding: !written, padding: wordRoom(type, face, words, foot) },
       // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),
       // The legend is drawn above the plot by the card, in the page's own text.
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
-        // The axis would skip the last period; a lone line names both its ends (`footNames`).
-        x: { display: !written, ticks: { ...xTicks(theme, data), display: type === 'bar' || words === null }, grid: { display: false }, border: { color: theme.baseline } },
+        x: { display: !written, ticks: { ...xTicks(theme, data), display: foot === null }, grid: { display: false }, border: { color: theme.baseline } },
         // Bars and filled areas are read against zero; a line with an axis is read by its shape.
         y: {
           display: !written,
@@ -297,19 +305,19 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         },
       },
     },
-    plugins: axisPlugins(type, theme, face, words !== null, drill),
+    plugins: axisPlugins(type, theme, face, drill),
   };
 }
 
 /** Bars dim beside a hovered or lit one when they can be clicked; lines keep their crosshair and the lit dot. Words come last. */
-function axisPlugins(type: PlotType, theme: ChartTheme, face: PlotFace, alone: boolean, drill?: ChartDrill): Plugin<AxisType>[] {
+function axisPlugins(type: PlotType, theme: ChartTheme, face: PlotFace, drill?: ChartDrill): Plugin<AxisType>[] {
+  const foot = footWords(theme, face, type === 'area' ? theme.onAccent : theme.ink);
   if (type === 'bar') {
     const dimmed = drill === undefined ? [] : [dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), face === 'axes' ? drill.lit : null)];
-    return face === 'axes' ? dimmed : [...dimmed, columnWords(theme, face)];
+    return [...dimmed, face === 'axes' ? foot : columnWords(theme, face)];
   }
-  const names = alone ? [footNames(theme, face, type === 'area' ? theme.onAccent : theme.ink)] : [];
-  const points = alone ? [pointWords(theme, face, type === 'area')] : [];
-  return [...names, crosshair(theme.baseline), ...points, ...(drill === undefined ? [] : [litPoint(theme.accent, theme.panel, drill.lit)])];
+  const lit = drill === undefined ? [] : [litPoint(theme.accent, theme.panel, drill.lit)];
+  return [foot, crosshair(theme.baseline), pointWords(theme, face, type === 'area'), ...lit];
 }
 
 export type PlotConfig = ChartConfiguration<AxisType> | ChartConfiguration<'pie'>;

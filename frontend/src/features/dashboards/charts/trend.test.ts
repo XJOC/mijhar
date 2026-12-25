@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { kpiLineMode, markedPair, namedPoints, peakOf, tipPlacement, trendFrame, trendMass, trendPath, trendPoints } from './trend';
+import { kpiLineMode, markedPair, trendNames, peakOf, tipPlacement, trendFrame, trendMass, trendPath, trendPoints } from './trend';
 
 test('the line sits beside the figure in a wide one-row cell, under it when the cell is taller', () => {
   expect(kpiLineMode({ rows: 1, width: 400, height: 150 })).toBe('side');
@@ -57,9 +57,10 @@ test('the body under the line stands on the foot, one piece for each run between
   expect(trendMass(points, 107)).toBe('M0,67L25,7L25,107L0,107ZM75,67L100,7L100,107L75,107Z');
 });
 
-test('names at the foot are evenly apart, counted from the last, and only where the whole name fits', () => {
-  expect(namedPoints(12, trendFrame(600, 100), 40)).toEqual([1, 3, 5, 7, 9]);
-  expect(namedPoints(12, trendFrame(600, 60), 40)).toEqual([]);
+test('the periods are named at the foot from the first to the last, once the trend is tall enough for them', () => {
+  const points = ['a', 'b', 'c', 'd'].map((name) => ({ label: name, shown: name, cell: 1, value: 1 }));
+  expect(trendNames(points, trendFrame(600, 100), () => 40)).toEqual([{ name: 'a', x: 34 }, { name: 'b', x: 200 }, { name: 'c', x: 400 }, { name: 'd', x: 566 }]);
+  expect(trendNames(points, trendFrame(600, 60), () => 40)).toEqual([]);
 });
 
 test('the pointer marks the point under it against the one before, never the first alone', () => {

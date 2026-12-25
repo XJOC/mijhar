@@ -11,7 +11,7 @@ import type { KpiSeries } from './kpiSeries';
 import { Figure, KpiChange } from './kpiParts';
 import { wordWidth } from './plotFace';
 import { useChartLook } from './theme';
-import { markedPair, namedPoints, peakOf, tipPlacement, trendFrame, trendMass, trendPath, trendPoints, type TrendFrame, type TrendPoint } from './trend';
+import { markedPair, peakOf, tipPlacement, trendFrame, trendMass, trendNames, trendPath, trendPoints, type TrendFrame, type TrendPoint } from './trend';
 import { useSize } from './useSize';
 
 interface DrawingProps {
@@ -38,16 +38,15 @@ function Pair({ points, marked }: { points: DrawingProps['points']; marked: numb
 function TrendDrawing({ series, frame, points, marked }: DrawingProps) {
   const { theme } = useChartLook();
   const measure = wordWidth(theme);
-  const widest = frame.named ? Math.max(...series.points.map((point) => measure(point.shown, false))) : 0;
   return (
     <svg width={frame.width} height={frame.height} aria-hidden="true" className="absolute inset-0 overflow-visible">
       <path d={trendMass(points, frame.height)} className="fill-series-1/16 in-[[data-lead],[data-figure]]:fill-pale" />
       {/* On the brand's field the body is enough; on a plain card its edge is the series' colour. */}
       <path d={trendPath(points)} fill="none" className="stroke-series-1 in-[[data-lead],[data-figure]]:hidden" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-      {namedPoints(points.length, frame, widest).map((index) => (
+      {trendNames(series.points, frame, (name) => measure(name, false)).map(({ name, x }) => (
         // The box is LTR for its time axis; "8 نوفمبر" still reads from its own side.
-        <text key={index} direction={theme.dir} x={(index * frame.width) / Math.max(points.length - 1, 1)} y={frame.height - 14} textAnchor="middle" className="fill-ink-2 text-label-small">
-          {series.points[index]?.shown}
+        <text key={x} direction={theme.dir} x={x} y={frame.height - 14} textAnchor="middle" className="fill-ink-2 text-label-small">
+          {name}
         </text>
       ))}
       {marked !== null && <Pair points={points} marked={marked} />}

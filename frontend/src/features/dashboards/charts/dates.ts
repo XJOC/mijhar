@@ -133,3 +133,47 @@ export function writtenDate(text: string, month = false): string | null {
   const date = (parsed.hasDay && !month ? dayYearFormat : monthYearFormat).format(parsed.date);
   return parsed.time === null ? date : `${date} ${parsed.time}`;
 }
+
+/** One month's days or weeks among a plot's points. */
+export interface MonthSpan {
+  name: string;
+  /** The first and the last of its points. */
+  first: number;
+  last: number;
+  /** A month at either end with less than half the points of the one beside it: the plot shows too little of it. */
+  partial: boolean;
+}
+
+// Over fewer months than this the days themselves say more.
+const MONTHS_FROM = 3;
+
+/** The months that a plot's days or weeks run over; none when they are few, or when the labels are anything else. */
+export function monthSpans(labels: readonly string[]): MonthSpan[] {
+  if (!writesDays(labels)) {
+    return [];
+  }
+  const format = omittedYear(labels) === null ? monthYearFormat : monthFormat;
+  const spans: MonthSpan[] = [];
+  for (const [index, label] of labels.entries()) {
+    const date = readDate(label)?.date;
+    if (date === undefined) {
+      return [];
+    }
+    const name = format.format(date);
+    const open = spans.at(-1);
+    if (open?.name === name) {
+      open.last = index;
+    } else {
+      spans.push({ name, first: index, last: index, partial: false });
+    }
+  }
+  const points = ({ first, last }: MonthSpan) => last - first + 1;
+  for (const [end, beside] of [[spans[0], spans[1]], [spans.at(-1), spans.at(-2)]] as const) {
+    if (end !== undefined && beside !== undefined) {
+      end.partial = points(end) * 2 < points(beside);
+    }
+  }
+  // Points out of time's order come back to a month they have left.
+  const ordered = new Set(spans.map(({ name }) => name)).size === spans.length;
+  return ordered && spans.filter(({ partial }) => !partial).length >= MONTHS_FROM ? spans : [];
+}

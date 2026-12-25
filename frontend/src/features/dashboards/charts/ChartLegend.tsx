@@ -2,7 +2,7 @@ interface ChartLegendProps {
   names: string[];
   /** One per name, as the plot draws them. */
   colors: readonly string[];
-  /** Bars: square swatches, and kept on phones, where no axis mark names the series. */
+  /** Bars take square swatches, lines short strokes. */
   squares?: boolean;
 }
 
@@ -12,7 +12,7 @@ export function ChartLegend({ names, colors, squares = false }: ChartLegendProps
     return null;
   }
   return (
-    <ul className={`flex flex-wrap gap-x-3.5 gap-y-1 text-label text-ink-2 in-[.answer-stage]:text-[length:clamp(var(--text-label),1.6cqi,18px)] ${squares ? '' : 'max-phone:hidden'}`}>
+    <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label text-ink-2 in-[.answer-stage]:text-[length:clamp(var(--text-label),1.6cqi,18px)]">
       {names.map((name, index) => (
         <li key={`${String(index)}-${name}`} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={`rounded-hair ${squares ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: colors[index] }} />

@@ -1,3 +1,6 @@
+import { footNames, plotFoot, type FootName } from './foot';
+import type { SeriesPoint } from './kpiSeries';
+
 /** Where the KPI series' line goes in the cell (charts.md, "KPI over a time series"). */
 export type KpiLineMode = 'side' | 'below' | 'compact' | 'none';
 
@@ -117,20 +120,10 @@ export function trendMass(points: readonly (TrendPoint | null)[], foot: number):
     .join('');
 }
 
-// Kept free between two names at the foot, in pixels.
-const NAME_APART = 30;
-
-/** The points named at the trend's foot: evenly apart, and only where the whole name fits inside. `name` is the widest name, in pixels. */
-export function namedPoints(count: number, frame: TrendFrame, name: number): number[] {
-  if (!frame.named) {
-    return [];
-  }
-  const room = name + NAME_APART;
-  const step = Math.max(1, Math.ceil((count - 1) / Math.max(1, Math.floor(frame.width / room))));
-  return Array.from({ length: count }, (_, index) => index).filter((index) => {
-    const x = xAt(frame, index, count);
-    return (count - 1 - index) % step === 0 && x >= room / 2 && x <= frame.width - room / 2;
-  });
+/** The periods named at the trend's foot; none while it is too low for them. */
+export function trendNames(points: readonly SeriesPoint[], frame: TrendFrame, measure: (name: string) => number): FootName[] {
+  const foot = plotFoot(points.map(({ label }) => label), points.map(({ shown }) => shown));
+  return frame.named ? footNames(foot, (at) => xAt(frame, at, points.length), measure, 0, frame.width) : [];
 }
 
 /** The pointer at `x` marks that point against the one before it, so the first point is never the marked one. */

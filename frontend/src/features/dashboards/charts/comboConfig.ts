@@ -1,16 +1,15 @@
-import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
+import type { ChartConfiguration, ChartDataset, Plugin } from 'chart.js';
 
 import type { ChartData } from './chartData';
-import { barDataset, chartRoom, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
+import { barDataset, chartRoom, footOf, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
 import { drillOptions, type ChartDrill } from './chartDrill';
 import { axisBounds, type Combo } from './combo';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
+import { WORD_LINE } from './plotFace';
 import { crosshair, DIMMED_ALPHA, dimOthers } from './plotMarks';
+import { footWords, standOn } from './plotWords';
 import { htmlTooltip, type OnTip } from './tooltip';
-
-// A plot narrower than this shows only its first and last time labels (charts.md, "Bars with a line").
-export const NARROW_PLOT = 260;
 
 // Bars are drawn before lines (a higher `order` is drawn first), so a line stays readable over a bar.
 const BARS_FIRST = 2;
@@ -67,21 +66,6 @@ function valueScale(position: 'left' | 'right', values: readonly number[], steps
   } as const;
 }
 
-/**
- * The x labels of a plot that is too narrow for them: only the first and the
- * last are written, each anchored to its end of the plot.
- */
-function narrowTicks(base: ReturnType<typeof xTicks>) {
-  return {
-    ...base,
-    autoSkip: false,
-    align: 'inner' as const,
-    callback(this: Scale, value: number | string, index: number, ticks: { value: number }[]): string {
-      return index === 0 || index === ticks.length - 1 ? base.callback.call(this, value) : '';
-    },
-  };
-}
-
 function valuesOf(data: ChartData, combo: Combo, kind: 'bar' | 'line' | 'all'): number[] {
   return data.series.flatMap((series, index) => (kind === 'all' || combo.kinds[index] === kind ? series.values.map((value) => value ?? 0) : []));
 }
@@ -91,7 +75,7 @@ function valuesOf(data: ChartData, combo: Combo, kind: 'bar' | 'line' | 'all'): 
  * tall. Both axes have the same number of steps, so the right axis's labels
  * sit on the gridlines of the left one.
  */
-export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows: number, narrow: boolean, drill?: ChartDrill): ChartConfiguration<AxisType> {
+export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows: number, drill?: ChartDrill): ChartConfiguration<AxisType> {
   const { data, kinds, secondAxis } = combo;
   const colors = plotColors(theme, data, 'bar');
   const steps = rows <= 1 ? 2 : 4;
@@ -103,23 +87,25 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
     }
     return { ...lineDataset(series, color, theme, { width: 2.5, fill: null }), order: LINES_LAST, yAxisID: secondAxis ? 'y1' : 'y' };
   });
-  const ticks = xTicks(theme, data);
+  const foot = footOf(data, false);
+  const plot = { labels: data.labels, datasets };
   return {
     type: 'bar',
-    data: { labels: data.labels, datasets },
+    data: foot === null ? plot : standOn(plot, foot),
     options: {
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
+      layout: { padding: { bottom: foot === null ? 0 : WORD_LINE } },
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
-        x: { ticks: narrow ? narrowTicks(ticks) : ticks, grid: { display: false }, border: { color: theme.baseline } },
+        x: { ticks: { ...xTicks(theme, data), display: foot === null }, grid: { display: false }, border: { color: theme.baseline } },
         y: valueScale('left', valuesOf(data, combo, secondAxis ? 'bar' : 'all'), steps, theme, valueLabels),
         ...(secondAxis ? { y1: valueScale('right', valuesOf(data, combo, 'line'), steps, theme, valueLabels) } : {}),
       },
     },
-    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), crosshair(theme.baseline)],
+    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme, 'axes', theme.text), crosshair(theme.baseline)],
   };
 }

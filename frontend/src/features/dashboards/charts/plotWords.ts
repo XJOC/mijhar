@@ -1,15 +1,23 @@
-import type { ChartDataset, Plugin } from 'chart.js';
+import type { ChartData as ChartJsData, ChartDataset, Plugin } from 'chart.js';
 
 import { RIYAL_BOX, RIYAL_PATHS } from '../../../components/riyalShape';
 import type { AxisType, ChartTheme } from './chartConfig';
+import { EDGE, footNames, type Foot } from './foot';
 import { WORD_GAP, WORD_LINE, wordFont, type PlotFace, type PlotWords } from './plotFace';
 
-// Chart.js swaps a chart's data in place and keeps its plugins, so what they write travels with the dataset.
+// Chart.js swaps a chart's data in place and keeps its plugins, so what they write travels with the data.
 const written = new WeakMap<object, PlotWords>();
+const feet = new WeakMap<object, Foot>();
 
 export function writeOn<T extends ChartDataset<AxisType>>(dataset: T, words: PlotWords): T {
   written.set(dataset, words);
   return dataset;
+}
+
+/** The data with the names its foot carries, for `footWords`. */
+export function standOn(data: ChartJsData<AxisType>, foot: Foot): ChartJsData<AxisType> {
+  feet.set(data, foot);
+  return data;
 }
 
 /** The name at the foot of a column: along it when it is upright, else centred inside it or just below. */
@@ -83,64 +91,24 @@ export function columnWords(theme: ChartTheme, face: PlotFace): Plugin<AxisType>
   };
 }
 
-// Kept free between a word and the plot's side edge, which on a board is the card's own, and between two names.
-const EDGE = 14;
-const NAMES_APART = 16;
-
-export interface FootPlace {
-  index: number;
-  /** The name's left edge, in pixels. */
-  left: number;
-}
-
-/**
- * Where a body's periods are named: every point an equal step from the first, then the last, the two ends held against
- * the plot's ends. The step is the smallest that keeps the names clear, and a stepped name that would touch the last one
- * gives way to it. `xs` are the points and `widths` their names, in pixels.
- */
-export function footPlaces(xs: readonly number[], widths: readonly number[], from: number, to: number): FootPlace[] {
-  const count = xs.length;
-  const place = (index: number): FootPlace => {
-    const width = widths[index] ?? 0;
-    const centred = (xs[index] ?? 0) - width / 2;
-    return { index, left: index === 0 ? from + EDGE : index === count - 1 ? to - EDGE - width : centred };
-  };
-  if (count === 0) {
-    return [];
-  }
-  const last = place(count - 1);
-  const clear = (before: FootPlace, after: FootPlace) => before.left + (widths[before.index] ?? 0) + NAMES_APART <= after.left;
-  for (let step = 1; step < count; step += 1) {
-    const stepped = Array.from({ length: Math.ceil((count - 1) / step) }, (_, at) => place(at * step));
-    const kept = stepped.filter((one) => one.index === 0 || clear(one, last));
-    const places = [...kept, last];
-    if (places.slice(1).every((one, at) => clear(places[at] ?? one, one))) {
-      return places;
-    }
-  }
-  return [last];
-}
-
-/** The periods named at the foot of a lone line or area: inside its body, else under the plot. */
-export function footNames(theme: ChartTheme, face: PlotFace, color: string): Plugin<AxisType> {
+/** The periods at a plot's foot: inside its body, else under the plot. */
+export function footWords(theme: ChartTheme, face: PlotFace, color: string): Plugin<AxisType> {
   return {
-    id: 'footNames',
-    afterDatasetDraw(chart, { meta, index: at }) {
-      const words = written.get(chart.data.datasets[at] ?? {});
-      if (words === undefined) {
+    id: 'footWords',
+    afterDatasetsDraw(chart) {
+      const foot = feet.get(chart.data);
+      const { ctx, chartArea, scales: { x: axis } } = chart;
+      if (foot === undefined || axis === undefined) {
         return;
       }
-      const { ctx, chartArea } = chart;
       ctx.save();
       ctx.direction = theme.dir;
       ctx.font = wordFont(theme, false);
       ctx.fillStyle = face === 'body' ? color : theme.text;
-      const widths = words.names.map((name) => ctx.measureText(name).width);
-      const xs = meta.data.map((point) => point.x);
       // A body's names keep off the card's edge; beside an axis the end names stand flush with the plot's ends.
       const [from, to] = face === 'axes' ? [chartArea.left - EDGE, chartArea.right + EDGE] : [0, chart.width];
-      for (const { index, left } of footPlaces(xs, widths, from, to)) {
-        footName(ctx, words.names[index] ?? '', left + (widths[index] ?? 0) / 2, chartArea.bottom, face !== 'body');
+      for (const { name, x } of footNames(foot, (at) => axis.getPixelForValue(at), (text) => ctx.measureText(text).width, from, to)) {
+        footName(ctx, name, x, chartArea.bottom, face !== 'body');
       }
       ctx.restore();
     },
@@ -245,19 +213,25 @@ interface EndRoomOnPlot {
  * runs level, so the line never passes through it. It takes the other side when the peak's words or the foot are there.
  * `y` and `before` are the last point and the one before it, down from the top.
  */
-export function endPlace(y: number, before: number, width: number, { chartWidth, floor, font, taken }: EndRoomOnPlot): Box & { under: boolean } {
+export function endPlace(y: number, before: number, width: number, { chartWidth, floor, font, taken }: EndRoomOnPlot): Box {
   const left = chartWidth - EDGE - width;
-  const above = { left, width, y: y - WORD_GAP - 3, under: false };
-  const under = { left, width, y: y + WORD_GAP + font, under: true };
+  const above = { left, width, y: y - WORD_GAP - 3 };
+  const under = { left, width, y: y + WORD_GAP + font };
   const [wanted, other] = before < y ? [under, above] : [above, under];
   const free = (at: Box) => at.y <= floor && at.y >= font && (taken === null || !overlap(at, taken, font + 6));
   return free(wanted) || !free(other) ? wanted : other;
 }
 
-function endWords(ctx: CanvasRenderingContext2D, theme: ChartTheme, words: PlotWords, at: Box & { under: boolean }, face: PlotFace, solid: boolean) {
-  // Under the point of a solid area the value stands in the accent.
-  ctx.fillStyle = solid && at.under && face !== 'axes' ? theme.onAccent : theme.ink;
-  amount(ctx, theme, words, lastValue(words), { x: at.left, y: at.y });
+/** Whether a word's middle stands on the body under a line: beside a steep fall it does, although it is above the last point. */
+export function onBody(points: readonly { x: number; y: number }[], { left, y, width }: Box, font: number): boolean {
+  const x = left + width / 2;
+  const at = points.findIndex((point) => point.x >= x);
+  const [before, after] = [points[at - 1], points[at]];
+  if (before === undefined || after === undefined) {
+    return false;
+  }
+  const top = before.y + ((after.y - before.y) * (x - before.x)) / (after.x - before.x);
+  return top < y - font / 2;
 }
 
 /** The two values a reader looks for: the highest, with its period above its dot, and the last at the plot's end. */
@@ -286,8 +260,9 @@ export function pointWords(theme: ChartTheme, face: PlotFace, solid: boolean): P
         // A body with its names inside keeps the value off their line.
         const floor = chartArea.bottom - (face === 'body' ? WORD_GAP + theme.fontSize + 4 : 2);
         const width = amount(ctx, theme, words, last, null);
-        const room = { chartWidth: chart.width, floor, font: theme.fontSize, taken };
-        endWords(ctx, theme, words, endPlace(end.y, before?.y ?? end.y, width, room), face, solid);
+        const at = endPlace(end.y, before?.y ?? end.y, width, { chartWidth: chart.width, floor, font: theme.fontSize, taken });
+        ctx.fillStyle = solid && face !== 'axes' && onBody(points, at, theme.fontSize) ? theme.onAccent : theme.ink;
+        amount(ctx, theme, words, last, { x: at.left, y: at.y });
       }
       ctx.restore();
     },

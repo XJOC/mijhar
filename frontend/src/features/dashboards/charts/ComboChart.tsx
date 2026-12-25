@@ -13,12 +13,11 @@ import { chartRoom } from './chartConfig';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
 import { computeCombo, type Combo, type SeriesKind } from './combo';
-import { comboConfig, NARROW_PLOT } from './comboConfig';
+import { comboConfig } from './comboConfig';
 import { plotColors } from './palette';
 import { comboText } from './readerText';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
-import { useSize } from './useSize';
 
 interface ComboChartProps {
   result: QueryResult;
@@ -29,9 +28,6 @@ interface ComboChartProps {
   rows: number;
 }
 
-// The axes' labels take this much of the width on each side of the plot.
-const AXES_WIDTH = 92;
-
 function Swatch({ kind, color }: { kind: SeriesKind; color: string | undefined }) {
   return <span aria-hidden="true" className={`rounded-hair ${kind === 'bar' ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: color }} />;
 }
@@ -39,7 +35,7 @@ function Swatch({ kind, color }: { kind: SeriesKind; color: string | undefined }
 /** Above the plot at inline-start; a line on the second axis says which side its scale is on. */
 function Legend({ combo, colors }: { combo: Combo; colors: readonly string[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label text-ink-2 max-phone:hidden">
+    <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label text-ink-2">
       {combo.data.series.map((series, index) => {
         const kind = combo.kinds[index] ?? 'bar';
         return (
@@ -92,8 +88,6 @@ function Body({ combo, rows, result, visual, title }: { combo: Combo; rows: numb
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
   const onTip = useCallback((next: ChartTip | null) => setTip((shown) => (sameTip(shown, next) ? shown : next)), []);
-  const { ref, size } = useSize<HTMLDivElement>();
-  const narrow = size !== null && size.width - AXES_WIDTH < NARROW_PLOT;
   const [active, setActive] = useState<number | null>(null);
   const marks = useMarks(result, resolveAxes(result, 'combo', visual).x);
   const first = combo.data.series[0];
@@ -108,7 +102,7 @@ function Body({ combo, rows, result, visual, title }: { combo: Combo; rows: numb
         : undefined,
     [marks, first],
   );
-  const config = useMemo(() => comboConfig(combo, look.theme, onTip, rows, narrow, drill), [combo, look, onTip, rows, narrow, drill]);
+  const config = useMemo(() => comboConfig(combo, look.theme, onTip, rows, drill), [combo, look, onTip, rows, drill]);
   const colors = plotColors(look.theme, combo.data, 'bar');
   const { legend } = chartRoom(rows);
   return (
@@ -117,7 +111,7 @@ function Body({ combo, rows, result, visual, title }: { combo: Combo; rows: numb
       <AxisMarks combo={combo} colors={colors} />
       {/* Chart.js sizes the canvas to its parent, which needs its own height. Keyed by theme
           because its plugins keep the colors they were made with. */}
-      <div ref={ref} dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
+      <div dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
         <ChartCanvas key={look.key} config={config} label={comboText(combo)} activeIndex={marks.active ? active : undefined} />
         {marks.active && <CanvasMarks marks={marks} label={title} names={combo.data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
         {tip !== null && <ChartTooltip tip={tip} data={combo.data} colors={colors} pie={false} dir={look.theme.dir} squares={combo.kinds.map((kind) => kind === 'bar')} hint={marks.hint(tip.points[0]?.index ?? -1)} />}

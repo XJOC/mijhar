@@ -1,5 +1,5 @@
 import type { KpiSeries } from '../../dashboards/charts/kpiSeries';
-import { namedPoints, trendFrame, trendMass, trendPath, trendPoints, type TrendFrame } from '../../dashboards/charts/trend';
+import { trendFrame, trendMass, trendNames, trendPath, trendPoints, type TrendFrame } from '../../dashboards/charts/trend';
 import { div, raw, smart, type Html } from './html';
 import type { PdfColors } from './palette';
 
@@ -14,13 +14,10 @@ export const NAME_SIZE = 11;
 const NAME_WIDTH = 90;
 
 function names(series: KpiSeries, frame: TrendFrame, measure: (text: string) => number, colors: PdfColors): Html[] {
-  if (!frame.named) return [];
-  const widest = Math.max(...series.points.map((point) => measure(point.shown)));
-  const step = frame.width / Math.max(series.points.length - 1, 1);
-  return namedPoints(series.points.length, frame, widest).map((index) =>
+  return trendNames(series.points, frame, measure).map(({ name, x }) =>
     div(
-      `position:absolute;left:${(index * step - NAME_WIDTH / 2).toFixed(1)}px;bottom:6px;width:${String(NAME_WIDTH)}px;display:flex;justify-content:center;font-size:${String(NAME_SIZE)}px;color:${colors.ink2};white-space:nowrap`,
-      smart(series.points[index]?.shown ?? ''),
+      `position:absolute;left:${(x - NAME_WIDTH / 2).toFixed(1)}px;bottom:6px;width:${String(NAME_WIDTH)}px;display:flex;justify-content:center;font-size:${String(NAME_SIZE)}px;color:${colors.ink2};white-space:nowrap`,
+      smart(name),
     ),
   );
 }

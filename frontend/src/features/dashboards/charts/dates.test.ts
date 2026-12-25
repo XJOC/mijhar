@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { t } from '../../../i18n';
-import { formatDateLabels, formatDateTime, isMonthColumn, omittedYear, writtenDate } from './dates';
+import { formatDateLabels, formatDateTime, isMonthColumn, monthSpans, omittedYear, writtenDate } from './dates';
 
 test('a day is written as the day and the Arabic Gregorian month, in Latin digits', () => {
   expect(formatDateLabels(['2026-11-06', '2026-12-01'])).toEqual(['6 نوفمبر', '1 ديسمبر']);
@@ -95,4 +95,25 @@ test('a column whose dates are all the first of a month is a column of months', 
   expect(isMonthColumn(['2025-01-01'])).toBe(false);
   expect(isMonthColumn(['2025-01-01', 'Tabuk'])).toBe(false);
   expect(writtenDate('2025-01-01', true)).toBe('يناير 2025');
+});
+
+test('weeks over several months are read as those months, and one at an end that is hardly there is marked', () => {
+  const weeks = ['2026-04-26', '2026-05-03', '2026-05-10', '2026-05-17', '2026-05-24', '2026-05-31', '2026-06-07', '2026-06-14', '2026-06-21', '2026-06-28', '2026-07-05', '2026-07-12'];
+  expect(monthSpans(weeks)).toEqual([
+    { name: 'أبريل', first: 0, last: 0, partial: true },
+    { name: 'مايو', first: 1, last: 5, partial: false },
+    { name: 'يونيو', first: 6, last: 9, partial: false },
+    { name: 'يوليو', first: 10, last: 11, partial: false },
+  ]);
+});
+
+test('months of more than one year carry it', () => {
+  expect(monthSpans(['2025-11-09', '2025-12-14', '2026-01-11']).map(({ name }) => name)).toEqual(['نوفمبر 2025', 'ديسمبر 2025', 'يناير 2026']);
+});
+
+test('months are not read into fewer than three, into months themselves, or into labels that are not all dates in order', () => {
+  expect(monthSpans(['2026-11-09', '2026-12-14'])).toEqual([]);
+  expect(monthSpans(['2026-10-01', '2026-11-01', '2026-12-01'])).toEqual([]);
+  expect(monthSpans(['2026-10-09', '2026-11-09', t('value.null'), '2026-12-14'])).toEqual([]);
+  expect(monthSpans(['2026-10-09', '2026-11-09', '2026-12-14', '2026-10-10'])).toEqual([]);
 });

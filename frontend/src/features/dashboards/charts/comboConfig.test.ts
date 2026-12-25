@@ -1,4 +1,3 @@
-import type { Scale } from 'chart.js';
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
@@ -23,13 +22,13 @@ const theme: ChartTheme = {
   rest: ['#b1b1b1', '#b2b2b2', '#b3b3b3', '#b4b4b4'],
 };
 
-function build(rows: Cell[][], visual: VisualConfig, height = 2, narrow = false) {
+function build(rows: Cell[][], visual: VisualConfig, height = 2) {
   const result: QueryResult = { columns: ['day', 'revenue', 'rate'], rows, truncated: false };
   const computed = computeCombo(result, visual);
   if (!computed.ok) {
     throw new Error(computed.problem.kind);
   }
-  return comboConfig(computed.combo, theme, () => undefined, height, narrow);
+  return comboConfig(computed.combo, theme, () => undefined, height);
 }
 
 const rows: Cell[][] = [['2026-12-01', 37900, 2.5], ['2026-12-02', 49000, 3.1], ['2026-12-03', 41300, 2.9]];
@@ -75,15 +74,11 @@ test('without a second axis every series reads y', () => {
   expect(config.options?.scales?.y1).toBeUndefined();
 });
 
-test('a narrow plot labels only its first and last x', () => {
-  const ticks = build(rows, visual, 2, true).options?.scales?.x?.ticks;
-  // The scale only has to measure text and know its width.
-  const scale = { width: 200, ctx: { save: () => undefined, restore: () => undefined, measureText: () => ({ width: 10 }) } } as unknown as Scale;
-  const all = [0, 1, 2].map((value) => ({ value, label: String(value) }));
-  const labelled = all.map((tick, index) => ticks?.callback?.call(scale, tick.value, index, all));
-  expect(labelled[0]).not.toBe('');
-  expect(labelled[1]).toBe('');
-  expect(labelled[2]).not.toBe('');
-  expect(ticks?.align).toBe('inner');
-  expect(ticks?.autoSkip).toBe(false);
+test('periods are named by the plot, with room kept under it, and names of things by the axis', () => {
+  const dated = build(rows, visual).options;
+  expect(dated?.scales?.x?.ticks?.display).toBe(false);
+  expect(dated?.layout?.padding).toEqual({ bottom: 26 });
+  const cities = build([['Tabuk', 37900, 2.5], ['Abha', 49000, 3.1]], visual).options;
+  expect(cities?.scales?.x?.ticks?.display).toBe(true);
+  expect(cities?.layout?.padding).toEqual({ bottom: 0 });
 });

@@ -3,7 +3,7 @@ import { t } from '../../../i18n';
 import { seriesLabel, toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
 import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../dashboards/charts/chartConfig';
 import { computeCombo, type Combo } from '../../dashboards/charts/combo';
-import { comboConfig, NARROW_PLOT } from '../../dashboards/charts/comboConfig';
+import { comboConfig } from '../../dashboards/charts/comboConfig';
 import { plotColors } from '../../dashboards/charts/palette';
 import { plotFace, wordWidth } from '../../dashboards/charts/plotFace';
 import { Chart } from '../../dashboards/charts/register';
@@ -16,8 +16,6 @@ import { pieDetails } from './pieDetails';
 /** Charts are drawn at twice their size, so lines stay sharp on paper. */
 const SCALE = 2;
 const LEGEND_HEIGHT = 20;
-// The axes' labels take this much of a combo plot's width.
-const AXES_WIDTH = 92;
 
 /**
  * One chart as a PNG data URL. The canvas is not in the page and is emptied at
@@ -103,7 +101,6 @@ export function comboBody(result: QueryResult, visual: VisualConfig, box: Box, r
   const { combo } = computed;
   const showLegend = chartRoom(rows).legend;
   const size = { width: box.width, height: Math.max(box.height - (showLegend ? LEGEND_HEIGHT + 4 : 0), 60) };
-  const narrow = size.width - AXES_WIDTH < NARROW_PLOT;
-  const config = comboConfig(combo, theme, () => undefined, rows, narrow);
+  const config = comboConfig(combo, theme, () => undefined, rows);
   return div('display:flex;flex-direction:column;gap:4px', [showLegend ? comboLegend(combo, theme, paint) : null, img(drawChart(config, size), size.width, size.height)]);
 }
