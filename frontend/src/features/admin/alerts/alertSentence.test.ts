@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { alertSentence, filterWords, savedFilterWords, sentenceText, type SentenceInput } from './alertSentence';
 
@@ -84,4 +84,17 @@ test('a saved alert is worded from its labels, and a relative value says it is a
     { label: 'الحساب', value: '@omar، @sara' },
   ]);
   expect(savedFilterWords({ to: 'إلى' }, { to: ['@month_end:1'] })).toEqual([{ label: 'إلى', value: 'آخر يوم في الشهر الماضي' }]);
+});
+
+afterEach(() => {
+  vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+  vi.resetModules();
+});
+
+test('the condition follows the order of its language', async () => {
+  vi.stubGlobal('navigator', { languages: ['en'], language: 'en' });
+  vi.resetModules();
+  const english = await import('./alertSentence');
+  const text = english.sentenceText(english.alertSentence({ ...BASE, cardTitle: 'Orders', column: 'amount', pick: 'sum', op: 'lt' }));
+  expect(text).toContain('6 people when the sum of «amount» in «Orders» falls below 50. It is checked every hour');
 });

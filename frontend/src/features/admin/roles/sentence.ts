@@ -1,4 +1,4 @@
-import { language, plural, t } from '../../../i18n';
+import { inside, plural, t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import { fill } from '../../dashboards/drill';
 import type { FolderIndex, FolderNode } from './folderIndex';
@@ -104,9 +104,6 @@ export function sentenceOf(index: FolderIndex, databases: readonly RoleDatabaseV
     browses: databasePart(databases, kept),
   };
 }
-
-/** A part that stands alone starts with a capital, which has no place in the middle of a sentence. */
-const inside = (part: string) => part.charAt(0).toLocaleLowerCase(language.code) + part.slice(1);
 
 /** The sentence as one line, for a list row and under a role select: a folder both viewed and built is named once. */
 export function oneLine(index: FolderIndex, databases: readonly RoleDatabaseView[], grants: Grants): string {

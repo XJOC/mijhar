@@ -8,7 +8,7 @@ import { ConfirmAction } from '../../../components/ConfirmAction';
 import { ErrorState } from '../../../components/ErrorState';
 import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
-import { plural, t } from '../../../i18n';
+import { inside, plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { cadenceWords } from '../../mail/alertText';
 import { agoLabel, whenLabel } from '../../mail/alertTime';
@@ -137,7 +137,7 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
           op={alert.op}
           limit={alert.limit}
           failed={alert.state === 'failed' && !alert.paused}
-          note={alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.checked_ago'), { ago: agoLabel(alert.last_checked_at, now) })}
+          note={alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.checked_ago'), { ago: inside(agoLabel(alert.last_checked_at, now)) })}
           result={check.result}
         />
       </div>

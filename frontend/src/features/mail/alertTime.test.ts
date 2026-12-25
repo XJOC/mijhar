@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { agoLabel, clockLabel, hourLabel, nextChecks, parseServerTime, whenAt, whenLabel } from './alertTime';
 
@@ -51,4 +51,19 @@ test('the next checks follow the server: full hours, or the chosen hour each day
 test('a time still to come says tomorrow, or the date with its hour', () => {
   expect(whenAt(new Date('2026-12-07T05:00:00Z'), NOW, '+03:00')).toBe('غداً 8:00 ص');
   expect(whenAt(new Date('2026-12-09T05:00:00Z'), NOW, '+03:00')).toBe('9 ديسمبر 8:00 ص');
+});
+
+afterEach(() => {
+  vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+  vi.resetModules();
+});
+
+test('a day loses its capital inside a sentence and keeps it at its start, and a month always keeps it', async () => {
+  vi.stubGlobal('navigator', { languages: ['en'], language: 'en' });
+  vi.resetModules();
+  const { whenLabel: moment, withWhen } = await import('./alertTime');
+  const [today, older] = [moment('2026-12-06 16:00:00', NOW, '+03:00'), moment('2026-11-27 05:00:00', NOW, '+03:00')];
+  expect(withWhen('since {when}', today)).toBe('since today 7:00 PM');
+  expect(withWhen('{when} at the latest', today)).toBe('Today 7:00 PM at the latest');
+  expect(withWhen('{name}, {when}', older, { name: 'Sales' })).toBe('Sales, November 27');
 });

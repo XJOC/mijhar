@@ -75,7 +75,7 @@ An alert watches one number on one card and emails the recipients when a conditi
   - التنبيه: the name at 600, then folder › dashboard in muted text.
   - الرقم والحد: the value and the limit on one line, the limit track under it. A "لا صفوف" alert shows the count and "الحد: أي صف". A failed one shows "—" and its last known number.
   - الحالة: the state, then "منذ اليوم 7:00 م" (since when).
-  - الفحص: "كل ساعة" or "يومياً، 8:00 ص", then "آخر فحص قبل 20 دقيقة".
+  - الفحص: "كل ساعة" or "يومياً، 8:00 ص", then "فُحص قبل 20 دقيقة".
 - **Width:** the table has a fixed column grid, shared with its loading skeleton, so nothing moves when the data arrives. A name wraps to a second line rather than being cut. Where the inspector leaves the list under about 700px (1241 to 1400px, and 761 to 940px with the inspector as a sheet) the fourth column folds: the cadence moves to the muted line under the name, and the time of the last check is read in the inspector.
 - **Order:** by state (تعذّر الفحص, تحقق شرطه, طبيعي, لم يُفحص بعد, موقوف last), then by closeness to the limit (value over limit, or limit over value for "تحت"), so the number most nearly crossing its limit comes first among the healthy ones.
 - **Row:** as in the scheduled reports list: 2-line rows with grid rules, raised-panel hover, the selected row with an inset accent ring (on a screen where the inspector is a sheet, only while the sheet is open), the name as the row's button, arrow keys between rows. A paused row dims its track to 60%.

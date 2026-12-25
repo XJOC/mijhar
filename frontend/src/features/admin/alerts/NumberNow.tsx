@@ -6,8 +6,7 @@ import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
-import { fill } from '../../dashboards/drill';
-import { whenAt } from '../../mail/alertTime';
+import { whenAt, withWhen } from '../../mail/alertTime';
 import type { AlertDraft } from './alertDraft';
 import { distanceWords } from './alertView';
 import { NumberPanel } from './NumberPanel';
@@ -81,7 +80,7 @@ export function NumberNow({ query, idle, draft, firstCheck, now, offset }: Numbe
         value={query.data.value}
         op={draft.op}
         limit={draft.op === 'rows' ? null : draft.limit}
-        note={holds ? fill(t('alert.now_holds'), { when: whenAt(firstCheck, now, offset) }) : t('alert.now_not')}
+        note={holds ? withWhen(t('alert.now_holds'), whenAt(firstCheck, now, offset)) : t('alert.now_not')}
       />
     </Shell>
   );

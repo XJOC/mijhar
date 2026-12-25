@@ -100,6 +100,11 @@ export function plural(base: PluralBase, count: number, shown: string): string {
   return text.replace('{count}', shown);
 }
 
+/** Words that stand alone start with a capital, which has no place in the middle of a sentence. */
+export function inside(words: string): string {
+  return words.charAt(0).toLocaleLowerCase(language.code) + words.slice(1);
+}
+
 // Latin digits in every language, as the plan writes counts. Arabic keeps
 // 'en-US' because its own locales wrap signs in direction marks.
 const latin = language.code === 'ar' || language.code === 'en';

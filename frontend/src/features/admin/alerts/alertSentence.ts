@@ -36,6 +36,12 @@ const PICK_WORD: Record<AlertPick, MessageKey> = {
 const say = (text: string): Part => ({ text, strong: false });
 const set = (text: string): Part => ({ text, strong: true });
 
+/** A template's own words around the runs that fill its slots, so that each language keeps its order. */
+function around(template: string, slots: Readonly<Record<string, readonly Part[]>>): Part[] {
+  const pieces = template.split(/(\{\w+\})/).filter((piece) => piece !== '');
+  return pieces.flatMap((piece) => slots[piece.slice(1, -1)] ?? [say(piece)]);
+}
+
 function quoted(text: string): string {
   return `«${text}»`;
 }
@@ -53,15 +59,10 @@ function limitPart({ limit }: SentenceInput): Part {
 }
 
 function condition(input: SentenceInput): Part[] {
-  const limit = [limitPart(input)];
-  switch (input.op) {
-    case 'gt':
-      return [say(`${t('alert.s.exceeds')} `), ...watched(input), say(` ${t('alert.s.over')} `), ...limit];
-    case 'lt':
-      return [say(`${t('alert.s.falls')} `), ...watched(input), say(` ${t('alert.s.under')} `), ...limit];
-    case 'rows':
-      return [say(`${t('alert.s.rows_appear')} `), set(quoted(input.cardTitle))];
+  if (input.op === 'rows') {
+    return [say(`${t('alert.s.rows_appear')} `), set(quoted(input.cardTitle))];
   }
+  return around(t(input.op === 'gt' ? 'alert.s.goes_over' : 'alert.s.goes_under'), { what: watched(input), limit: [limitPart(input)] });
 }
 
 function filtersPart(input: SentenceInput): Part[] {
@@ -91,7 +92,7 @@ function quiet(input: SentenceInput): Part[] {
 }
 
 /**
- * The alert as one Arabic sentence built from its settings: who gets mail, when, with which filters, how
+ * The alert as one sentence built from its settings: who gets mail, when, with which filters, how
  * often it is checked, and when it stops repeating. It heads the inspector and composes live in the editor.
  */
 export function alertSentence(input: SentenceInput): Part[] {

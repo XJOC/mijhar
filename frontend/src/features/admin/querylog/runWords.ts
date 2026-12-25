@@ -1,6 +1,7 @@
 import type { LogRun } from '../../../api/queryLog';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { withWhen } from '../../mail/alertTime';
 import { when } from './logTime';
 import { rowsText, seconds, shortSeconds } from './logWords';
 
@@ -15,7 +16,7 @@ export function runSentence(run: LogRun): string {
 export function sqlNote(run: LogRun, now: Date): string {
   if (run.card !== null) {
     // Times are "YYYY-MM-DD HH:MM:SS", which sort as text.
-    return run.card.updated_at > run.created_at ? fill(t('querylog.sql_note.edited'), { when: when(run.card.updated_at, now) }) : t('querylog.sql_note.same');
+    return run.card.updated_at > run.created_at ? withWhen(t('querylog.sql_note.edited'), when(run.card.updated_at, now)) : t('querylog.sql_note.same');
   }
   if (run.source === 'explorer' || run.source === 'export') {
     return t('querylog.sql_note.table');

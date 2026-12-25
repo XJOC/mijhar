@@ -18,5 +18,5 @@ export function limitWords(alert: Pick<Alert, 'op' | 'limit'>): string {
 
 /** "كل ساعة", or "يومياً، 8:00 ص". */
 export function cadenceWords(alert: Pick<Alert, 'frequency' | 'hour'>): string {
-  return alert.frequency === 'hourly' || alert.hour === null ? t('alert.s.hourly') : `${t('alert.cadence_daily')}${t('alert.s.comma')}${hourLabel(alert.hour)}`;
+  return alert.frequency === 'hourly' || alert.hour === null ? t('alert.freq_hourly') : `${t('alert.freq_daily')}${t('alert.s.comma')}${hourLabel(alert.hour)}`;
 }

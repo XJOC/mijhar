@@ -7,7 +7,7 @@ import { Skeleton } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { usePeekDashboard } from '../../dashboards/useDashboard';
-import { dateTimeLabel } from '../../mail/alertTime';
+import { dateTimeLabel, withWhen } from '../../mail/alertTime';
 import { EmailFrame } from '../../mail/EmailFrame';
 import { MessageShell } from '../../mail/MessageShell';
 import { useMailStatus } from '../../mail/useMailStatus';
@@ -46,7 +46,7 @@ export function ReportMessagePage() {
   if (report.isSuccess && runId === null) {
     title = fill(t('report.message_title'), { name: report.data.name });
   } else if (report.isSuccess && run !== undefined) {
-    title = fill(t('report.message_arrived'), { name: report.data.name, when: dateTimeLabel(run.started_at, now, offset) });
+    title = withWhen(t('report.message_arrived'), dateTimeLabel(run.started_at, now, offset), { name: report.data.name });
   }
 
   const failed = [report, dashboard, message].find((query) => query.isError);

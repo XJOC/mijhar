@@ -7,7 +7,7 @@ import type { Alert } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { MENU_ROW_TALL } from '../../components/menu';
 import { SkeletonBar } from '../../components/Skeleton';
-import { t } from '../../i18n';
+import { inside, t } from '../../i18n';
 import { cadenceWords, limitWords } from '../mail/alertText';
 import { displayState, STATE_WORD } from '../mail/alertState';
 import { StateMark } from '../mail/StateMark';
@@ -25,7 +25,7 @@ function AlertRow({ alert }: { alert: Alert }) {
         <span className="text-label-small text-muted">
           {limitWords(alert)}
           {t('alert.s.comma')}
-          {cadenceWords(alert)}
+          {inside(cadenceWords(alert))}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1.5 text-label-small text-ink-2">

@@ -2,6 +2,7 @@ import type { Attention, LogCard, LogGroup, LogRun, QuerySource, QueryStatus } f
 import { isMessageKey, plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { formatNumber } from '../../dashboards/charts/format';
+import { withWhen } from '../../mail/alertTime';
 import { relative, when } from './logTime';
 import type { LogViewFilters } from './logView';
 
@@ -100,7 +101,7 @@ export function stateOf(group: LogGroup): { word: string; tone: Tone } {
 /** The muted line under a row's state. */
 export function stateLine(group: LogGroup, now: Date): string {
   const at = (key: 'querylog.line.since' | 'querylog.line.latest_timeout' | 'querylog.line.latest_failure', time: string | null) =>
-    fill(t(key), { when: when(time ?? group.last_run_at, now) });
+    withWhen(t(key), when(time ?? group.last_run_at, now));
   switch (group.state) {
     case 'failing':
       return at('querylog.line.since', group.streak_started_at);

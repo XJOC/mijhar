@@ -1,6 +1,6 @@
 import { Field, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
-import { hourLabel, whenAt } from '../../mail/alertTime';
+import { hourLabel, whenAt, withWhen } from '../../mail/alertTime';
 import { fillLtr } from '../../mail/fillLtr';
 import { Group, Hint, SegmentedField } from '../alerts/GroupShell';
 import { daysFor, type ReportDraft } from './reportDraft';
@@ -87,7 +87,7 @@ export function TimingGroup({ draft, now, offset, onChange }: TimingGroupProps) 
         ) : (
           <ol className="flex flex-col gap-0.5 text-label text-muted">
             {upcoming.map((at) => (
-              <li key={at.getTime()}>{`${dayName(zoneDay(at, offset).getDay())}${t('alert.s.comma')}${whenAt(at, now, offset)}`}</li>
+              <li key={at.getTime()}>{withWhen(`${dayName(zoneDay(at, offset).getDay())}${t('alert.s.comma')}{when}`, whenAt(at, now, offset))}</li>
             ))}
           </ol>
         )}

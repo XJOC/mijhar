@@ -2,6 +2,7 @@ import type { LogFilters, LogGroup, QuerySource } from '../../../api/queryLog';
 import { plural, t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import { fill } from '../../dashboards/drill';
+import { withWhen } from '../../mail/alertTime';
 import { formatNumber } from '../../dashboards/charts/format';
 import { CHART_TYPE_LABEL } from '../../editor/chartTypes';
 import { DetailActions, DetailHead, ErrorBox, Meta, Note } from './DetailParts';
@@ -77,7 +78,7 @@ function GroupNotes({ group, now }: { group: LogGroup; now: Date }) {
     <>
       {edited !== null && (
         <Note icon="edit" warn>
-          <Figures text={fill(t('querylog.edited_note'), { when: when(edited, now) })} small />
+          <Figures text={withWhen(t('querylog.edited_note'), when(edited, now))} small />
         </Note>
       )}
       {note !== null && <Note icon="info">{t(note)}</Note>}

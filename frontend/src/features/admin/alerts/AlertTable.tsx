@@ -2,11 +2,11 @@ import { Link } from 'react-router';
 
 import type { Alert } from '../../../api/types';
 import { SkeletonBar } from '../../../components/Skeleton';
-import { plural, t } from '../../../i18n';
+import { inside, plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { alertPath } from '../../dashboards/alertLinks';
 import { displayState, STATE_WORD } from '../../mail/alertState';
-import { agoLabel, whenLabel } from '../../mail/alertTime';
+import { agoLabel, whenLabel, withWhen } from '../../mail/alertTime';
 import { cadenceWords, limitWords, shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
 import { LimitTrack, trackSentence } from '../../mail/LimitTrack';
@@ -15,8 +15,8 @@ import { folderOf } from '../../workspace/treeModel';
 import type { DashboardPlace } from './cardIndex';
 
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
-const COLUMNS = ['w-[27%]', 'w-[29%]', 'w-[19%]', 'w-[25%]'] as const;
-const CELL = 'px-4 py-3 align-top text-start first:ps-5 last:pe-5';
+const COLUMNS = ['w-[26.5%]', 'w-[29%]', 'w-[20%]', 'w-[24.5%]'] as const;
+const CELL = 'px-3 py-3 align-top text-start first:ps-5 last:pe-5';
 const FIGURE = 'font-figure text-figure-lg font-medium';
 
 interface Clock {
@@ -40,7 +40,7 @@ function NumberCell({ alert, clock }: { alert: Alert; clock: Clock }) {
   if (alert.last_value === null || state === 'failed') {
     const known =
       alert.last_value !== null && alert.last_checked_at !== null
-        ? fill(t('alert.last_known'), { value: shownNumber(alert.last_value), when: whenLabel(alert.last_checked_at, clock.now, clock.offset) })
+        ? withWhen(t('alert.last_known'), whenLabel(alert.last_checked_at, clock.now, clock.offset), { value: shownNumber(alert.last_value) })
         : t('alert.not_checked');
     return (
       <div className="flex flex-col gap-1">
@@ -84,12 +84,12 @@ function StateCell({ alert, clock }: { alert: Alert; clock: Clock }) {
   const state = displayState(alert);
   return (
     <div className="flex flex-col gap-1">
-      <span className={`flex items-center gap-1.5 text-control ${state === 'failed' ? 'font-medium text-down' : state === 'met' ? 'font-medium text-warn' : 'text-ink-2'}`}>
-        <StateMark state={state} size={12} />
+      <span className={`flex items-start gap-1.5 text-control ${state === 'failed' ? 'font-medium text-down' : state === 'met' ? 'font-medium text-warn' : 'text-ink-2'}`}>
+        <StateMark state={state} size={12} className="mt-1.5" />
         {t(STATE_WORD[state])}
       </span>
       {alert.state_since !== null && state !== 'new' && (
-        <span className="text-label text-muted">{fill(t('alert.since'), { when: whenLabel(alert.state_since, clock.now, clock.offset) })}</span>
+        <span className="text-label text-muted">{withWhen(t('alert.since'), whenLabel(alert.state_since, clock.now, clock.offset))}</span>
       )}
     </div>
   );
@@ -99,7 +99,7 @@ function CheckCell({ alert, clock }: { alert: Alert; clock: Clock }) {
   return (
     <div className="flex flex-col gap-1 text-ink-2">
       <span className="text-control">{cadenceWords(alert)}</span>
-      <span className="text-label text-muted">{alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.last_check'), { ago: agoLabel(alert.last_checked_at, clock.now) })}</span>
+      <span className="text-label text-muted">{alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.checked_ago'), { ago: inside(agoLabel(alert.last_checked_at, clock.now)) })}</span>
     </div>
   );
 }
@@ -143,7 +143,7 @@ function AlertCard({ alert, place, selected, clock }: RowProps) {
           <StateMark state={state} size={12} />
           {t(STATE_WORD[state])}
         </span>
-        {alert.state_since !== null && state !== 'new' && <span className="text-muted">{fill(t('alert.since'), { when: whenLabel(alert.state_since, clock.now, clock.offset) })}</span>}
+        {alert.state_since !== null && state !== 'new' && <span className="text-muted">{withWhen(t('alert.since'), whenLabel(alert.state_since, clock.now, clock.offset))}</span>}
       </span>
       <Link to={alertPath(alert.id)} aria-current={selected ? 'true' : undefined} className="font-semibold text-ink no-underline after:absolute after:inset-0">
         {alert.name}
@@ -173,7 +173,7 @@ export function AlertTable({ alerts, places, selectedId, now, offset }: AlertTab
         <thead>
           <tr className="border-b border-seam text-label text-muted">
             {(['alert.col_alert', 'alert.col_number', 'alert.col_state', 'alert.col_check'] as const).map((key, index) => (
-              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-4 py-2.5 text-start font-normal first:ps-5 last:pe-5 ${index === 3 ? '@max-[700px]:hidden' : ''}`}>
+              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-3 py-2.5 text-start font-normal first:ps-5 last:pe-5 ${index === 3 ? '@max-[700px]:hidden' : ''}`}>
                 {t(key)}
               </th>
             ))}
@@ -201,7 +201,7 @@ export function AlertTableSkeleton() {
       {Array.from({ length: 5 }, (_, row) => (
         <div key={row} className="flex border-b border-grid last:border-b-0 max-phone:flex-col max-phone:gap-2">
           {COLUMNS.map((width, column) => (
-            <div key={width} className={`${width} flex flex-col gap-2 px-4 py-3.5 max-phone:w-full ${column === 3 ? 'max-phone:hidden' : ''}`}>
+            <div key={width} className={`${width} flex flex-col gap-2 px-4 py-3.5 phone:px-3 phone:first:ps-5 phone:last:pe-5 max-phone:w-full ${column === 3 ? 'max-phone:hidden' : ''}`}>
               <SkeletonBar className={column === 1 ? 'h-2 w-full' : 'w-3/4'} />
               {column !== 1 && <SkeletonBar className="w-1/2" />}
             </div>

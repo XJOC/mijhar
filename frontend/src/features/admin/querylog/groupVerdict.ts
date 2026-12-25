@@ -2,7 +2,7 @@ import type { LogGroup } from '../../../api/queryLog';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { formatNumber } from '../../dashboards/charts/format';
-import { parseServerTime } from '../../mail/alertTime';
+import { parseServerTime, withWhen } from '../../mail/alertTime';
 import { when } from './logTime';
 import { ofRunsText, seconds, shortSeconds } from './logWords';
 
@@ -11,26 +11,24 @@ import { ofRunsText, seconds, shortSeconds } from './logWords';
 const SOON_MS = 6 * 60 * 60 * 1000;
 
 function failing(group: LogGroup, now: Date): string {
-  const first = fill(t('querylog.verdict.failing'), { when: when(group.streak_started_at ?? group.last_run_at, now), count: formatNumber(group.streak) });
-  const last = group.last_ok_at === null ? t('querylog.verdict.never_ok') : fill(t('querylog.verdict.last_ok'), { when: when(group.last_ok_at, now) });
+  const first = withWhen(t('querylog.verdict.failing'), when(group.streak_started_at ?? group.last_run_at, now), { count: formatNumber(group.streak) });
+  const last = group.last_ok_at === null ? t('querylog.verdict.never_ok') : withWhen(t('querylog.verdict.last_ok'), when(group.last_ok_at, now));
   return `${first} ${last}`;
 }
 
 function timingOut(group: LogGroup, now: Date): string {
-  const first = fill(t('querylog.verdict.timeout'), {
+  const first = withWhen(t('querylog.verdict.timeout'), when(group.last_timeout_at ?? group.last_run_at, now), {
     timeouts: formatNumber(group.timeouts),
     runs: ofRunsText(group.runs),
-    when: when(group.last_timeout_at ?? group.last_run_at, now),
     limit: shortSeconds(group.project.query_timeout_ms),
   });
   return group.avg_ok_ms === null ? first : `${first} ${fill(t('querylog.verdict.timeout_avg'), { avg: seconds(group.avg_ok_ms) })}`;
 }
 
 function erroring(group: LogGroup, now: Date): string {
-  return fill(t('querylog.verdict.errors'), {
+  return withWhen(t('querylog.verdict.errors'), when(group.last_failure_at ?? group.last_run_at, now), {
     errors: formatNumber(group.errors),
     runs: ofRunsText(group.runs),
-    when: when(group.last_failure_at ?? group.last_run_at, now),
     after: group.streak === 0 ? t('querylog.verdict.recovered') : '',
   });
 }
@@ -45,10 +43,9 @@ function calm(group: LogGroup, now: Date, scope: string): string {
   if (group.failed === 0) {
     return fill(t('querylog.verdict.fine'), { scope });
   }
-  return fill(t(group.streak === 0 ? 'querylog.verdict.passing' : 'querylog.verdict.passing_open'), {
+  return withWhen(t(group.streak === 0 ? 'querylog.verdict.passing' : 'querylog.verdict.passing_open'), when(group.last_failure_at ?? group.last_run_at, now), {
     failed: formatNumber(group.failed),
     runs: ofRunsText(group.runs),
-    when: when(group.last_failure_at ?? group.last_run_at, now),
   });
 }
 

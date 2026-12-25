@@ -1,4 +1,5 @@
-import { DATE_LOCALE, plural, t } from '../../i18n';
+import { DATE_LOCALE, inside, plural, t } from '../../i18n';
+import { fill } from '../dashboards/drill';
 import { offsetMinutes } from './relativeDates';
 
 const MINUTE_MS = 60_000;
@@ -76,6 +77,15 @@ export function whenAt(at: Date, now: Date, offset: string): string {
   }
   const day = DATE_FORMAT.format(inZone(at, offset));
   return apart < 0 ? `${day} ${clock}` : day;
+}
+
+/**
+ * A text with a moment in its `{when}`: "since today 8:14 AM". The word for a day keeps its capital only where it
+ * opens the text, and the name of a month everywhere.
+ */
+export function withWhen(text: string, when: string, others: Readonly<Record<string, string>> = {}): string {
+  const named = [t('time.today'), t('time.yesterday'), t('time.tomorrow')].some((day) => when.startsWith(day));
+  return fill(text, { ...others, when: named && !text.startsWith('{when}') ? inside(when) : when });
 }
 
 /** "قبل 20 دقيقة", "قبل ساعتين", "قبل 3 أيام", or "الآن" for under a minute. */

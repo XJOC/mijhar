@@ -1,6 +1,7 @@
 import type { RunTick } from '../../../api/queryLog';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { withWhen } from '../../mail/alertTime';
 import { stamp, when } from './logTime';
 import { shortSeconds } from './logWords';
 import { Figures } from './marks';
@@ -67,7 +68,7 @@ export function StripBlock({ heading, strip, limit, now, editedAt, ringed, onPic
           </div>
         )}
       </div>
-      <Legend limit={limit} edit={edited === null ? null : fill(t('querylog.legend.edit'), { when: when(edited, now) })} />
+      <Legend limit={limit} edit={edited === null ? null : withWhen(t('querylog.legend.edit'), when(edited, now))} />
     </section>
   );
 }

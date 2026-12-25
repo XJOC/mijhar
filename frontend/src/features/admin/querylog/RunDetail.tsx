@@ -3,6 +3,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { withWhen } from '../../mail/alertTime';
 import { formatNumber } from '../../dashboards/charts/format';
 import { DetailActions, DetailHead, ErrorBox, Meta, Note } from './DetailParts';
 import { InspectorSkeleton } from './LogStates';
@@ -68,7 +69,7 @@ function Loaded({ around, now, from, onBack, onPickRun, onClose }: Omit<RunDetai
           <span className="truncate">{title}</span>
         </button>
       )}
-      <DetailHead title={title} sub={<Figures text={fill(t('querylog.run_at'), { when: runStamp(run.created_at, now) })} small />} onClose={onClose} />
+      <DetailHead title={title} sub={<Figures text={withWhen(t('querylog.run_at'), runStamp(run.created_at, now))} small />} onClose={onClose} />
       <div className="grid gap-1.5">
         <Dot tone={STATUS_TONE[run.status]} className="justify-self-start font-medium">
           {statusWord(run.status)}

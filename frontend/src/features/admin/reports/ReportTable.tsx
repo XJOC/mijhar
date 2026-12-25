@@ -15,7 +15,7 @@ import { shortCadence } from './schedule';
 
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
 const COLUMNS = ['w-[34%]', 'w-[28%]', 'w-[22%]', 'w-[16%]'] as const;
-const CELL = 'px-4 py-3 align-top text-start first:ps-5 last:pe-5';
+const CELL = 'px-3 py-3 align-top text-start first:ps-5 last:pe-5';
 
 interface Clock {
   now: Date;
@@ -132,7 +132,7 @@ export function ReportTable({ reports, places, selectedId, now, offset }: Report
         <thead>
           <tr className="border-b border-seam text-label text-muted">
             {HEADINGS.map((key, index) => (
-              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-4 py-2.5 text-start font-normal first:ps-5 last:pe-5`}>
+              <th key={key} scope="col" className={`${COLUMNS[index] ?? ''} px-3 py-2.5 text-start font-normal first:ps-5 last:pe-5`}>
                 {t(key)}
               </th>
             ))}
@@ -160,7 +160,7 @@ export function ReportTableSkeleton() {
       {Array.from({ length: 5 }, (_, row) => (
         <div key={row} className="flex border-b border-grid last:border-b-0 max-phone:flex-col max-phone:gap-2">
           {COLUMNS.map((width, column) => (
-            <div key={width} className={`${width} flex flex-col gap-2 px-4 py-3.5 max-phone:w-full ${column === 3 ? 'max-phone:hidden' : ''}`}>
+            <div key={width} className={`${width} flex flex-col gap-2 px-4 py-3.5 phone:px-3 phone:first:ps-5 phone:last:pe-5 max-phone:w-full ${column === 3 ? 'max-phone:hidden' : ''}`}>
               <SkeletonBar className="w-3/4" />
               <SkeletonBar className="w-1/2" />
             </div>
