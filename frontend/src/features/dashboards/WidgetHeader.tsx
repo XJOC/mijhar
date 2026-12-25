@@ -133,6 +133,11 @@ function DatabaseTag({ name, className }: { name: string; className: string }) {
   );
 }
 
+// Across a phone the words wrap by themselves, so a period that has no room beside its title goes under it, whole, and the
+// tools stay on the first line. Everywhere else each of them is a part of the header's own row.
+const WORDS =
+  'contents max-phone:@min-[201px]:flex max-phone:@min-[201px]:min-h-tool max-phone:@min-[201px]:min-w-0 max-phone:@min-[201px]:grow max-phone:@min-[201px]:flex-wrap max-phone:@min-[201px]:content-center max-phone:@min-[201px]:items-center max-phone:@min-[201px]:gap-x-2';
+
 /** The title, how complete the result is, and the card's actions. The title is quiet: what is under it is the answer. */
 export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, onEnlarge, databaseName = null, period = null, saved = false, lead = false, ranAt }: CardHeaderProps) {
   // A narrow tile's header is two title lines tall whatever the title, so the figures of neighbours share one line.
@@ -140,28 +145,30 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
   const under = 'max-phone:@max-[200px]:order-2';
   return (
     // On the brand's field the words are the field's own ink; the menus that open from the tools are not on it.
-    <header className={`flex min-h-tool items-center gap-2 @max-[200px]:min-h-14 @max-[200px]:flex-wrap @max-[200px]:content-start @max-[200px]:items-start @max-[200px]:pt-1 max-phone:@max-[200px]:pt-0 ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
-      <h2
-        id={headingId}
-        title={title}
-        // A figure card's row has no room for a second line, except on phones, where it grows. Two up, the title
-        // takes what "…" leaves of its row and is never cut.
-        className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 max-phone:@max-[200px]:basis-[calc(100%-2.75rem)] font-medium text-ink-2 ${compact ? 'truncate @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:@max-[200px]:line-clamp-none' : 'line-clamp-2'}`}
-      >
-        {title}
-      </h2>
-      {saved && <SavedMark className={under} />}
-      {period !== null && <span className={`text-label text-muted ${under} ${compact ? 'min-w-0 shrink-[4] truncate @max-[240px]:hidden' : 'shrink-0 whitespace-nowrap'}`}>{period}</span>}
-      {truncated && (
-        <span
-          title={t('table.truncated')}
-          className={`inline-flex h-5.5 shrink-0 items-center rounded-xs border border-seam-strong px-2 text-label-small text-muted ${under}`}
+    <header className={`flex min-h-tool items-center gap-2 max-phone:@min-[201px]:items-start @max-[200px]:min-h-14 @max-[200px]:flex-wrap @max-[200px]:content-start @max-[200px]:items-start @max-[200px]:pt-1 max-phone:@max-[200px]:pt-0 ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
+      <div className={WORDS}>
+        <h2
+          id={headingId}
+          title={title}
+          // A figure card's row has no room for a second line, except on phones, where it grows. Two up, the title
+          // takes what "…" leaves of its row and is never cut.
+          className={`min-w-0 shrink text-title-card @max-[200px]:grow @max-[200px]:basis-18 max-phone:@max-[200px]:basis-[calc(100%-2.75rem)] font-medium text-ink-2 ${compact ? 'truncate @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:@max-[200px]:line-clamp-none' : 'line-clamp-2'}`}
         >
-          {t('widget.truncated')}
-        </span>
-      )}
-      {stamp !== undefined && stamp !== null && <span className={compact ? 'ms-auto @max-[300px]:hidden' : 'contents'}>{stamp}</span>}
-      {databaseName !== null && <DatabaseTag name={databaseName} className={under} />}
+          {title}
+        </h2>
+        {saved && <SavedMark className={under} />}
+        {period !== null && <span className={`text-label text-muted ${under} ${compact ? 'min-w-0 shrink-[4] truncate @max-[240px]:hidden' : 'shrink-0 whitespace-nowrap'}`}>{period}</span>}
+        {truncated && (
+          <span
+            title={t('table.truncated')}
+            className={`inline-flex h-5.5 shrink-0 items-center rounded-xs border border-seam-strong px-2 text-label-small text-muted ${under}`}
+          >
+            {t('widget.truncated')}
+          </span>
+        )}
+        {stamp !== undefined && stamp !== null && <span className={compact ? 'ms-auto @max-[300px]:hidden' : 'contents'}>{stamp}</span>}
+        {databaseName !== null && <DatabaseTag name={databaseName} className={under} />}
+      </div>
       <Tools tools={tools} inert={inert} onEnlarge={onEnlarge} title={title} ranAt={ranAt} />
     </header>
   );

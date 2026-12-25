@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { resolveAxes } from './charts/axes';
 import { drawsBarList } from './charts/barLayout';
 import { axisLabels, toChartData } from './charts/chartData';
-import { omittedYear } from './charts/dates';
+import { omittedYear, writesDays, writtenDate } from './charts/dates';
 import { computeKpiSeries } from './charts/kpiSeries';
 
 // What these draw against dates names days and months without their year when it is one for all.
@@ -41,8 +41,9 @@ function periodOfResult(type: ChartType, visual: VisualConfig, result: QueryResu
       return null;
     }
     const { points, last } = computed.series;
-    const year = omittedYear(points.map((point) => point.label));
-    return year === null ? last.shown : `${last.shown} ${year}`;
+    const labels = points.map((point) => point.label);
+    // Written whole and not added to the short form: "December 13, 2026" and "ديسمبر 2026" each have their own order.
+    return omittedYear(labels) === null ? last.shown : (writtenDate(last.label, !writesDays(labels)) ?? last.shown);
   }
   // A pivot writes its dates on either side of the table, each once.
   const axes = type === 'pivot' ? [visual.x, visual.col_col ?? null] : [OVER_TIME.includes(type) ? resolveAxes(result, type, visual).x : null];
