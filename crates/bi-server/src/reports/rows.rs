@@ -105,6 +105,7 @@ pub fn body_of<B: AsRef<[u8]>>(
 
 impl<'a> Reader<'a> {
     fn new(kind: ChartType, config: &'a VisualConfig) -> Self {
+        let split = config.col_col.is_some();
         let keep = match kind {
             ChartType::Kpi if config.kpi_mode == Some(KpiMode::Series) => {
                 Keep::Latest(VecDeque::with_capacity(2))
@@ -114,21 +115,19 @@ impl<'a> Reader<'a> {
                 goal: None,
                 rows: 0,
             },
-            ChartType::Line | ChartType::Area | ChartType::Combo => {
+            ChartType::Line | ChartType::Area | ChartType::Combo if !split => {
                 Keep::Series(VecDeque::with_capacity(LAST))
             }
-            // A ranked bar summary would lose the second dimension or the order of changes.
-            ChartType::Table
-            | ChartType::Pivot
-            | ChartType::Waterfall
-            | ChartType::Sankey
-            | ChartType::Map => Keep::Table {
+            ChartType::Bar | ChartType::Hbar | ChartType::Pie | ChartType::Funnel if !split => {
+                Keep::Bars {
+                    top: Vec::with_capacity(TOP + 1),
+                    others: None,
+                }
+            }
+            // A ranked or recent summary would lose the second dimension or the order of changes.
+            _ => Keep::Table {
                 rows: Vec::with_capacity(TABLE_ROWS),
                 count: 0,
-            },
-            _ => Keep::Bars {
-                top: Vec::with_capacity(TOP + 1),
-                others: None,
             },
         };
         Self {
@@ -519,6 +518,25 @@ mod tests {
             assert_eq!(table.rows.len(), TABLE_ROWS);
             assert_eq!(table.rows[1], ["1", "name 1", "", "true"]);
             assert_eq!(table.money, [false, true, false, false]);
+        }
+    }
+
+    #[test]
+    fn a_chart_split_by_a_second_column_keeps_both_columns() {
+        let json = r#"{"columns":["day","status","total"],
+            "rows":[["d1","paid",5],["d1","late",9],["d2","paid",7]],"truncated":false}"#;
+        let mut cfg = config(Some("day"), &["total"]);
+        for kind in [ChartType::Bar, ChartType::Line, ChartType::Area] {
+            cfg.col_col = None;
+            let whole = read(json, kind, &cfg).body;
+            assert!(!matches!(whole, Body::Table(_)), "{kind:?}");
+            cfg.col_col = Some("status".to_owned());
+            let Body::Table(table) = read(json, kind, &cfg).body else {
+                panic!("expected the rows of {kind:?}")
+            };
+            assert_eq!(table.columns, ["day", "status", "total"]);
+            assert_eq!(table.rows[1], ["d1", "late", "9"]);
+            assert_eq!(table.count, 3);
         }
     }
 
