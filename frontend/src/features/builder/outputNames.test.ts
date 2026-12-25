@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { BuilderDef } from '../../api/builder';
 import type { VisualConfig } from '../../api/types';
 import { emptyDef, rankNewPair, removeSort, saveBreakdown, saveMeasure, withTable } from './defOps';
-import { outputs, relabel, suggestedName } from './outputNames';
+import { outputs, relabel, stageLabels, suggestedName } from './outputNames';
 
 const names = { schema: undefined, labels: new Map([['orders', { label: 'الطلبات', columns: new Map([['total', 'المبلغ'], ['city', 'المدينة'], ['made', 'التاريخ']]) }]]) };
 const column = (name: string) => ({ table: 'orders', name });
@@ -48,8 +48,34 @@ test("a person's label stays, and a saved question's outputs are never named", (
   expect(relabel(written, summed, summed, names)).toBe(written);
 });
 
+test('a name somebody writes for a choice is what the answer shows, until it is taken off', () => {
+  const first = relabel(empty, base, split, names);
+  const renamed = saveMeasure(split, 0, { fn: 'sum', column: column('total'), as: 'المبيعات' });
+  const shown = relabel(first, split, renamed, names);
+  expect(named(shown)).toEqual([['city', 'المدينة'], ['المبيعات', 'المبيعات']]);
+  const averaged = saveMeasure(renamed, 0, { fn: 'avg', column: column('total'), as: 'المبيعات' });
+  expect(named(relabel(shown, renamed, averaged, names))?.[1]).toEqual(['المبيعات', 'المبيعات']);
+  expect(named(relabel(shown, renamed, split, names))).toEqual(named(first));
+  // It takes the place of a label from the table's settings, being the later of the two.
+  const labelled: VisualConfig = { ...empty, table_columns: [{ name: 'sum_total', hidden: false, label: 'الدخل' }] };
+  expect(named(relabel(labelled, split, renamed, names))?.[1]).toEqual(['المبيعات', 'المبيعات']);
+  // An older question's own name says nothing the label should drop.
+  const older = saveMeasure(summed, 0, { fn: 'sum', column: column('total'), as: 'total' });
+  const olderShown: VisualConfig = { ...empty, table_columns: [{ name: 'total', hidden: false, label: 'مجموع المبلغ' }] };
+  expect(named(relabel(olderShown, older, saveMeasure(older, 0, { fn: 'avg', column: column('total'), as: 'total' }), names))).toEqual([['total', 'متوسط المبلغ']]);
+});
+
+test("a later stage calls the results before it what the answer called them", () => {
+  const stage = (source: BuilderDef): BuilderDef => ({ ...withTable(emptyDef(), 'stage'), source });
+  const words = (source: BuilderDef) => stageLabels(stage(source), names).get('stage')?.columns.get(source.measures[0]?.as ?? '');
+  expect(words(split)).toBe('مجموع المبلغ');
+  expect(words(saveMeasure(split, 0, { fn: 'sum', column: column('total'), as: 'المبيعات' }))).toBe('المبيعات');
+});
+
 test('the suggested name is made of the same words', () => {
   expect(suggestedName(split, names)).toBe('مجموع المبلغ حسب المدينة');
+  // A name somebody wrote is the better word for it.
+  expect(suggestedName(saveMeasure(split, 0, { fn: 'sum', column: column('total'), as: 'المبيعات' }), names)).toBe('المبيعات حسب المدينة');
   // Rows as they are take the name of what they are rows of.
   expect(suggestedName(base as BuilderDef, names)).toBe('الطلبات');
   expect(suggestedName(emptyDef(), names)).toBe('');

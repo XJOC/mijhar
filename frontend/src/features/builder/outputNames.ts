@@ -2,6 +2,7 @@ import type { BuilderBreakdown, BuilderCondition, BuilderDef, BuilderMeasure, Co
 import type { Schema, TableColumn, VisualConfig } from '../../api/types';
 import { t } from '../../i18n';
 import { presetOf } from './conditionModel';
+import { isWritten } from './defaultNames';
 import { hasSummary, hasTable } from './defOps';
 import { joinDirection } from './joinDirection';
 import { fnWord } from './fnWords';
@@ -44,7 +45,10 @@ interface Output {
   kind: 'row' | 'break' | 'measure';
   index: number;
   as: string;
+  /** What the question says for it. */
   words: string;
+  /** Somebody gave it a name of its own. */
+  written: boolean;
 }
 
 /**
@@ -54,7 +58,7 @@ interface Output {
 function rowOutputs(def: BuilderDef, { labels, schema }: NameSource): Output[] {
   const table = schema?.tables.find((item) => item.name === def.table);
   const refs: ColumnRef[] = def.columns.length > 0 ? def.columns : (table?.columns ?? []).map(({ name }) => ({ table: def.table, name }));
-  const found = refs.map((ref, index): Output => ({ kind: 'row', index, as: isComputedRef(ref) ? ref.computed : ref.name, words: columnWords(ref, labels).slice(0, LABEL_LIMIT) }));
+  const found = refs.map((ref, index): Output => ({ kind: 'row', index, as: isComputedRef(ref) ? ref.computed : ref.name, words: columnWords(ref, labels).slice(0, LABEL_LIMIT), written: false }));
   const single = found.filter((output) => found.filter((other) => other.as === output.as).length === 1);
   return single.length > COLUMN_LIMIT || single.every((output) => output.words === output.as) ? [] : single;
 }
@@ -65,16 +69,18 @@ export function outputs(def: BuilderDef | null, names: NameSource): Output[] {
   if (!hasSummary(def)) return rowOutputs(def, names);
   const words = (text: string) => text.slice(0, LABEL_LIMIT);
   return [
-    ...def.breakdowns.map((b, index): Output => ({ kind: 'break', index, as: b.as, words: words(breakdownWords(b, names.labels)) })),
-    ...def.measures.map((m, index): Output => ({ kind: 'measure', index, as: m.as, words: words(measureWords(m, def, names)) })),
+    ...def.breakdowns.map((b, index): Output => ({ kind: 'break', index, as: b.as, words: words(breakdownWords(b, names.labels)), written: isWritten(b) })),
+    ...def.measures.map((m, index): Output => ({ kind: 'measure', index, as: m.as, words: words(measureWords(m, def, names)), written: isWritten(m) })),
   ];
 }
 
-/** A later stage's columns are the results of the one before, so they go by the words those were given. */
+const shown = ({ as, words, written }: Output) => (written ? as : words);
+
+/** A later stage's columns are the results of the one before, so they go by the names those were given. */
 export function stageLabels(def: BuilderDef | null, names: NameSource): LabelIndex {
   if (!def?.source) return names.labels;
   const before = { ...names, labels: stageLabels(def.source, names) };
-  const columns = new Map(outputs(def.source, before).map((output) => [output.as, output.words]));
+  const columns = new Map(outputs(def.source, before).map((output) => [output.as, shown(output)]));
   return new Map([...before.labels, [def.table, { label: null, columns }]]);
 }
 
@@ -94,8 +100,8 @@ export function suggestedName(def: BuilderDef, names: NameSource): string {
   if (!hasTable(def)) return '';
   const { labels } = names;
   const and = t('desk.name_and');
-  const plain = def.breakdowns.filter((b) => b.bucket === null).map((b) => columnWords(b.column, labels)).join(and);
-  const what = hasSummary(def) ? def.measures.map((m) => measureWords(m, def, names)).join(and) : namedTable(def, labels);
+  const plain = def.breakdowns.filter((b) => b.bucket === null).map((b) => (isWritten(b) ? b.as : columnWords(b.column, labels))).join(and);
+  const what = hasSummary(def) ? def.measures.map((m) => (isWritten(m) ? m.as : measureWords(m, def, names))).join(and) : namedTable(def, labels);
   const dates = def.breakdowns.flatMap((b) => (b.bucket === null ? [] : [what === '' ? breakdownWords(b, labels) : t(`builder.by_bucket.${b.bucket}`)]));
   const by = plain === '' || what === '' ? plain : t('desk.name_by').replace('{column}', plain);
   const tail = def.any_of ? [] : def.conditions.flatMap(conditionTail);
@@ -113,12 +119,13 @@ function earlier(output: Output, was: readonly Output[], now: readonly Output[])
 function entryFor(output: Output, old: Output | undefined, entry: TableColumn | undefined): TableColumn {
   if (old === undefined) {
     // A column nobody named shows its own name without a label saying the same.
-    const label = entry?.label ?? (output.words === output.as ? undefined : output.words);
+    const label = entry?.label ?? (shown(output) === output.as ? undefined : output.words);
     return { ...entry, name: output.as, hidden: entry?.hidden ?? false, ...(label === undefined ? {} : { label }) };
   }
   const next: TableColumn = { ...entry, name: output.as, hidden: entry?.hidden ?? false };
-  // Ours to keep in step; any other label is a person's, and stays.
-  if (entry?.label === old.words) next.label = output.words;
+  // Ours to keep in step, and so is a name somebody took off; any other label is a person's, and stays.
+  if (entry?.label === old.words || (old.written && !output.written && entry?.label === old.as)) next.label = output.words;
+  if (output.written && output.as !== old.as) next.label = output.as;
   return next;
 }
 

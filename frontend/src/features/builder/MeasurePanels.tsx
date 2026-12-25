@@ -4,15 +4,15 @@ import type { BuilderMeasure, ColumnMeasure, ColumnRef } from '../../api/builder
 import { t } from '../../i18n';
 import { useBuilderEnv, type BuilderEnv } from './BuilderContext';
 import { keysLast, pickGroups } from './columnPicker';
-import { defaultMeasureName, followsChoice } from './defaultNames';
+import { defaultMeasureName } from './defaultNames';
 import { takenResultNames } from './defOps';
-import { textProblem } from './fieldProblems';
 import { fnWord, MEASURE_FNS, type MeasureFn } from './fnWords';
 import { refWords } from './labels';
-import { Field, FieldError, MONO_INPUT, OptionRow, SELECT_CLASS } from './Options';
-import { countWords } from './outputNames';
+import { Field, OptionRow, SELECT_CLASS } from './Options';
+import { countWords, measureWords } from './outputNames';
 import { Panel, PanelBody, PanelFooter } from './Panel';
 import { sameRef } from './refs';
+import { useResultName } from './ResultName';
 import { STEP_TITLE } from './Step';
 import { UsedMark } from './ui';
 
@@ -89,30 +89,21 @@ function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; cur
   );
 }
 
-/** The editor of a measure: the function, the column, and "الاسم في النتيجة". */
+/** The editor of a measure: the function, the column, and what the answer calls it. */
 export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onClose }: MeasurePanelProps) {
   const env = useBuilderEnv();
   const taken = takenResultNames(env.def, { measure: index });
   const [measure, setMeasure] = useState<BuilderMeasure>(initial);
-  const [named, setNamed] = useState(!followsChoice(initial.as, defaultMeasureName(initial, taken), env.kept));
+  const name = useResultName(initial, measureWords(measure, env.def, env), taken);
   const options = measure.fn === 'count' ? [] : columnOptions(env, measure.fn);
-  const nameProblem = taken.includes(measure.as) ? 'builder.err.duplicate' : textProblem('name', measure.as);
-  const ready = nameProblem === null && (measure.fn === 'count' || options.some((ref) => sameRef(ref, measure.column)));
+  const ready = name.ready && (measure.fn === 'count' || options.some((ref) => sameRef(ref, measure.column)));
   const changeFn = (fn: MeasureFn) => {
     const column = fn === 'count' ? undefined : keptColumn(columnOptions(env, fn), 'column' in measure ? measure.column : undefined);
-    const next: BuilderMeasure = fn === 'count' || column === undefined ? { fn: 'count', as: measure.as } : { fn, column, as: measure.as };
-    setMeasure(named ? next : { ...next, as: defaultMeasureName(next, taken) });
+    setMeasure(fn === 'count' || column === undefined ? { fn: 'count', as: measure.as } : { fn, column, as: measure.as });
   };
-  const changeColumn = (column: ColumnRef) => {
-    if (measure.fn === 'count') {
-      return;
-    }
-    const next: BuilderMeasure = { fn: measure.fn, column, as: measure.as };
-    setMeasure(named ? next : { ...next, as: defaultMeasureName(next, taken) });
-  };
-  const done = () => ready && onSave(measure);
+  const done = () => ready && onSave({ ...measure, as: name.toSave(defaultMeasureName(measure, taken)) });
   return (
-    <Panel title={t('builder.measure_title')} anchor={anchor} onClose={onClose} onDone={done}>
+    <Panel title={t(STEP_TITLE.measure)} anchor={anchor} onClose={onClose} onDone={done}>
       <PanelBody>
         <Field label={t('builder.measure_fn')}>
           {(id) => (
@@ -125,23 +116,8 @@ export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onClose
             </select>
           )}
         </Field>
-        {measure.fn !== 'count' && <MeasureColumn options={options} current={measure.column} onPick={changeColumn} />}
-        <Field label={t('builder.result_name')} hint={t('builder.result_name_hint')}>
-          {(id) => (
-            <input
-              id={id}
-              value={measure.as}
-              onChange={(event) => {
-                setNamed(true);
-                setMeasure({ ...measure, as: event.target.value });
-              }}
-              spellCheck={false}
-              aria-invalid={nameProblem !== null}
-              className={MONO_INPUT}
-            />
-          )}
-        </Field>
-        {nameProblem !== null && <FieldError>{t(nameProblem)}</FieldError>}
+        {measure.fn !== 'count' && <MeasureColumn options={options} current={measure.column} onPick={(column) => setMeasure({ ...measure, column })} />}
+        {name.field}
       </PanelBody>
       <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!ready} />
     </Panel>

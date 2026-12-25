@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { findMissing } from './missing';
 import { AUTO_PREVIEW_MAX_ROWS } from './autoPreview';
 import { applyColumnAction } from './columnActions';
+import { isWritten } from './defaultNames';
 import { saveMeasure } from './defOps';
 import { inOpeningOrder, rowsOf, starters } from './starters';
 import { shopSchema } from './testSchema';
@@ -11,7 +12,9 @@ import { validateBuilderDef } from './validate';
 test('the catalog supplies valid questions, including the actual key of a related table', () => {
   const schema = shopSchema();
   const examples = starters(schema);
-  expect(examples.flatMap((def) => def.measures)).toContainEqual({ fn: 'sum', column: { table: 'orders', name: 'total' }, as: 'total' });
+  expect(examples.flatMap((def) => def.measures)).toContainEqual({ fn: 'sum', column: { table: 'orders', name: 'total' }, as: 'sum_total' });
+  // Named as a person's own choices are, so they follow a change the same way.
+  expect(examples.flatMap((def) => [...def.measures, ...def.breakdowns]).filter(isWritten)).toEqual([]);
   expect(examples.some((def) => def.joins[0]?.column === 'customer_id')).toBe(true);
   for (const def of examples) {
     expect(findMissing(def, schema, [])).toEqual([]);

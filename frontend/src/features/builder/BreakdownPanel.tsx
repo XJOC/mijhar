@@ -6,14 +6,13 @@ import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { columnInfo } from './columnInfo';
 import type { ColumnKind } from './columnKind';
-import { defaultBreakdownName, followsChoice } from './defaultNames';
+import { BUCKETS, defaultBreakdownName } from './defaultNames';
 import { takenResultNames, type Reading } from './defOps';
-import { textProblem } from './fieldProblems';
-import { Field, FieldError, FullSegmented, MONO_INPUT } from './Options';
+import { Field, FullSegmented } from './Options';
+import { breakdownWords } from './outputNames';
 import { Panel, PanelBody, PanelFooter } from './Panel';
+import { useResultName } from './ResultName';
 import { Hint, RefName } from './ui';
-
-const BUCKETS: Bucket[] = ['day', 'week', 'month', 'quarter', 'year'];
 
 interface Props {
   anchor: HTMLElement | null;
@@ -48,7 +47,7 @@ function useReading(def: BuilderDef, alone: boolean, kind: ColumnKind) {
             <input type="checkbox" checked={running} onChange={(event) => setRunning(event.target.checked)} className="size-4.5 accent-accent" />
             {t('builder.cumulative')}
           </label>
-          <Hint>{t('builder.running_hint')}</Hint>
+          {running && <Hint>{t('builder.running_hint')}</Hint>}
         </div>
       )}
     </>
@@ -62,7 +61,7 @@ function Periods({ value, onChange }: { value: Bucket; onChange: (bucket: Bucket
     <>
       <p className="px-3 text-label text-muted">{t('builder.bucket_label')}</p>
       <FullSegmented label={t('builder.bucket_label')} value={value} options={BUCKETS.map((bucket) => ({ value: bucket, label: t(`builder.bucket.${bucket}`) }))} onChange={onChange} />
-      <p className="px-3 text-label text-muted">{t('builder.week_starts')}</p>
+      {value === 'week' && <p className="px-3 text-label text-muted">{t('builder.week_starts')}</p>}
     </>
   );
 }
@@ -72,16 +71,11 @@ export function BreakdownPanel({ anchor, index, initial, onSave, onRemove, onClo
   const env = useBuilderEnv();
   const taken = takenResultNames(env.def, { breakdown: index });
   const [draft, setDraft] = useState<BuilderBreakdown>(initial);
-  const [named, setNamed] = useState(!followsChoice(initial.as, defaultBreakdownName(initial, taken), env.kept));
+  const name = useResultName(initial, breakdownWords(draft, env.labels), taken);
   const kind = columnInfo(env.def, env.schema, draft.column)?.kind ?? 'other';
   const { reading, fits, fields } = useReading(env.def, env.def.breakdowns.length === 1, kind);
-  const problem = taken.includes(draft.as) ? 'builder.err.duplicate' : textProblem('name', draft.as);
-  const setBucket = (bucket: Bucket) => {
-    const next = { ...draft, bucket };
-    setDraft(named ? next : { ...next, as: defaultBreakdownName(next, taken) });
-  };
-  const ready = problem === null && fits;
-  const done = () => ready && onSave(draft, reading);
+  const ready = name.ready && fits;
+  const done = () => ready && onSave({ ...draft, as: name.toSave(defaultBreakdownName(draft, taken)) }, reading);
   return (
     <Panel
       title={
@@ -94,24 +88,9 @@ export function BreakdownPanel({ anchor, index, initial, onSave, onRemove, onClo
       onDone={done}
     >
       <PanelBody>
-        {kind === 'date' && <Periods value={draft.bucket ?? 'month'} onChange={setBucket} />}
+        {kind === 'date' && <Periods value={draft.bucket ?? 'month'} onChange={(bucket) => setDraft({ ...draft, bucket })} />}
         {fields}
-        <Field label={t('builder.result_name')} hint={t('builder.result_name_hint')}>
-          {(id) => (
-            <input
-              id={id}
-              value={draft.as}
-              onChange={(event) => {
-                setNamed(true);
-                setDraft({ ...draft, as: event.target.value });
-              }}
-              spellCheck={false}
-              aria-invalid={problem !== null}
-              className={MONO_INPUT}
-            />
-          )}
-        </Field>
-        {problem !== null && <FieldError>{t(problem)}</FieldError>}
+        {name.field}
       </PanelBody>
       <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!ready} />
     </Panel>

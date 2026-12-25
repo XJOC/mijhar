@@ -446,6 +446,11 @@
     outline-offset: 2px;
   }
 
+  /* An empty field that takes its direction from its text counts as left to right, which sends an Arabic hint to its far end. */
+  [dir='auto']:placeholder-shown {
+    direction: inherit;
+  }
+
   a {
     color: var(--color-accent-text);
     text-decoration-line: none;
