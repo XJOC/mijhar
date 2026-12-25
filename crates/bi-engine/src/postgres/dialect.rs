@@ -19,14 +19,45 @@ const FORBIDDEN_FUNCTIONS: &[&str] = &[
     "inet_server_port",
     "inet_client_addr",
     "inet_client_port",
-    // Names from the catalog by object number, in any schema.
+    // `current_user` by another name.
+    "getpgusername",
+    // Names from the catalog by object number, in any schema: of types, of
+    // comments, of roles, and of the columns of the table that is a type.
     "format_type",
+    "oidvectortypes",
     "obj_description",
     "col_description",
     "shobj_description",
+    "acldefault",
+    "makeaclitem",
+    "array_in",
+    "domain_in",
+    "enum_in",
+    "multirange_in",
+    "range_in",
+    "record_in",
+    // A table, a sequence or an index named in text or by number.
+    "currtid",
+    "currtid2",
+    "row_security_active",
+    "satisfies_hash_partition",
+    "currval",
+    "lastval",
+    "nextval",
+    "setval",
+    "brin_desummarize_range",
+    "brin_summarize_new_values",
+    "brin_summarize_range",
+    "gin_clean_pending_list",
     "dblink",
-    // `pageinspect`: raw pages of a table named in text.
+    // `pageinspect`: raw pages of a table or an index named in text.
     "get_raw_page",
+    "bt_metap",
+    "bt_multi_page_stats",
+    "bt_page_items",
+    "bt_page_stats",
+    // `pgrowlocks`: the locks on a table named in text.
+    "pgrowlocks",
     // `tablefunc` and `xml2`: read the table named in the first argument.
     "connectby",
     "xpath_table",
@@ -57,6 +88,7 @@ const REPORT_FUNCTIONS: &[&str] = &[
 /// cast to one names what is in any schema. `regconfig` and `regdictionary`
 /// stay, since full text search is written with them.
 const CATALOG_TYPES: &[&str] = &[
+    "aclitem",
     "regclass",
     "regcollation",
     "regnamespace",
@@ -79,6 +111,8 @@ const FORBIDDEN_PREFIXES: &[&str] = &[
     "database_to_xml",
     // `pageinspect`: tuple data of a page.
     "heap_page_",
+    // `pgstattuple`: figures of a table or an index named in text.
+    "pgstat",
     // Looks a name up in the catalog, as the casts above do.
     "to_reg",
 ];
@@ -117,6 +151,8 @@ pub(crate) fn is_forbidden_function(name: &str) -> bool {
         || SQL_RUNNERS.contains(&name.as_str())
         || is_session_name(&name)
         || FORBIDDEN_PREFIXES.iter().any(|p| name.starts_with(p))
+        // `regclassout(1)` says what `1::regclass` does.
+        || CATALOG_TYPES.iter().any(|t| name.starts_with(t))
         || (name.starts_with("pg_") && !REPORT_FUNCTIONS.contains(&name.as_str()))
         // `has_table_privilege` and its family probe objects by name.
         || (name.starts_with("has_") && name.ends_with("_privilege"))

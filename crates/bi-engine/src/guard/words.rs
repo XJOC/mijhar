@@ -30,20 +30,52 @@ const SHAPE: [Keyword; 15] = [
     Keyword::WHERE,
 ];
 
+/// As a type, `INTERVAL` may name one of these.
+const UNITS: [Keyword; 6] = [
+    Keyword::YEAR,
+    Keyword::MONTH,
+    Keyword::DAY,
+    Keyword::HOUR,
+    Keyword::MINUTE,
+    Keyword::SECOND,
+];
+
 pub(super) fn settle(tokens: &mut [TokenWithSpan], kind: SourceKind) {
-    let (mut after_period, mut after_as) = (false, false);
+    let (mut before, mut had_case) = (&mut Token::EOF, false);
     for TokenWithSpan { token, .. } in tokens {
         match token {
             Token::Whitespace(_) => continue,
-            Token::Word(word) if after_period || after_as && SHAPE.contains(&word.keyword) => {
+            Token::Word(word) if is_name(word.keyword, before, had_case, kind) => {
                 word.keyword = Keyword::NoKeyword;
             }
             _ => settle_word(token, kind),
         }
-        after_period = *token == Token::Period;
+        if let Token::Word(word) = token {
+            had_case |= word.keyword == Keyword::CASE;
+            // PostgreSQL knows an interval by the text that follows, and the
+            // parser takes any word for that text.
+            if let Token::Word(interval) = before
+                && interval.keyword == Keyword::INTERVAL
+                && kind == SourceKind::Postgres
+                && !UNITS.contains(&word.keyword)
+            {
+                interval.keyword = Keyword::NoKeyword;
+            }
+        }
+        before = token;
+    }
+}
+
+/// Whether a word is a name because of what comes before it.
+fn is_name(word: Keyword, before: &Token, had_case: bool, kind: SourceKind) -> bool {
+    match before {
+        Token::Period => true,
         // PostgreSQL takes any word there for the name of a column.
-        after_as = kind == SourceKind::Postgres
-            && matches!(token, Token::Word(word) if word.keyword == Keyword::AS);
+        Token::Word(before) if before.keyword == Keyword::AS && kind == SourceKind::Postgres => {
+            SHAPE.contains(&word)
+        }
+        // With no `CASE` to close it is a name, and needs no `AS`.
+        _ => word == Keyword::END && !had_case,
     }
 }
 
@@ -60,6 +92,8 @@ fn settle_word(token: &mut Token, kind: SourceKind) {
         (SourceKind::Sqlite, Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP) => {
             word.keyword = Keyword::LIKE;
         }
+        // Not a word of its own there, so a column may have it for a name.
+        (SourceKind::Sqlite, Keyword::INTERVAL) => word.keyword = Keyword::NoKeyword,
         // The parser goes by the keyword, so a word loses its text without
         // harm, and a name that has none was never one.
         (_, keyword) if SHAPE.contains(&keyword) => word.value.clear(),

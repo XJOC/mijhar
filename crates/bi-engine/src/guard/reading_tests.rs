@@ -44,6 +44,32 @@ fn a_word_that_shapes_a_query_is_never_a_name() {
     }
 }
 
+/// The parser takes each of them for a column here.
+#[test]
+fn every_word_that_shapes_a_query_is_refused_alone() {
+    for word in [
+        "AS",
+        "FROM",
+        "GROUP",
+        "HAVING",
+        "INTO",
+        "JOIN",
+        "LIMIT",
+        "ON",
+        "ORDER",
+        "SELECT",
+        "STRAIGHT_JOIN",
+        "TABLE",
+        "UNION",
+        "USING",
+        "WHERE",
+    ] {
+        for kind in ALL {
+            rejects(kind, &[&format!("SELECT 1 + {word}")]);
+        }
+    }
+}
+
 /// Any word may be an operator to a later version of the parser.
 #[test]
 fn no_word_makes_a_table_a_column() {
@@ -81,11 +107,11 @@ fn such_a_word_is_a_name_where_the_database_lets_it_be_one() {
     }
     accepts(
         MySql,
-        &["SELECT `from`, o.`order` AS `group` FROM `table` AS o"],
+        &["SELECT `from`, o.`order` AS `group`, 1 AS '' FROM `table` AS o"],
     );
     accepts(
         Sqlite,
-        &["SELECT [from], [it's], o.[order] AS [group] FROM [table] AS o"],
+        &["SELECT [from], [it's], o.[order] AS [group], 1 AS \"\" FROM [table] AS o"],
     );
     // PostgreSQL takes any word for the name of a column after `AS`.
     accepts(
@@ -93,6 +119,7 @@ fn such_a_word_is_a_name_where_the_database_lets_it_be_one() {
         &[
             "SELECT MIN(day) AS from, MAX(day) AS to, 1 AS order, 2 AS AS FROM orders",
             "SELECT CAST(id AS int), xmlforest(id AS table) FROM orders",
+            "WITH late AS MATERIALIZED (SELECT id FROM orders) SELECT id FROM late",
         ],
     );
     rejects(
@@ -181,6 +208,7 @@ fn an_operator_that_touches_a_comment_is_refused() {
 fn a_text_that_ends_in_two_places_is_refused() {
     rejects(MySql, &[r#"SELECT b"\", " FROM other_db.users -- ""#]);
     rejects(Postgres, &[r"SELECT x'\', ' FROM other_db.users -- '"]);
+    rejects(Postgres, &["SELECT $1$ FROM other_db.users -- $1$"]);
     rejects(Sqlite, &[r"SELECT x'\', ' FROM other_db.users -- '"]);
     // One text over two lines, and a backslash escapes in all of it.
     rejects(Postgres, &["SELECT E'a'\n'\\', ' FROM other_db.users -- '"]);

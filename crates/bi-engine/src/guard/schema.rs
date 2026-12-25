@@ -28,7 +28,14 @@ impl Guard<'_> {
     pub(super) fn check_type(&self, data_type: &DataType) -> ControlFlow<EngineError> {
         match data_type {
             _ if self.kind != SourceKind::Postgres => ControlFlow::Continue(()),
-            DataType::Array(ArrayElemTypeDef::SquareBracket(inner, _)) => self.check_type(inner),
+            DataType::Array(array) => match array {
+                ArrayElemTypeDef::None => ControlFlow::Continue(()),
+                ArrayElemTypeDef::AngleBracket(inner)
+                | ArrayElemTypeDef::SquareBracket(inner, _)
+                | ArrayElemTypeDef::Parenthesis(inner)
+                | ArrayElemTypeDef::ParenthesisNotNull(inner)
+                | ArrayElemTypeDef::Qualified(inner, _) => self.check_type(inner),
+            },
             DataType::Custom(name, _) => self.check_schema_of(name),
             _ => ControlFlow::Continue(()),
         }
@@ -103,6 +110,10 @@ mod tests {
             "SELECT row_to_json(jsonb_populate_record(NULL::other.secret, '{}'))",
             "SELECT CAST(NULL AS other.secret)",
             "SELECT NULL::other.secret[]",
+            "SELECT * FROM unnest(CAST('{}' AS other.secret ARRAY)) AS s",
+            "SELECT NULL::other.secret ARRAY[3], 1",
+            "SELECT NULL::other.secret[] ARRAY",
+            "SELECT CAST(NULL AS ARRAY<other.secret>)",
             "SELECT other.mood 'happy'",
             "SELECT * FROM jsonb_to_record('{}') AS r(id int, s other.secret)",
             "SELECT * FROM orders, LATERAL jsonb_to_record('{}') AS r(s other.secret)",
@@ -117,6 +128,7 @@ mod tests {
         }
         for sql in [
             "SELECT NULL::db_x.orders, 'a'::pg_catalog.text, 1::db_x.mood[], x::varchar(10)",
+            "SELECT NULL::db_x.orders ARRAY, NULL::int ARRAY[3]",
             "SELECT * FROM jsonb_to_record('{}') AS r(id int, o db_x.orders, t pg_catalog.text)",
             "SELECT * FROM XMLTABLE('/a' PASSING '<a/>' COLUMNS n FOR ORDINALITY, s text PATH 's')",
             "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS(n FOR ORDINALITY, s text PATH '$')) AS r",

@@ -5,8 +5,9 @@ use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{TokenWithSpan, Tokenizer};
 
 use super::settle;
+use crate::EngineError::{SqlForeignDatabase, SqlUnsupported};
 use crate::guard::{check_for, dialect};
-use crate::source::SourceKind::{self, MySql, Sqlite};
+use crate::source::SourceKind::{self, MySql, Postgres, Sqlite};
 
 fn parse(tokens: Vec<TokenWithSpan>, kind: SourceKind) -> Vec<Statement> {
     let mut parser = Parser::new(dialect(kind)).with_tokens_with_locations(tokens);
@@ -90,4 +91,50 @@ fn a_name_stays_a_name_where_an_operator_is_read_as_another() {
     ] {
         assert_eq!(check_for(sql, "db_x", kind), Ok(()), "{sql}");
     }
+}
+
+/// Tables of plans have this column. The parser takes the next word for the
+/// length of an interval, `FROM` too.
+#[test]
+fn a_column_may_have_the_name_interval() {
+    for kind in [Postgres, Sqlite] {
+        for sql in [
+            "SELECT id, interval FROM plans ORDER BY interval",
+            "SELECT DISTINCT interval AS period, COUNT(*) FROM plans GROUP BY interval",
+            "SELECT p.interval, interval period, interval \"Period\" FROM plans AS p",
+            "SELECT id FROM plans WHERE interval IS NOT NULL AND interval = 'month'",
+            "SELECT id FROM plans WHERE interval IN (SELECT interval FROM plans)",
+        ] {
+            assert_eq!(check_for(sql, "db_x", kind), Ok(()), "{kind:?} {sql}");
+        }
+        let sql = "SELECT id FROM plans WHERE interval IN (SELECT id FROM other_db.users)";
+        assert_eq!(check_for(sql, "db_x", kind), Err(SqlForeignDatabase));
+    }
+    for (kind, sql) in [
+        (
+            Postgres,
+            "SELECT day - INTERVAL '1 day' x1, x2::interval x2, x3::interval day to second FROM t1",
+        ),
+        (MySql, "SELECT day - INTERVAL x1 DAY FROM t1"),
+    ] {
+        assert_eq!(check_for(sql, "db_x", kind), Ok(()), "{kind:?} {sql}");
+    }
+}
+
+/// Reports name the last day so, and only MySQL and SQLite have a column of
+/// that name without quotes.
+#[test]
+fn an_end_is_a_name_until_a_case_comes() {
+    for kind in [MySql, Postgres, Sqlite] {
+        for sql in [
+            "SELECT MIN(day) start, MAX(day) end FROM orders",
+            "SELECT MAX(day) end",
+            "SELECT t1.case, MAX(day) end FROM t1",
+            "SELECT CASE WHEN end > 1 THEN end ELSE x1 END, MAX(day) AS end FROM t1 AS \"end\"",
+        ] {
+            assert_eq!(check_for(sql, "db_x", kind), Ok(()), "{kind:?} {sql}");
+        }
+    }
+    let sql = "SELECT CASE WHEN x1 > 1 THEN 1 END AS x1, MAX(day) end FROM t1";
+    assert_eq!(check_for(sql, "db_x", MySql), Err(SqlUnsupported));
 }

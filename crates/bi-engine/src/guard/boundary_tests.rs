@@ -41,39 +41,35 @@ fn a_versioned_comment_cannot_show_the_guard_another_query() {
     );
 }
 
+/// A name to the database. The parser took it for the end of a block and
+/// stopped, so the guard judged `SELECT 1` and the rest ran.
 #[test]
 fn nothing_after_an_end_goes_unread() {
-    // A name to the database. The parser took it for the end of a block and
-    // stopped, so the guard judged `SELECT 1` and the rest ran.
-    rejects(
-        MySql,
-        &SqlUnsupported,
-        &[
-            "SELECT 1 END FROM other_db.users",
-            "SELECT 1 END, SLEEP(5)",
-            "SELECT id FROM orders END JOIN other_db.users",
-            "SELECT id FROM orders END WHERE SLEEP(5)",
-            "SELECT 1 END INTO OUTFILE '/tmp/x'",
-        ],
-    );
-    rejects(
-        Postgres,
-        &SqlUnsupported,
-        &[
-            "SELECT 1 END FROM pg_catalog.pg_authid",
-            "SELECT 1 END, pg_sleep(5)",
-        ],
-    );
-    rejects(
-        Sqlite,
-        &SqlUnsupported,
-        &["SELECT id, sql FROM orders END, sqlite_master"],
-    );
-    for kind in [MySql, Postgres, Sqlite] {
-        accepts(
-            kind,
-            &["SELECT CASE WHEN id = 1 THEN 1 END, MAX(id) AS end FROM orders AS \"end\""],
-        );
+    let first = ["1 END", "id FROM orders END"];
+    // The parser still stops there once a `CASE` has come.
+    let after_case = [
+        "CASE WHEN 1 THEN 1 END x, 1 END",
+        "CASE WHEN 1 THEN 1 END x FROM orders END",
+    ];
+    for (kind, expected, place, rest) in [
+        (MySql, SqlForeignDatabase, 0, " FROM other_db.users"),
+        (MySql, SqlForbiddenFunction, 0, ", SLEEP(5)"),
+        (MySql, SqlForeignDatabase, 1, " JOIN other_db.users"),
+        (MySql, SqlForbiddenFunction, 1, " WHERE SLEEP(5)"),
+        (MySql, SqlUnsupported, 0, " INTO OUTFILE '/tmp/x'"),
+        (
+            Postgres,
+            SqlForeignDatabase,
+            0,
+            " FROM pg_catalog.pg_authid",
+        ),
+        (Postgres, SqlForbiddenFunction, 0, ", pg_sleep(5)"),
+        (Sqlite, SqlForeignDatabase, 1, ", sqlite_master"),
+    ] {
+        let sql = format!("SELECT {}{rest}", first[place]);
+        rejects(kind, &expected, &[&sql]);
+        let sql = format!("SELECT {}{rest}", after_case[place]);
+        rejects(kind, &SqlUnsupported, &[&sql]);
     }
 }
 
@@ -253,6 +249,18 @@ fn server_functions_of_postgres_are_refused_unless_a_report_needs_them() {
             "SELECT format_type(1, NULL)",
             "SELECT obj_description(1, 'pg_class')",
             "SELECT has_table_privilege('other.t', 'select')",
+            "SELECT regclassout(n::oid), regroleout(10) FROM generate_series(1, 9) AS n",
+            "SELECT 'reader=r/admin'::aclitem",
+            "SELECT acldefault('r', 10), makeaclitem(10, 10, 'SELECT', false)",
+            "SELECT row_to_json(record_in('(1,x)', 16390, -1))",
+            "SELECT oidvectortypes('16390')",
+            "SELECT getpgusername()",
+            // A table named in text.
+            "SELECT currtid2('other.t', '(0,1)')",
+            "SELECT row_security_active('other.t')",
+            "SELECT nextval('other.s'), currval('other.s')",
+            "SELECT * FROM pgstattuple('other.t')",
+            "SELECT * FROM bt_page_items('other.i', 1)",
             "SELECT xpath_table('a', 'b', 'c', 'd', 'e')",
         ],
     );

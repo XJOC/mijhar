@@ -270,6 +270,25 @@ fn a_worker_outlives_the_longest_chain_of_every_word() {
     std::thread::scope(|scope| (0..4).for_each(|_| drop(scope.spawn(work))));
 }
 
+/// Whoever wrote it is told to shorten it, and not to look for a mistake.
+#[test]
+fn a_query_over_a_limit_is_called_too_long() {
+    for (times, first, each, inside, close) in [
+        (16_000, "SELECT 1", " + 1", "", ""),
+        (250, "SELECT 1 FROM t1", " JOIN t1", "", ""),
+        (60, "SELECT ", "(", "1", ")"),
+        (30, "SELECT ", "(SELECT ", "1", ")"),
+    ] {
+        let sql = text([first, each, inside, close, ""], times);
+        assert_eq!(judge(&sql, MySql), Err(EngineError::SqlTooLong), "{each}");
+    }
+    let of_bytes = |n: usize| format!("SELECT '{}'", "x".repeat(n - 9));
+    assert_eq!(judge(&of_bytes(MAX_BYTES), MySql), Ok(()));
+    let longer = judge(&of_bytes(MAX_BYTES + 1), MySql);
+    assert_eq!(longer, Err(EngineError::SqlTooLong));
+}
+
+/// The release notes promise these.
 #[test]
 fn long_reports_pass() {
     for value in [
@@ -290,10 +309,12 @@ fn long_reports_pass() {
     const QUERY: &str = " UNION ALL SELECT SUM(x1) DIV 60 FROM t1";
     for (kind, times, [first, each, last, close]) in [
         (MySql, 1_500, ["SELECT 1", SUM, " FROM t1", ""]),
+        (MySql, 14_000, ["SELECT 1", " + 1", "", ""]),
         (MySql, 40, ["SELECT ", "IF(x1 = 1, 1, ", "2", ")"]),
+        (MySql, 15, ["", "SELECT 1 FROM t1 WHERE x1 IN (", "1", ")"]),
         (
             MySql,
-            150,
+            190,
             ["SELECT 1 FROM t1", " LEFT JOIN t1 ON t1.x1 = 1", "", ""],
         ),
         (
