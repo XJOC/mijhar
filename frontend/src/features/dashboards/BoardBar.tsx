@@ -109,12 +109,13 @@ export function BoardBar({ title, children }: { title: string; children: ReactNo
   );
   return (
     // It sticks over the scroller's top padding, which would show a strip of board above it. An open filter
-    // panel has to rise above the phone's top bar.
+    // panel has to rise above the phone's top bar. The lifted row stretches the bar's box over the page's actions,
+    // so the box itself lets presses through and only what is drawn in it takes them.
     <div
       ref={bar}
       data-board-bar=""
       data-stuck={stuck ? '' : undefined}
-      className="group/bar sticky -top-4.5 z-10 -mx-6 has-[[aria-expanded=true]]:z-40 data-split:contents max-phone:top-13 max-phone:-mx-3.5"
+      className="group/bar pointer-events-none sticky -top-4.5 z-10 -mx-6 *:pointer-events-auto has-[[aria-expanded=true]]:z-40 data-split:contents max-phone:top-13 max-phone:-mx-3.5"
     >
       {!beside && (
         <div
