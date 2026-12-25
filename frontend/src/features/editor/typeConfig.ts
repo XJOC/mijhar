@@ -10,7 +10,7 @@ import { rareType, validAxes } from './rareAxes';
 import { hasMarks } from './rowsSource';
 
 // Horizontal bars and a combo take up to five value columns, the chart palette's slots.
-const MAX_SERIES = 5;
+export const MAX_SERIES = 5;
 
 // The store limits the explicit pairs in addition to the filter receiving the mark.
 const MAX_LINK_FILTERS = 24;

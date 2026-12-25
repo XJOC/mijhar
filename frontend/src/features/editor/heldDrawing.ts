@@ -3,6 +3,7 @@ import type { VisualConfig } from '../../api/types';
 import { hasSummary } from '../builder/defOps';
 import { sameRef } from '../builder/refs';
 import { usesBuilderSummary } from './previewInput';
+import { MAX_SERIES } from './typeConfig';
 import type { WidgetForm } from './widgetInput';
 
 const PARTS = ['breakdowns', 'measures'] as const;
@@ -53,7 +54,8 @@ export function heldDrawing({ chart_type: type, visual_config: visual }: WidgetF
   // A sum added to numbers is another number beside them, and to columns with a line another line.
   if (numbers || type === 'combo') held.y = [...held.y, ...(visual.y.length > 0 ? values : [])];
   if (type === 'combo') held.lines = [...called(visual.lines ?? []), ...values];
-  if (hasBoth(visual) && !hasBoth(held)) return null;
+  // One value more than a combo names would fall under "others".
+  if (hasBoth(visual) && (!hasBoth(held) || held.y.length > MAX_SERIES)) return null;
   if (visual.goal && 'column' in visual.goal) {
     const [column] = called([visual.goal.column]);
     if (column === undefined) return null;

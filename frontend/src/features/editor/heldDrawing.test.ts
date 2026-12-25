@@ -82,6 +82,13 @@ test('columns with a line go back to the question once one of the two is gone', 
   expect(heldDrawing(half, both, { ...both, limit: 5 }, money)).toEqual(half.visual_config);
 });
 
+test('columns with a line take no more values than they can name', () => {
+  const values = (many: number) => asked(Array.from({ length: many }, (_, at): BuilderMeasure => ({ ...sum, as: `sum_${at}` })));
+  const four = drawn('combo', values(4));
+  expect(heldDrawing(four, values(4), values(5), money)?.y).toHaveLength(5);
+  expect(heldDrawing(drawn('combo', values(5)), values(5), values(6), money)).toBeNull();
+});
+
 test('the goal and the link of a mark follow their column', () => {
   const both = asked([sum, avg], []);
   const progress = drawn('progress', both, { y: ['sum_total'], goal: { column: 'avg_total' } });
