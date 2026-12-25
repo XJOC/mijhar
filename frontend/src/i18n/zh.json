@@ -2565,6 +2565,7 @@
   "access.failed_title": "无法加载文件夹",
   "question.saved": "已保存的问题",
   "question.open": "打开问题",
+  "question.short_open": "问题",
   "question.save_card": "保存为问题",
   "question.card_hidden": "此卡片是您看不到的文件夹中的已保存问题，因此只有能在该文件夹中编辑的用户才能修改它。在仪表板上，您可以移动、调整大小和移除它。",
   "question.save_title": "将“{name}”保存为问题",

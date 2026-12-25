@@ -2689,6 +2689,7 @@
   "access.failed_title": "No se pudieron cargar las carpetas",
   "question.saved": "Pregunta guardada",
   "question.open": "Abrir la pregunta",
+  "question.short_open": "Pregunta",
   "question.save_card": "Guardar como pregunta",
   "question.card_hidden": "Esta tarjeta es una pregunta guardada en una carpeta que usted no ve, por lo que la edita quien cree contenido en esa carpeta. Desde el panel puede moverla, cambiar su tamaño y quitarla.",
   "question.save_title": "Guardar «{name}» como pregunta",

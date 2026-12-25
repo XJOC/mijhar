@@ -9,7 +9,7 @@ import { cardTools } from './cardTools';
 import EnlargedCard from './EnlargedCard';
 
 const tools = cardTools({
-  editTo: undefined,
+  editTo: '/cards/1/edit?dashboard=3',
   questionTo: '/questions/7',
   onRefresh: () => undefined,
   refreshing: false,
@@ -59,6 +59,15 @@ test.each<Layout>(['seamed', 'spaced'])('the %s stage draws the result it was ha
   }
   expect(fetch).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
+});
+
+test('across a phone the links to the editor and the question keep to one word each, and their names stay whole', () => {
+  const html = draw('spaced');
+  for (const [name, word] of [[t('widget.edit'), t('action.edit')], [t('question.open'), t('question.short_open')]] as const) {
+    const link = new RegExp(`<a [^>]*aria-label="${name}".*?</a>`).exec(html)?.[0] ?? '';
+    expect(link).toContain(`<span class="short-words:hidden">${name}</span>`);
+    expect(link).toContain(`<span class="hidden short-words:inline">${word}</span>`);
+  }
 });
 
 test('a chart is redrawn as its question’s page would, and one figure alone offers no such switch', () => {

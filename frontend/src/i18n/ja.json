@@ -2565,6 +2565,7 @@
   "access.failed_title": "フォルダーを読み込めませんでした",
   "question.saved": "保存済みの質問",
   "question.open": "質問を開く",
+  "question.short_open": "質問",
   "question.save_card": "質問として保存",
   "question.card_hidden": "このカードは、表示権限のないフォルダーに保存済みの質問です。編集できるのは、そのフォルダーで作成権限を持つユーザーです。ダッシュボードからは、移動、サイズ変更、削除のみ行えます。",
   "question.save_title": "「{name}」を質問として保存",

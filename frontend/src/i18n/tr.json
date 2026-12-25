@@ -2627,6 +2627,7 @@
   "access.failed_title": "Klasörler yüklenemedi",
   "question.saved": "Kaydedilen soru",
   "question.open": "Soruyu aç",
+  "question.short_open": "Soru",
   "question.save_card": "Soru olarak kaydet",
   "question.card_hidden": "Bu kart, görmediğiniz bir klasörde bulunan kaydedilmiş bir sorudur, bu nedenle o klasörde içerik oluşturan kişi kartı düzenler. Panodan kartı taşıyabilir, boyutlandırabilir ve kaldırabilirsiniz.",
   "question.save_title": "“{name}” kartını soru olarak kaydet",

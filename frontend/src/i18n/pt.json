@@ -2689,6 +2689,7 @@
   "access.failed_title": "Não foi possível carregar as pastas",
   "question.saved": "Pergunta salva",
   "question.open": "Abrir a pergunta",
+  "question.short_open": "Pergunta",
   "question.save_card": "Salvar como pergunta",
   "question.card_hidden": "Este cartão é uma pergunta salva em uma pasta que você não vê, portanto quem constrói nessa pasta o edita. A partir do painel, você pode movê-lo, redimensioná-lo e removê-lo.",
   "question.save_title": "Salvar “{name}” como pergunta",

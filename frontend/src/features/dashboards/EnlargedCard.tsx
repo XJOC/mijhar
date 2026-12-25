@@ -6,6 +6,7 @@ import type { ChartType, Layout, QueryResult } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { filtersSummary } from '../export/summary';
+import { ActionWords } from './ActionWords';
 import { cardState } from './AnalyticCard';
 import { CardBody, type CardFace } from './CardBody';
 import { isLoneFigure, numbersShown } from './cardKind';
@@ -59,9 +60,9 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
       {tools.map((tool) => {
         if (tool.id === 'edit' || tool.id === 'question') {
           return (
-            <Link key={tool.id} to={tool.to} className={NAMED_ACTION}>
+            <Link key={tool.id} to={tool.to} aria-label={tool.label} className={NAMED_ACTION}>
               <Icon name={tool.icon} className={tool.id === 'question' ? 'rtl:-scale-x-100' : ''} />
-              {tool.label}
+              <ActionWords full={tool.label} short={t(tool.id === 'edit' ? 'action.edit' : 'question.short_open')} />
             </Link>
           );
         }

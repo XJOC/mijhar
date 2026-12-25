@@ -2627,6 +2627,7 @@
   "access.failed_title": "Die Ordner konnten nicht geladen werden",
   "question.saved": "Gespeicherte Frage",
   "question.open": "Frage öffnen",
+  "question.short_open": "Frage",
   "question.save_card": "Als Frage speichern",
   "question.card_hidden": "Diese Karte ist eine gespeicherte Frage in einem Ordner, den Sie nicht sehen; sie kann nur von Personen bearbeitet werden, die in diesem Ordner erstellen dürfen. Im Dashboard können Sie sie verschieben, in der Größe anpassen und entfernen.",
   "question.save_title": "„{name}“ als Frage speichern",

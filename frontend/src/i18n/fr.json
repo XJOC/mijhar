@@ -2689,6 +2689,7 @@
   "access.failed_title": "Impossible de charger les dossiers",
   "question.saved": "Question enregistrée",
   "question.open": "Ouvrir la question",
+  "question.short_open": "Question",
   "question.save_card": "Enregistrer comme question",
   "question.card_hidden": "Cette carte est une question enregistrée dans un dossier que vous ne voyez pas : seules les personnes qui créent dans ce dossier peuvent la modifier. Depuis le tableau de bord, vous pouvez la déplacer, la redimensionner et la retirer.",
   "question.save_title": "Enregistrer « {name} » comme question",
