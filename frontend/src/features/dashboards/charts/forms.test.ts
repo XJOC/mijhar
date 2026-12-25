@@ -11,10 +11,10 @@ const months = (count: number, series = 1): QueryResult => ({
 });
 const cities: QueryResult = { columns: ['city', 'total'], rows: [['Jeddah', 5], ['Riyadh', 9]], truncated: false };
 
-test('a sequence over time reads as columns and as a line', () => {
+test('a sequence over time reads as columns and as a line, its own drawing first', () => {
   expect(answerForms('bar', visual, months(12))).toEqual(['bar', 'area', 'table']);
-  expect(answerForms('line', visual, months(12))).toEqual(['bar', 'line', 'table']);
-  expect(answerForms('area', visual, months(12))).toEqual(['bar', 'area', 'table']);
+  expect(answerForms('line', visual, months(12))).toEqual(['line', 'bar', 'table']);
+  expect(answerForms('area', visual, months(12))).toEqual(['area', 'bar', 'table']);
 });
 
 test('several series take a line, which hides none of them', () => {

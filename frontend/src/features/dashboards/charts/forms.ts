@@ -7,8 +7,8 @@ import { axisLabels } from './chartData';
 const MOST_COLUMNS = 62;
 
 /**
- * The drawings a reader can switch an answer between, the table last: its own, and over time columns beside a line,
- * since a sequence reads both ways. Nothing is saved, so whoever sees the answer may choose.
+ * The drawings a reader can switch an answer between, its own first and the table last: over time columns stand beside
+ * a line, since a sequence reads both ways. Nothing is saved, so whoever sees the answer may choose.
  */
 export function answerForms(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): readonly ChartType[] {
   // Under these the rows are not the answer: single days under a comparison of periods, and every level's totals beside
@@ -26,6 +26,6 @@ export function answerForms(type: ChartType, visual: VisualConfig, result: Query
     return [type, 'table'];
   }
   // One series fills to its base; several would hide each other.
-  const flow = type === 'bar' ? (y.length === 1 ? 'area' : 'line') : type;
-  return ['bar', flow, 'table'];
+  const flow = y.length === 1 ? 'area' : 'line';
+  return type === 'bar' ? ['bar', flow, 'table'] : [type, 'bar', 'table'];
 }
