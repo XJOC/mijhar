@@ -5,7 +5,7 @@ import { formatFigure } from '../../dashboards/charts/figure';
 import { figureEm } from '../../dashboards/charts/figureWidth';
 import { formatCell, formatNumber, formatShare } from '../../dashboards/charts/format';
 import { computeFunnel } from '../../dashboards/charts/funnel';
-import { barFigure, computeHBar, leadingRow, shortFigure, type HBar } from '../../dashboards/charts/hbar';
+import { barFigure, computeHBar, leadingRow, type HBar } from '../../dashboards/charts/hbar';
 import { plotColors } from '../../dashboards/charts/palette';
 import { problemBody, type Box, type Paint } from './bodies';
 import { FIGURE, figure } from './figures';
@@ -23,13 +23,9 @@ const LONGEST = 0.76;
 const STACKS_AT = 292;
 const STACKED_PITCH = 32;
 
-/** A series' figure as the screen's list writes it: whole where the list is in the thousands. */
-function written({ result, data, largest }: HBar, row: number, at: number): string {
-  const exact = barFigure(result, data, row, at);
-  const value = data.series[at]?.values[row] ?? null;
-  // Past double precision a rounded figure would print wrong digits, and paper has no tooltip to correct them.
-  const rounded = value !== null && Math.abs(value) > Number.MAX_SAFE_INTEGER ? exact : shortFigure(exact, value, largest);
-  return rounded ?? formatCell(null);
+/** A series' figure with every digit: paper has no tooltip to tell the rest of it, and the total under the list adds them up. */
+function written({ result, data }: HBar, row: number, at: number): string {
+  return barFigure(result, data, row, at) ?? formatCell(null);
 }
 
 interface Layout {

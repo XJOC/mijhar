@@ -97,12 +97,13 @@ test('a number that does not lead keeps the plain card and the series colour und
   expect(inside).not.toContain('#field');
 });
 
-test('only the leading bar takes the colour, and a large figure is written whole over an exact total', () => {
+test('only the leading bar takes the colour, and every figure is printed with the digits its total adds up', () => {
   const bars = card({ chart_type: 'hbar', visual_config: { x: 'city', y: ['total'], money: [] } }, ['city', 'total'], [['a', '1200.40'], ['b', '900.20']]);
   const html = cardInside(bars, ctx);
   expect(html.match(/background:#accent/g)).toHaveLength(1);
   expect(html.match(/background:#pale/g)).toHaveLength(1);
-  expect(html).toContain('>1,200<');
+  expect(html).toContain('>1,200.40<');
+  expect(html).toContain('>900.20<');
   expect(html).toContain('2,100.60');
 });
 
