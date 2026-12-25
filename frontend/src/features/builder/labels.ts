@@ -1,5 +1,5 @@
 import type { BuilderDef, ColumnRef, ProjectLabels } from '../../api/builder';
-import type { Schema } from '../../api/types';
+import type { Schema, SchemaTable } from '../../api/types';
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { foldName, searchWords } from '../find/matching';
@@ -28,6 +28,23 @@ interface TableEntry {
 /** Names by table and column, keeping only those the schema still has. */
 export type LabelIndex = Map<string, TableEntry>;
 
+/**
+ * A key is named once, in its own table, and a column that points at it reads by that name. Two columns that point at one
+ * key would read alike, so they keep their own names, and so does one whose borrowed name is taken in its table.
+ */
+function nameLinks(table: SchemaTable, index: LabelIndex): void {
+  const { label, columns } = index.get(table.name) ?? { label: null, columns: new Map<string, string>() };
+  const taken = new Set(columns.values());
+  const links = table.relations
+    .filter((link) => link.ref_table !== table.name && !columns.has(link.column))
+    .map((link) => ({ column: link.column, name: columnLabel(index, link.ref_table, link.ref_column) }));
+  const own = links.flatMap(({ column, name }): [string, string][] =>
+    name === null || taken.has(name) || links.some((other) => other.column !== column && other.name === name) ? [] : [[column, name]]);
+  if (own.length > 0) {
+    index.set(table.name, { label, columns: new Map([...columns, ...own]) });
+  }
+}
+
 export function buildLabelIndex(labels: ProjectLabels | undefined, schema: Schema): LabelIndex {
   const index: LabelIndex = new Map();
   for (const entry of labels?.tables ?? []) {
@@ -38,6 +55,9 @@ export function buildLabelIndex(labels: ProjectLabels | undefined, schema: Schem
     const known = new Set(table.columns.map((column) => column.name));
     const columns = new Map(entry.columns.filter((c) => known.has(c.name)).map((c) => [c.name, c.label]));
     index.set(entry.name, { label: entry.label, columns });
+  }
+  for (const table of schema.tables) {
+    nameLinks(table, index);
   }
   return index;
 }

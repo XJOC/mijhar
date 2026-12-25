@@ -66,6 +66,8 @@ test('named tables come first, then larger ones, and a column name finds its tab
   const orders = startRows(schema.tables, labels, 'created_at')[0];
   expect(orders?.columns[0]).toBe('created_at');
   expect(orders?.columns).toHaveLength(schema.tables.find((table) => table.name === 'orders')?.columns.length ?? 0);
+  // With nothing typed, those somebody named come first: they say what the table holds.
+  expect(startRows(schema.tables, labels, '')[0]?.columns).toEqual(['Order amount', 'id', 'customer_id', 'coupon_id', 'status', 'weight', 'created_at']);
 });
 
 test('a table found by its own name alone says it beside the one it goes by', () => {

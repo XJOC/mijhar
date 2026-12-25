@@ -31,7 +31,7 @@ const ROW =
 export interface StartRow extends KnownTable {
   /** The search found it by its own name alone, which is then said beside the one it goes by. */
   raw: boolean;
-  /** Its columns, those the search found first. */
+  /** Its columns: those the search found, then those with a name. */
   columns: string[];
 }
 
@@ -48,7 +48,8 @@ export function startRows(tables: readonly SchemaTable[], labels: LabelIndex, te
     if (!found(table.name, label) && !names.some(hit)) continue;
     // One found by its own name alone is shown by it.
     const words = (name: string) => (hit(name) && !found(called(name)) ? name : (called(name) ?? name));
-    const ordered = [...names.filter(hit), ...names.filter((name) => !hit(name))];
+    const rank = (name: string) => (hit(name) ? 0 : called(name) === null ? 2 : 1);
+    const ordered = [...names].sort((a, b) => rank(a) - rank(b));
     rows.push({ table, named: label !== null, raw: searching && label !== null && found(table.name) && !found(label), columns: ordered.slice(0, MOST_COLUMNS).map(words) });
   }
   return rows.sort(leadOrder);
