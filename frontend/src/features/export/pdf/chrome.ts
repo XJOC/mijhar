@@ -14,7 +14,7 @@ export interface PdfMeta {
   /** The filters that were applied, in the filter bar's order. */
   filters: readonly FilterPair[];
   exportedAt: Date;
-  /** Who exported. */
+  /** Who exported; empty for an account without a name, which the page then does not mention. */
   by: string;
 }
 
@@ -68,7 +68,7 @@ export function fullHeader(meta: PdfMeta, tabName: string | null, colors: PdfCol
     ]),
     div(`display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12.5px;color:${colors.muted};white-space:nowrap`, [
       div('', exportedAt(meta.exportedAt)),
-      div('', fill(t('pdf.exported_by'), { name: txt(meta.by) })),
+      meta.by === '' ? null : div('', fill(t('pdf.exported_by'), { name: txt(meta.by) })),
       updatedLine(updatedAt),
     ]),
   ]);

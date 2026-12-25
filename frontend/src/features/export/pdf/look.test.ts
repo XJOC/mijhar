@@ -69,6 +69,12 @@ test('the header says the year its chart labels leave out, on the board and on a
   expect(alone.split('Sales')).toHaveLength(2);
 });
 
+test('a page says who exported it only when the account has a name', () => {
+  const by = t('pdf.exported_by').replace('{name}', '').trim();
+  expect(buildCardDocument(byDay, meta, ctx.paint, theme).html).toContain(by);
+  expect(buildCardDocument(byDay, { ...meta, by: '' }, ctx.paint, theme).html).not.toContain(by);
+});
+
 const series = card(
   { visual_config: { x: 'month', y: ['total'], money: ['total'], kpi_mode: 'series' } },
   ['month', 'total'],
