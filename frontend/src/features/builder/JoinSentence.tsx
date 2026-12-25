@@ -2,7 +2,7 @@ import { COMPARISONS } from '../../api/builder';
 import type { BuilderJoin } from '../../api/builder';
 import { t } from '../../i18n';
 import type { JoinDirection } from './joinDirection';
-import { Id, Sentence } from './ui';
+import { Id, Sentence, TableColumnName, TableName } from './ui';
 
 /** What a join does, in one sentence a person who does not know the word "join" can read. */
 export function JoinSentence({ join, direction }: { join: BuilderJoin; direction: JoinDirection }) {
@@ -10,10 +10,10 @@ export function JoinSentence({ join, direction }: { join: BuilderJoin; direction
     return <bdi dir="ltr"><Id>{`${join.from}.${join.column}`}</Id> {COMPARISONS[join.comparison]} <Id>{`${join.table}.${join.ref_column}`}</Id></bdi>;
   }
   const slots = {
-    from: <Id>{join.from}</Id>,
-    table: <Id>{join.table}</Id>,
-    column: <Id>{join.column}</Id>,
-    ref: <Id>{join.ref_column}</Id>,
+    from: <TableName table={join.from} />,
+    table: <TableName table={join.table} />,
+    column: <TableColumnName table={join.from} name={join.column} />,
+    ref: <TableColumnName table={join.table} name={join.ref_column} />,
   };
   const text = {
     many_to_one: t('builder.join_many_to_one'),

@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { errorMessage } from '../../api/errors';
+import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
-import { SHELF_ACTION } from './shelfAction';
 import { StagePreview } from './StagePreview';
 import { joinCounts, runStage } from './stageQuery';
 
 interface Counts { before: number; all: number; hits: number }
 
-/** "أثر الربط", on one line with `lead`: how many rows there were before the join, and what it did to them. */
-export function JoinStats({ index, lead }: { index: number; lead: ReactNode }) {
+/** "أثر الربط": how many rows there were before the join, and what it did to them. */
+export function JoinStats({ index }: { index: number }) {
   const env = useBuilderEnv();
   const request = joinCounts(env.def, index);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -41,10 +41,8 @@ export function JoinStats({ index, lead }: { index: number; lead: ReactNode }) {
     }
   }
   const word = t(pending ? 'state.loading' : error ? 'action.retry' : 'builder.join_effect');
-  return <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-label [&>span]:px-2" aria-live="polite">
-    {lead}
-    <button type="button" disabled={pending} onClick={() => void load()} className={SHELF_ACTION}>{word}</button>
-    {counts && <span aria-hidden="true" className="h-0 basis-full" />}
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 pt-2 text-label" aria-live="polite">
+    <Button disabled={pending} onClick={() => void load()}>{word}</Button>
     {error && <span role="alert" className="text-down">{error}</span>}
     {!pending && !error && counts && <>
       <span>{t('builder.join_base')} {formatNumber(counts.before)}</span>

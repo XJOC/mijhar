@@ -5,13 +5,13 @@ import { defaultCondition } from './conditionModel';
 import { defaultBreakdownName, defaultMeasureName } from './defaultNames';
 import { hasSummary, saveBreakdown, saveJoin, saveMeasure, saveSort, takenResultNames } from './defOps';
 import type { PanelState } from './panelState';
-import { isTableColumnRef, sameRef } from './refs';
+import { isTableColumnRef } from './refs';
 import { inOpeningOrder } from './starters';
 
-// What a column does when it is pressed in the column shelf or dropped on a row. Both read this one table, so a
-// press and a drop never disagree.
+// What a column does when a step picks it and when its head is pressed over the rows. Both read this one table, so
+// the two ways never disagree.
 
-/** The rows of the question a column can land on. */
+/** The steps of the question a column can go to. */
 export type Zone = 'measure' | 'breakdown' | 'condition' | 'sort';
 
 export type ColumnAction =
@@ -20,8 +20,8 @@ export type ColumnAction =
   | { zone: 'condition' }
   | { zone: 'sort' };
 
-/** A column with the join that has to come with it when its table is only related. */
-export interface ShelfColumn {
+/** A column the person picked, with the join that must come with it when its table is only related. */
+export interface PickedColumn {
   ref: ColumnRef;
   join: BuilderJoin | null;
 }
@@ -54,7 +54,7 @@ function measuresFor(info: ColumnInfo, key: boolean): ColumnMeasure['fn'][] {
 }
 
 /** Everything the column offers, in the order the menu lists it. */
-export function columnActions(def: BuilderDef, schema: Schema, column: ShelfColumn): ColumnAction[] {
+export function columnActions(def: BuilderDef, schema: Schema, column: PickedColumn): ColumnAction[] {
   const info = columnInfo(withJoin(def, column.join), schema, column.ref);
   if (info === null) {
     return [];
@@ -66,22 +66,7 @@ export function columnActions(def: BuilderDef, schema: Schema, column: ShelfColu
   return [...measures, ...split, { zone: 'condition' }, ...sort];
 }
 
-/** What dropping the column on a row does: the first action it offers there, or null when it has none. */
-export function dropAction(def: BuilderDef, schema: Schema, column: ShelfColumn, zone: Zone): ColumnAction | null {
-  return columnActions(def, schema, column).find((action) => action.zone === zone) ?? null;
-}
-
-/** Whether the question already uses the column in a row, so the shelf can mark it. */
-export function zonesOf(def: BuilderDef, ref: ColumnRef): Zone[] {
-  const zones: Zone[] = [];
-  if (def.measures.some((measure) => measure.fn !== 'count' && sameRef(measure.column, ref))) zones.push('measure');
-  if (def.breakdowns.some((breakdown) => sameRef(breakdown.column, ref))) zones.push('breakdown');
-  if (def.conditions.some((condition) => sameRef(condition.column, ref))) zones.push('condition');
-  if (def.sort.some((sort) => !('result' in sort.by) && sameRef(sort.by, ref))) zones.push('sort');
-  return zones;
-}
-
-export function applyColumnAction(def: BuilderDef, schema: Schema, column: ShelfColumn, action: ColumnAction): ActionResult {
+export function applyColumnAction(def: BuilderDef, schema: Schema, column: PickedColumn, action: ColumnAction): ActionResult {
   const { ref, join } = column;
   const joined = withJoin(def, join);
   const kind = columnInfo(joined, schema, ref)?.kind ?? 'other';

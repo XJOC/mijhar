@@ -4,7 +4,8 @@ import type { BuilderBreakdown, BuilderDef, BuilderJoin, ColumnMeasure, Computed
 import { t } from '../../i18n';
 import { BreakdownPanel } from './BreakdownPanel';
 import { BuilderEnvProvider, useBuilderEnv, type BuilderEnv } from './BuilderContext';
-import { ColumnPanel, type PickedColumn } from './ColumnPanel';
+import type { PickedColumn } from './columnActions';
+import { ColumnPanel } from './ColumnPanel';
 import { ColumnsPanel } from './ColumnsPanel';
 import { columnInfo } from './columnInfo';
 import { ComputedPanel } from './ComputedPanel';
@@ -119,7 +120,7 @@ function DataPanels(props: RouterProps) {
       const index = state.index;
       const join = def.joins[index];
       return join === undefined ? null : (
-        <JoinEditPanel anchor={anchor} join={join} onChange={(next) => done(ops.saveJoin(def, index, next))} onRemove={() => done(ops.removeJoin(def, index))} onClose={close} />
+        <JoinEditPanel anchor={anchor} index={index} join={join} onChange={(next) => done(ops.saveJoin(def, index, next))} onRemove={() => done(ops.removeJoin(def, index))} onClose={close} />
       );
     }
     case 'computed': {

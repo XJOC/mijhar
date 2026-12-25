@@ -11,7 +11,8 @@ import { isIdColumn } from '../dashboards/charts/format';
 import { t } from '../../i18n';
 import { NameSelect } from '../builder/Options';
 import { Panel, PanelBody } from '../builder/Panel';
-import { cellChoices, textColumn } from './drillQuestion';
+import type { DeskControls } from '../builder/DeskLayout';
+import { cellChoices, rowColumn, textColumn } from './drillQuestion';
 import type { CardDraft } from './useCardDraft';
 
 export function availableColumns(result: QueryResult, saved: TableColumn[]) {
@@ -108,6 +109,8 @@ function ColumnEditor({ item, result, columns, apply, close }: EditProps) {
 
 interface DisplayProps {
   draft: CardDraft;
+  /** What a column of plain rows can do, asked at its head; without it a head opens the column's labels. */
+  onColumn?: DeskControls['onColumn'];
   children: (controls: ReactNode) => ReactNode;
 }
 
@@ -147,7 +150,7 @@ function useCellMenu(draft: CardDraft, edit: (name: string) => void) {
   return { cell, panel };
 }
 
-export function TableDisplay({ draft, children }: DisplayProps) {
+export function TableDisplay({ draft, onColumn, children }: DisplayProps) {
   const [selected, select] = useState<string | null>(null);
   const [original, showOriginal] = useState(false);
   const [limit, setLimit] = useState(false);
@@ -173,8 +176,15 @@ export function TableDisplay({ draft, children }: DisplayProps) {
     else next.width = width;
     return next;
   }));
+  const { def, schema } = draft.builder;
+  const press = (name: string, anchor: HTMLElement) => {
+    const labels = () => edit(selected === name ? null : name);
+    const column = onColumn && def && schema.data ? rowColumn(def, schema.data, name) : null;
+    if (onColumn && column) onColumn(column, anchor, labels);
+    else labels();
+  };
   const header = (name: string, numeric: boolean) => (
-    <button type="button" aria-expanded={selected === name} onClick={() => edit(selected === name ? null : name)}
+    <button type="button" aria-expanded={selected === name} onClick={(event) => press(name, event.currentTarget)}
       // A number column's name stands over its numbers, at the right in both directions.
       className={`group/name flex h-field w-full min-w-0 items-center gap-1 text-start hover:text-accent-text aria-expanded:text-accent-text ${numeric ? 'ltr:flex-row-reverse' : ''}`}>
       <bdi className="truncate">{original ? name : columns.find((c) => c.name === name)?.label ?? name}</bdi>

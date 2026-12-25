@@ -20,17 +20,13 @@ export function Id({ children, className = '' }: { children: ReactNode; classNam
   );
 }
 
-/** The admin's name with the original beside it in mono, or the original alone. */
+/** The admin's name, with the original for a pointer that rests on it, or the original alone. */
 export function NameView({ name, struck = false }: { name: DisplayName; struck?: boolean }) {
   const strike = struck ? 'text-down line-through decoration-1' : '';
   if (name.original === null) {
     return <Id className={strike}>{name.text}</Id>;
   }
-  return (
-    <>
-      <span className={`wrap-anywhere ${strike}`}>{name.text}</span> <span data-original><Id className={`text-muted ${strike}`}>{name.original}</Id></span>
-    </>
-  );
+  return <span title={name.original} className={`wrap-anywhere ${strike}`}>{name.text}</span>;
 }
 
 export function TableName({ table, struck = false }: { table: string; struck?: boolean }) {

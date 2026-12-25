@@ -5,9 +5,9 @@ import { Icon } from '../../components/icons';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { SIDE_HEAD } from '../builder/DeskSide';
 import { SearchField } from '../builder/Options';
 import { Panel } from '../builder/Panel';
-import { SIDE_HEAD } from '../builder/shelfAction';
 import { LINE_ACTION } from '../dashboards/cardTools';
 import type { useSchema } from '../explorer/schema';
 import { usefulFirst } from '../workspace/data/dataModel';
@@ -93,7 +93,7 @@ export function TablesShelf({ query, database }: NamedTablesProps) {
     <>
       <div className={SIDE_HEAD}>
         <Icon name="table" />
-        <h3 className="min-w-0 flex-1 text-title font-bold wrap-anywhere">{titleOf(database)}</h3>
+        <h2 className="min-w-0 flex-1 text-title font-bold wrap-anywhere">{titleOf(database)}</h2>
       </div>
       <SqlTables query={query} />
     </>

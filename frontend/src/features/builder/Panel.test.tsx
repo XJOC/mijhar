@@ -18,6 +18,12 @@ test('an edge picker flips above and points back to the trigger even after clamp
   expect(panelPosition({ ...anchor, left: 708, right: 780 }, false, 800, 540, 408)).toEqual(rtl);
 });
 
+test('near the foot of a wide page a picker opens beside its pill, over the answer and not over the steps above', () => {
+  const pill = { left: 1068, right: 1396, top: 524, bottom: 568 };
+  expect(panelPosition(pill, true, 1440, 900, 408)).toMatchObject({ side: 'after', start: 380 });
+  expect(panelPosition({ ...pill, left: 44, right: 372 }, false, 1440, 900, 408)).toMatchObject({ side: 'after', start: 380 });
+});
+
 test('a very short landscape screen or an offscreen trigger uses the viewport fallback', () => {
   const middle = { left: 340, right: 560, top: 160, bottom: 200 };
   expect(panelPosition(middle, false, 900, 360, 408)).toBeNull();

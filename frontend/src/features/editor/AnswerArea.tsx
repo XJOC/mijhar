@@ -1,5 +1,4 @@
 import { DataTable } from '../../components/DataTable';
-import type { Layout } from '../../api/types';
 import { t } from '../../i18n';
 import { numbersShown } from '../dashboards/cardKind';
 import { formatNumber } from '../dashboards/charts/format';
@@ -13,8 +12,8 @@ import { builderState, drawable, dropCondition } from './previewParts';
 import { TrialValues } from './TrialValues';
 import type { CardDraft } from './useCardDraft';
 
-// Joined, the answer is the foot of the page's sheet; spaced, it is a card on the ground.
-const PLACE: Record<Layout, string> = { seamed: 'border-t border-seam', spaced: 'mx-6 mb-6 max-phone:mx-4 max-phone:mb-4' };
+// It is the foot of what holds its tools, a sheet or a card, so its corners are that one's.
+const PLACE = 'rounded-none border-t border-seam';
 
 /** How many rows the table holds, about; null when the question does not show them just as they are. */
 function wholeTable({ builder }: CardDraft): number | null {
@@ -54,7 +53,7 @@ function QuestionStage({ draft }: { draft: CardDraft }) {
   const drawn = rows !== null && rows.rows.length > 0;
   return (
     <AnswerStage last label={draft.name} answer={form} form={form.chart_type} drawn={drawn} shape={shape} numbers={numbersShown(form, rows ?? undefined)}
-      className={`${PLACE[shape]} ${drawn && draft.sqlNewerThanRun ? 'opacity-50' : ''}`}>
+      className={`${PLACE} ${drawn && draft.sqlNewerThanRun ? 'opacity-50' : ''}`}>
       <PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>
         {drawn && form.chart_type === 'table' ? (
           <DataTable result={rows} columns={form.visual_config.table_columns} money={form.visual_config.money} variant="card" footer={false} />
@@ -98,7 +97,7 @@ export function RowsStage({ draft }: { draft: CardDraft }) {
   const rows = preview.result;
   const drawn = rows !== null && rows.rows.length > 0;
   return (
-    <AnswerStage last label={t('editor.tab_rows')} answer={form} form="table" drawn={drawn} shape={shape} className={PLACE[shape]}>
+    <AnswerStage last label={t('editor.tab_rows')} answer={form} form="table" drawn={drawn} shape={shape} className={PLACE}>
       {rows === null ? <p className="text-title text-ink-2 text-pretty">{t('editor.rows_not_run')}</p> : (
         <DataTable result={rows} columns={form.visual_config.table_columns} money={form.visual_config.money} variant="card" footer={false} />
       )}

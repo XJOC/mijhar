@@ -168,6 +168,12 @@
   --color-series-3: var(--color-chart-3);
   --color-series-4: var(--color-chart-4);
   --color-series-5: var(--color-chart-5);
+  /*
+   * The steps of the question builder, and nothing else (DESIGN.md, The Step Colour Rule): what is calculated and
+   * what it is split by in one green, what it is narrowed to in violet. The table and the order keep the ink.
+   */
+  --color-step-sum: #96d88f;
+  --color-step-filter: #bcb7ff;
   --color-grid: #282d35;
   --color-skel: #2b3139;
   --color-syntax-keyword: #6cc6e2;
@@ -229,6 +235,8 @@
   --color-series-3: var(--color-chart-3);
   --color-series-4: var(--color-chart-4);
   --color-series-5: var(--color-chart-5);
+  --color-step-sum: #2b7320;
+  --color-step-filter: #5a3fc0;
   --color-grid: #e8ecef;
   --color-skel: #d5dde2;
   --color-syntax-keyword: #0b6f8f;

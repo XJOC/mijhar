@@ -35,7 +35,7 @@ interface SqlDeskProps {
   frame: PreviewFrame | null;
 }
 
-/** The builder's desk for a question written by hand: the tables where the columns stand, the SQL where its rows do. */
+/** The builder's desk for a question written by hand: the tables where the steps stand, and the SQL over its answer. */
 export function SqlDesk({ draft, head, schema, runPrimary, looksReason, directSql, tab, onTab, extra, database, onlyDatabase, display, slot, frame }: SqlDeskProps) {
   const { form, setForm, preview, builder, filters } = draft;
   const shape = useBoardLayout();
@@ -78,7 +78,7 @@ export function SqlDesk({ draft, head, schema, runPrimary, looksReason, directSq
   );
   return (
     <>
-      <DeskFrame ref={root} shape={shape} head={head} side={side}>
+      <DeskFrame ref={root} shape={shape} onBoard={frame !== null} head={head} side={side}>
         {source}
         <SqlAnswer draft={draft} frame={frame} settings={settings} slot={slot} />
       </DeskFrame>

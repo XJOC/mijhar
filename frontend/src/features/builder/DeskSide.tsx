@@ -4,14 +4,15 @@ import { Icon } from '../../components/icons';
 import { useIsPhone } from '../../components/useIsPhone';
 import { t } from '../../i18n';
 import { NAMED_ACTION } from '../dashboards/cardTools';
-import { DESK_SIDE } from './DeskFrame';
 import { Panel, PanelBody } from './Panel';
-import { HEAD_ACTION, SIDE_HEAD } from './shelfAction';
+
+/** The line that names what the side holds. */
+export const SIDE_HEAD = 'flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-4 pb-2.5 max-sheet:px-4';
 
 export type DisplaySettings = ReturnType<typeof useDisplaySettings>;
 
 /**
- * "الأشكال والخيارات": beside the question, where the columns or the tables stood, and on a phone a sheet over it.
+ * "الأشكال والخيارات": beside the answer, where the steps or the tables stood, and on a phone a sheet over it.
  * `always` is for whoever has nothing else to do there.
  */
 export function useDisplaySettings(display: ReactNode, root: RefObject<HTMLDivElement | null>, always = false) {
@@ -61,7 +62,7 @@ interface DeskSideProps {
   display: ReactNode;
   /** The words of the way back from the settings to `children`. */
   back: string;
-  /** The columns of a question, or the tables of a SQL one. */
+  /** The steps of a question, or the tables of a SQL one. */
   children: ReactNode;
 }
 
@@ -69,16 +70,16 @@ interface DeskSideProps {
 export function DeskSide({ settings, database, display, back, children }: DeskSideProps) {
   const id = useId();
   return (
-    <aside aria-label={t('desk.side')} className={DESK_SIDE}>
+    <aside aria-label={t('desk.side')} className="flex min-h-0 min-w-0 flex-col">
       {database}
-      {/* Kept while the settings are open, so a search and its place in the list are there on the way back. */}
+      {/* Kept while the settings are open, so the way back finds everything where it was. */}
       <div hidden={settings.beside} className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">{children}</div>
       {settings.beside && (
         <section aria-labelledby={id} className="flex min-h-0 flex-1 flex-col">
           <div className={SIDE_HEAD}>
             <Icon name="settings" />
-            <h3 id={id} className="min-w-0 flex-1 text-title font-bold">{t('desk.options')}</h3>
-            {settings.toggle && <button type="button" data-back title={back} onClick={settings.toggle} className={HEAD_ACTION}>{t('builder.done')}</button>}
+            <h2 id={id} className="min-w-0 flex-1 text-title font-bold">{t('desk.options')}</h2>
+            {settings.toggle && <button type="button" data-back title={back} onClick={settings.toggle} className="inline-flex min-h-field shrink-0 items-center rounded-sm border border-seam-strong bg-panel px-3 text-control hover:border-muted">{t('builder.done')}</button>}
           </div>
           <div className="min-h-0 overflow-auto">{display}</div>
         </section>

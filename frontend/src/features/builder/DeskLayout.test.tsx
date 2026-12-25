@@ -15,8 +15,7 @@ import DeskLayout, { type DeskLayoutProps } from './DeskLayout';
 import { shopSchema } from './testSchema';
 import { bareDef, contractDef } from './testDefs';
 
-// The shelf and the start page are their own files with their own tests.
-vi.mock('./ColumnShelf', () => ({ ColumnShelf: () => 'shelf-stub' }));
+// The start page is its own file with its own tests.
 vi.mock('./TableStart', () => ({ TableStart: () => 'start-stub' }));
 
 const filters: DashboardFilter[] = [{ name: 'city', label: 'المدينة', kind: 'text', multiple: true, allowed_values: [] }];
@@ -48,8 +47,7 @@ function desk(change: Partial<DeskLayoutProps>): string {
     display: 'display-slot',
     entries: [],
     answer: ({ more }) => <>{more}answer-slot</>,
-    folded: false,
-    onFold: () => undefined,
+    onBoard: false,
     onSql: undefined,
     ...change,
   };
@@ -72,9 +70,9 @@ test('with no table the desk gives way to the start page', () => {
   expect(html).not.toContain('answer-slot');
 });
 
-test('a question shows its four rows with a pill for each choice', () => {
+test('a question shows its steps one under another, with a pill for each choice', () => {
   const html = render(contractDef());
-  for (const title of ['desk.row_measure', 'desk.row_breakdown', 'desk.row_condition', 'desk.row_sort'] as const) {
+  for (const title of ['desk.row_table', 'desk.row_measure', 'desk.row_breakdown', 'desk.row_condition', 'desk.row_sort'] as const) {
     expect(html).toContain(`aria-label="${t(title)}"`);
   }
   const words = text(html);
@@ -84,17 +82,18 @@ test('a question shows its four rows with a pill for each choice', () => {
   expect(words).toContain(t('desk.bucket.month'));
   // Two or more conditions say they hold together.
   expect(words).toContain(t('builder.conditions_all'));
-  expect(html).toContain('shelf-stub');
   expect(html).toContain('answer-slot');
 });
 
-test('joined, the question and its answer are one sheet; spaced, they stand on the ground', () => {
+test('joined, the steps and the answer are one sheet; spaced, two cards, except around a card on its board', () => {
   const seamed = desk({ shape: 'seamed' });
   const spaced = desk({ shape: 'spaced' });
   expect(seamed).toContain('data-shape="seamed"');
   expect(seamed).toContain('on-sheet bg-panel');
   expect(spaced).toContain('data-shape="spaced"');
   expect(spaced).not.toContain('on-sheet');
+  expect(spaced).toContain('rounded-sheet bg-panel max-phone:overflow-clip');
+  expect(desk({ shape: 'spaced', onBoard: true })).not.toContain('rounded-sheet bg-panel max-phone:overflow-clip');
   for (const html of [seamed, spaced]) expect(html).toContain('head-slot');
 });
 
@@ -134,7 +133,7 @@ test('a pill says the admin name alone, and the original where there is none', (
   expect(plain).not.toContain('الحالة');
 });
 
-test('while the tables are read each row is a skeleton, and a failure has its message and a retry', () => {
+test('while the tables are read each step is a skeleton, and a failure has its message and a retry', () => {
   const loading = render(bareDef(), 'loading');
   expect(loading).toContain('aria-busy="true"');
   expect(loading).not.toContain(t('builder.measure_add'));
@@ -143,10 +142,13 @@ test('while the tables are read each row is a skeleton, and a failure has its me
   expect(failed).toContain(t('action.retry'));
 });
 
-test('plain rows offer the choice of their columns, and a question that calculates does not', () => {
-  const answer: DeskLayoutProps['answer'] = ({ columns }) => (columns ? 'pick-columns' : 'fixed-columns');
-  expect(desk({ def: bareDef(), answer })).toContain('pick-columns');
-  expect(desk({ def: contractDef(), answer })).toContain('fixed-columns');
+test('one number alone has no order, and plain rows and groups have one', () => {
+  const sum: BuilderDef = { ...bareDef(), measures: [{ fn: 'sum', column: { table: 'orders', name: 'total' }, as: 'sum_total' }] };
+  const step = `data-zone="sort"`;
+  expect(render(sum)).not.toContain(step);
+  expect(render({ ...sum, limit: 5 })).toContain(step);
+  expect(render(bareDef())).toContain(step);
+  expect(render(contractDef())).toContain(step);
 });
 
 test('conditions say how they hold together, and a breakdown says how it is read', () => {

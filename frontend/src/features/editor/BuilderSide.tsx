@@ -3,8 +3,10 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import type { Schema } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t, type MessageKey } from '../../i18n';
+import { DeskFrame } from '../builder/DeskFrame';
 import type { DeskControls } from '../builder/DeskLayout';
 import type { MoreEntry } from '../builder/DeskMore';
+import { StepsLoading } from '../builder/Step';
 import type { VisualReason } from '../builder/suggestVisual';
 import { hasPeriod } from '../dashboards/AnalyticCard';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
@@ -52,7 +54,7 @@ function useEntries({ draft, extra, onTab, runPrimary }: Pick<BuilderDeskProps, 
 /** The menu a download began from, where the focus goes back when its receipt leaves. */
 const moreButton = () => document.querySelector<HTMLElement>('[data-more] > * > button');
 
-const NO_CONTROLS: DeskControls = { settings: { open: false, toggle: () => undefined }, columns: undefined, more: null };
+const NO_CONTROLS: DeskControls = { settings: { open: false, toggle: () => undefined }, onColumn: undefined, more: null };
 
 /** The desk over the card's question, with the editor's parts in its slots. */
 export function BuilderDesk(props: BuilderDeskProps) {
@@ -66,14 +68,17 @@ export function BuilderDesk(props: BuilderDeskProps) {
   const def = builder.def;
   if (def === null) return null;
   const answer = (desk: DeskControls) => <DeskAnswer draft={draft} runPrimary={runPrimary} frame={frame} desk={desk} slot={slot} notice={tools.notice} />;
-  // While the builder's chunk loads, what the editor already has stays on the screen.
-  const loading = (
+  // While the builder's chunk loads, what the editor already has stands where the desk will have it.
+  const loading = def.table === '' ? (
     <div>
       {head}
       {database}
-      <div role="status" aria-busy="true" aria-label={t('builder.loading_schema')} className="px-6 py-3 text-muted max-phone:px-4">{def.table === '' && t('builder.pick_table')}</div>
-      {def.table !== '' && answer(NO_CONTROLS)}
+      <div role="status" aria-busy="true" aria-label={t('builder.loading_schema')} className="px-6 py-3 text-muted max-phone:px-4">{t('builder.pick_table')}</div>
     </div>
+  ) : (
+    <DeskFrame shape={shape} onBoard={frame !== null} head={head} side={<aside aria-label={t('desk.side')}>{database}<StepsLoading /></aside>}>
+      {answer(NO_CONTROLS)}
+    </DeskFrame>
   );
   return (
     <Suspense fallback={loading}>
@@ -96,8 +101,7 @@ export function BuilderDesk(props: BuilderDeskProps) {
         drawer={<SourceDrawer draft={draft} schema={props.schema} tab={props.tab} onTab={props.onTab} extra={props.extra} />}
         entries={entries}
         answer={answer}
-        folded={builder.folded}
-        onFold={builder.toggleSteps}
+        onBoard={frame !== null}
         onSql={builder.limited ? undefined : builder.startSql}
       />
     </Suspense>

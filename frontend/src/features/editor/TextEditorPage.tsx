@@ -136,7 +136,7 @@ function TextEditor({ dashboard, widget, kind, tabParam }: TextEditorProps) {
       }}
       className="builder-workbench flex h-full flex-col *:min-h-0 *:flex-1 max-phone:h-auto max-phone:pb-16"
     >
-      <DeskFrame shape={shape} head={head} side={<TextEditorSettings form={form} onForm={setForm} isNew={widget === null} tabs={dashboard.tabs} />}>
+      <DeskFrame shape={shape} onBoard head={head} side={<TextEditorSettings form={form} onForm={setForm} isNew={widget === null} tabs={dashboard.tabs} />}>
         <TextEditorWriter form={form} onForm={setForm} />
         <TextPreview dashboard={dashboard} widgetId={widget?.id ?? null} form={form} />
       </DeskFrame>

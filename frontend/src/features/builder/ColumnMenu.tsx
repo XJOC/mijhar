@@ -1,22 +1,21 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import type { BuilderDef } from '../../api/builder';
+import type { BuilderDef, ColumnRef } from '../../api/builder';
 import { Icon } from '../../components/icons';
 import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { BuilderIcon } from './builderIcons';
-import { applyColumnAction, columnActions, type ColumnAction, type ShelfColumn } from './columnActions';
+import { applyColumnAction, columnActions, type ColumnAction, type PickedColumn, type Zone } from './columnActions';
+import { columnItem, type ColumnItem } from './columnItem';
 import { fnWord } from './MeasurePanels';
 import { Panel, PanelBody } from './Panel';
 import type { OpenPanel, PanelState } from './panelState';
 import { isComputedRef, sameRef } from './refs';
-import { displayName } from './labels';
-import type { ShelfItem } from './shelfModel';
-import { Id, NameView, typeWord } from './ui';
+import { Id } from './ui';
 
 /** Where the question already has this very choice, or -1. A condition may repeat, so it never counts. */
-export function chosenAt(def: BuilderDef, column: ShelfColumn, action: ColumnAction): number {
+export function chosenAt(def: BuilderDef, column: PickedColumn, action: ColumnAction): number {
   switch (action.zone) {
     case 'measure':
       return def.measures.findIndex((m) => m.fn !== 'count' && m.fn === action.fn && sameRef(m.column, column.ref));
@@ -29,8 +28,8 @@ export function chosenAt(def: BuilderDef, column: ShelfColumn, action: ColumnAct
   }
 }
 
-/** The editor of a choice the question already has, so pressing it again changes it instead of adding a twin. */
-export function chosenEditor(def: BuilderDef, column: ShelfColumn, action: ColumnAction): PanelState | null {
+/** The editor of a choice the question already has, so picking it again changes it instead of adding a twin. */
+export function chosenEditor(def: BuilderDef, column: PickedColumn, action: ColumnAction): PanelState | null {
   const index = chosenAt(def, column, action);
   const measure = def.measures[index];
   const breakdown = def.breakdowns[index];
@@ -42,33 +41,37 @@ export function chosenEditor(def: BuilderDef, column: ShelfColumn, action: Colum
 
 const WORD = { breakdown: 'shelf.split', condition: 'shelf.filter', sort: 'shelf.sort' } as const;
 
-export function actionWord(action: ColumnAction): string {
+function actionWord(action: ColumnAction): string {
   return action.zone === 'measure' ? fnWord(action.fn) : t(WORD[action.zone]);
 }
 
 const ICON = { measure: 'sum', condition: 'funnel', sort: 'sort' } as const;
 
-function ActionIcon({ zone }: { zone: ColumnAction['zone'] }) {
-  return zone === 'breakdown' ? <Icon name="bars" size={14} className="text-muted" /> : <BuilderIcon name={ICON[zone]} className="text-muted" />;
+function ActionIcon({ zone }: { zone: Zone }) {
+  return zone === 'breakdown' ? <Icon name="bars" size={16} className="text-ink-2" /> : <BuilderIcon name={ICON[zone]} size={16} className="text-ink-2" />;
 }
 
 const ROW =
-  'flex min-h-field w-full items-center gap-2.5 px-3 py-1.5 text-start text-control hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] max-phone:min-h-11';
+  'flex min-h-10 w-full items-center gap-2.5 px-3 py-1.5 text-start text-control hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] max-phone:min-h-11';
 
 interface ActionListProps {
-  item: ShelfItem;
+  item: ColumnItem;
   onChoose: (action: ColumnAction) => void;
   /** Only a computed column, and only for someone who may write its expression. */
   onEdit?: (() => void) | undefined;
+  onLabels: () => void;
 }
 
 /** Each thing the column can do, named with the column, so a line reads as a whole sentence. */
-export function ColumnActionList({ item, onChoose, onEdit }: ActionListProps) {
+export function ColumnActionList({ item, onChoose, onEdit, onLabels }: ActionListProps) {
   const { def, schema } = useBuilderEnv();
   const name = item.label ?? item.name;
+  const actions = columnActions(def, schema, item.column);
+  // What sums a column up, then what it does to the rows.
+  const firstOfRows = actions.findIndex((action) => action.zone !== 'measure');
   return (
     <div role="menu" aria-label={name} onKeyDown={moveMenuFocus}>
-      {columnActions(def, schema, item.column).map((action, index) => {
+      {actions.map((action, index) => {
         const chosen = chosenAt(def, item.column, action) >= 0;
         return (
           <button
@@ -77,7 +80,7 @@ export function ColumnActionList({ item, onChoose, onEdit }: ActionListProps) {
             role="menuitem"
             data-first={index === 0 ? true : undefined}
             onClick={() => onChoose(action)}
-            className={ROW}
+            className={`${ROW} ${index > 0 && index === firstOfRows ? 'border-t border-seam' : ''}`}
           >
             <ActionIcon zone={action.zone} />
             <span className="min-w-0 flex-1 wrap-anywhere">
@@ -94,76 +97,64 @@ export function ColumnActionList({ item, onChoose, onEdit }: ActionListProps) {
       })}
       {onEdit && (
         <button type="button" role="menuitem" onClick={onEdit} className={`${ROW} border-t border-seam`}>
-          <Icon name="edit" size={16} className="text-muted" />
+          <Icon name="edit" size={16} className="text-ink-2" />
           {t('shelf.edit_computed')}
         </button>
       )}
+      <button type="button" role="menuitem" onClick={onLabels} className={`${ROW} border-t border-seam`}>
+        <Icon name="settings" size={16} className="text-ink-2" />
+        {t('builder.column_edit')}
+      </button>
     </div>
   );
 }
 
-export function ColumnTitle({ item }: { item: ShelfItem }): ReactNode {
-  return (
-    <>
-      {isComputedRef(item.column.ref) ? <Id>{item.name}</Id> : <NameView name={displayName(item.label, item.name)} />}
-      <span className="ms-2 text-label font-normal text-muted">{typeWord(item.info)}</span>
-    </>
-  );
+/** The one place that says a column's own name beside the admin's, for whoever writes SQL too. */
+function ColumnTitle({ item }: { item: ColumnItem }): ReactNode {
+  if (item.label === null) return <Id>{item.name}</Id>;
+  return <>{item.label} <Id className="font-normal text-muted">{item.name}</Id></>;
 }
 
-/** What a chosen action does: the question changes at once, or an editor opens at `anchor`. */
-export function useColumnChoice(onOpen: OpenPanel) {
-  const env = useBuilderEnv();
-  return {
-    choose(item: ShelfItem, action: ColumnAction, anchor: HTMLElement) {
-      const editor = chosenEditor(env.def, item.column, action);
-      if (editor) {
-        onOpen(editor, anchor);
-        return;
-      }
-      const result = applyColumnAction(env.def, env.schema, item.column, action);
-      if ('open' in result) onOpen(result.open, anchor);
-      else env.onDef?.(result.def);
-    },
-    /** The editor of a computed column, or nothing when the column is not one the person may edit. */
-    editor(item: ShelfItem, anchor: HTMLElement): (() => void) | undefined {
-      const { ref } = item.column;
-      if (env.limited || !isComputedRef(ref)) return undefined;
-      const index = env.def.computed.findIndex((c) => c.name === ref.computed);
-      return () => onOpen({ kind: 'computed', index }, anchor);
-    },
-  };
-}
-
-export interface OpenColumn {
-  item: ShelfItem;
+interface ColumnMenuProps {
+  column: ColumnRef;
+  /** The column's head over the rows. */
   anchor: HTMLElement;
+  /** The step the choice stands in, where the focus follows it. */
+  onStep: (zone: Zone) => void;
+  onOpen: OpenPanel;
+  /** How the column is named and shown. */
+  onLabels: () => void;
+  onClose: () => void;
 }
 
-/** The menu of the pressed column, beside it. A second press on the column closes it. */
-export function useColumnMenu(onOpen: OpenPanel) {
-  const [open, setOpen] = useState<OpenColumn | null>(null);
-  const choice = useColumnChoice(onOpen);
-  const press = (item: ShelfItem, anchor: HTMLElement) =>
-    setOpen((current) => (current?.item.key === item.key ? null : { item, anchor }));
-  const close = () => setOpen(null);
-  let menu: ReactNode = null;
-  if (open) {
-    const edit = choice.editor(open.item, open.anchor);
-    menu = (
-      <Panel key={open.item.key} title={<ColumnTitle item={open.item} />} anchor={open.anchor} onClose={close}>
-        <PanelBody>
-          <ColumnActionList
-            item={open.item}
-            onChoose={(action) => {
-              close();
-              choice.choose(open.item, action, open.anchor);
-            }}
-            onEdit={edit && (() => { close(); edit(); })}
-          />
-        </PanelBody>
-      </Panel>
-    );
-  }
-  return { openKey: open?.item.key ?? null, press, menu };
+/** What a column can do, beside its head: the question changes at once, or an editor asks for what is missing. */
+export function ColumnMenu({ column, anchor, onStep, onOpen, onLabels, onClose }: ColumnMenuProps) {
+  const env = useBuilderEnv();
+  const { def, schema, labels, limited, onDef } = env;
+  const item = columnItem(def, schema, labels, column);
+  if (item === null) return null;
+  const then = (run: () => void) => () => {
+    onClose();
+    run();
+  };
+  const choose = (action: ColumnAction) => {
+    onStep(action.zone);
+    const editor = chosenEditor(def, item.column, action);
+    const result = editor ? { open: editor } : applyColumnAction(def, schema, item.column, action);
+    if ('open' in result) onOpen(result.open, anchor);
+    else onDef?.(result.def);
+  };
+  const computed = isComputedRef(column) ? def.computed.findIndex((c) => c.name === column.computed) : -1;
+  return (
+    <Panel title={<ColumnTitle item={item} />} anchor={anchor} onClose={onClose}>
+      <PanelBody>
+        <ColumnActionList
+          item={item}
+          onChoose={(action) => then(() => choose(action))()}
+          onEdit={limited || computed < 0 ? undefined : then(() => onOpen({ kind: 'computed', index: computed }, anchor))}
+          onLabels={then(onLabels)}
+        />
+      </PanelBody>
+    </Panel>
+  );
 }

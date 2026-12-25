@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 import type { Tab, TextCardType } from '../../api/types';
 import { t } from '../../i18n';
-import { DESK_SIDE } from '../builder/DeskFrame';
 import { SETTINGS_SELECT, SettingsGroup } from './columnControls';
 import { ChoiceSegmented } from './fieldControls';
 import { HEIGHT_LABEL } from './layoutInput';
@@ -75,7 +74,7 @@ function Formats() {
 export function TextEditorSettings({ form, onForm, isNew, tabs }: TextEditorSettingsProps) {
   const text = form.kind === 'text';
   return (
-    <aside aria-label={t('text_editor.settings')} className={`${DESK_SIDE} overflow-auto pt-1.5 max-phone:order-last max-phone:overflow-visible max-phone:border-t max-phone:border-seam`}>
+    <aside aria-label={t('text_editor.settings')} className="flex min-h-0 min-w-0 flex-col overflow-auto pt-1.5 max-phone:order-last max-phone:overflow-visible">
       {isNew && (
         <SettingsGroup title={t('text_editor.kind')}>
           <ChoiceSegmented label={t('text_editor.kind')} value={form.kind} options={KINDS} onChange={(kind) => onForm({ ...form, kind })} />

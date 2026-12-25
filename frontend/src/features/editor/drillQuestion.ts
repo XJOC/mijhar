@@ -58,13 +58,17 @@ export function drillQuestion(def: BuilderDef, schema: Schema, name: string, val
   return validateBuilderDef(detail).length ? null : detail;
 }
 
-/** A header can have an alias. Only use a unique reference from the current row projection. */
-export function textColumn(def: BuilderDef, schema: Schema, name: string): ColumnRef | null {
+/** The column behind a name over plain rows. A name two columns share points at neither. */
+export function rowColumn(def: BuilderDef, schema: Schema, name: string): ColumnRef | null {
   if (hasSummary(def)) return null;
   const selected = def.columns.filter((ref) => ('computed' in ref ? ref.computed : ref.name) === name);
   const ref = def.columns.length ? selected[0] : { table: def.table, name };
-  if (!ref || selected.length > 1 || columnInfo(def, schema, ref)?.kind !== 'text') return null;
-  return ref;
+  return !ref || selected.length > 1 || columnInfo(def, schema, ref) === null ? null : ref;
+}
+
+export function textColumn(def: BuilderDef, schema: Schema, name: string): ColumnRef | null {
+  const ref = rowColumn(def, schema, name);
+  return ref !== null && columnInfo(def, schema, ref)?.kind === 'text' ? ref : null;
 }
 
 export function cellChoices(def: BuilderDef, column: ColumnRef, raw: string) {

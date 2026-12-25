@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { ShelfColumn, Zone } from './columnActions';
+import type { Zone } from './columnActions';
 import * as ops from './defOps';
 import { t, type MessageKey } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
@@ -8,23 +8,18 @@ import { sourceKey, type Missing } from './missing';
 import { MissingNotes } from './MissingNotes';
 import type { PanelState } from './panelState';
 import { AddButton, Pill } from './Pill';
-import type { RowsProps } from './QuestionPanel';
-import { RowDrop } from './RowDrop';
+import type { StepProps } from './QuestionSteps';
 import { ConditionWords, BreakdownWords, MeasureWords, SortWords } from './PillWords';
 import { sortTargets } from './sortWords';
 import { inOpeningOrder } from './starters';
-import { Pills } from './StepSection';
+import { Pills, Step } from './Step';
 import { Hint } from './ui';
 
-interface RowProps extends RowsProps {
-  moving: ShelfColumn | null;
-}
-
-/** What holds the choices of a row that are gone, by the key each pill goes by. */
+/** What holds the choices of a step that are gone, by the key each pill goes by. */
 const goneKeys = (missing: readonly Missing[]) => new Set(missing.map((item) => sourceKey(item.source)));
 
-interface ChoicesProps<T> extends RowProps {
-  zone: Exclude<Zone, 'sort'>;
+interface ChoicesProps<T> extends StepProps {
+  name: Exclude<Zone, 'sort'>;
   items: readonly T[];
   /** Its editor, and the question without it. */
   editor: (item: T, index: number) => PanelState;
@@ -38,29 +33,30 @@ interface ChoicesProps<T> extends RowProps {
   children?: ReactNode;
 }
 
-/** A row of one kind of choice: a pill for each, and the way to one more. */
-function Choices<T>({ zone, items, editor, without, words, removeLabel, add, notes, children, openKey, onOpen, missing, moving }: ChoicesProps<T>) {
+/** A step of one kind of choice: a pill for each, and the way to one more. */
+function Choices<T>({ name, items, editor, without, words, removeLabel, add, notes, children, openKey, onOpen, missing }: ChoicesProps<T>) {
   const gone = goneKeys(missing);
+  const empty = items.length === 0;
   return (
-    <RowDrop zone={zone} moving={moving} onOpen={onOpen}>
+    <Step name={name}>
       <Pills>
         {items.map((item, index) => {
-          const key = `${zone}:${String(index)}`;
+          const key = `${name}:${String(index)}`;
           return (
             <Pill key={key} linkKey={key} open={openKey === key} bad={gone.has(key)} remove={{ label: t(removeLabel), run: () => without(index) }} onOpen={(anchor) => onOpen(editor(item, index), anchor)}>
               {words(item, gone.has(key))}
             </Pill>
           );
         })}
-        <AddButton onOpen={(anchor) => onOpen(add.opens, anchor)}>{t(items.length > 0 ? add.another : add.first)}</AddButton>
+        <AddButton look={empty ? 'wide' : 'mark'} onOpen={(anchor) => onOpen(add.opens, anchor)}>{t(empty ? add.first : add.another)}</AddButton>
       </Pills>
       {children}
       <MissingNotes missing={missing} kinds={notes} />
-    </RowDrop>
+    </Step>
   );
 }
 
-const QUIET_SELECT = 'h-field max-w-full rounded-sm bg-transparent px-2 text-control text-ink-2 hover:bg-nav-hover hover:text-ink';
+const QUIET_SELECT = '-ms-2 h-field max-w-full self-start rounded-sm bg-transparent px-2 text-control text-ink-2 hover:bg-nav-hover hover:text-ink';
 
 function ConditionsMode() {
   const { def, onDef } = useBuilderEnv();
@@ -76,10 +72,10 @@ function ConditionsMode() {
   </>;
 }
 
-export function ConditionRow(props: RowProps) {
+export function ConditionStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
-    <Choices {...props} zone="condition" items={def.conditions} notes={['condition']} removeLabel="desk.remove_condition"
+    <Choices {...props} name="condition" items={def.conditions} notes={['condition']} removeLabel="desk.remove_condition"
       editor={(draft, index) => ({ kind: 'cond', index, draft, join: null })}
       without={(index) => onDef?.(ops.removeCondition(def, index))}
       words={(condition, gone) => <ConditionWords condition={condition} gone={gone} />}
@@ -89,10 +85,10 @@ export function ConditionRow(props: RowProps) {
   );
 }
 
-export function MeasureRow(props: RowProps) {
+export function MeasureStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
-    <Choices {...props} zone="measure" items={def.measures} notes={['measure', 'column']} removeLabel="desk.remove_measure"
+    <Choices {...props} name="measure" items={def.measures} notes={['measure']} removeLabel="desk.remove_measure"
       editor={(draft, index) => ({ kind: 'measure', index, draft, join: null })}
       without={(index) => onDef?.(ops.removeMeasure(def, index))}
       words={(measure, gone) => <MeasureWords measure={measure} gone={gone} />}
@@ -100,10 +96,10 @@ export function MeasureRow(props: RowProps) {
   );
 }
 
-export function BreakdownRow(props: RowProps) {
+export function BreakdownStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
-    <Choices {...props} zone="breakdown" items={def.breakdowns} notes={['breakdown']} removeLabel="desk.remove_breakdown"
+    <Choices {...props} name="breakdown" items={def.breakdowns} notes={['breakdown']} removeLabel="desk.remove_breakdown"
       editor={(draft, index) => ({ kind: 'break', index, draft, join: null })}
       without={(index) => onDef?.(ops.removeBreakdown(def, index))}
       words={(breakdown, gone) => <BreakdownWords breakdown={breakdown} gone={gone} />}
@@ -111,40 +107,41 @@ export function BreakdownRow(props: RowProps) {
   );
 }
 
-/** The order and how much of the answer is shown, each a pill that always has an answer. */
-export function SortRow({ openKey, onOpen, missing, moving }: RowProps) {
+/** The order of the answer, and how much of it is shown once somebody limits it. */
+export function SortStep({ openKey, onOpen, missing }: StepProps) {
   const env = useBuilderEnv();
   const { def } = env;
   const gone = goneKeys(missing);
   const things = sortTargets(env).length;
   // One number has no order, unless one was left on it, which must stay in reach to be removed.
-  const lone = def.measures.length === 1 && def.breakdowns.length === 0 && def.sort.length === 0 && def.limit === null;
+  if (def.measures.length === 1 && def.breakdowns.length === 0 && def.sort.length === 0 && def.limit === null) return null;
   // A second order settles ties, which takes a first one somebody chose, and more to choose from than the number and
   // what it is split by.
   const more = def.sort.length === 0 ? things > 0 : !inOpeningOrder(def, env.schema) && things > Math.max(2, def.sort.length);
   return (
-    <RowDrop zone="sort" moving={moving} onOpen={onOpen}>
-      {lone ? <p className="flex min-h-field items-center text-control text-ink-2">{t('desk.one_number')}</p> : (
-        <Pills>
-          {def.sort.map((sort, index) => {
-            const key = `sort:${String(index)}`;
-            return (
-              <Pill key={key} select linkKey={key} open={openKey === key} bad={gone.has(key)} onOpen={(anchor) => onOpen({ kind: 'sort', index, draft: sort }, anchor)}>
-                <SortWords sort={sort} gone={gone.has(key)} />
-              </Pill>
-            );
-          })}
+    <Step name="sort">
+      <Pills>
+        {def.sort.map((sort, index) => {
+          const key = `sort:${String(index)}`;
+          return (
+            <Pill key={key} select linkKey={key} open={openKey === key} bad={gone.has(key)} onOpen={(anchor) => onOpen({ kind: 'sort', index, draft: sort }, anchor)}>
+              <SortWords sort={sort} gone={gone.has(key)} />
+            </Pill>
+          );
+        })}
+        {def.limit !== null && (
           <Pill select linkKey="limit" open={openKey === 'limit'} onOpen={(anchor) => onOpen({ kind: 'limit' }, anchor)}>
-            {def.limit === null ? t('desk.all_results') : t('desk.first_results').replace('{count}', def.limit.toLocaleString('en-US'))}
+            {t('desk.first_results').replace('{count}', def.limit.toLocaleString('en-US'))}
           </Pill>
-          {more && (
-            <AddButton onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'desc' } }, anchor)}>
-              {t(def.sort.length > 0 ? 'desk.sort_another' : 'builder.sort_add')}
-            </AddButton>
-          )}
-        </Pills>
-      )}
+        )}
+        {more && (
+          <AddButton look={def.sort.length > 0 ? 'mark' : 'words'} onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'desc' } }, anchor)}>
+            {t(def.sort.length > 0 ? 'desk.sort_another' : 'builder.sort_add')}
+          </AddButton>
+        )}
+        {def.limit === null && <AddButton look="words" onOpen={(anchor) => onOpen({ kind: 'limit' }, anchor)}>{t('desk.limit_add')}</AddButton>}
+      </Pills>
       <MissingNotes missing={missing} kinds={['sort']} />
-    </RowDrop>
+    </Step>
   );
 }

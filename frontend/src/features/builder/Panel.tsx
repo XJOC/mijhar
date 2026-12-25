@@ -22,16 +22,13 @@ export function panelPosition(pill: AnchorBox, rtl: boolean, width: number, heig
   const above = pill.top - GAP_PX - EDGE_PX;
   if (pill.bottom <= 0 || pill.top >= height) return null;
   const first = rtl ? width - pill.right : pill.left;
+  const beside = (side: 'after' | 'before', start: number) => ({ start, side, tip: (pill.top + pill.bottom - height) / 2, room: height - 2 * EDGE_PX });
+  // Over what follows the pill, and not over the steps above it.
+  const after = (rtl ? width - pill.left : pill.right) + GAP_PX;
+  if (below < LIST_ROOM && after + panelWidth <= width - EDGE_PX) return beside('after', after);
   if (Math.max(above, below) < LIST_ROOM) {
-    const after = (rtl ? width - pill.left : pill.right) + GAP_PX;
     const before = first - GAP_PX - panelWidth;
-    const fitsAfter = after + panelWidth <= width - EDGE_PX;
-    if (fitsAfter || before >= EDGE_PX) {
-      return {
-        start: fitsAfter ? after : before, side: fitsAfter ? 'after' : 'before',
-        tip: (pill.top + pill.bottom - height) / 2, room: height - 2 * EDGE_PX,
-      };
-    }
+    if (before >= EDGE_PX) return beside('before', before);
     if (Math.max(above, below) < MIN_ROOM) return null;
   }
   const up = below < Math.min(LIST_ROOM, above);

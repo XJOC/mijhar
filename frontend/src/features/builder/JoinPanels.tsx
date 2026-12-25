@@ -10,6 +10,7 @@ import { joinDirection } from './joinDirection';
 import { JoinSentence } from './JoinSentence';
 import { suggestJoins, type JoinSuggestion } from './joinSuggestions';
 import { JoinGlyph, JoinKeys, validKeys } from './JoinKeys';
+import { JoinStats } from './JoinStats';
 import { tableLabel } from './labels';
 import { GroupHeading, NameSelect, NoMatches, OptionRow, RadioRow, SearchField } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
@@ -169,6 +170,7 @@ export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
 
 interface JoinEditProps {
   anchor: HTMLElement | null;
+  index: number;
   join: BuilderJoin;
   onChange: (join: BuilderJoin) => void;
   onRemove: () => void;
@@ -176,7 +178,7 @@ interface JoinEditProps {
 }
 
 /** Join kinds, each named by what it keeps (docs/design/builder.md, Joins). */
-export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClose }: JoinEditProps) {
+export function JoinEditPanel({ anchor, index, join: initial, onChange, onRemove, onClose }: JoinEditProps) {
   const { schema } = useBuilderEnv();
   const [join, change] = useState(initial);
   const done = () => { if (validKeys(join)) onChange(join); };
@@ -184,7 +186,7 @@ export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClo
     <Panel
       title={
         <>
-          {t('builder.join_of')} <Id>{join.table}</Id>
+          {t('builder.join_of')} <TableName table={join.table} />
         </>
       }
       anchor={anchor}
@@ -204,12 +206,12 @@ export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClo
             onChange={() => change({ ...join, kind: 'left' })}
             title={
               <>
-                <JoinGlyph kind="left" /> {t('builder.join_keeps')} <Id>{join.from}</Id>
+                <JoinGlyph kind="left" /> {t('builder.join_keeps')} <TableName table={join.from} />
               </>
             }
             note={
               <>
-                {t('builder.join_left_note_before')} <Id>{join.table}</Id> {t('builder.join_left_note_after')}
+                {t('builder.join_left_note_before')} <TableName table={join.table} /> {t('builder.join_left_note_after')}
               </>
             }
           />
@@ -220,15 +222,17 @@ export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClo
             title={<><JoinGlyph kind="inner" /> {t('builder.join_matching')}</>}
             note={
               <>
-                {t('builder.join_inner_note_before')} <Id>{join.from}</Id> {t('builder.join_inner_note_after')} <Id>{join.table}</Id>.
+                {t('builder.join_inner_note_before')} <TableName table={join.from} /> {t('builder.join_inner_note_after')} <TableName table={join.table} />.
               </>
             }
           />
           <RadioRow name="join-kind" checked={join.kind === 'right_outer'} onChange={() => change({ ...join, kind: 'right_outer' })}
-            title={<><JoinGlyph kind="right_outer" /> {t('builder.join_keeps')} <Id>{join.table}</Id></>}
+            title={<><JoinGlyph kind="right_outer" /> {t('builder.join_keeps')} <TableName table={join.table} /></>}
             note={t('builder.right_note')} />
         </div>
         <JoinKeys join={join} change={change} />
+        {/* It counts the join the question has, so a changed one has to be saved first. */}
+        {join === initial && <JoinStats index={index} />}
       </PanelBody>
       <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!validKeys(join)} />
     </Panel>

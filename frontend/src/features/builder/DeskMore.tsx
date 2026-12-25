@@ -11,10 +11,10 @@ import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { hasSummary } from './defOps';
 import { displayName, tableLabel } from './labels';
-import { ROW_TITLE } from './RowDrop';
 import { SamplePanel } from './StagePreview';
 import { stageQuery } from './stageQuery';
 import { depth, nextStage } from './stages';
+import { STEP_TITLE } from './Step';
 
 /** A row of the editor's own in "المزيد": the question's filters, the rows behind a mark, a file of the answer. */
 export interface MoreEntry {
@@ -38,8 +38,6 @@ interface DeskMoreProps {
   entries: readonly (readonly MoreEntry[])[];
   /** A part of the question is gone, so it cannot go on to another stage. */
   blocked: boolean;
-  folded: boolean;
-  onFold: () => void;
 }
 
 /** The steps a sample can be read after, each by name. */
@@ -53,8 +51,8 @@ function useSampleSteps(): { key: string; label: string; query: BuilderDef }[] {
       label: t('desk.preview_join').replace('{table}', displayName(tableLabel(labels, join.table), join.table).text),
       query: stageQuery(def, index),
     })),
-    ...(def.conditions.length ? [{ key: 'filter', label: after(t(ROW_TITLE.condition)), query: stageQuery(def, 'filter') }] : []),
-    ...(hasSummary(def) ? [{ key: 'summary', label: after(t(ROW_TITLE.measure)), query: stageQuery(def, 'summary') }] : []),
+    ...(def.conditions.length ? [{ key: 'filter', label: after(t(STEP_TITLE.condition)), query: stageQuery(def, 'filter') }] : []),
+    ...(hasSummary(def) ? [{ key: 'summary', label: after(t(STEP_TITLE.measure)), query: stageQuery(def, 'summary') }] : []),
   ];
 }
 
@@ -85,7 +83,7 @@ export function StageLine() {
   const previous = def.source;
   if (!previous) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 px-6 pt-2 text-label max-phone:px-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 text-label max-sheet:px-4">
       <span className="font-semibold">{t('builder.stage').replace('{n}', formatNumber(depth(def)))}</span>
       <Button title={t('builder.previous_hint')} onClick={() => onDef?.(previous)}>{t('builder.previous_stage')}</Button>
     </div>
@@ -98,7 +96,7 @@ function Group({ children }: { children: ReactNode }) {
 
 type ItemsProps = DeskMoreProps & { close: () => void; onSample: (title: string, query: BuilderDef) => void };
 
-function Items({ entries, blocked, folded, onFold, close, onSample }: ItemsProps) {
+function Items({ entries, blocked, close, onSample }: ItemsProps) {
   const steps = useSampleSteps();
   const pick = (run: () => void) => () => {
     close();
@@ -124,11 +122,6 @@ function Items({ entries, blocked, folded, onFold, close, onSample }: ItemsProps
             <Icon name="eye" size={18} />{step.label}
           </button>
         ))}
-      </Group>
-      <Group>
-        <button type="button" className={MENU_ROW} onClick={pick(onFold)}>
-          <Icon name="chevronDown" size={18} className={folded ? '' : 'rotate-180'} />{t(folded ? 'builder.expand' : 'builder.fold')}
-        </button>
       </Group>
     </>
   );

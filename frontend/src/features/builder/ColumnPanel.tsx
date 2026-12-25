@@ -1,19 +1,14 @@
 import { useState } from 'react';
 
-import type { BuilderJoin, ColumnMeasure, ColumnRef } from '../../api/builder';
+import type { ColumnMeasure } from '../../api/builder';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
+import type { PickedColumn } from './columnActions';
 import type { ColumnPurpose } from './columnInfo';
 import { pickGroups, searchGroups, type PickGroup } from './columnPicker';
 import { GroupHeading, NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
 import { ColumnIcon, Id, TableColumnName, TableName, typeWord } from './ui';
-
-/** A column the person picked, with the join that must come with it when its table is only related. */
-export interface PickedColumn {
-  ref: ColumnRef;
-  join: BuilderJoin | null;
-}
 
 interface ColumnPanelProps {
   anchor: HTMLElement | null;
