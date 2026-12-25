@@ -83,7 +83,7 @@ export function DateValueEditor({ label, value, today, onChange }: DateValueEdit
         <select
           value={presetOf(choice)}
           onChange={(event) => set(choiceOfPreset(event.target.value as PresetId, choice))}
-          className="min-w-0 cursor-pointer appearance-none bg-transparent pe-5 text-ink outline-none"
+          className="min-w-0 cursor-pointer appearance-none self-stretch bg-transparent pe-5 text-ink outline-none"
         >
           {PRESET_IDS.map((id) => (
             <option key={id} value={id}>

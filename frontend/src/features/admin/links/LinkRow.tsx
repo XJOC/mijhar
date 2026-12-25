@@ -96,7 +96,7 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
     <>
       <tr className={row}>
         <td className={`${bodyCellClass} align-top`}>
-          <Link to={`/dashboards/${String(link.dashboard_id)}`} className="font-semibold text-ink no-underline hover:text-accent-text">
+          <Link to={`/dashboards/${String(link.dashboard_id)}`} className="relative font-semibold text-ink no-underline hover:text-accent-text max-phone:after:absolute max-phone:after:-inset-x-2 max-phone:after:-inset-y-3">
             {link.dashboard_title}
           </Link>
           <span className="block text-label text-muted">{placeOf(link)}</span>
