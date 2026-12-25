@@ -2844,7 +2844,7 @@
   "rare.end": "Endsumme anzeigen",
   "rare.axes": "Wählen Sie eindeutige Dimensionen und ein numerisches Maß aus.",
   "rare.map_note": "Entspricht den dreizehn Verwaltungsregionen von Saudi-Arabien.",
-  "rare.fit": "Passt zu Ihrem Ergebnis",
+  "rare.fit": "Passt auch zu Ihrem Ergebnis: {types}",
   "pivot.total": "Gesamt",
   "pivot.duplicate": "Wiederholte Paare verwenden den ersten Wert.",
   "pivot.cut": "Das Ergebnis ist abgeschnitten. Grenzen Sie die Abfrage ein, um vollständige Gesamtsummen anzuzeigen.",

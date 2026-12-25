@@ -76,6 +76,11 @@ export function validAxes(type: RareType, v: VisualConfig, result?: QueryResult 
   });
 }
 
+/** A waterfall is a way up and down; amounts that only add up are plain columns. */
+function goesBothWays(values: QueryResult['rows'][number]): boolean {
+  return values.some((value) => Number(value) > 0) && values.some((value) => Number(value) < 0);
+}
+
 /** Suggestions describe the whole result. A user can still pick a subset manually. */
 export function fittingTypes(result: QueryResult | null): RareType[] {
   if (!result || result.truncated || !result.rows.length) return [];
@@ -89,8 +94,8 @@ export function fittingTypes(result: QueryResult | null): RareType[] {
   }
   if (dims.length !== 1 || columns.length !== 2) return [];
   const fits: RareType[] = [];
-  if (rows.length >= 3) fits.push('waterfall');
   const i = columns.indexOf(dims[0] ?? '');
+  if (rows.length >= 3 && goesBothWays(rows.map((row) => row[1 - i] ?? null))) fits.push('waterfall');
   if (rows.every((row) => regionId(row[i]) !== undefined)) fits.push('map');
   return fits;
 }

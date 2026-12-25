@@ -2844,7 +2844,7 @@
   "rare.end": "Son toplamı göster",
   "rare.axes": "Farklı boyutlar ve bir sayısal ölçüm seçin.",
   "rare.map_note": "Suudi Arabistan'ın on üç idari bölgesiyle eşleşir.",
-  "rare.fit": "Sonucunuza uygun",
+  "rare.fit": "Sonucunuza bunlar da uygun: {types}",
   "pivot.total": "Toplam",
   "pivot.duplicate": "Tekrarlanan çiftler ilk değeri kullanır.",
   "pivot.cut": "Sonuç kısaltıldı. Eksiksiz toplamları göstermek için sorguyu daraltın.",

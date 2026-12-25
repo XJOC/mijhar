@@ -2775,7 +2775,7 @@
   "rare.end": "显示最终总计",
   "rare.axes": "请选择不同的维度和一个数值度量。",
   "rare.map_note": "匹配沙特阿拉伯的 13 个行政区。",
-  "rare.fit": "适合您的结果",
+  "rare.fit": "也适合您的结果：{types}",
   "pivot.total": "总计",
   "pivot.duplicate": "重复的行列组合只采用第一个值。",
   "pivot.cut": "结果已被截断。请缩小查询范围以显示完整的总计。",

@@ -2,9 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
 import type { BuilderDef } from '../../api/builder';
-import type { QueryResult } from '../../api/types';
+import type { ChartType, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
+import { joinList } from '../../i18n/list';
 import { emptyDef, withTable } from '../builder/defOps';
+import { fill } from '../dashboards/drill';
+import { CHART_TYPE_LABEL } from './chartTypes';
 import { ColumnsGroup } from './ColumnsGroup';
 import { fittingTypes, validAxes } from './rareAxes';
 import { TypeTiles } from './TypeTiles';
@@ -12,17 +15,24 @@ import { visualFor } from './typeConfig';
 import { emptyWidget, setupProblem, withType } from './widgetInput';
 
 const flow: QueryResult = { columns: ['from', 'to', 'v'], rows: [['A', 'B', '2.1'], ['C', 'B', '4.2']], truncated: false };
+const steps: QueryResult = { columns: ['step', 'v'], rows: [['A', '184.2'], ['B', '142.8'], ['C', '-58.9']], truncated: false };
 const places: QueryResult = { columns: ['name', 'v'], rows: [['الرياض', 5], ['عسير', 2], ['حائل', 0]], truncated: false };
 
 test('the type picker suggests matching shapes without forbidding other types', () => {
   expect(fittingTypes(null)).toEqual([]);
-  expect(fittingTypes(places)).toEqual(['waterfall', 'map']);
+  expect(fittingTypes(places)).toEqual(['map']);
+  // Amounts that only add up are no way up and down.
+  expect(fittingTypes(steps)).toEqual(['waterfall']);
+  expect(fittingTypes({ ...steps, rows: [['A', 1], ['B', -2]] })).toEqual([]);
   expect(fittingTypes(flow)).toEqual(['sankey', 'pivot']);
   expect(fittingTypes({ ...places, rows: [['A', 1], ['B', 2]] })).toEqual([]);
   expect(fittingTypes({ ...flow, truncated: true })).toEqual([]);
   const tiles = renderToStaticMarkup(<TypeTiles result={flow} value="table" onChange={() => undefined} />);
   expect(tiles).toContain('aria-live="polite"');
-  expect(tiles.split(t('rare.fit'))).toHaveLength(4);
+  const fits = (types: readonly ChartType[]) => fill(t('rare.fit'), { types: joinList(types.map((type) => t(CHART_TYPE_LABEL[type]))) });
+  expect(tiles).toContain(fits(['sankey', 'pivot']));
+  // The chosen one needs no suggestion beside it.
+  expect(renderToStaticMarkup(<TypeTiles result={flow} value="pivot" onChange={() => undefined} />)).toContain(fits(['sankey']));
   expect(tiles).not.toContain('disabled');
 });
 

@@ -101,17 +101,17 @@ A cross-tab inside the board's table card: the Data table rules apply (header 13
 - **Size:** suited to 3 by 2 or 4 by 2; 2 by 2 holds 3 columns before it scrolls. A 1-wide card scrolls sideways.
 
 ### Picker and the result fit
-- **Fit marks:** after a run, a new type's tile whose shape matches the result carries a 12px check glyph at its inline-end top corner, and a line under the grid says "يناسب نتيجتك: تدفق، محوري" (or "نتيجتك لا تناسب أياً من الأنواع الأربعة الجديدة"). The mark is a 14px check in ink at stroke 2.4, not a colour; the tile's accessible name gains "يناسب نتيجتك", the line under the grid is a polite live region, and the other 11 tiles are unchanged. A tile without the mark can still be picked.
+- **Fit line:** after a run, a polite live line under the grid names the rare types that the result also fits: "يناسب نتيجتك أيضاً: تدفق ومحوري". It leaves out the chosen one and says nothing when there is none. The tiles carry no mark: a tick on one beside the chosen one, which is filled, read as two choices. Any tile can be picked.
 - **Fit rules** (counts are of the result's columns; text includes dates):
 
 | Type | Fits when |
 | --- | --- |
-| شلال | one text column, one numeric column, 3 rows or more |
+| شلال | one text column, one numeric column, 3 rows or more, and amounts both above and below zero: amounts that only add up are columns |
 | تدفق | two text columns and at least one numeric column |
 | خريطة | one text column whose values match region names, and one numeric column |
 | محوري | two text columns and at least one numeric column |
 
-  Sankey and pivot share a shape and both show the mark: the analyst knows which one they mean.
+  Sankey and pivot share a shape and the line names both: the analyst knows which one they mean.
 - **When the picked type does not fit,** the card and the settings column show one sentence, and nothing is guessed:
   - شلال: "الشلال يحتاج عمود تسميات واحداً وعمود قيمة رقمياً. نتيجة هذا الاستعلام فيها عمودان نصيان وعمود رقمي واحد."
   - تدفق: "التدفق يحتاج عمودين نصيين للمصدر والهدف وعمود قيمة رقمياً. نتيجة هذا الاستعلام فيها عمود نصي واحد وعمود رقمي واحد."

@@ -3506,7 +3506,7 @@
   "rare.end": "Show final total",
   "rare.axes": "Select distinct dimensions and one numeric measure.",
   "rare.map_note": "Matches the thirteen administrative regions of Saudi Arabia.",
-  "rare.fit": "Fits your result",
+  "rare.fit": "Also fits your result: {types}",
   "pivot.total": "Total",
   "pivot.duplicate": "Repeated pairs use the first value.",
   "pivot.cut": "The result is truncated. Narrow the query to show complete totals.",

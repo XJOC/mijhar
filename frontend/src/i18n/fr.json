@@ -2913,7 +2913,7 @@
   "rare.end": "Afficher le total final",
   "rare.axes": "Sélectionnez des dimensions distinctes et une mesure numérique.",
   "rare.map_note": "Correspond aux treize régions administratives de l'Arabie saoudite.",
-  "rare.fit": "Correspond à votre résultat",
+  "rare.fit": "Convient aussi à votre résultat : {types}",
   "pivot.total": "Total",
   "pivot.duplicate": "Les paires répétées utilisent la première valeur.",
   "pivot.cut": "Le résultat est tronqué. Restreignez la requête pour afficher des totaux complets.",
