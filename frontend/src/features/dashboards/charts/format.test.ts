@@ -230,6 +230,20 @@ test('values that are not dates stay as they are', () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+  vi.resetModules();
+});
+
+test('a German page writes decimal text, plain numbers and shares with the same signs', async () => {
+  vi.stubGlobal('navigator', { languages: ['de'], language: 'de' });
+  vi.resetModules();
+  const german = await import('./format');
+  expect(german.formatNumber('86871.32')).toBe('86.871,32');
+  expect(german.formatNumber(86871.32)).toBe('86.871,32');
+  expect(german.formatNumber('-1234567.50')).toBe('\u22121.234.567,50');
+  expect(german.formatShare(0.8624)).toBe('86,2\u00a0%');
+  // What the server sent is still read with its own point.
+  expect(german.toNumber('86871.32')).toBe(86871.32);
 });
 
 test('a time zone behind UTC does not move the day', () => {

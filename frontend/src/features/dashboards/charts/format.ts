@@ -18,10 +18,13 @@ export function groupSeparator(locale: string): string {
 }
 
 const GROUP = groupSeparator(NUMBER_LOCALE);
+/** The page's decimal sign: "." in Arabic and English, "," in German and French. */
+export const POINT = new Intl.NumberFormat(NUMBER_LOCALE).formatToParts(0.5).find((part) => part.type === 'decimal')?.value ?? '.';
 // U+2212: the minus sign of typesetting, as wide as the plus and the digits.
 const MINUS = '\u2212';
 
 const numberFormat = new Intl.NumberFormat(NUMBER_LOCALE);
+const shareFormat = new Intl.NumberFormat(NUMBER_LOCALE, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, {
   style: 'percent',
   maximumFractionDigits: 1,
@@ -69,7 +72,7 @@ export function formatNumber(value: number | `${number}`): string {
     return value;
   }
   const [, sign = '', whole = '', fraction = ''] = match;
-  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, GROUP)}${fraction}`;
+  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, GROUP)}${fraction.replace('.', POINT)}`;
 }
 
 // The server sends DATETIME and TIMESTAMP as ISO 8601 without a zone, with a
@@ -135,7 +138,7 @@ export function isIdColumn(name: string): boolean {
 
 /** A ratio as an unsigned percentage with one decimal ("86.2%"): the share of a goal or of a funnel's first step. */
 export function formatShare(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
+  return shareFormat.format(ratio);
 }
 
 /** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). */
