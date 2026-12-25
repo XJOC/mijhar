@@ -45,10 +45,10 @@ function useTableShape(table: SchemaTable) {
   return { columns, relations, keyColumns };
 }
 
-/** The columns under their written names, for the room these take: `columnHeader` draws them, with the original beside. */
+/** The columns under both their names, for the room these take: `columnHeader` draws them. */
 function useWrittenNames(table: SchemaTable, labels: LabelIndex) {
   return useMemo(
-    () => table.columns.map(({ name }) => ({ name, label: columnLabel(labels, table.name, name) ?? undefined, hidden: false })),
+    () => table.columns.map(({ name }) => ({ name, label: plainName(displayName(columnLabel(labels, table.name, name), name)), hidden: false })),
     [table, labels],
   );
 }

@@ -112,6 +112,13 @@ test('date and date-time columns are as wide as their values, so each shows whol
   expect(html).toContain('select-all');
 });
 
+test('a column of dates has room for its name as well', () => {
+  const head = (name: string) => renderToStaticMarkup(<DataTable result={{ columns: [name], rows: [['2024-01-03']], truncated: false }} />);
+  expect(head('تاريخ التسجيل')).toContain('width:max(137px, calc(var(--text-control) * 5 +');
+  // A sentence of a name is cut like any other.
+  expect(head('x'.repeat(60))).toContain('width:max(200px, ');
+});
+
 test('an identifier column fits its longest value, up to twenty characters', () => {
   const width = (id: string) => renderToStaticMarkup(<DataTable result={{ columns: ['id', 'name'], rows: [[7, 'أحمد'], [id, 'سارة']], truncated: false }} />);
   expect(width('12345678')).toContain('width:max(80px, calc(var(--text-control) * 4.48 +');

@@ -89,9 +89,19 @@ function contentWidth(ems: number): string {
   return `calc(var(--text-control) * ${String(Number(ems.toFixed(2)))} + var(--spacing) * ${String(PADDING_UNITS)} + ${EDGE})`;
 }
 
+// A header's words at their size, then the sign of its order with the cell's padding, in pixels.
+const HEAD_LETTER = 7;
+const HEAD_ROOM = 46;
+const HEAD_MOST = 200;
+
+/** A column of dates fits its values and its name, which would else be cut beside columns that have room to spare. */
+function dateWidth(name: string, characters: number): string {
+  return `max(${String(Math.min(HEAD_MOST, HEAD_ROOM + name.length * HEAD_LETTER))}px, ${contentWidth(characters * DATE_EM)})`;
+}
+
 /** An identifier column fits its values, and its written name, or its own, with the header's menu. */
 function keyWidth(name: string, characters: number): string {
-  const header = name.length > 3 ? Math.min(200, 64 + name.length * 8) : 80;
+  const header = name.length > 3 ? Math.min(HEAD_MOST, 64 + name.length * 8) : 80;
   return `max(${String(header)}px, ${contentWidth(characters * DIGIT_EM)})`;
 }
 
@@ -125,7 +135,7 @@ export function layoutColumns(names: string[], dates: (number | undefined)[], ke
     const key = keys[index];
     const date = dates[index];
     const units = date === undefined ? shareUnits(shown[index], pref) : 48;
-    const own = key !== undefined ? keyWidth(pref?.label ?? name, key) : date !== undefined ? contentWidth(date * DATE_EM) : undefined;
+    const own = key !== undefined ? keyWidth(pref?.label ?? name, key) : date !== undefined ? dateWidth(pref?.label ?? name, date) : undefined;
     const content = width === undefined ? own : undefined;
     if (content !== undefined) {
       contents.push(content);
