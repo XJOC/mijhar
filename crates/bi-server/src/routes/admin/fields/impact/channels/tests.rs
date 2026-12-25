@@ -131,8 +131,13 @@ async fn recipients_change_stamp_without_duplicating_channels() {
     let mut deps = Dependencies::default();
     deps.dashboards.insert(1, Default::default());
     let (items, stamp) = preview(&mut conn, &plan, &deps).await;
-    for kind in ["schedule", "link"] {
-        assert_eq!(items.iter().filter(|i| i.kind == kind).count(), 1);
+    for (kind, title) in [("schedule", "Private"), ("link", "Board")] {
+        let named: Vec<_> = items
+            .iter()
+            .filter(|i| i.kind == kind)
+            .map(|i| i.title.as_str())
+            .collect();
+        assert_eq!(named, [title]);
     }
     conn.execute("UPDATE report_recipients SET user_id=3 WHERE user_id=2")
         .await
@@ -189,7 +194,7 @@ async fn paused_alert_stops_only_if_work_remains() {
     assert!(
         items
             .iter()
-            .any(|i| i.kind == "alert" && i.effect == "keep")
+            .any(|i| i.kind == "alert" && i.effect == "keep" && i.title == "Private")
     );
     conn.execute("UPDATE alerts SET retry_attempt=1")
         .await

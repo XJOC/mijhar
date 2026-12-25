@@ -62,6 +62,7 @@ pub(super) async fn append(
             items,
             "policy",
             id,
+            String::new(),
             Some(id),
             if keep { "keep" } else { "revoke" },
             1,
@@ -120,7 +121,15 @@ async fn sessions(
         }
     }
     for ((role, kind, effect), count) in totals {
-        push(items, kind, role.unwrap_or_default(), role, effect, count)?;
+        push(
+            items,
+            kind,
+            role.unwrap_or_default(),
+            String::new(),
+            role,
+            effect,
+            count,
+        )?;
     }
     Ok(())
 }

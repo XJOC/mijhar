@@ -46,10 +46,13 @@ fn record(hash: &mut Sha256, kind: &str, data: &str) -> Result<(), AppError> {
     super::fingerprint::record(hash, &(kind, data))
 }
 
+/// `title` is what the admin calls it: a report's or an alert's name, a link's
+/// dashboard. The assistant's lines are told by their role and have none.
 fn push(
     items: &mut Vec<ImpactItem>,
     kind: &str,
     id: i64,
+    title: String,
     role_id: Option<i64>,
     effect: &str,
     count: i64,
@@ -60,7 +63,7 @@ fn push(
     items.push(ImpactItem {
         kind: kind.into(),
         id,
-        title: String::new(),
+        title,
         role_id,
         effect: effect.into(),
         count,
