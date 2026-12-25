@@ -53,7 +53,7 @@ async fn stored_hash(state: &AppState, id: i64) -> Option<String> {
     users::get(&state.pool, id).await.unwrap().password_hash
 }
 
-fn code(sent: &Sent) -> (StatusCode, &str) {
+fn answer(sent: &Sent) -> (StatusCode, &str) {
     (sent.status, sent.body["code"].as_str().unwrap_or_default())
 }
 
@@ -84,19 +84,19 @@ async fn it_takes_a_session_the_same_origin_and_a_password_to_change() {
     let (_dir, state) = test_support::state().await.unwrap();
     let request = api_request(Method::PUT, URI, None, Some(body(OLD, NEW)));
     let sent = send(&state, request).await.unwrap();
-    assert_eq!(code(&sent), (StatusCode::UNAUTHORIZED, "unauthenticated"));
+    assert_eq!(answer(&sent), (StatusCode::UNAUTHORIZED, "unauthenticated"));
 
     let (user, cookie) = signed_in(&state.pool, "a@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
     let sent = change(&state, &cookie, OLD, NEW).await;
-    assert_eq!(code(&sent), (StatusCode::CONFLICT, "conflict"));
+    assert_eq!(answer(&sent), (StatusCode::CONFLICT, "conflict"));
     assert_eq!(stored_hash(&state, user.id).await, None);
 
     let mut request = api_request(Method::PUT, URI, Some(&cookie), Some(body(OLD, NEW)));
     request.headers_mut().remove(axum::http::header::ORIGIN);
     let sent = send(&state, request).await.unwrap();
-    assert_eq!(code(&sent), (StatusCode::FORBIDDEN, "forbidden"));
+    assert_eq!(answer(&sent), (StatusCode::FORBIDDEN, "forbidden"));
 }
 
 /// A wrong current password is not a `401`, which would end the session.
@@ -107,7 +107,7 @@ async fn a_wrong_current_password_changes_nothing() {
     for current in ["not the password", &"a".repeat(129)] {
         let sent = change(&state, &cookie, current, NEW).await;
         assert_eq!(
-            code(&sent),
+            answer(&sent),
             (StatusCode::UNPROCESSABLE_ENTITY, "wrong_password")
         );
     }
@@ -124,7 +124,7 @@ async fn a_new_password_of_a_bad_length_is_refused_before_anything_is_spent() {
     for _ in 0..3 {
         for (password, expected) in [("short", "password_too_short"), (&*long, "invalid_input")] {
             let sent = change(&state, &cookie, "not the password", password).await;
-            assert_eq!(code(&sent), (StatusCode::UNPROCESSABLE_ENTITY, expected));
+            assert_eq!(answer(&sent), (StatusCode::UNPROCESSABLE_ENTITY, expected));
         }
     }
     assert_eq!(stored_hash(&state, user.id).await, user.password_hash);
@@ -151,7 +151,7 @@ async fn both_doors_share_one_count_of_five_and_success_clears_it() {
     }
     let sent = change(&state, &cookie, NEW, OLD).await;
     assert_eq!(
-        code(&sent),
+        answer(&sent),
         (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts")
     );
     assert!(sent.retry_after.unwrap().parse::<u64>().unwrap() > 0);
@@ -224,7 +224,7 @@ async fn a_sign_in_overtaken_by_a_change_opens_no_session() {
     drop(guard);
     let sent = waiting.await.unwrap();
     assert_eq!(
-        code(&sent),
+        answer(&sent),
         (StatusCode::UNAUTHORIZED, "invalid_credentials")
     );
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
