@@ -1,82 +1,62 @@
-import { useState } from 'react';
-
-import { plural, t } from '../../../i18n';
-import type { Decision, Role, Settings } from './api';
-import { complete, fixed } from './decisions';
+import { t } from '../../../i18n';
+import { fill } from '../../dashboards/drill';
+import { quotedList } from '../roles/sentence';
+import type { Decision, Settings } from './api';
+import { fixed, missing, unchanged } from './decisions';
+import { LocalRevoke } from './LocalRevoke';
 import { RoleChoice } from './RoleChoice';
+import { RoleRow } from './RoleRow';
 
-export { makeDraft } from './decisions';
+export type Changes = ReadonlyMap<number, Decision>;
 
-type Props = {
+/** The roles that still wait for a choice, in the order they are listed. */
+export function waiting({ state, roles }: Settings, changes: Changes) {
+  return roles.filter((role) => missing(state, role, changes.get(role.id)) !== null);
+}
+
+interface RoleDecisionsProps {
   projectId: number;
   settings: Settings;
-  changes: ReadonlyMap<number, Decision>;
+  changes: Changes;
+  /** The one role whose choices are open. */
+  open: number | undefined;
+  onOpen: (id: number | undefined) => void;
   onChange: (decision: Decision) => void;
-};
-
-function summary(value: Role | Decision) {
-  if (value.mode === 'none') return t('fieldRoles.none');
-  if (value.mode === 'all') return value.builder_only === false ? t('fieldRoles.withSql') : t('fieldRoles.builder');
-  const count = value.tables?.reduce((sum, table) => sum + table.columns.length, 0);
-  return count ? `${t('fieldRoles.columns')} ${String(count)}` : t('fieldRoles.selected');
+  /** Takes back what was chosen for a role, which then stays as it is saved. */
+  onKeep: (id: number) => void;
+  onSaved: () => void;
 }
 
-function firstMissing({ settings, changes }: Props) {
+/** Every role with what it sees of the database, a line each, one open at a time. */
+export function RoleDecisions({ projectId, settings, changes, open, onOpen, onChange, onKeep, onSaved }: RoleDecisionsProps) {
   const { state, roles } = settings;
-  return roles.find(role => !fixed(state, role) && (state !== 'protected' || changes.has(role.id)) &&
-    !complete(state, role, changes.get(role.id)))?.id;
-}
-
-export function RoleDecisions(props: Props) {
-  const { projectId, settings } = props;
-  return <RoleList key={`${String(projectId)}-${String(settings.revision)}-${settings.state}`} {...props} />;
-}
-
-function RoleList(props: Props) {
-  const { settings, projectId, changes, onChange } = props;
-  const { roles, state } = settings;
-  const [open, setOpen] = useState(() => firstMissing(props));
-  if (!roles.length) return <p>{t('fieldRoles.empty')}</p>;
+  const outside = roles.filter((role) => fixed(state, role));
+  const listed = roles.filter((role) => !fixed(state, role));
   return (
-    <section className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">
-      <h2 className="mb-2 font-semibold">{t(`fieldRoles.${state}`)}</h2>
-      <ul className="divide-y divide-grid rounded-sheet bg-panel">
-        {roles.map(role => {
-          const decision = changes.get(role.id);
-          const locked = fixed(state, role);
-          const expanded = open === role.id && !locked;
-          const pending = !locked && (state !== 'protected' || decision) && !complete(state, role, decision);
-          const label = (
-            <>
-              <span className="flex flex-wrap items-baseline gap-x-3">
-                <bdi className="font-semibold">{role.name}</bdi>
-                <span className="text-ink-2">{plural('roles.people', role.users, String(role.users))}</span>
-              </span>
-              <span className="text-ink-2">{t('fieldRoles.saved')} {summary(role)}</span>
-              {!locked && (
-                <span className="font-medium text-accent-text phone:text-end">
-                  {pending ? t('fieldRoles.required') : decision ? `${t('fieldRoles.draft')} ${summary(decision)}`
-                    : t('fieldRoles.edit')}
-                </span>
-              )}
-            </>
-          );
-          // One set of columns for every row, so what is saved for each role reads down one line.
-          const row = 'grid min-h-11 w-full items-baseline gap-x-6 gap-y-1 px-5 py-3 text-start max-phone:px-4 phone:grid-cols-[2fr_3fr_--spacing(32)]';
-          return (
-            <li key={role.id} className="group/role">
-              {locked ? <div className={row}>{label}</div> : (
-                <button type="button" aria-expanded={expanded} className={`${row} group-first/role:rounded-t-sheet hover:bg-panel-2 ${expanded ? '' : 'group-last/role:rounded-b-sheet'}`}
-                  onClick={() => setOpen(expanded ? undefined : role.id)}>
-                  {label}
-                </button>
-              )}
-              {expanded && <RoleChoice projectId={projectId} settings={settings} role={role}
-                decision={decision} onChange={onChange} />}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <>
+      {listed.length > 0 && (
+        <ul aria-label={t('admin.roles')} className="divide-y divide-grid">
+          {listed.map((role) => (
+            <RoleRow
+              key={role.id} state={state} role={role} decision={changes.get(role.id)}
+              open={open === role.id} onToggle={() => onOpen(open === role.id ? undefined : role.id)}
+            >
+              <RoleChoice
+                projectId={projectId} settings={settings} role={role} decision={changes.get(role.id)}
+                onKeep={() => onKeep(role.id)}
+                // In a protected database only what differs is sent, so going back to what is saved is no change.
+                onChange={(next) => state === 'protected' && unchanged(role, next) ? onKeep(role.id) : onChange(next)}
+              />
+              <LocalRevoke projectId={projectId} settings={settings} role={role} onSaved={onSaved} />
+            </RoleRow>
+          ))}
+        </ul>
+      )}
+      {outside.length > 0 && (
+        <p className={`px-5 py-3 text-label text-muted text-pretty max-phone:px-4 ${listed.length > 0 ? 'border-t border-grid' : ''}`}>
+          {fill(t('fieldRoles.outside'), { names: quotedList(outside.map((role) => role.name)) })}
+        </p>
+      )}
+    </>
   );
 }

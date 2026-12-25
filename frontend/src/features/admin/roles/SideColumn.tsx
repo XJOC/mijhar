@@ -53,6 +53,8 @@ const USE_LABEL = { no: 'roles.use_none', builder: 'roles.use_builder', sql: 'ro
 function Databases({ databases, grants, blind, onChange }: DatabasesProps) {
   const { databases: used, builderOnly } = grants;
   const on = databases.filter((database) => used.has(database.id)).length;
+  // A source that is already limited by table and column has its own way there, on its line.
+  const open = databases.filter((database) => database.kind === 'mysql' && !isProtected(database, grants));
   return (
     <Section title={t('roles.databases')} count={`${String(on)}/${String(databases.length)}`}>
       {databases.length === 0 && <p className="mt-2 text-label text-muted">{t('roles.no_databases')}</p>}
@@ -82,9 +84,8 @@ function Databases({ databases, grants, blind, onChange }: DatabasesProps) {
           <span>{t('roles.db_warning')}</span>
         </p>
       )}
-      {/* A source that is already limited by field has its own way there, on its line. */}
-      {databases.some((database) => database.kind === 'mysql' && !isProtected(database, grants)) && (
-        <Link to="/settings/databases" className="mt-1.5 inline-flex min-h-control items-center text-label font-medium text-accent-text hover:underline">
+      {open.length > 0 && (
+        <Link to={open.length === 1 ? `/settings/databases/${String(open[0]?.id)}/fields` : '/settings/databases'} className="mt-1.5 inline-flex min-h-control items-center text-label font-medium text-accent-text hover:underline">
           {t('fieldNav.choose')}
         </Link>
       )}

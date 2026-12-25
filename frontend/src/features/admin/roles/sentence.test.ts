@@ -59,9 +59,9 @@ describe('the sentence as one line', () => {
 test('selected fields allow browsing and export even when the administrator sees all fields', () => {
   const databases = DATABASES.map((db) => ({ ...db, field_scope: 'all' as const }));
   const role = { ...grants({}, [1]), builderOnly: new Set([1]), scopes: new Map([[1, 'selected' as const]]) };
-  expect(oneLine(INDEX, databases, role)).toBe('يتصفّح الحقول المحددة ويصدّرها فقط في «Production»');
+  expect(oneLine(INDEX, databases, role)).toBe('يتصفّح أعمدة مختارة من «Production» وينزّلها فقط');
   expect(sentenceOf(INDEX, databases, { ...role, databases: new Set([1, 2]), builderOnly: new Set([1, 2]) }).browses)
-    .toBe('يستخدم قاعدة «Archive» دون كتابة SQL، ويتصفّح الحقول المحددة ويصدّرها فقط في «Production»');
+    .toBe('يستخدم قاعدة «Archive» دون كتابة SQL، ويتصفّح أعمدة مختارة من «Production» وينزّلها فقط');
 });
 
 test('a hold on SQL names its databases only when others are used freely', () => {
@@ -72,5 +72,5 @@ test('a hold on SQL names its databases only when others are used freely', () =>
 
 test('a suspended grant is not counted as usable', () => {
   const databases = DATABASES.map((db) => ({ ...db, field_suspended: true }));
-  expect(oneLine(INDEX, databases, grants({}, [1]))).toBe('الوصول إلى «Production» غير متاح حاليًا');
+  expect(oneLine(INDEX, databases, grants({}, [1]))).toBe('الوصول إلى «Production» معلّق الآن عن الجميع');
 });

@@ -25,15 +25,19 @@ beforeEach(() => {
 
 test.each(['legacy', 'protected', 'suspended'] as const)('closed local actions for %s', (state) => {
   const input = { ...props, settings: { ...settings, state } };
-  const html = renderToStaticMarkup(<><LocalRevoke {...input} /><SuspendSource {...input} /></>);
+  const html = renderToStaticMarkup(<><LocalRevoke {...input} role={role} /><SuspendSource {...input} /></>);
   expect(html.includes(t('fieldRevoke.open'))).toBe(state !== 'legacy');
   expect(html.includes(t('fieldRevoke.suspend'))).toBe(state === 'protected');
   expect(html).not.toContain(role.name);
   expect(readSettings).not.toHaveBeenCalled();
 });
 
+test('a role that sees nothing has nothing to take away', () => {
+  expect(renderToStaticMarkup(<LocalRevoke {...props} role={{ ...role, mode: 'none' }} />)).toBe('');
+});
+
 test('keyboard focus clears both phone header layouts across each local disclosure', () => {
-  for (const view of [<LocalRevoke {...props} />, <SuspendSource {...props} />]) {
+  for (const view of [<LocalRevoke {...props} role={role} />, <SuspendSource {...props} />]) {
     const html = renderToStaticMarkup(view);
     const container = html.slice(0, html.indexOf('<button'));
     expect(container).toContain('max-phone:[&amp;_:focus-visible]:scroll-mt-16');

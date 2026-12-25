@@ -28,14 +28,14 @@ function show(database: RoleDatabaseView, grants: Grants) {
 test('the role sees selected fields for browsing even when the administrator has SQL', () => {
   const html = show(adminView, grant('selected', true));
   expect(html).toContain(t('fieldRow.selected'));
-  expect(html).not.toContain(t('fieldRow.sql'));
+  expect(html).not.toContain(t('fieldRoles.withSql'));
   expect(html).not.toContain('<button');
   expect(html).toContain('href="/settings/databases/7/fields"');
 });
 
 test('all fields retains the role’s own authoring level', () => {
-  expect(show(adminView, grant('all', true))).toContain(t('fieldRow.builder'));
-  expect(show({ ...adminView, builder_only: true }, grant('all', false))).toContain(t('fieldRow.sql'));
+  expect(show(adminView, grant('all', true))).toContain(t('fieldRoles.builder'));
+  expect(show({ ...adminView, builder_only: true }, grant('all', false))).toContain(t('fieldRoles.withSql'));
 });
 
 test('a new role cannot gain a protected or unavailable source in the editor', () => {
@@ -51,22 +51,29 @@ test('a new role cannot gain a protected or unavailable source in the editor', (
 test('an unavailable source keeps its saved grant visible and locked', () => {
   const html = show({ ...source, field_suspended: true }, grant('all', true));
   expect(html).toContain(t('fieldRow.unavailable'));
-  expect(html).toContain(t('fieldRow.builder'));
+  expect(html).toContain(t('fieldRoles.builder'));
   expect(html).toContain('1/1');
   expect(html).not.toContain('<button');
 });
 
-test('the way to limit a source by field is offered while one can still be limited', () => {
-  expect(show(source, NO_GRANTS)).toContain('href="/settings/databases"');
-  expect(show(adminView, NO_GRANTS)).not.toContain('href="/settings/databases"');
-  expect(show({ ...source, kind: 'postgres' }, NO_GRANTS)).not.toContain('href="/settings/databases"');
+test('the way to limit a source by table and column is offered while one can still be limited', () => {
+  // The only one is opened at once; with several the list of databases is where one is picked.
+  expect(show(source, NO_GRANTS)).toMatch(new RegExp(`href="/settings/databases/7/fields"[^>]*>${t('fieldNav.choose')}<`));
+  const two = renderToStaticMarkup(
+    <MemoryRouter>
+      <SideColumn holders={[]} databases={[source, { ...source, id: 8 }]} grants={NO_GRANTS} builds={false} blind={false} onChange={vi.fn()} />
+    </MemoryRouter>,
+  );
+  expect(two).toContain('href="/settings/databases"');
+  expect(show(adminView, NO_GRANTS)).not.toContain(t('fieldNav.choose'));
+  expect(show({ ...source, kind: 'postgres' }, NO_GRANTS)).not.toContain(t('fieldNav.choose'));
 });
 
 test('a role scope alone locks the row while ordinary databases keep their controls', () => {
   expect(show(source, grant('selected', true))).not.toContain('<button');
   const html = show(source, NO_GRANTS);
   expect(html).toContain('aria-pressed="true"');
-  expect(html).not.toContain('/settings/databases/7/fields');
+  expect(html).not.toContain(t('fieldRow.none'));
 });
 
 function editor(name: string, saved = false, builds = false) {

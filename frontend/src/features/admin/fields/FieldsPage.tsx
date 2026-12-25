@@ -1,95 +1,134 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useReducer } from 'react';
-import { useParams } from 'react-router';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { accessKey } from '../../../api/session';
 import type { Project } from '../../../api/types';
-import { Button } from '../../../components/Button';
-import { EmptyState } from '../../../components/EmptyState';
+import { Button, buttonClass } from '../../../components/Button';
+import { EmptyBlock, EmptyState } from '../../../components/EmptyState';
+import { Icon } from '../../../components/icons';
 import { QueryView } from '../../../components/QueryView';
-import { t } from '../../../i18n';
+import { plural, t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
 import { AdminPage } from '../AdminPage';
 import { useProjects } from '../adminQueries';
+import { quoted } from '../roles/sentence';
+import { RowsLoading } from '../RowsLoading';
 import { parsePositiveInt } from '../validate';
+import type { Decision, Draft, FieldState, Settings } from './api';
+import { makeDraft } from './decisions';
 import { ImpactReview } from './ImpactReview';
-import { LocalRevoke } from './LocalRevoke';
-import { RoleDecisions, makeDraft } from './RoleDecisions';
+import { RoleDecisions, waiting, type Changes } from './RoleDecisions';
 import { SuspendSource } from './SuspendSource';
-import type { Decision, Draft, Settings } from './api';
 import { refreshAccess, useFieldSettings } from './useFieldSettings';
+
+/** The database by its name, which leads to its own page. */
+function Subject({ project }: { project: Project }) {
+  const [before, after] = t('fieldPage.lede').split('{name}');
+  return (
+    <>
+      {before}
+      <Link to={`/settings/databases/${String(project.id)}`} className="font-medium text-accent-text hover:underline">{quoted(project.name)}</Link>
+      {after}
+      {!project.is_active && <span className="text-down"> {t('fieldPage.inactive')}</span>}
+    </>
+  );
+}
+
+function Page({ project, children }: { project?: Project; children: ReactNode }) {
+  return <AdminPage title={t('fieldPage.title')} lede={project && <Subject project={project} />}>{children}</AdminPage>;
+}
 
 export function FieldsPage() {
   const id = parsePositiveInt(useParams().id ?? '');
   const me = useMe();
-  return (
-    <AdminPage title={t('fieldPage.title')}>
-      <QueryView query={me}>
-        {(user) => {
-          if (user.role !== 'admin') return <p role="alert">{t('errors.forbidden')}</p>;
-          if (id === null) return <EmptyState message={t('page.not_found')} />;
-          const identity = accessKey(user);
-          return <Source key={identity} id={id} identity={identity} />;
-        }}
-      </QueryView>
-    </AdminPage>
-  );
+  if (me.data === undefined) return <Page><QueryView query={me} loading={<RowsLoading />} failed={t('fieldPage.failed')}>{() => null}</QueryView></Page>;
+  if (me.data.role !== 'admin') return <Page><p role="alert">{t('errors.forbidden')}</p></Page>;
+  if (id === null) return <Page><EmptyState message={t('page.not_found')} /></Page>;
+  const identity = accessKey(me.data);
+  return <Source key={identity} id={id} identity={identity} />;
 }
 
 function Source({ id, identity }: { id: number; identity: string }) {
   const projects = useProjects();
+  const project = projects.data?.find((item) => item.id === id);
   return (
-    <QueryView query={projects}>
-      {(data) => {
-        const project = data.find((item) => item.id === id);
-        if (!project) return <EmptyState message={t('page.not_found')} />;
-        if (project.kind !== 'mysql') return <EmptyState message={t('fieldPage.unsupported')} />;
-        return <SourceSettings key={id} project={project} identity={identity} />;
-      }}
+    <Page {...(project && { project })}>
+      <QueryView query={projects} loading={<RowsLoading />} failed={t('fieldPage.failed')}>
+        {() => {
+          if (!project) return <EmptyState message={t('page.not_found')} />;
+          if (project.kind !== 'mysql') return <EmptyState message={t('fieldPage.unsupported')} />;
+          return <SourceSettings key={id} projectId={id} identity={identity} />;
+        }}
+      </QueryView>
+    </Page>
+  );
+}
+
+function SourceSettings({ projectId, identity }: { projectId: number; identity: string }) {
+  const settings = useFieldSettings(projectId, identity);
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  function saved() {
+    // Who may see what is read anew, which takes this page down and builds it again, so the news waits in its address.
+    void navigate(`/settings/databases/${String(projectId)}/fields`, { replace: true, state: { saved: true } });
+    void refreshAccess(client, identity);
+  }
+  return (
+    <QueryView query={settings} loading={<RowsLoading />} failed={t('fieldPage.failed')}>
+      {(data) => <FieldEditor key={data.revision} projectId={projectId} settings={data} onSaved={saved} />}
     </QueryView>
   );
 }
 
-function SourceSettings({ project, identity }: { project: Project; identity: string }) {
-  const settings = useFieldSettings(project.id, identity);
-  const client = useQueryClient();
+/** Whether the protection is on, and what that means for the people who read from this database. */
+function Protection({ state, saved }: { state: FieldState; saved: boolean }) {
+  const tone = { legacy: 'text-muted', protected: 'text-up', suspended: 'text-down' }[state];
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The save took the page down with the button that was pressed, so the focus goes on from what it led to.
+  useEffect(() => {
+    if (saved) heading.current?.focus({ preventScroll: true });
+  }, [saved]);
   return (
-    <div className="flex min-w-0 flex-col gap-4 text-body wrap-anywhere">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-title font-semibold"><bdi>{project.name}</bdi></h2>
-        <span className="text-ink-2">{t('projects.kind_mysql')}</span>
-        {!project.is_active && <span className="text-down">{t('projects.inactive')}</span>}
-      </header>
-      <QueryView query={settings}>
-        {(data) => (
-          <FieldEditor
-            key={data.revision}
-            projectId={project.id}
-            settings={data}
-            onSaved={() => void refreshAccess(client, identity)}
-          />
-        )}
-      </QueryView>
+    <div className="border-b border-grid px-5 pt-4 pb-3.5 max-phone:px-4">
+      <h2 ref={heading} tabIndex={-1} aria-describedby={saved ? 'fields-saved' : undefined} className="flex items-start gap-2 text-title-card font-semibold outline-none">
+        <Icon name={state === 'suspended' ? 'warn' : 'lock'} className={`mt-0.75 shrink-0 ${tone}`} />
+        {t(`fieldPage.${state}`)}
+      </h2>
+      <p className="mt-1 max-w-[88ch] text-control text-ink-2 text-pretty">{t(`fieldPage.${state}_text`)}</p>
+      {saved && <p id="fields-saved" role="status" className="mt-1 text-label font-medium text-up">{t('fieldPage.saved')}</p>}
     </div>
   );
 }
 
-type Edit = { changes: ReadonlyMap<number, Decision>; draft: Draft | null; generation: number };
-type Action = { type: 'change'; decision: Decision } | { type: 'preview'; draft: Draft } | { type: 'back' | 'cancel' };
+type Edit = {
+  changes: Changes;
+  draft: Draft | null;
+  /** Goes up when the choices are dropped, so what was half typed under a role goes with them. */
+  generation: number;
+  /** The review was left: the button that led to it takes the focus again. */
+  returned: boolean;
+};
+type Action = { type: 'change'; decision: Decision } | { type: 'keep'; id: number } | { type: 'preview'; draft: Draft } | { type: 'back' | 'cancel' };
 
-export const initialEdit: Edit = { changes: new Map(), draft: null, generation: 0 };
+export const initialEdit: Edit = { changes: new Map(), draft: null, generation: 0, returned: false };
 
 export function editFields(state: Edit, action: Action): Edit {
   switch (action.type) {
     case 'change': {
       const changes = new Map(state.changes);
       changes.set(action.decision.role_id, action.decision);
-      return { ...state, changes, draft: null };
+      return { ...state, changes, draft: null, returned: false };
+    }
+    case 'keep': {
+      const changes = new Map(state.changes);
+      changes.delete(action.id);
+      return { ...state, changes, draft: null, returned: false };
     }
     case 'preview':
       return { ...state, draft: action.draft };
     case 'back':
-      return { ...state, draft: null };
+      return { ...state, draft: null, returned: true };
     case 'cancel':
       return { ...initialEdit, generation: state.generation + 1 };
   }
@@ -98,49 +137,57 @@ export function editFields(state: Edit, action: Action): Edit {
 type EditorProps = { projectId: number; settings: Settings; onSaved: () => void };
 
 function FieldEditor({ projectId, settings, onSaved }: EditorProps) {
+  const { state, roles } = settings;
   const [edit, dispatch] = useReducer(editFields, initialEdit);
-  const draft = makeDraft(settings, edit.changes);
+  const arrived = (useLocation().state as { saved?: boolean } | null)?.saved === true;
+  const [open, setOpen] = useState(() => waiting(settings, edit.changes)[0]?.id);
+  const sheet = useRef<HTMLElement>(null);
   const shared = { projectId, settings, onSaved };
-  const suspended = settings.state === 'suspended';
-  const action = 'h-auto! min-h-11 max-w-full whitespace-normal! px-4 py-2 text-body!';
+  const draft = makeDraft(settings, edit.changes);
+  const left = waiting(settings, edit.changes);
+
+  if (edit.draft) return <ImpactReview {...shared} draft={edit.draft} onBack={() => dispatch({ type: 'back' })} />;
+  if (roles.length === 0) {
+    return (
+      <>
+        <EmptyBlock title={t('fieldPage.empty')}>
+          <Link to="/settings/people/roles/new" className={`${buttonClass()} no-underline`}>{t('roles.new')}</Link>
+        </EmptyBlock>
+        <SuspendSource {...shared} />
+      </>
+    );
+  }
+  /** With something left to choose the button leads to it, so it is never a dead end. */
+  function goOn() {
+    if (draft) return dispatch({ type: 'preview', draft });
+    const next = left.find((role) => role.id === open) ?? left[0];
+    setOpen(next?.id);
+    requestAnimationFrame(() => sheet.current?.querySelector<HTMLElement>('[data-wanted]')?.focus());
+  }
+  function dropChoices() {
+    dispatch({ type: 'cancel' });
+    setOpen(waiting(settings, initialEdit.changes)[0]?.id);
+    // The button that was pressed goes with the choices, so the focus is on the first role again.
+    requestAnimationFrame(() => sheet.current?.querySelector('button')?.focus());
+  }
   return (
     <>
-      <p className={suspended ? 'font-medium text-down' : 'text-ink-2'}>{t(`fieldPage.${settings.state}`)}</p>
-      {edit.draft ? (
-        <ImpactReview {...shared} draft={edit.draft} onBack={() => dispatch({ type: 'back' })} />
-      ) : (
-        <div key={edit.generation} className="flex min-w-0 flex-col gap-4">
-          {settings.roles.length === 0 ? <EmptyState message={t('fieldPage.empty')} /> : (
-            <>
-              <RoleDecisions
-                projectId={projectId}
-                settings={settings}
-                changes={edit.changes}
-                onChange={(decision) => dispatch({ type: 'change', decision })}
-              />
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="primary"
-                  className={action}
-                  disabled={!draft}
-                  onClick={() => draft && dispatch({ type: 'preview', draft })}
-                >
-                  {t('fieldPage.preview')}
-                </Button>
-                {edit.changes.size > 0 && (
-                  <Button className={action} onClick={() => dispatch({ type: 'cancel' })}>
-                    {t('action.cancel')}
-                  </Button>
-                )}
-              </div>
-            </>
-          )}
-          {settings.state !== 'legacy' && settings.roles.some((role) => role.mode !== 'none') && (
-            <LocalRevoke {...shared} />
-          )}
-          {settings.state === 'protected' && <SuspendSource {...shared} />}
+      <section ref={sheet} key={edit.generation} className="min-w-0 overflow-hidden rounded-sheet bg-panel">
+        <Protection state={state} saved={arrived && edit === initialEdit} />
+        <RoleDecisions
+          {...shared} changes={edit.changes} open={open} onOpen={setOpen}
+          onChange={(decision) => dispatch({ type: 'change', decision })} onKeep={(id) => dispatch({ type: 'keep', id })}
+        />
+      </section>
+      {/* While protected there is nothing to look at until a role is changed. */}
+      {(state !== 'protected' || edit.changes.size > 0) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant="primary" autoFocus={edit.returned} aria-describedby={left.length > 0 ? 'fields-left' : undefined} onClick={goOn}>{t('fieldPage.preview')}</Button>
+          {edit.changes.size > 0 && <Button onClick={dropChoices}>{t('action.cancel')}</Button>}
+          {left.length > 0 && <p id="fields-left" className="text-label text-muted">{plural('fieldPage.left', left.length, String(left.length))}</p>}
         </div>
       )}
+      <SuspendSource {...shared} />
     </>
   );
 }

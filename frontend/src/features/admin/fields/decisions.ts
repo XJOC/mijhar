@@ -34,6 +34,31 @@ export function complete(state: FieldState, role: Role, decision?: Decision): bo
     (builder_only === true || (builder_only === false && allowsSql(state, role)));
 }
 
+/** What a role still waits for, in the order it is asked: which of the three, then what that one needs. */
+export type Missing = 'choice' | 'future' | 'columns';
+
+export function missing(state: FieldState, role: Role, decision?: Decision): Missing | null {
+  if (fixed(state, role) || (state === 'protected' && !decision) || complete(state, role, decision)) return null;
+  if (decision?.mode === 'all') return 'future';
+  return decision?.mode === 'selected' ? 'columns' : 'choice';
+}
+
+/** Whether a role stays as it is saved. Two lists of columns are compared by the server alone. */
+export function unchanged(role: Role, decision?: Decision): boolean {
+  return !decision || (role.mode === decision.mode && role.mode !== 'selected' &&
+    (role.mode === 'none' || role.builder_only === decision.builder_only));
+}
+
+/** Whether a role sees or writes more than before. Two lists of columns are compared by the server alone. */
+export function grows(role: Role, decision?: Decision): boolean {
+  const reach = ({ mode, builder_only }: Role | Decision) => (mode === 'none' ? 0 : mode === 'selected' ? 1 : builder_only === false ? 3 : 2);
+  return decision !== undefined && reach(decision) > reach(role);
+}
+
+export function columnCount(tables?: readonly TableInput[] | null): number {
+  return tables?.reduce((sum, table) => sum + table.columns.length, 0) ?? 0;
+}
+
 export function makeDraft(settings: Settings, changes: ReadonlyMap<number, Decision>): Draft | null {
   const { state, revision } = settings;
   const roles: Decision[] = [];

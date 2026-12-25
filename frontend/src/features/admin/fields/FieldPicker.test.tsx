@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 
-import { t } from '../../../i18n';
+import { plural, t } from '../../../i18n';
 import type { Choice, TableInput } from './api';
 import { ColumnList, revealPhoneWarning } from './ColumnList';
 import { FieldPicker } from './FieldPicker';
@@ -17,6 +17,8 @@ function table(name: string, names: string[]): Choice {
 const orders = table('Orders', ['City', 'phone']);
 const other = { name: 'Other', columns: ['id'] };
 const catalog = [orders, table(other.name, other.columns)];
+/** No name was written for anything. */
+const bare = new Map();
 
 test('search preserves physical names and current columns never expand on refresh', () => {
   const names = matching(orders.columns, ' ciT ').map((column) => column.name);
@@ -28,7 +30,7 @@ test('search preserves physical names and current columns never expand on refres
   expect(changeColumns(catalog, value, orders.name, [])).toEqual([other]);
   if (typeof current === 'string') throw new Error(current);
   const html = renderToStaticMarkup(
-    <ColumnList table={table('Orders', ['City', 'phone', 'future'])} selected={current[1]?.columns ?? []} onPick={vi.fn()} />,
+    <ColumnList table={table('Orders', ['City', 'phone', 'future'])} names={bare} selected={current[1]?.columns ?? []} onPick={vi.fn()} />,
   );
   expect(html.match(/checked=""/g)).toHaveLength(2);
   expect(html).toContain('future');
@@ -85,7 +87,7 @@ test('isolates projects, shows loading, retry, empty and a bounded table step', 
 test.each(['phone', 'Customer_MOBILE_No', 'رقم_الجوال', 'هاتف_العميل'])('warns before and after selecting %s', (name) => {
   const source = table('Orders', ['City', name]);
   const renderList = (selected: string[]) => renderToStaticMarkup(
-    <ColumnList table={source} selected={selected} onPick={vi.fn()} />,
+    <ColumnList table={source} names={bare} selected={selected} onPick={vi.fn()} />,
   );
   const before = renderList(['City']);
   expect(before).toContain(t('fieldPicker.phone'));
@@ -99,7 +101,7 @@ test.each(['phone', 'Customer_MOBILE_No', 'رقم_الجوال', 'هاتف_ال�
 
 test('does not warn for an unrelated partial match', () => {
   const html = renderToStaticMarkup(
-    <ColumnList table={table('Audio', ['microphone'])} selected={[]} onPick={vi.fn()} />,
+    <ColumnList table={table('Audio', ['microphone'])} names={bare} selected={[]} onPick={vi.fn()} />,
   );
   expect(html).not.toContain(t('fieldPicker.phone'));
 });
@@ -114,7 +116,7 @@ test('keeps selections in other tables on removal and rejects duplicate input', 
 
 test('the current-columns button describes the phone risk immediately after search', () => {
   const source = table('branch_orders', ['city', 'mobile_phone']);
-  const html = renderToStaticMarkup(<ColumnList table={source} selected={[]} onPick={vi.fn()} />);
+  const html = renderToStaticMarkup(<ColumnList table={source} names={bare} selected={[]} onPick={vi.fn()} />);
   const search = html.indexOf('type="search"');
   const warning = html.indexOf(t('fieldPicker.phone'));
   const current = html.indexOf(t('fieldPicker.current'));
@@ -142,4 +144,25 @@ test('keyboard focus reveals the warning below the header and keeps the action i
   button.matches.mockReturnValue(false);
   revealPhoneWarning(button, note);
   expect(note.scrollIntoView).toHaveBeenCalledTimes(1);
+});
+
+test('a table and a column are known by the name an admin wrote, beside the one the permission keeps', () => {
+  const written = (item: { name: string }) => (item.name === 'City' ? 'المدينة' : null);
+  expect(matching(orders.columns, 'مدينه', written).map(({ name }) => name)).toEqual(['City']);
+  expect(matching(orders.columns, 'city', written).map(({ name }) => name)).toEqual(['City']);
+  const names = new Map([['Orders', { label: 'الطلبات', columns: new Map([['City', 'المدينة']]) }]]);
+  const html = renderToStaticMarkup(<ColumnList table={orders} names={names} selected={[]} onPick={vi.fn()} />);
+  expect(html).toContain('المدينة');
+  expect(html).toContain('City');
+});
+
+test('the tables chosen from stand first with their columns, and the count says what is chosen in all', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(['fieldCatalog', 7], catalog);
+  expect(render(client)).toContain(t('fieldPicker.nothing'));
+  const html = render(client, [other]);
+  expect(html.indexOf('Other')).toBeLessThan(html.indexOf('Orders'));
+  expect(html).toContain('<bdi>id</bdi>');
+  expect(html).toContain(plural('desk.columns', 1, '1'));
+  client.clear();
 });

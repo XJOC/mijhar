@@ -1,9 +1,14 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 
-import { isMessageKey, t } from '../../../i18n';
+import { isMessageKey, plural, t } from '../../../i18n';
+import type { LabelIndex } from '../../builder/labels';
 import { formatNumber } from '../../dashboards/charts/format';
-import { fill } from '../../dashboards/drill';
-import type { Decision, Draft, ImpactItem, Preview, Role, Settings } from './api';
+import { quotedList } from '../roles/sentence';
+import type { Decision, Draft, ImpactItem, Role, Settings } from './api';
+import { ColumnNames } from './ColumnNames';
+import { columnCount, grows, unchanged } from './decisions';
+import { groupImpact, type Content, type RoleImpact } from './impactGroups';
+import { tableName } from './names';
 
 function label(value: string) {
   const key = `fieldImpact.${value}`;
@@ -12,11 +17,13 @@ function label(value: string) {
 
 function effectStyle(effect: string) {
   if (effect === 'gain') return 'text-up';
-  if (effect === 'keep') return 'font-medium text-ink-2';
+  if (effect === 'keep') return 'text-ink-2';
   return 'text-down';
 }
 
-function Scope({ grant }: { grant: Role | Decision }) {
+const SUMMARY = 'inline-flex min-h-control max-w-full cursor-pointer items-center text-accent-text hover:underline';
+
+function Scope({ grant, names }: { grant: Role | Decision; names: LabelIndex }) {
   if (grant.mode === 'none') return t('fieldRoles.none');
   if (grant.mode === 'all') {
     if (typeof grant.builder_only !== 'boolean') return t('fieldImpact.unknown');
@@ -24,104 +31,194 @@ function Scope({ grant }: { grant: Role | Decision }) {
   }
   const tables = grant.tables;
   if (!tables?.length) return t('fieldImpact.selected');
-  const count = tables.reduce((sum, table) => sum + table.columns.length, 0);
   return (
     <details>
-      <summary className="min-h-11 cursor-pointer py-2 text-accent-text">
-        {t('fieldImpact.selected')} ({formatNumber(count)})
-      </summary>
+      <summary className={SUMMARY}>{t('fieldImpact.selected')} ({formatNumber(columnCount(tables))})</summary>
       {tables.map(table => (
-        <p key={table.name}><bdi className="font-medium">{table.name}</bdi> · <bdi>{table.columns.join(', ')}</bdi></p>
+        <p key={table.name}><bdi className="font-medium">{tableName(names, table.name)}</bdi> · <ColumnNames names={names} table={table} /></p>
       ))}
     </details>
   );
 }
 
-type RoleProps = { role: Role; decision?: Decision; state: Settings['state'] };
-
-function unchanged(role: Role, decision?: Decision) {
-  return !decision || (role.mode === decision.mode && role.mode !== 'selected' &&
-    (role.mode === 'none' || role.builder_only === decision.builder_only));
-}
-
-function RoleAccess({ role, decision, state }: RoleProps) {
-  if (unchanged(role, decision) && state !== 'suspended') {
-    return <div className="grid">{t('fieldImpact.retained')} <Scope grant={role} /></div>;
-  }
+/** A label and what it says, side by side on a computer and one over the other on a phone. */
+function Line({ label: words, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1">
-      <div className="grid text-ink-2">
-        {t(state === 'suspended' ? 'fieldImpact.suspended' : 'fieldImpact.before')} <Scope grant={role} />
-      </div>
-      <div className="grid font-medium">{t('fieldImpact.after')} <Scope grant={decision ?? role} /></div>
+    <div className="grid items-baseline gap-x-4 phone:grid-cols-[9rem_minmax(0,1fr)]">
+      <dt className="text-muted">{words}</dt>
+      <dd className="min-w-0">{children}</dd>
     </div>
   );
 }
 
-type RowProps = { item: ImpactItem; role?: Role; decision?: Decision; state: Settings['state'] };
+interface RoleGroupProps {
+  impact: RoleImpact;
+  role: Role | undefined;
+  name: string;
+  decision: Decision | undefined;
+  state: Settings['state'];
+  names: LabelIndex;
+}
 
-function ImpactRow({ item, role, decision, state }: RowProps) {
-  const people = ['role', 'dashboard', 'question', 'placement', 'filter'].includes(item.kind);
-  const count = fill(t(people ? 'fieldImpact.people' : 'fieldImpact.count'), { count: formatNumber(item.count) });
-  let effect = item.effect;
-  if (item.kind === 'role' && effect === 'hide') {
-    effect = role && unchanged(role, decision) ? 'contentLoss' : 'reduced';
+function RoleAccess({ role, decision, state, names }: Pick<RoleGroupProps, 'decision' | 'state' | 'names'> & { role: Role }) {
+  if (unchanged(role, decision) && state !== 'suspended') {
+    return <Line label={t('fieldImpact.retained')}><Scope grant={role} names={names} /></Line>;
   }
-  if (item.kind === 'role' && effect === 'keep') effect = 'unchanged';
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-      <div className="min-w-0">
-        <p className="font-medium">{label(item.kind)} <bdi>{item.title}</bdi></p>
-        <p className="text-ink-2">
-          {item.kind !== 'role' && item.role_id !== null && <><bdi>{role?.name ?? t('fieldImpact.otherRole')}</bdi> · </>}
-          {count}
-        </p>
+    <>
+      <Line label={t(state === 'suspended' ? 'fieldImpact.suspended' : 'fieldImpact.before')}><Scope grant={role} names={names} /></Line>
+      <Line label={t('fieldImpact.after')}><span className="font-medium"><Scope grant={decision ?? role} names={names} /></span></Line>
+    </>
+  );
+}
+
+/** More names than these stand two to a line, and what is gained is counted. */
+const FEW = 6;
+
+/** What the role loses, always by name. What it gains or keeps is counted once it is long, and named when that is opened. */
+function Contents({ contents, effect }: { contents: Content[]; effect: string }) {
+  const same = contents.filter((item) => item.effect === effect);
+  if (same.length === 0) return null;
+  const list = (
+    <ul className={same.length > FEW ? 'gap-x-6 phone:columns-2' : ''}>
+      {same.map((item) => (
+        <li key={`${item.kind}-${String(item.id)}`} className="break-inside-avoid">{label(item.kind)} <bdi className="font-medium">{item.title}</bdi></li>
+      ))}
+    </ul>
+  );
+  const folded = effect === 'keep' || (effect === 'gain' && same.length > FEW);
+  return (
+    <Line label={label(effect)}>
+      {folded ? <details><summary className={SUMMARY}>{plural('fieldImpact.items', same.length, formatNumber(same.length))}</summary>{list}</details> : list}
+    </Line>
+  );
+}
+
+/** What becomes of the role in two words. The server says only whether it loses. */
+function verdictOf({ impact: { role: item, contents }, role, decision }: Pick<RoleGroupProps, 'impact' | 'role' | 'decision'>) {
+  if (item?.effect === 'hide') return role && unchanged(role, decision) ? 'contentLoss' : 'reduced';
+  const gains = (role !== undefined && grows(role, decision)) || contents.some(({ effect }) => effect === 'gain');
+  return gains ? 'more' : 'unchanged';
+}
+
+function RoleGroup(props: RoleGroupProps) {
+  const { impact: { role: item, contents }, role, name, decision, state, names } = props;
+  const people = item?.count ?? role?.users;
+  const verdict = verdictOf(props);
+  return (
+    <li className="grid gap-1.5 px-5 py-3.5 max-phone:px-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="text-body font-semibold">
+          <bdi>{name}</bdi>
+          {people !== undefined && <span className="ms-2 text-label font-normal text-muted">{plural('roles.people', people, String(people))}</span>}
+        </h3>
+        <strong className={`font-medium ${effectStyle(verdict === 'more' ? 'gain' : verdict === 'unchanged' ? 'keep' : 'hide')}`}>{label(verdict)}</strong>
       </div>
-      <strong className={effectStyle(item.effect)}>{label(effect)}</strong>
-      {item.kind === 'role' && role && (
-        <div className="min-w-0 basis-full">
-          <RoleAccess role={role} decision={decision} state={state} />
-        </div>
-      )}
+      <dl className="grid gap-1">
+        {role && <RoleAccess role={role} decision={decision} state={state} names={names} />}
+        {['hide', 'gain', 'keep'].map((effect) => <Contents key={effect} contents={contents} effect={effect} />)}
+      </dl>
     </li>
   );
 }
 
-type Props = { impact: Preview['impact']; settings: Settings; draft: Draft; offset: number };
+/** The roles something happens to, who loses first. Those nothing happens to are named in one line, which opens on the same rows. */
+function Roles({ groups }: { groups: RoleGroupProps[] }) {
+  const still = groups.filter((group) => verdictOf(group) === 'unchanged' && (!group.role || unchanged(group.role, group.decision)));
+  const moved = groups.filter((group) => !still.includes(group));
+  const loses = (group: RoleGroupProps) => Number(group.impact.role?.effect === 'hide');
+  moved.sort((a, b) => loses(b) - loses(a));
+  return (
+    <section className="divide-y divide-grid rounded-sheet bg-panel">
+      {moved.length > 0 && <ol className="divide-y divide-grid">{moved.map((group) => <RoleGroup key={group.impact.roleId} {...group} />)}</ol>}
+      {still.length > 0 && (
+        <details>
+          <summary className="flex min-h-control cursor-pointer flex-wrap items-baseline gap-x-2 px-5 py-3 text-ink-2 hover:bg-panel-2 focus-visible:-outline-offset-2 max-phone:px-4">
+            <span className="text-muted">{t('fieldImpact.still')}</span>
+            <span>{quotedList(still.map(({ name }) => name))}</span>
+          </summary>
+          <ol className="divide-y divide-grid border-t border-grid">{still.map((group) => <RoleGroup key={group.impact.roleId} {...group} />)}</ol>
+        </details>
+      )}
+    </section>
+  );
+}
 
-export function ImpactList({ impact, settings, draft, offset }: Props) {
+/** A link, a report, an alert or the assistant: what it is, how many, and whose when it belongs to a role. */
+function Channel({ item, nameOf }: { item: ImpactItem; nameOf: (roleId: number) => string }) {
+  return (
+    <>
+      {label(item.kind)}
+      {item.count > 1 && ` (${formatNumber(item.count)})`}
+      {item.role_id !== null && <> · <bdi>{nameOf(item.role_id)}</bdi></>}
+    </>
+  );
+}
+
+function Channels({ channels, nameOf }: { channels: ImpactItem[]; nameOf: (roleId: number) => string }) {
+  const key = (item: ImpactItem) => [item.kind, item.effect, item.role_id].join();
+  const lost = channels.filter((item) => item.effect !== 'keep');
+  const kept = channels.filter((item) => item.effect === 'keep');
+  return (
+    <section className="rounded-sheet bg-panel px-5 py-3.5 max-phone:px-4">
+      {lost.length > 0 && (
+        <>
+          <h3 className="text-body font-semibold">{t('fieldImpact.channels_title')}</h3>
+          <ul className="divide-y divide-grid">
+            {lost.map((item) => (
+              <li key={key(item)} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+                <span className="min-w-0"><Channel item={item} nameOf={nameOf} /></span>
+                <strong className={`font-medium ${effectStyle(item.effect)}`}>{label(item.effect)}</strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {kept.length > 0 && (
+        <p className="text-muted">
+          {t('fieldImpact.channels_kept')}{' '}
+          {kept.map((item, index) => <span key={key(item)}>{index > 0 && `${t('list.comma')} `}<Channel item={item} nameOf={nameOf} /></span>)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+interface ImpactListProps {
+  items: readonly ImpactItem[];
+  settings: Settings;
+  draft: Draft;
+  /** The settings list every role but the admin's, which the impact counts too. */
+  adminRole: number | undefined;
+  /** The names an admin wrote for tables and columns. */
+  names: LabelIndex;
+}
+
+/** What the change does, role by role and then to what is sent and linked. */
+export function ImpactList({ items, settings, draft, adminRole, names }: ImpactListProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: 'start' });
-  }, [offset]);
-  // On entry read the warning first. Later pages start at their new range.
-  const target = {
-    ref: heading,
-    tabIndex: -1,
-    className: 'scroll-mt-3 font-semibold max-phone:scroll-mt-16 max-[320px]:scroll-mt-28',
-  };
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   const roles = new Map(settings.roles.map(role => [role.id, role]));
   const decisions = new Map(draft.roles.map(decision => [decision.role_id, decision]));
-  const range = fill(t('fieldImpact.range'), {
-    start: formatNumber(offset + 1), end: formatNumber(offset + impact.items.length), total: formatNumber(impact.total),
-  });
+  const { roles: groups, channels } = useMemo(() => groupImpact(items), [items]);
+  const nameOf = (id: number) => roles.get(id)?.name ?? t(id === adminRole ? 'role.admin' : 'fieldImpact.otherRole');
   return (
-    <div className="grid min-w-0 gap-3">
-      <h2 {...(offset === 0 ? target : { className: 'font-semibold' })}>
-        {t('fieldImpact.title')}
+    <div className="grid min-w-0 gap-3 text-control">
+      <h2 ref={heading} tabIndex={-1} className="scroll-mt-20 outline-none max-phone:scroll-mt-16 max-[320px]:scroll-mt-28">
+        <span className="text-title font-semibold">{t('fieldImpact.title')}</span>
       </h2>
-      <p>{t('fieldImpact.warning')} {t('fieldImpact.dependencies')}</p>
-      <h3 key={offset} {...(offset > 0 ? target : { className: 'font-semibold' })}>
-        {impact.total ? range : t('fieldImpact.empty')}
-      </h3>
-      <ol className="divide-y divide-seam">
-        {impact.items.map((item, index) => (
-          <ImpactRow key={offset + index} item={item} state={settings.state}
-            role={item.role_id === null ? undefined : roles.get(item.role_id)}
-            decision={item.kind === 'role' ? decisions.get(item.id) : undefined} />
-        ))}
-      </ol>
+      <p className="max-w-[78ch] text-ink-2 text-pretty">{t('fieldImpact.warning')} {t('fieldImpact.dependencies')}</p>
+      {items.length === 0 && <p className="font-medium">{t('fieldImpact.empty')}</p>}
+      {groups.length > 0 && (
+        <Roles groups={groups.map((impact) => ({
+          impact, state: settings.state, names, role: roles.get(impact.roleId), decision: decisions.get(impact.roleId),
+          name: impact.role?.title ?? nameOf(impact.roleId),
+        }))} />
+      )}
+      {channels.length > 0 && <Channels channels={channels} nameOf={nameOf} />}
     </div>
   );
 }

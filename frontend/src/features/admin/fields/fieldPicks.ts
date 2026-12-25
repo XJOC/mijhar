@@ -1,3 +1,4 @@
+import { nameSearch } from '../../builder/labels';
 import type { Choice, TableInput } from './api';
 
 // Physical identifiers can contain "جوال" or "هاتف" in either UI language.
@@ -7,9 +8,10 @@ export function isPhoneColumn({ name }: Choice['columns'][number]): boolean {
   return phoneName.test(name);
 }
 
-export function matching<T extends { name: string }>(items: T[], query: string): T[] {
-  const term = query.trim().toLowerCase();
-  return term ? items.filter(({ name }) => name.toLowerCase().includes(term)) : items;
+/** The ones that typed text finds, by the original name or by the one an admin wrote. */
+export function matching<T extends { name: string }>(items: T[], query: string, written: (item: T) => string | null = () => null): T[] {
+  const found = nameSearch(query);
+  return items.filter((item) => found(item.name, written(item)));
 }
 
 export function selectionIssue(catalog: Choice[], value: TableInput[]) {

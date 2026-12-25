@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '../../../components/Button';
-import { Skeleton } from '../../../components/Skeleton';
+import { Button, WAITING } from '../../../components/Button';
+import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
+import { useMe } from '../../auth/useMe';
+import { RowsLoading } from '../RowsLoading';
 import type { Draft, Settings } from './api';
 import { ImpactList } from './ImpactList';
+import { useNames } from './names';
+import { WRAPS } from './Removal';
+import { Tick } from './Tick';
 import { useFieldReview, type Review } from './useFieldReview';
 
 type Props = {
@@ -15,56 +20,80 @@ type Props = {
   onSaved: () => void;
 };
 
-const action = 'h-auto! min-h-11 max-w-full whitespace-normal! py-2 text-body!';
-const check = 'flex min-h-11 cursor-pointer items-start gap-3 py-2';
+const CONFIRM = { legacy: 'fieldImpact.activate', protected: 'fieldImpact.save', suspended: 'fieldImpact.resume' } as const;
 
-function Approval({ state, save }: { state: Settings['state']; save: Extract<Review, { status: 'ready' }>['save'] }) {
+interface ApprovalProps {
+  state: Settings['state'];
+  save: Extract<Review, { status: 'ready' }>['save'];
+  onBack: () => void;
+}
+
+/** The end of the list: what cannot be taken back, the two things to agree to, and the save that waits for both. */
+function Approval({ state, save, onBack }: ApprovalProps) {
   const [losses, setLosses] = useState(false);
   const [schema, setSchema] = useState(false);
-  const label = { legacy: 'fieldImpact.activate', protected: 'fieldImpact.save', suspended: 'fieldImpact.resume' } as const;
+  const form = useRef<HTMLDivElement>(null);
+  const agreed = losses && schema;
   return (
-    <div className="grid gap-2 border-t border-seam pt-3">
-      <p className="font-medium text-down">{t('fieldImpact.channels')}</p>
-      <label className={check}>
-        <input type="checkbox" className="mt-1 size-5 shrink-0 accent-accent" checked={losses}
-          onChange={(event) => setLosses(event.target.checked)} />
-        {t('fieldImpact.losses')}
-      </label>
-      <label className={check}>
-        <input type="checkbox" className="mt-1 size-5 shrink-0 accent-accent" checked={schema}
-          onChange={(event) => setSchema(event.target.checked)} />
-        {t('fieldImpact.schema')}
-      </label>
-      <Button className={`${action} justify-self-start`} variant="primary" disabled={!losses || !schema}
-        onClick={() => void save(losses, schema)}>
-        {t(label[state])}
-      </Button>
+    <div ref={form} className="grid gap-1 rounded-sheet bg-panel px-5 py-4 max-phone:px-4">
+      <p className="mb-1 flex max-w-[78ch] items-start gap-2 text-pretty text-down">
+        <Icon name="warn" className="mt-0.75 shrink-0" />
+        <span>{t('fieldImpact.channels')}</span>
+      </p>
+      <Tick checked={losses} wanted={!losses} onChange={setLosses}>{t('fieldImpact.losses')}</Tick>
+      <Tick checked={schema} wanted={!schema} onChange={setSchema}>{t('fieldImpact.schema')}</Tick>
+      <div className="mt-2 flex flex-wrap gap-2.5">
+        <Button
+          className={`${WRAPS} ${WAITING}`} variant="primary" aria-disabled={!agreed}
+          onClick={() => agreed ? void save(losses, schema) : form.current?.querySelector<HTMLElement>('[data-wanted]')?.focus()}
+        >
+          {t(CONFIRM[state])}
+        </Button>
+        <Button className={WRAPS} onClick={onBack}>{t('fieldImpact.back')}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** What stands instead of the list when it cannot be shown or was answered with no. */
+function Failed({ conflict, retry, onBack }: { conflict: boolean; retry: () => Promise<void>; onBack: () => void }) {
+  return (
+    <div role="alert" className="grid justify-items-start gap-3 rounded-sheet bg-panel px-5 py-7 max-phone:px-4">
+      <p className="flex items-start gap-2 text-pretty">
+        <Icon name="warn" className="mt-0.75 shrink-0 text-down" />
+        <span>{t(conflict ? 'fieldImpact.conflict' : 'fieldImpact.failed')}</span>
+      </p>
+      <div className="flex flex-wrap gap-2.5">
+        <Button autoFocus className={WRAPS} variant="primary" onClick={() => void retry()}>{t('fieldImpact.retry')}</Button>
+        <Button className={WRAPS} onClick={onBack}>{t('fieldImpact.back')}</Button>
+      </div>
     </div>
   );
 }
 
 function Session({ projectId, draft, settings, onBack, onSaved }: Props) {
   const review = useFieldReview(projectId, draft, onSaved);
+  const me = useMe();
+  const names = useNames(projectId);
+  const section = useRef<HTMLElement>(null);
+  // The button that led here is gone; the list takes the focus itself once it is read.
+  useEffect(() => section.current?.focus({ preventScroll: true }), []);
   return (
-    <section className="grid min-w-0 gap-4 text-body text-ink [overflow-wrap:anywhere]">
-      {review.status === 'loading' && <Skeleton />}
+    <section ref={section} tabIndex={-1} aria-label={t('fieldPage.preview')} className="grid min-w-0 gap-4 text-control wrap-anywhere text-ink outline-none">
+      {review.status === 'loading' && (
+        <>
+          <RowsLoading />
+          <Button className="justify-self-start" onClick={onBack}>{t('fieldImpact.back')}</Button>
+        </>
+      )}
       {review.status === 'saving' && <p role="status">{t('fieldImpact.saving')}</p>}
-      {review.status === 'failed' && (
-        <p role="alert" className="text-down">{t(review.conflict ? 'fieldImpact.conflict' : 'fieldImpact.failed')}</p>
+      {review.status === 'failed' && <Failed conflict={review.conflict} retry={review.retry} onBack={onBack} />}
+      {review.status === 'ready' && (
+        <>
+          <ImpactList items={review.items} settings={settings} draft={draft} adminRole={me.data?.role_id} names={names} />
+          <Approval state={settings.state} save={review.save} onBack={onBack} />
+        </>
       )}
-      {(review.status === 'more' || review.status === 'ready') && (
-        <ImpactList impact={review.impact} settings={settings} draft={draft} offset={review.offset} />
-      )}
-      {review.status === 'ready' && <Approval state={settings.state} save={review.save} />}
-      <div className="flex flex-wrap gap-3">
-        {review.status === 'more' && (
-          <Button className={action} variant="primary" onClick={() => void review.next()}>{t('fieldImpact.next')}</Button>
-        )}
-        {review.status === 'failed' && (
-          <Button className={action} variant="primary" onClick={() => void review.retry()}>{t('fieldImpact.retry')}</Button>
-        )}
-        <Button className={action} disabled={review.status === 'saving'} onClick={onBack}>{t('fieldImpact.back')}</Button>
-      </div>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { ApiError } from '../../../api/client';
-import { t } from '../../../i18n';
+import { plural, t } from '../../../i18n';
 import { confirmFields, previewFields, type Draft, type Preview, type Role, type Settings } from './api';
 import { ImpactList } from './ImpactList';
 import { startReview, type Review } from './useFieldReview';
@@ -15,11 +15,14 @@ const first: Preview = { impact: { items: [item], total: 2 }, next: 'more', revi
 const last: Preview = { impact: { items: [item], total: 2 }, next: null, review: 'final' };
 const empty: Preview = { impact: { items: [], total: 0 }, next: null, review: 'empty' };
 const saved = vi.fn();
+/** No name was written for anything. */
+const names = new Map();
 
 function setup() {
   let current: Review = { status: 'loading' };
-  const dispose = startReview(5, draft, (value) => { current = value; }, saved);
-  return { read: (): Review => current, dispose };
+  const seen: Review['status'][] = [];
+  const dispose = startReview(5, draft, (value) => { current = value; seen.push(value.status); }, saved);
+  return { read: (): Review => current, seen, dispose };
 }
 
 afterEach(() => {
@@ -27,23 +30,17 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-test('advances once per page and requires both approvals before a single write', async () => {
+test('reads every part before it shows one list, and requires both approvals before a single write', async () => {
   vi.mocked(previewFields).mockResolvedValueOnce(first).mockResolvedValueOnce(last);
   vi.mocked(confirmFields).mockResolvedValue({ revision: 4 });
-  const { read, dispose } = setup();
-  await vi.waitFor(() => expect(read().status).toBe('more'));
-  expect(previewFields).toHaveBeenCalledTimes(1);
-  const page = read();
-  if (page.status !== 'more') throw new Error('Missing page');
-  expect(page).not.toHaveProperty('save');
-  const pending = page.next();
-  expect(read()).toEqual({ status: 'loading' });
-  await page.next();
-  await pending;
+  const { read, seen, dispose } = setup();
+  await vi.waitFor(() => expect(read().status).toBe('ready'));
+  expect(seen).toEqual(['loading', 'ready']);
   expect(previewFields).toHaveBeenCalledTimes(2);
   expect(previewFields).toHaveBeenLastCalledWith(5, draft, 'more');
   const end = read();
   if (end.status !== 'ready') throw new Error('Missing review');
+  expect(end.items).toEqual([item, item]);
   await end.save(true, false);
   await end.save(false, true);
   expect(confirmFields).not.toHaveBeenCalled();
@@ -54,7 +51,8 @@ test('advances once per page and requires both approvals before a single write',
 });
 
 test('a conflict discards the preview and retry starts over without repeating PUT', async () => {
-  vi.mocked(previewFields).mockResolvedValueOnce({ ...last, impact: { items: [item], total: 1 } }).mockResolvedValueOnce(first);
+  const whole = { ...last, impact: { items: [item], total: 1 } };
+  vi.mocked(previewFields).mockResolvedValueOnce(whole).mockResolvedValueOnce({ ...whole, review: 'second' });
   vi.mocked(confirmFields).mockRejectedValueOnce(new ApiError(409, 'conflict'));
   const { read, dispose } = setup();
   await vi.waitFor(() => expect(read().status).toBe('ready'));
@@ -64,24 +62,21 @@ test('a conflict discards the preview and retry starts over without repeating PU
   const failed = read();
   if (failed.status !== 'failed') throw new Error('Expected conflict');
   expect(failed.conflict).toBe(true);
-  expect(failed).not.toHaveProperty('impact');
+  expect(failed).not.toHaveProperty('items');
   await failed.retry();
   await end.save(true, true);
-  expect(read().status).toBe('more');
+  expect(read().status).toBe('ready');
   expect(confirmFields).toHaveBeenCalledTimes(1);
   expect(saved).not.toHaveBeenCalled();
   dispose();
 });
 
-test('a conflict on the next page clears the old list and prevents confirmation', async () => {
+test('a conflict on a later part shows none of the list and prevents confirmation', async () => {
   vi.mocked(previewFields).mockResolvedValueOnce(first).mockRejectedValueOnce(new ApiError(409, 'conflict'));
   const { read, dispose } = setup();
-  await vi.waitFor(() => expect(read().status).toBe('more'));
-  const page = read();
-  if (page.status !== 'more') throw new Error('Missing page');
-  await page.next();
+  await vi.waitFor(() => expect(read().status).toBe('failed'));
   expect(read()).toMatchObject({ status: 'failed', conflict: true });
-  expect(read()).not.toHaveProperty('impact');
+  expect(read()).not.toHaveProperty('items');
   expect(read()).not.toHaveProperty('save');
   expect(confirmFields).not.toHaveBeenCalled();
   dispose();
@@ -90,25 +85,21 @@ test('a conflict on the next page clears the old list and prevents confirmation'
 test('a changed total cannot authorize a partial preview', async () => {
   vi.mocked(previewFields).mockResolvedValueOnce(first).mockResolvedValueOnce(empty);
   const { read, dispose } = setup();
-  await vi.waitFor(() => expect(read().status).toBe('more'));
-  const page = read();
-  if (page.status !== 'more') throw new Error('Missing page');
-  await page.next();
-  expect(read().status).toBe('failed');
-  expect(read()).not.toHaveProperty('impact');
+  await vi.waitFor(() => expect(read().status).toBe('failed'));
+  expect(read()).not.toHaveProperty('items');
   dispose();
 });
 
-test('discarding a draft ignores a late page', async () => {
-  vi.mocked(previewFields).mockResolvedValueOnce(first).mockResolvedValueOnce(last);
+test('discarding a draft ignores a late part and asks for no more', async () => {
+  let answer: (page: Preview) => void = () => undefined;
+  vi.mocked(previewFields).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
   const { read, dispose } = setup();
-  await vi.waitFor(() => expect(read().status).toBe('more'));
-  const page = read();
-  if (page.status !== 'more') throw new Error('Missing page');
-  const pending = page.next();
+  await vi.waitFor(() => expect(previewFields).toHaveBeenCalledTimes(1));
   dispose();
-  await pending;
+  answer(first);
+  await Promise.resolve();
   expect(read()).toEqual({ status: 'loading' });
+  expect(previewFields).toHaveBeenCalledTimes(1);
 });
 
 test('expiry removes the preview and invalidates even a captured save action', async () => {
@@ -127,7 +118,7 @@ test('expiry removes the preview and invalidates even a captured save action', a
 
 test('shows the affected role, content and loss without exposing the cursor', () => {
   const roles = [{ id: 7, name: 'Analysts', users: 4, mode: 'none' as const }];
-  const html = renderToStaticMarkup(<ImpactList impact={first.impact} offset={0} settings={{ roles, revision: 3, state: 'protected' }} draft={draft} />);
+  const html = renderToStaticMarkup(<ImpactList items={first.impact.items} settings={{ roles, revision: 3, state: 'protected' }} draft={draft} adminRole={1} names={names} />);
   expect(html).toContain('Analysts');
   expect(html).toContain('Sample');
   expect(html).toContain(t('fieldImpact.hide'));
@@ -136,8 +127,7 @@ test('shows the affected role, content and loss without exposing the cursor', ()
 
 function renderItems(items: Preview['impact']['items']) {
   const roles = [{ id: 7, name: 'Builders', users: 1, mode: 'none' as const }];
-  const impact = { items, total: items.length };
-  return renderToStaticMarkup(<ImpactList impact={impact} offset={0} settings={{ roles, revision: 3, state: 'protected' }} draft={draft} />);
+  return renderToStaticMarkup(<ImpactList items={items} settings={{ roles, revision: 3, state: 'protected' }} draft={draft} adminRole={1} names={names} />);
 }
 
 test.each(['dashboard', 'placement', 'question', 'filter'])('%s distinguishes new access from retained access', (kind) => {
@@ -151,22 +141,26 @@ test.each(['dashboard', 'placement', 'question', 'filter'])('%s distinguishes ne
   expect(retained).not.toContain(t('fieldImpact.gain'));
 });
 
-test('losing only a restorable question shows one affected builder and a reduced role', () => {
+test('losing only a restorable question shows one affected builder and a role that loses content', () => {
   const question = { ...item, kind: 'question', title: 'Archived sample', count: 1 };
   const role = { ...item, kind: 'role', id: 7, title: 'Builders', count: 1 };
   const html = renderItems([question, role]);
   expect(html).toContain(question.title);
   expect(html).toContain(t('fieldImpact.hide'));
-  expect(html).toContain(t('fieldImpact.reduced'));
+  // Its permission on the database stays as it was, and only the content goes.
+  expect(html).toContain(t('fieldImpact.contentLoss'));
+  expect(html).not.toContain(t('fieldImpact.reduced'));
   expect(html).not.toContain(t('fieldImpact.unchanged'));
-  const rows = html.split('</li>').slice(0, -1);
-  expect(rows).toHaveLength(2);
-  for (const row of rows) expect(row).toContain(t('fieldImpact.people').replace('{count}', '1'));
+  // The people are counted once, beside the role.
+  expect(html.split(plural('roles.people', 1, '1'))).toHaveLength(2);
 });
 
 test('a role with a gain is not marked unchanged or reduced', () => {
-  const html = renderItems([{ ...item, kind: 'role', id: 7, effect: 'gain', count: 1 }]);
-  expect(html).toContain(t('fieldImpact.gain'));
+  // The server says only that it loses nothing.
+  const html = renderItems([{ ...item, effect: 'gain' }, { ...item, kind: 'role', id: 7, effect: 'keep', count: 1 }]);
+  expect(html).toContain(t('fieldImpact.more'));
+  const wider = renderRole([{ role_id: 7, mode: 'all', builder_only: true }], { ...previous, mode: 'none', builder_only: null }, 'protected', 'keep');
+  expect(wider).toContain(t('fieldImpact.more'));
   expect(html).not.toContain(t('fieldImpact.unchanged'));
   expect(html).not.toContain(t('fieldImpact.reduced'));
 });
@@ -177,60 +171,74 @@ test('a viewer without trash access retains a no-loss summary', () => {
   expect(html).not.toContain(t('fieldImpact.reduced'));
 });
 
-test('trash entry access does not count as viewing the deleted dashboard filters or placements', () => {
+test('a deleted dashboard is named once, and not again for its filters and cards', () => {
   const html = renderItems([
     { ...item, kind: 'filter', count: 0 },
     { ...item, kind: 'placement', count: 0 },
     { ...item, count: 1 },
   ]);
-  const rows = html.split('</li>');
-  const people = t('fieldImpact.people');
-  expect(rows[0]).toContain(people.replace('{count}', '0'));
-  expect(rows[1]).toContain(people.replace('{count}', '0'));
-  expect(rows[2]).toContain(people.replace('{count}', '1'));
+  expect(html.split('Sample')).toHaveLength(2);
+  expect(html).toContain(t('fieldImpact.dashboard'));
+  expect(html).not.toContain(t('fieldImpact.filter'));
+  expect(html).not.toContain(t('fieldImpact.placement'));
 });
 
 const previous: Role = { id: 7, name: 'Builders', mode: 'all', builder_only: false, users: 1 };
 
-function renderRole(roles: Draft['roles'], role = previous, state: Settings['state'] = 'protected', offset = 0) {
-  const summary = { ...item, id: role.id, role_id: role.id, kind: 'role', title: role.name, count: role.users };
+function renderRole(roles: Draft['roles'], role = previous, state: Settings['state'] = 'protected', effect = 'hide') {
+  const summary = { ...item, id: role.id, role_id: role.id, kind: 'role', title: role.name, count: role.users, effect };
   return renderToStaticMarkup(
-    <ImpactList impact={{ items: [summary], total: offset + 1 }} offset={offset}
-      settings={{ roles: [role], state, revision: 3 }} draft={{ revision: 3, roles }} />,
+    <ImpactList items={[summary]} settings={{ roles: [role], state, revision: 3 }} draft={{ revision: 3, roles }} adminRole={1} names={names} />,
   );
 }
 
-test.each([0, 100])('page starting at %i clears both header rows and preserves the warning', (offset) => {
-  const html = renderRole([], previous, 'protected', offset);
+test('the list opens on its heading, clear of both header rows, with the warning before the roles', () => {
+  const html = renderRole([]);
   const start = html.indexOf('<h2');
   const warning = html.indexOf(t('fieldImpact.warning'));
-  const range = html.indexOf('<h3');
   expect(start).toBeGreaterThanOrEqual(0);
   expect(warning).toBeGreaterThan(start);
-  expect(range).toBeGreaterThan(warning);
-  expect(html.indexOf('<ol')).toBeGreaterThan(range);
-  const title = html.slice(start, warning);
-  const items = html.slice(range, html.indexOf('<ol'));
-  const target = offset === 0 ? title : items;
-  expect(target).toContain('tabindex="-1"');
-  expect(target).toContain('max-phone:scroll-mt-16');
-  expect(target).toContain('scroll-mt-28');
-  expect(offset === 0 ? items : title).not.toContain('tabindex="-1"');
+  expect(html.indexOf('<ol')).toBeGreaterThan(warning);
+  const heading = html.slice(start, warning);
+  expect(heading).toContain('tabindex="-1"');
+  expect(heading).toContain('max-phone:scroll-mt-16');
+  expect(heading).toContain('max-[320px]:scroll-mt-28');
+  expect(html).toContain(t('fieldImpact.dependencies'));
+  expect(html).not.toContain(t('fieldImpact.empty'));
+  const none = renderToStaticMarkup(<ImpactList items={[]} settings={{ roles: [previous], state: 'protected', revision: 3 }} draft={draft} adminRole={1} names={names} />);
+  expect(none).toContain(t('fieldImpact.empty'));
 });
 
-test('advancing to the final page focuses its named range immediately before the new items', () => {
-  const impact = { items: [{ ...item, title: 'New entry' }, { ...item, id: 9 }], total: 4 };
+test('the admin, whom the settings do not list, is named and loses nothing', () => {
+  const own = { ...item, role_id: 1, effect: 'keep' };
+  const html = renderItems([own, { ...own, kind: 'assistant' }]);
+  expect(html).toContain(`<bdi>${t('role.admin')}</bdi>`);
+  expect(html).toContain(t('fieldImpact.unchanged'));
+  expect(html).not.toContain(t('fieldImpact.otherRole'));
+  expect(renderItems([{ ...own, role_id: 9 }])).toContain(t('fieldImpact.otherRole'));
+});
+
+test('the roles something happens to come first, who loses at the top, and the rest are named in one closed line', () => {
+  const roles = [
+    { ...previous, id: 7, name: 'Kept' }, { ...previous, id: 8, name: 'Wider', mode: 'none' as const, builder_only: null },
+    { ...previous, id: 9, name: 'Narrower' },
+  ];
+  const line = (id: number, effect: string) => ({ ...item, kind: 'role', id, role_id: id, title: roles[id - 7]?.name ?? '', effect });
   const html = renderToStaticMarkup(
-    <ImpactList impact={impact} offset={2} settings={{ roles: [previous], state: 'protected', revision: 3 }} draft={draft} />,
+    <ImpactList
+      items={[line(7, 'keep'), line(8, 'keep'), line(9, 'hide')]} settings={{ roles, state: 'protected', revision: 3 }}
+      draft={{ revision: 3, roles: [{ role_id: 8, mode: 'all', builder_only: true }, { role_id: 9, mode: 'none' }] }} adminRole={1} names={names}
+    />,
   );
-  const range = t('fieldImpact.range').replace('{start}', '3').replace('{end}', '4').replace('{total}', '4');
-  const heading = html.slice(html.indexOf('<h3'), html.indexOf('<ol'));
-  expect(heading).toContain('tabindex="-1"');
-  expect(heading).toContain('>' + range + '</h3>');
-  expect(html).toContain('</h3><ol');
-  expect(html.indexOf('New entry')).toBeGreaterThan(html.indexOf(range));
-  expect(html).toContain(t('fieldImpact.warning'));
-  expect(html).toContain(t('fieldImpact.dependencies'));
+  const [losing, gaining, rest] = ['<bdi>Narrower</bdi>', '<bdi>Wider</bdi>', t('fieldImpact.still')].map((words) => html.indexOf(words));
+  expect(losing).toBeGreaterThan(0);
+  expect(gaining).toBeGreaterThan(losing ?? 0);
+  expect(rest).toBeGreaterThan(gaining ?? 0);
+  expect(html.indexOf('<bdi>Kept</bdi>')).toBeGreaterThan(rest ?? 0);
+  expect(html).toContain('<details>');
+  expect(html).not.toContain('<details open');
+  // A role whose own grant changes is never folded away, also when nothing it opens is lost.
+  expect(renderRole([{ role_id: 7, mode: 'all', builder_only: true }], previous, 'protected', 'keep')).not.toContain(t('fieldImpact.still'));
 });
 
 test('the matching decision removes SQL while preserving all fields and the builder', () => {
@@ -266,4 +274,16 @@ test('a suspended grant is only a saved scope until reopening', () => {
   expect(html).toContain(t('fieldRoles.withSql'));
   expect(html).toContain(t('fieldRoles.none'));
   expect(html).not.toContain(t('fieldImpact.retained'));
+});
+
+test('what stops is listed with how many, and what stays as it is only in a quiet line', () => {
+  const link = { kind: 'link', id: 1, role_id: null, title: '', effect: 'revoke', count: 1 };
+  const html = renderItems([link, { ...link, id: 2 }, { ...link, kind: 'alert', effect: 'keep' }]);
+  expect(html).toContain(t('fieldImpact.channels_title'));
+  expect(html).toContain(`${t('fieldImpact.link')} (2)`);
+  expect(html).toContain(t('fieldImpact.revoke'));
+  expect(html.indexOf(t('fieldImpact.alert'))).toBeGreaterThan(html.indexOf(t('fieldImpact.channels_kept')));
+  const kept = renderItems([{ ...link, kind: 'alert', effect: 'keep' }]);
+  expect(kept).toContain(t('fieldImpact.channels_kept'));
+  expect(kept).not.toContain(t('fieldImpact.channels_title'));
 });

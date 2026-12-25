@@ -2,8 +2,12 @@ import { useState } from 'react';
 
 import { Button } from '../../../components/Button';
 import { t } from '../../../i18n';
+import { columnLabel, displayName, tableLabel } from '../../builder/labels';
+import { NamePair } from '../../explorer/NamePair';
 import { readSettings, revokeFields, type Role, type Settings, type TableInput } from './api';
-import { actionClass, Removal, type Controls, type LocalProps } from './Removal';
+import { useNames } from './names';
+import { Removal, WRAPS, type Controls, type LocalProps } from './Removal';
+import { Tick } from './Tick';
 
 type Grant = { projectId: number; revision: number; roleId: number; tables: (TableInput & { start: number })[] };
 
@@ -38,90 +42,81 @@ export function removalPlan(grant: Grant, selected: ReadonlySet<number>) {
   return { remaining, save };
 }
 
-export function LocalRevoke(props: LocalProps) {
-  if (props.settings.state === 'legacy') return null;
+/** Takes a role's permission away at once: no preview, and no need for the database to answer. */
+export function LocalRevoke({ role, ...props }: LocalProps & { role: Role }) {
+  if (props.settings.state === 'legacy' || role.mode === 'none') return null;
   return (
-    <Removal {...props} label={t('fieldRevoke.open')}>
-      {(controls) => <RoleSelection {...props} {...controls} />}
-    </Removal>
-  );
-}
-
-function RoleSelection(props: LocalProps & Controls) {
-  const [id, setId] = useState('');
-  const roles = props.settings.roles.filter((role) => role.mode !== 'none');
-  const role = roles.find((item) => String(item.id) === id);
-  if (!roles.length) return <p>{t('fieldRevoke.empty')}</p>;
-  return (
-    <>
-      <label className="grid min-w-0 gap-1">
-        {t('fieldRevoke.role')}
-        <select className="min-h-11 w-full min-w-0 rounded-md border border-seam-strong bg-panel px-2"
-          value={id} onChange={(event) => setId(event.target.value)}>
-          <option value="">{t('fieldRevoke.choose')}</option>
-          {roles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
-      {role && <GrantActions key={id} {...props} role={role} />}
-    </>
+    <div className="mx-5 border-t border-grid py-2.5 max-phone:mx-4">
+      <Removal {...props} label={t('fieldRevoke.open')} hint={t('fieldRevoke.open_hint')} row>
+        {(controls) => <GrantActions {...props} {...controls} role={role} />}
+      </Removal>
+    </div>
   );
 }
 
 function GrantActions({ projectId, settings, role, load, confirm }: LocalProps & Controls & { role: Role }) {
+  /** The saved columns, once only some of them are to go. */
   const [grant, setGrant] = useState<Grant>();
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set<number>());
+  const plan = grant && removalPlan(grant, selected);
+  function pick() {
+    if (grant) setGrant(undefined);
+    else {
+      load(async () => {
+        setSelected(new Set<number>());
+        setGrant(await loadGrant(projectId, settings, role));
+      });
+    }
+  }
   return (
     <>
-      <p><bdi className="font-medium">{role.name}</bdi> · {t('fieldRevoke.users')} {role.users}</p>
-      {settings.state === 'suspended' && <p>{t('fieldRevoke.paused')}</p>}
+      {settings.state === 'suspended' && <p className="text-pretty">{t('fieldRevoke.paused')}</p>}
+      {grant && plan && <Columns projectId={projectId} grant={grant} selected={selected} remaining={plan.remaining} onChange={setSelected} />}
+      {(!plan || plan.remaining === 0) && <p className="text-pretty">{t('fieldRevoke.loss')} {role.mode === 'all' && t('fieldRevoke.content')}</p>}
+      {(!plan || plan.save) && <p className="text-pretty">{t('fieldRevoke.links')}</p>}
+      {!plan && confirm(t('fieldRevoke.confirmAll'), () => revokeFields(projectId, settings.revision, role.id, 'all'))}
+      {plan?.save && confirm(t(plan.remaining ? 'fieldRevoke.confirmSome' : 'fieldRevoke.confirmAll'), plan.save)}
       {role.mode === 'selected' && (
-        <Button className={actionClass} aria-expanded={!!grant} onClick={() => {
-          if (grant) setGrant(undefined);
-          else load(async () => setGrant(await loadGrant(projectId, settings, role)));
-        }}>
-          {grant ? t('fieldRevoke.whole') : t('fieldRevoke.pick')}
-        </Button>
-      )}
-      {grant ? <Columns grant={grant} confirm={confirm} /> : (
-        <>
-          <p>{t('fieldRevoke.loss')}</p>
-          {role.mode === 'all' && <p>{t('fieldRevoke.content')}</p>}
-          <p>{t('fieldRevoke.links')}</p>
-          {confirm(t('fieldRevoke.confirmAll'), () => revokeFields(projectId, settings.revision, role.id, 'all'))}
-        </>
+        <Button className={WRAPS} aria-expanded={grant !== undefined} onClick={pick}>{t(grant ? 'fieldRevoke.whole' : 'fieldRevoke.pick')}</Button>
       )}
     </>
   );
 }
 
-function Columns({ grant, confirm }: { grant: Grant; confirm: Controls['confirm'] }) {
-  const [selected, setSelected] = useState(new Set<number>());
-  const { remaining, save } = removalPlan(grant, selected);
+interface ColumnsProps {
+  projectId: number;
+  grant: Grant;
+  selected: ReadonlySet<number>;
+  /** How many stay. */
+  remaining: number;
+  onChange: (selected: ReadonlySet<number>) => void;
+}
+
+/** The saved columns, each to be ticked when it is to go. */
+function Columns({ projectId, grant, selected, remaining, onChange }: ColumnsProps) {
+  const names = useNames(projectId);
   function toggle(index: number) {
     const next = new Set(selected);
     if (next.has(index)) next.delete(index);
     else next.add(index);
-    setSelected(next);
+    onChange(next);
   }
   return (
     <>
-      <p>{t('fieldRevoke.check')}</p>
-      <div className="max-h-72 overflow-auto rounded-md border border-seam px-3">
+      <p className="text-pretty">{t('fieldRevoke.check')}</p>
+      <div className="max-h-72 w-full overflow-auto rounded-md border border-seam px-3">
         {grant.tables.map(({ name, columns, start }) => (
-            <fieldset key={name} className="min-w-0 py-2">
-              <legend className="max-w-full font-medium"><bdi>{name}</bdi></legend>
-              {columns.map((column, i) => (
-                <label key={column} className="flex min-h-11 cursor-pointer items-center gap-2">
-                  <input type="checkbox" checked={selected.has(start + i)} onChange={() => toggle(start + i)} />
-                  <bdi>{column}</bdi>
-                </label>
-              ))}
-            </fieldset>
+          <fieldset key={name} className="min-w-0 py-2">
+            <legend className="max-w-full font-medium"><bdi><NamePair name={displayName(tableLabel(names, name), name)} /></bdi></legend>
+            {columns.map((column, i) => (
+              <Tick key={column} checked={selected.has(start + i)} onChange={() => toggle(start + i)}>
+                <bdi><NamePair name={displayName(columnLabel(names, name, column), column)} /></bdi>
+              </Tick>
+            ))}
+          </fieldset>
         ))}
       </div>
       <p role="status">{t('fieldRevoke.removed')} {selected.size} · {t('fieldRevoke.kept')} {remaining}</p>
-      {!remaining && <p>{t('fieldRevoke.loss')}</p>}
-      {save && <p>{t('fieldRevoke.links')}</p>}
-      {save && confirm(remaining ? t('fieldRevoke.confirmSome') : t('fieldRevoke.confirmAll'), save)}
     </>
   );
 }

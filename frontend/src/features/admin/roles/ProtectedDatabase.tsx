@@ -13,7 +13,7 @@ function grantLabel(id: number, grants: Grants) {
   if (!grants.databases.has(id)) return t('fieldRow.none');
   const scope = grants.scopes?.get(id);
   if (scope === 'selected') return t('fieldRow.selected');
-  if (scope === 'all') return t(grants.builderOnly.has(id) ? 'fieldRow.builder' : 'fieldRow.sql');
+  if (scope === 'all') return t(grants.builderOnly.has(id) ? 'fieldRoles.builder' : 'fieldRoles.withSql');
   return t('fieldRow.review');
 }
 
@@ -33,7 +33,7 @@ export function ProtectedDatabase({ database, grants }: { database: RoleDatabase
           onFocus={(event) => revealSourceLink(event.currentTarget)}
           className="inline-flex min-h-11 max-w-full scroll-mt-[50vh] scroll-mb-2 items-center font-medium text-accent-text hover:underline max-phone:scroll-mt-16 max-phone:scroll-mb-28 max-[320px]:scroll-mt-28"
         >
-          {t('fieldRow.manage')}
+          {t('fieldNav.title')}
           <span className="sr-only"> {database.name}</span>
         </Link>
       )}

@@ -1,14 +1,12 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { ApiError } from '../../../api/client';
-import { confirmFields, previewFields, type Draft, type Preview } from './api';
+import { confirmFields, previewFields, type Draft, type ImpactItem, type Preview } from './api';
 
-type Page = { impact: Preview['impact']; offset: number };
 export type Review =
   | { status: 'loading' | 'saving' }
   | { status: 'failed'; conflict: boolean; retry: () => Promise<void> }
-  | (Page & { status: 'more'; next: () => Promise<void> })
-  | (Page & { status: 'ready'; save: (losses: boolean, schema: boolean) => Promise<void> });
+  | { status: 'ready'; items: ImpactItem[]; save: (losses: boolean, schema: boolean) => Promise<void> };
 
 const lifetime = 10 * 60_000;
 
@@ -49,26 +47,27 @@ export function startReview(id: number, draft: Draft, publish: (state: Review) =
     if (request === generation) saved();
   }
 
-  async function load(attempt: number, offset = 0, total?: number, cursor?: string) {
+  // The server answers in parts that cut a role in two, and only the last one lets the change be saved. All are read before one is shown.
+  async function load(attempt: number) {
     if (attempt !== generation) return;
-    if (!cursor) {
-      expires = Date.now() + lifetime;
-      timer = setTimeout(fail, lifetime);
-    }
-    if (Date.now() >= expires) return fail();
     const request = ++generation;
+    expires = Date.now() + lifetime;
+    timer = setTimeout(fail, lifetime);
     publish({ status: 'loading' });
+    const items: ImpactItem[] = [];
+    let total: number | undefined;
+    let next: string | null = null;
     try {
-      const page = await previewFields(id, draft, cursor);
-      if (request !== generation) return;
-      if (Date.now() >= expires || !valid(page, offset, total)) return fail();
-      const { impact, next, review } = page;
-      if (next) {
-        const advance = () => load(request, offset + impact.items.length, impact.total, next);
-        publish({ status: 'more', offset, impact, next: advance });
-      } else if (review) {
-        publish({ status: 'ready', offset, impact, save: (a, b) => save(request, review, a, b) });
-      }
+      do {
+        const page: Preview = await previewFields(id, draft, next ?? undefined);
+        if (request !== generation) return;
+        if (Date.now() >= expires || !valid(page, items.length, total)) return fail();
+        items.push(...page.impact.items);
+        total = page.impact.total;
+        next = page.next;
+        const { review } = page;
+        if (review) publish({ status: 'ready', items, save: (a, b) => save(request, review, a, b) });
+      } while (next);
     } catch (error) {
       if (request === generation) fail(error);
     }

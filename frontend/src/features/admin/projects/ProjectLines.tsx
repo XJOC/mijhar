@@ -60,10 +60,10 @@ export function ProjectLines({ project }: { project: Project }) {
   return (
     <SettingSheet>
       {project.kind === 'mysql' && (
-        <SettingLine label={t('fieldNav.title')}>
+        <SettingLine label={t('projects.fields')}>
           <span>{t('projects.fields_hint')}</span>
           <Link to={`/settings/databases/${String(project.id)}/fields`} className="inline-flex min-h-control items-center font-medium text-accent-text hover:underline">
-            {t('projects.open_fields')}
+            {t('fieldNav.title')}
           </Link>
         </SettingLine>
       )}

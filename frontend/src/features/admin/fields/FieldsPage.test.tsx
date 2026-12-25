@@ -15,11 +15,9 @@ import { fieldKey, refreshAccess } from './useFieldSettings';
 
 vi.mock('./RoleDecisions', () => ({
   RoleDecisions: () => <div>role choices</div>,
-  makeDraft: () => null,
+  waiting: () => [],
 }));
 vi.mock('./ImpactReview', () => ({ ImpactReview: () => <div>review</div> }));
-vi.mock('./LocalRevoke', () => ({ LocalRevoke: () => <div>remove grant</div> }));
-vi.mock('./SuspendSource', () => ({ SuspendSource: () => <div>suspend source</div> }));
 
 const me: Me = { id: 1, role: 'admin', name: '', email: '', access_revision: 'a' };
 const project = { id: 7, name: 'Sample database', kind: 'mysql', is_active: true };
@@ -37,10 +35,10 @@ beforeEach(() => {
 
 afterEach(() => client.clear());
 
-function page(id = '7') {
+function page(id = '7', state?: { saved: boolean }) {
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/settings/databases/' + id + '/fields']}>
+      <MemoryRouter initialEntries={[{ pathname: '/settings/databases/' + id + '/fields', state }]}>
         <Routes>
           <Route path="/settings/databases/:id/fields" element={<FieldsPage />} />
         </Routes>
@@ -54,6 +52,7 @@ test('waits for the project and then settings, with recovery on failure', async 
   client.setQueryData(adminKeys.projects, [project]);
   expect(page()).toContain('aria-busy="true"');
   await expect(client.fetchQuery({ queryKey: key, queryFn: async () => { throw new Error(); } })).rejects.toThrow();
+  expect(page()).toContain(t('fieldPage.failed'));
   expect(page()).toContain(t('action.retry'));
   expect(page()).not.toContain('role choices');
 });
@@ -72,7 +71,7 @@ test('empty roles do not hide emergency suspension', () => {
   client.setQueryData(adminKeys.projects, [project]);
   client.setQueryData(key, { ...settings, state: 'protected', roles: [] });
   expect(page()).toContain(t('fieldPage.empty'));
-  expect(page()).toContain('suspend source');
+  expect(page()).toContain(t('fieldRevoke.suspend_now'));
   expect(page()).not.toContain(t('fieldPage.preview'));
 });
 
@@ -82,11 +81,22 @@ test.each(['legacy', 'protected', 'suspended'] as const)('shows only relevant ac
   const html = page();
   expect(html).toContain(project.name);
   expect(html).toContain(t(`fieldPage.${state}`));
+  expect(html).toContain(t(`fieldPage.${state}_text`));
   expect(html).toContain('role choices');
-  expect(html).toContain(t('fieldPage.preview'));
-  expect(html.includes('remove grant')).toBe(state !== 'legacy');
-  expect(html.includes('suspend source')).toBe(state === 'protected');
+  // While protected there is nothing to review until a role is changed.
+  expect(html.includes(t('fieldPage.preview'))).toBe(state !== 'protected');
+  expect(html.includes(t('fieldRevoke.suspend_now'))).toBe(state === 'protected');
   expect(html).not.toContain('>review<');
+});
+
+test('a page opened by its own save says so beside the protection, and one opened from elsewhere does not', () => {
+  client.setQueryData(adminKeys.projects, [project]);
+  client.setQueryData(key, { ...settings, state: 'protected' });
+  expect(page()).not.toContain(t('fieldPage.saved'));
+  const html = page('7', { saved: true });
+  expect(html).toMatch(new RegExp(`role="status"[^>]*>${t('fieldPage.saved')}`));
+  // The focus lands on the heading, which reads the news with it.
+  expect(html).toMatch(/<h2[^>]*aria-describedby="fields-saved"/);
 });
 
 test('back preserves choices, edits invalidate review and cancel resets child inputs', () => {
@@ -97,10 +107,19 @@ test('back preserves choices, edits invalidate review and cancel resets child in
   const back = editFields(review, { type: 'back' });
   expect(back.changes.get(3)).toEqual(decision);
   expect(back.draft).toBeNull();
+  expect(back.returned).toBe(true);
   expect(editFields(review, { type: 'change', decision }).draft).toBeNull();
   const reset = editFields(back, { type: 'cancel' });
   expect(reset.changes.size).toBe(0);
   expect(reset.generation).not.toBe(back.generation);
+});
+
+test('a role that goes back to what is saved is no longer a change', () => {
+  const first = editFields(initialEdit, { type: 'change', decision: { role_id: 3, mode: 'none' } });
+  const both = editFields(first, { type: 'change', decision: { role_id: 4, mode: 'none' } });
+  const kept = editFields(both, { type: 'keep', id: 3 });
+  expect([...kept.changes.keys()]).toEqual([4]);
+  expect(first.changes.size).toBe(1);
 });
 
 test('a different identity cannot reuse settings', () => {

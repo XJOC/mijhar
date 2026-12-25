@@ -96,7 +96,7 @@ test('selected fields never grant the builder, even with folder build access', (
   const folders = [{ folder_id: 1, can_build: true }];
   for (const grants of [[], folders]) {
     const html = show({ folders: grants, databases: [selected] }, true, databases);
-    expect(html).toContain('تصفّح الحقول المحددة وتصديرها فقط');
+    expect(html).toContain('تصفّح أعمدة مختارة وتنزيلها فقط');
     expect(html).not.toContain(t('users.access_builder'));
     expect(html).not.toContain(t('users.access_mysql'));
   }
@@ -106,7 +106,7 @@ test('selected fields never grant the builder, even with folder build access', (
 test('suspension stops database actions even for an administrator', () => {
   const databases = DATABASES.map((db) => ({ ...db, field_suspended: true }));
   const html = show({ is_admin: true }, true, databases);
-  expect(html).toContain('الوصول غير متاح حاليًا');
+  expect(html).toContain('معلّقة الآن عن الجميع');
   expect(html).not.toContain(t('users.access_mysql'));
   expect(html).not.toContain(t('users.access_sql'));
 });
