@@ -144,8 +144,10 @@ export interface VisualConfig {
   period?: PeriodConfig;
   /** kpi, progress and gauge. Default "up". */
   better?: Better;
-  /** progress only, and required there. */
+  /** Required in progress; in bar, line, area and combo an optional fixed line. */
   goal?: Goal;
+  /** bar, area and the columns of combo. Absent means side by side. */
+  stack?: 'stacked' | 'percent';
   /** gauge only, and required there. */
   range?: GaugeRange;
   /** combo only, and required there: the columns of `y` drawn as lines; the rest are bars. */

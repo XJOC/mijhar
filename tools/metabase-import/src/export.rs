@@ -145,13 +145,17 @@ pub(crate) const CHART_OPTIONS: &[&str] = &[
 
 pub(crate) const OMITTED: &str = "mijhar.chart_options_omitted";
 
+/// Whether a chart draws its goal line. Kept with the options of the newer
+/// charts, which have no such line and so report it as left out.
+pub(crate) const SHOW_GOAL: &str = "graph.show_goal";
+
 fn chart_extras<'de, D>(deserializer: D) -> Result<serde_json::Map<String, Value>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let mut extra = serde_json::Map::deserialize(deserializer)?;
     let count = extra.len();
-    extra.retain(|key, _| CHART_OPTIONS.contains(&key.as_str()));
+    extra.retain(|key, _| CHART_OPTIONS.contains(&key.as_str()) || key == SHOW_GOAL);
     if extra.len() != count {
         extra.insert(OMITTED.into(), Value::Bool(true));
     }

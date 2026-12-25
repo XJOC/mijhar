@@ -1,7 +1,7 @@
 //! The rules a card must meet before it is saved, which the admin routes and
 //! the Metabase import both apply through `bi_store::widget_rules`.
 
-use bi_store::json_fields::{Better, Click, Goal, KpiMode, Range, VisualConfig};
+use bi_store::json_fields::{Better, Click, Goal, KpiMode, Range, Stack, VisualConfig};
 use bi_store::models::ChartType;
 use bi_store::repos::widgets::WidgetInput;
 use bi_store::widget_rules::{content_fits, visual_config_fits};
@@ -381,4 +381,77 @@ fn table_labels_round_trip_and_reject_duplicate_names_and_excessive_widths() {
     let mut invalid = stored;
     invalid["table_columns"][0]["other"] = true.into();
     assert!(serde_json::from_value::<VisualConfig>(invalid).is_err());
+}
+
+/// Every chart type with `set` applied over two value columns, without the
+/// trimming `required` does for the types that read one.
+fn stacks(columns: &[&str], lines: &[&str], stack: Stack, allowed: &[ChartType]) {
+    for chart_type in [
+        ChartType::Line,
+        ChartType::Bar,
+        ChartType::Area,
+        ChartType::Hbar,
+    ] {
+        let config = VisualConfig {
+            x: Some("day".to_owned()),
+            y: strings(columns),
+            stack: Some(stack),
+            ..Default::default()
+        };
+        let fits = visual_config_fits(chart_type, &config);
+        assert_eq!(
+            fits,
+            allowed.contains(&chart_type),
+            "{chart_type:?} {columns:?}"
+        );
+    }
+    let config = VisualConfig {
+        x: Some("day".to_owned()),
+        y: strings(columns),
+        lines: (!lines.is_empty()).then(|| strings(lines)),
+        stack: Some(stack),
+        ..Default::default()
+    };
+    let fits = visual_config_fits(ChartType::Combo, &config);
+    assert_eq!(
+        fits,
+        allowed.contains(&ChartType::Combo),
+        "combo {columns:?}"
+    );
+}
+
+#[test]
+fn stacking_takes_two_columns_of_a_bar_area_or_combo() {
+    use ChartType::{Area, Bar, Combo};
+    for stack in [Stack::Stacked, Stack::Percent] {
+        only_in(|c| c.stack = Some(stack), &[Bar, Area]);
+        stacks(&["a", "b"], &[], stack, &[Bar, Area]);
+        stacks(&["a", "b", "c"], &["c"], stack, &[Bar, Area, Combo]);
+        stacks(&["a", "b"], &["b"], stack, &[Bar, Area]);
+        stacks(&["a"], &[], stack, &[]);
+        stacks(&["a", "a"], &[], stack, &[]);
+    }
+}
+
+#[test]
+fn a_chart_takes_a_fixed_goal_line_but_not_over_shares() {
+    use ChartType::{Area, Bar, Combo, Line, Progress};
+    let fixed = |value: &str| Goal::Value {
+        value: value.to_owned(),
+    };
+    only_in(
+        |c| c.goal = Some(fixed("10")),
+        &[Line, Bar, Area, Combo, Progress],
+    );
+    only_in(|c| c.goal = Some(fixed("0")), &[]);
+    for chart_type in [Line, Bar, Area, Combo] {
+        let mut config = required(chart_type);
+        config.y = strings(&["total", "rate", "count"]);
+        config.goal = Some(fixed("10"));
+        config.stack = (chart_type != Line).then_some(Stack::Stacked);
+        assert!(visual_config_fits(chart_type, &config), "{chart_type:?}");
+        config.stack = (chart_type != Line).then_some(Stack::Percent);
+        let fits = visual_config_fits(chart_type, &config);
+        assert_eq!(fits, chart_type == Line, "{chart_type:?}");
+    }
 }

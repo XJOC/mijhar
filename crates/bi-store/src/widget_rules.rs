@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
 use crate::decimal::Decimal;
-use crate::json_fields::{Goal, Range, VisualConfig};
+use crate::json_fields::{Goal, Range, Stack, VisualConfig};
 use crate::models::ChartType;
 use crate::repos::widgets::WidgetInput;
 
@@ -90,7 +90,8 @@ fn settings_fit(chart_type: ChartType, config: &VisualConfig) -> bool {
         && (config.better.is_none() || matches!(chart_type, Kpi | Progress | Gauge | Waterfall))
         && chart_axes_fit(chart_type, config)
         && (config.second_axis.is_none() || chart_type == Combo)
-        && setting_fits(chart_type == Progress, config.goal.as_ref(), goal_is_valid)
+        && goal_fits(chart_type, config)
+        && stack_fits(chart_type, config)
         && setting_fits(chart_type == Gauge, config.range.as_ref(), range_is_valid)
         && setting_fits(chart_type == Combo, config.lines.as_ref(), lines_fit)
 }
@@ -123,6 +124,33 @@ fn chart_axes_fit(kind: ChartType, config: &VisualConfig) -> bool {
 /// A setting its type needs is there and valid; one its type does not read is absent.
 fn setting_fits<T>(needed: bool, value: Option<&T>, valid: impl Fn(&T) -> bool) -> bool {
     value.map_or(!needed, |value| needed && valid(value))
+}
+
+/// A progress card cannot be saved without its goal. A chart may carry one as
+/// a line, which needs a fixed value and an axis of amounts, not of shares.
+fn goal_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Area, Bar, Combo, Line, Progress};
+    match &config.goal {
+        None => chart_type != Progress,
+        Some(goal) if chart_type == Progress => goal_is_valid(goal),
+        Some(goal @ Goal::Value { .. }) => {
+            matches!(chart_type, Bar | Line | Area | Combo)
+                && config.stack != Some(Stack::Percent)
+                && goal_is_valid(goal)
+        }
+        Some(Goal::Column { .. }) => false,
+    }
+}
+
+/// Stacking needs two columns to pile up; the lines of a combo do not count.
+fn stack_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Area, Bar, Combo};
+    if config.stack.is_none() {
+        return true;
+    }
+    let lines = config.lines.as_deref().unwrap_or_default();
+    let piled: HashSet<&String> = config.y.iter().filter(|y| !lines.contains(y)).collect();
+    matches!(chart_type, Bar | Area | Combo) && piled.len() >= 2
 }
 
 fn goal_is_valid(goal: &Goal) -> bool {

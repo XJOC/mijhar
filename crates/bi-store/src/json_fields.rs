@@ -79,7 +79,8 @@ pub struct VisualConfig {
     /// `kpi`, `progress` and `gauge`. Absent means `Up`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub better: Option<Better>,
-    /// `progress` only, and required there.
+    /// Required in `progress`. In `bar`, `line`, `area` and `combo` an
+    /// optional line at a fixed value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal: Option<Goal>,
     /// `gauge` only, and required there.
@@ -116,6 +117,18 @@ pub struct VisualConfig {
     pub pivot_levels: Option<PivotLevels>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<PeriodConfig>,
+    /// `bar`, `area` and the columns of `combo`. Absent means side by side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stack: Option<Stack>,
+}
+
+/// How the series of one category pile up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stack {
+    Stacked,
+    /// Each category as shares of its own total.
+    Percent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,7 +3,7 @@
 
 mod rare;
 
-use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
+use bi_store::json_fields::{Better, Goal, KpiMode, Range, Stack, VisualConfig};
 use bi_store::models::ChartType;
 use bi_store::widget_rules::visual_config_fits;
 use serde_json::Value;
@@ -86,6 +86,10 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
     };
     let config = settings(card, chart_type, base.clone());
     if visual_config_fits(chart_type, &config) {
+        let config = with_options(card, chart_type, config);
+        if config.stack.is_some() {
+            ignored.retain(|one| *one != Ignored::Stacking);
+        }
         return Chart {
             chart_type,
             config,
@@ -98,6 +102,41 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
         config: base,
         change: Some(Change::Kpi),
         ignored,
+    }
+}
+
+/// The stacking and goal line of a chart, each only where the check takes it:
+/// neither may cost the card its chart.
+fn with_options(card: &Card, chart_type: ChartType, config: VisualConfig) -> VisualConfig {
+    let settings = &card.visualization_settings;
+    let stack = match settings.stack_type.as_ref().and_then(Value::as_str) {
+        Some("stacked") => Some(Stack::Stacked),
+        Some("normalized") => Some(Stack::Percent),
+        _ => None,
+    };
+    let stacked = VisualConfig {
+        stack,
+        ..config.clone()
+    };
+    let config = if visual_config_fits(chart_type, &stacked) {
+        stacked
+    } else {
+        config
+    };
+    let shown = settings.extra.get(export::SHOW_GOAL) == Some(&Value::Bool(true));
+    let line = number(settings.graph_goal_value.as_ref()).filter(|_| shown);
+    // A progress card has its goal already, from its own setting.
+    let Some(value) = line.filter(|_| config.goal.is_none()) else {
+        return config;
+    };
+    let lined = VisualConfig {
+        goal: Some(Goal::Value { value }),
+        ..config.clone()
+    };
+    if visual_config_fits(chart_type, &lined) {
+        lined
+    } else {
+        config
     }
 }
 
@@ -218,7 +257,7 @@ fn ignored(card: &Card) -> Vec<Ignored> {
 
 #[cfg(test)]
 mod tests {
-    use bi_store::json_fields::{Better, Goal, KpiMode, Range};
+    use bi_store::json_fields::{Better, Goal, KpiMode, Range, Stack};
     use serde_json::{Value, json};
 
     use super::*;
@@ -298,6 +337,67 @@ mod tests {
             of("row", json!({"stackable.stack_type": null}))
                 .ignored
                 .is_empty()
+        );
+    }
+
+    fn series(display: &str, extra: Value) -> Chart {
+        let mut settings = json!({"graph.dimensions": ["day"], "graph.metrics": ["a", "b"]});
+        let extra = extra.as_object().unwrap().clone();
+        settings.as_object_mut().unwrap().extend(extra);
+        of(display, settings)
+    }
+
+    #[test]
+    fn stacking_moves_where_the_chart_takes_it_and_is_reported_elsewhere() {
+        for (kind, stack) in [("stacked", Stack::Stacked), ("normalized", Stack::Percent)] {
+            for display in ["bar", "area"] {
+                let chart = series(display, json!({"stackable.stack_type": kind}));
+                assert_eq!(chart.config.stack, Some(stack), "{display} {kind}");
+                assert!(chart.ignored.is_empty(), "{display} {kind}");
+            }
+        }
+        for (display, kind) in [("line", "stacked"), ("row", "stacked"), ("bar", "other")] {
+            let chart = series(display, json!({"stackable.stack_type": kind}));
+            assert_eq!(chart.config.stack, None, "{display} {kind}");
+            assert_eq!(chart.ignored, [Ignored::Stacking], "{display} {kind}");
+            assert_eq!(chart.change, None, "{display} {kind}");
+        }
+        let one = of(
+            "bar",
+            json!({"graph.metrics": ["a"], "stackable.stack_type": "stacked"}),
+        );
+        assert_eq!((one.chart_type, one.config.stack), (ChartType::Bar, None));
+        assert_eq!(one.ignored, [Ignored::Stacking]);
+    }
+
+    #[test]
+    fn a_shown_goal_becomes_the_line_of_a_chart_that_takes_one() {
+        let goal = |value: i64| json!({"graph.show_goal": true, "graph.goal_value": value});
+        let expected = Some(Goal::Value {
+            value: "50".to_owned(),
+        });
+        for display in ["bar", "line", "area"] {
+            assert_eq!(series(display, goal(50)).config.goal, expected, "{display}");
+        }
+        for (display, settings) in [
+            ("row", goal(50)),
+            ("bar", goal(0)),
+            ("bar", json!({"graph.goal_value": 50})),
+            (
+                "bar",
+                json!({"graph.show_goal": false, "graph.goal_value": 50}),
+            ),
+        ] {
+            let chart = series(display, settings.clone());
+            assert_eq!(chart.config.goal, None, "{display} {settings}");
+            assert_eq!(chart.change, None, "{display} {settings}");
+        }
+        let mut shares = goal(50);
+        shares["stackable.stack_type"] = json!("normalized");
+        let chart = series("bar", shares);
+        assert_eq!(
+            (chart.config.stack, chart.config.goal),
+            (Some(Stack::Percent), None)
         );
     }
 
