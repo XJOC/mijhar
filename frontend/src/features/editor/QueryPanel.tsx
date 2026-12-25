@@ -40,7 +40,7 @@ function QueryFoot({ error, labelId }: { error: unknown; labelId: string }) {
       {/* The server names the cause by code only, so no token is underlined (DESIGN.md, Card editor). */}
       {error !== null && <p role="alert" className="text-control text-down">{errorMessage(error)}</p>}
       <p className={error === null ? 'flex flex-wrap gap-x-4 text-label text-muted text-pretty' : 'sr-only'}>
-        <span id={labelId} className="font-medium text-ink-2">SQL {t('editor.sql_label')}</span>
+        <span id={labelId} className="font-medium text-ink-2">SQL: {t('editor.sql_label')}</span>
         <span>
           {t('editor.sql_hint_name')} <code dir="ltr" className={CODE}>{'{{city}}'}</code>
           {t('editor.sql_hint_block')} <code dir="ltr" className={CODE}>[[ ]]</code> {t('editor.sql_hint_end')}
