@@ -7,6 +7,8 @@ use std::error::Error;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::sync_channel;
+use std::time::Duration;
 
 type R<T> = Result<T, Box<dyn Error>>;
 
@@ -38,6 +40,7 @@ impl Server {
 /// A connection that got one answer and stays open.
 fn connect(addr: &str) -> R<TcpStream> {
     let mut connection = TcpStream::connect(addr)?;
+    connection.set_read_timeout(Some(Duration::from_secs(60)))?;
     connection.write_all(b"GET /api/v1/health HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
     let mut status = [0; 12];
     connection.read_exact(&mut status)?;
@@ -59,14 +62,17 @@ fn an_open_connection_holds_no_copy_of_the_routes() -> R<()> {
             .stderr(Stdio::null())
             .spawn()?,
     );
-    // Kept to the end, so the server's later log lines do not hit a closed
-    // pipe.
-    let mut log = BufReader::new(server.0.stdout.take().ok_or("no stdout")?).lines();
-    let addr = log
-        .by_ref()
-        .map_while(Result::ok)
-        .find_map(|line| Some(line.split_once("listening addr=")?.1.to_owned()))
-        .ok_or("the server ended before it listened")?;
+    let stdout = server.0.stdout.take().ok_or("no stdout")?;
+    let (found, listening) = sync_channel(1);
+    // Reads to the end, so the server never blocks on a full pipe.
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if let Some((_, addr)) = line.split_once("listening addr=") {
+                let _ = found.try_send(addr.to_owned());
+            }
+        }
+    });
+    let addr = listening.recv_timeout(Duration::from_secs(20))?;
     // The first answer also fills what all connections share.
     let first = connect(&addr)?;
     let before = server.resident_kib()?;
