@@ -33,7 +33,7 @@ export function FurtherColumns({ region, content }: Props) {
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => region.current !== null && bringIn(region.current, 'end')}
       // The sign stands on the last cell's own padding, so it covers no word of a column that ends at the edge, nor the line under the names.
-      className="absolute end-0 top-0 z-2 flex h-[calc(var(--spacing-field)-1px)] w-7 cursor-pointer items-center justify-end from-transparent to-panel to-50% text-accent-text pointer-coarse:w-11 ltr:bg-linear-to-r rtl:bg-linear-to-l"
+      className="absolute end-0 top-0 z-2 flex h-[calc(var(--spacing-field)-1px)] w-7 cursor-pointer items-center justify-end from-transparent to-panel to-50% text-accent-text after:absolute after:inset-x-0 after:top-0 after:h-field pointer-coarse:w-11 ltr:bg-linear-to-r rtl:bg-linear-to-l"
     >
       <Icon name="chevronForward" size={16} className="rtl:-scale-x-100" />
     </button>
