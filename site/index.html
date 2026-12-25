@@ -1,0 +1,194 @@
+<!doctype html>
+<html class="no-script" lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>MijaScope — Open-source, self-hosted dashboards</title>
+  <meta name="description" content="Build interactive dashboards on your own server. Explore read-only data from MySQL, MariaDB, PostgreSQL and SQLite with MijaScope. Try the demo in your browser.">
+  <meta property="og:title" content="MijaScope — See deeper into your data.">
+  <meta property="og:description" content="Explore a sample sales dashboard, then build your own. Open source, self-hosted and bilingual.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://mijascope.pages.dev/docs/assets/dashboard-dark.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" hreflang="en" href="https://mijascope.pages.dev/">
+  <link rel="alternate" hreflang="ar" href="https://mijascope.pages.dev/?lang=ar">
+  <link rel="icon" href="../docs/assets/logo.svg">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="motion.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body id="home">
+  <svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lens" viewBox="0 0 32 32">
+      <circle cx="13" cy="13" r="10.5" stroke-width="3"/><path d="m21 21 8 8" stroke-width="3"/>
+      <circle class="pupil" cx="13" cy="13" r="4" stroke="none"/>
+    </symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap row">
+      <a class="brand" href="#home" dir="ltr"><svg aria-hidden="true"><use href="#lens"/></svg>MijaScope</a>
+      <nav class="row">
+        <a href="#demo" data-ar="جرّب مِجهَر">Live demo</a>
+        <a href="#product" data-ar="اللوحات">Dashboards</a>
+        <a href="#install" data-ar="التثبيت">Install</a>
+        <a href="https://github.com/XJOC/mijhar#quick-start" data-doc="README.ar.md#البدء-السريع">
+          <span data-ar="الدليل">Docs</span><svg aria-hidden="true"><use href="#external"/></svg>
+        </a>
+      </nav>
+      <div class="tools row">
+        <a id="language" href="?lang=ar" lang="ar" hreflang="ar">العربية</a>
+        <button id="theme" aria-label="Switch to light mode" title="Switch to light mode">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="sun">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+          </svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="moon"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg>
+        </button>
+        <a class="github" href="https://github.com/XJOC/mijhar" aria-label="GitHub">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.43c.55.11.75-.24.75-.53v-2.04c-3.06.66-3.71-1.3-3.71-1.3-.5-1.26-1.22-1.59-1.22-1.59-.99-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.99 1.68 2.59 1.2 3.22.91.1-.71.39-1.19.7-1.46-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .92-.3 3.02 1.13a10.55 10.55 0 0 1 5.5 0c2.1-1.43 3.02-1.13 3.02-1.13.6 1.51.22 2.63.11 2.91.7.77 1.13 1.75 1.13 2.95 0 4.23-2.58 5.16-5.02 5.43.4.35.75 1.02.75 2.06v2.97c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap intro">
+        <h1><span data-ar="استكشف ما">See deeper</span> <span data-ar="وراء الأرقام.">into your data.</span></h1>
+        <div class="pitch">
+          <p class="lead" data-ar="مِجهَر أداة مفتوحة المصدر لبناء لوحات تفاعلية على خادمك. اتصل ببياناتك بصلاحية القراءة فقط واستكشف تفاصيل كل رقم.">Open-source dashboards on your own server. Connect with read-only access and explore the rows behind each chart.</p>
+          <div class="actions row">
+            <a class="button primary" href="#demo"><span data-ar="جرّب اللوحة">Try the demo</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+            <a class="button" href="#install"><svg aria-hidden="true"><use href="#terminal"/></svg><span data-ar="ثبّت عبر Docker">Install with Docker</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="panorama">
+        <canvas id="glass" aria-hidden="true"></canvas>
+        <button id="motion" hidden aria-label="Pause animation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 5v14m6-14v14"/><path class="play" d="m8 5 11 7-11 7Z"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="wrap board" id="demo" aria-labelledby="demo-title" tabindex="-1">
+      <div class="toolbar row">
+        <div>
+          <h2 id="demo-title" data-ar="كم شخصًا اشترى من المتجر؟">How many people bought from the store?</h2>
+          <p class="meta"><span data-ar="بيانات تجريبية">Sample data</span> · <span data-ar="١–٤ أبريل ٢٠٢٥">April 1–4, 2025</span></p>
+        </div>
+        <div class="filters row">
+          <label><span data-ar="المنطقة">Region</span>
+            <select id="region">
+              <option value="" data-ar="كل المناطق">All regions</option>
+              <option value="west" selected data-ar="الغربية">West</option>
+              <option value="east" data-ar="الشرقية">East</option>
+            </select>
+          </label>
+          <label><span data-ar="قناة البيع">Channel</span>
+            <select id="channel">
+              <option value="" data-ar="كل القنوات">All channels</option>
+              <option value="web" data-ar="الموقع">Web</option>
+              <option value="shop" data-ar="المتجر">Shop</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div id="loading" role="status"><span data-ar="جارٍ تجهيز المثال…">Loading the example…</span><div class="skeleton"></div></div>
+      <div hidden id="empty">
+        <p role="status" data-ar="لا توجد طلبات بهذه الخيارات. جرّب عرض كل القنوات.">No orders match these filters. Try all channels.</p>
+        <button class="button" id="reset" data-ar="عرض كل الطلبات">Show all orders</button>
+      </div>
+      <div hidden id="error">
+        <p role="alert" data-ar="تعذّر عرض الطلبات التجريبية.">Couldn’t display the sample orders.</p>
+        <button class="button" id="retry" data-ar="حاول مجددًا">Try again</button>
+      </div>
+      <div id="results" hidden>
+        <div class="metrics">
+          <div class="metric">
+            <h3 data-ar="إجمالي المبيعات">Gross sales</h3>
+            <div class="value" dir="ltr"><span id="gross"></span> <small>SAR</small></div>
+            <div id="columns" dir="ltr" aria-hidden="true"></div>
+            <ul id="dates" dir="ltr"></ul>
+          </div>
+          <div class="metric">
+            <h3 data-ar="المشترون دون تكرار">Unique buyers</h3>
+            <div id="buyers" class="value"></div>
+            <div id="breakdown"></div>
+          </div>
+          <div class="metric">
+            <h3 data-ar="الطلبات">Orders</h3>
+            <div id="count" class="value"></div>
+            <button class="details" aria-expanded="false" aria-controls="records">
+              <span data-ar="عرض الطلبات">View orders</span><svg aria-hidden="true"><use href="#down"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="explanation" role="status" aria-atomic="true"></p>
+        <div id="records" tabindex="0" role="region" aria-labelledby="record-title" hidden>
+          <table>
+            <caption id="record-title" data-ar="تفاصيل الطلبات التجريبية">Sample order details</caption>
+            <thead><tr>
+              <th scope="col" data-ar="أبريل">April</th><th scope="col" data-ar="المشتري">Buyer</th>
+              <th scope="col" data-ar="المدينة">City</th><th scope="col" data-ar="القناة">Channel</th><th scope="col" data-ar="ريال">SAR</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <noscript><a href="https://github.com/XJOC/mijhar/blob/main/docs/analytics.md">Read the four-order example on GitHub</a></noscript>
+    </section>
+
+    <section class="wrap feature" id="product">
+      <div>
+        <h2 data-ar="من الرسم إلى تفاصيل المبيعات">From the chart to the orders.</h2>
+        <p data-ar="صمّم لوحتك بمحرّر مرئي أو اكتب استعلامات SQL. اربط كل عمود في الرسم بلوحة تفاصيل تعرض الطلبات في المدينة التي تختارها.">Build a dashboard visually or write SQL. Link each bar in a chart to a detail view, then select a city to see its orders.</p>
+        <p data-ar="في المثال جرّب اختيار الغربية وكل القنوات. افتح الطلبات وقارن رموز المشترين لتعرف من اشترى عبر الموقع وفي المتجر.">Try West with all channels in the demo. Open the orders and compare buyer IDs to see who shopped both online and in store.</p>
+        <a class="link" href="https://github.com/XJOC/mijhar/blob/main/docs/analytics.md" data-doc="docs/analytics.ar.md">
+          <span data-ar="طبّق المثال على خادمك">Recreate the example</span><svg aria-hidden="true"><use href="#external"/></svg>
+        </a>
+      </div>
+      <figure>
+        <a id="full" href="../docs/assets/dashboard-dark.png">
+          <picture>
+            <source media="(max-width: 520px)" srcset="../docs/assets/mobile-dark.png">
+            <img id="preview" src="../docs/assets/dashboard-dark.png" width="1650" height="1085" loading="lazy" alt="Open the full sample dashboard showing daily sales and sales by city">
+          </picture>
+        </a>
+        <figcaption data-ar="لوحة تجريبية من نسخة التطوير · اضغط للتكبير">Sample dashboard · Development build · Open full size</figcaption>
+      </figure>
+    </section>
+
+    <section class="install" id="install" aria-labelledby="start" tabindex="-1">
+      <div class="wrap">
+        <h2 id="start" data-ar="شغّل مِجهَر على جهازك">Run MijaScope locally.</h2>
+        <p data-ar="شغّل Docker ثم نفّذ الأمر التالي مع MySQL أو MariaDB. يحتفظ التطبيق وصورة Docker بالاسم mijhar.">Start Docker, then run this command for MySQL or MariaDB. The app and Docker image still use the name mijhar.</p>
+        <div class="command">
+          <code dir="ltr">docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest</code>
+          <button class="button" id="copy">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></svg>
+            <span data-ar="نسخ الأمر">Copy command</span>
+          </button>
+        </div>
+        <div id="notice" role="status"></div>
+        <p><span data-ar="افتح ">Open </span><a href="http://localhost:8080/" dir="ltr">http://localhost:8080</a><span data-ar=" وأنشئ حساب المدير. إذا كنت تستخدم PostgreSQL أو SQLite فاتّبع دليل التثبيت أولًا."> and create the admin account. For PostgreSQL or SQLite, follow the install guide first.</span></p>
+        <div class="resources row">
+          <a class="link" href="https://github.com/XJOC/mijhar/blob/main/docs/deploy/install.md" data-doc="README.ar.md#البدء-السريع"><span data-ar="دليل التثبيت">Install guide</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a class="link" href="https://github.com/XJOC/mijhar/releases/latest"><span data-ar="تنزيل إصدار Linux">Download for Linux</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a class="link" href="https://github.com/XJOC/mijhar/blob/main/docs/deploy/metabase-en.md" data-doc="docs/deploy/metabase.md"><span data-ar="النقل من Metabase">Move from Metabase</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap row">
+    <a class="brand" dir="ltr" href="#home"><svg aria-hidden="true"><use href="#lens"/></svg>MijaScope</a>
+    <a href="https://github.com/XJOC/mijhar">GitHub</a>
+    <a href="https://github.com/XJOC/mijhar/blob/main/LICENSE" data-ar="رخصة MIT">MIT License</a>
+    <a href="https://github.com/XJOC/mijhar/issues" data-ar="أبلغ عن مشكلة">Report an issue</a>
+  </footer>
+</body>
+</html>
