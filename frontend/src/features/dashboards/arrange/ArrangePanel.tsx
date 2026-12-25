@@ -5,12 +5,12 @@
 import { useRef } from 'react';
 
 import type { Widget } from '../../../api/types';
-import { Icon } from '../../../components/icons';
 import { APPLE } from '../../../components/platform';
 import { t } from '../../../i18n';
-import { cardGlyph, cardListTitle, cardTypeLabel } from '../../editor/cardLabels';
+import { cardListTitle, cardTypeLabel } from '../../editor/cardLabels';
 import { widthLabel } from '../../../i18n/list';
 import { isKpiLike } from '../cardKind';
+import { CardSign } from '../CardSign';
 import { aloneOnPhone, halfOnPhone } from '../grid';
 import { COLUMNS } from '../units';
 import { BoardMap, type MapActions } from './BoardMap';
@@ -93,7 +93,7 @@ function PhoneList({ widgets, session, onPick }: Pick<PanelProps, 'widgets' | 's
               onClick={() => onPick(box.id)}
               className={`flex min-h-13.5 w-full items-center gap-2.5 rounded-md border bg-panel px-3 py-2.5 text-start ${on ? 'border-accent inset-ring inset-ring-accent' : 'border-seam'}`}
             >
-              <Icon name={cardGlyph(widget)} className="text-muted" />
+              <CardSign widget={widget} className="text-muted" />
               <span className="min-w-0 flex-1 text-title-card font-semibold">{cardListTitle(widget)}</span>
               <span className="text-label text-ink-2">
                 {widthLabel(box.width)} × {box.height}

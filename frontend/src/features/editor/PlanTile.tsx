@@ -3,11 +3,10 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Layout, Widget } from '../../api/types';
-import { ChartTypeIcon } from '../../components/ChartTypeIcon';
-import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import type { Cell } from '../dashboards/arrange/placement';
-import { cardOf } from '../dashboards/cardKind';
+import { isQueryCard } from '../dashboards/cardKind';
+import { CardSign } from '../dashboards/CardSign';
 import { cardEditorPath } from '../dashboards/cardTools';
 import { cellFrame, placedProps, rowSpan, wideSpan } from '../dashboards/grid';
 import { questionPath } from '../questions/path';
@@ -58,8 +57,6 @@ interface CardKindProps {
 
 /** Its kind, and what a builder should know before opening it: a saved question, an alert's lock, a database not theirs. */
 function CardKind({ widget, foreign, signed }: CardKindProps) {
-  const card = cardOf(widget);
-  const place = signed ? 'phone:hidden' : '';
   const notes = [
     widget.shared_metric ? t('cardSafety.metric') : null,
     !widget.shared_metric && (widget.question ?? null) !== null ? t('question.saved') : null,
@@ -67,7 +64,7 @@ function CardKind({ widget, foreign, signed }: CardKindProps) {
   ].filter((note) => note !== null);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label-small text-muted">
-      {card.kind === 'query' ? <ChartTypeIcon type={card.widget.chart_type} size={16} className={place} /> : <Icon name={card.widget.chart_type} size={16} />}
+      <CardSign widget={widget} size={16} className={signed ? 'phone:hidden' : ''} />
       {t(cardTypeLabel(widget))}
       {notes.map((note) => (
         <span key={note} className="before:me-1.5 before:content-['·']">
@@ -92,8 +89,7 @@ export interface PlanTileProps {
 
 export function PlanTile({ widget, layout, place, lead, foreign, tools }: PlanTileProps) {
   const placed = placedProps(place);
-  const card = cardOf(widget);
-  const signed = widget.height > 1 && card.kind === 'query';
+  const signed = widget.height > 1 && isQueryCard(widget);
   return (
     <li
       style={placed.style}
@@ -103,7 +99,7 @@ export function PlanTile({ widget, layout, place, lead, foreign, tools }: PlanTi
       {tools}
       <CardKind widget={widget} foreign={foreign} signed={signed} />
       {/* A sign and not a picture: grey bars, or a ring with one dark side, would pass for a card that is still loading. */}
-      {signed && <ChartTypeIcon type={card.widget.chart_type} size={36} className="col-span-2 place-self-center text-muted opacity-60 max-phone:hidden" />}
+      {signed && <CardSign widget={widget} size={36} className="col-span-2 place-self-center text-muted opacity-60 max-phone:hidden" />}
     </li>
   );
 }

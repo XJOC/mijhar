@@ -5,10 +5,10 @@
 import type { PointerEventHandler } from 'react';
 
 import type { Widget } from '../../../api/types';
-import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { widthLabel } from '../../../i18n/list';
-import { cardGlyph, cardTypeLabel } from '../../editor/cardLabels';
+import { cardTypeLabel } from '../../editor/cardLabels';
+import { CardSign } from '../CardSign';
 import type { Box } from './placement';
 
 export type CardState = 'idle' | 'selected' | 'picked' | 'landing';
@@ -34,32 +34,6 @@ const WASH: Record<CardState, string> = {
   landing: 'bg-accent/12 inset-ring inset-ring-accent',
 };
 
-// One drawing per kind of card, in the quiet seam: lines, bars, rows, a figure, a ring.
-const SILHOUETTE: Record<string, string> = {
-  line: 'M0 32 18 26 34 29 52 18 70 22 88 12 104 15 120 6',
-  bars: 'M120 6H30M120 17H58M120 28H84',
-  table: 'M0 6H120M0 16H120M0 26H120M0 36H120',
-  kpi: 'M120 14H62',
-};
-
-function Silhouette({ widget }: { widget: Widget }) {
-  const glyph = cardGlyph(widget);
-  const path = SILHOUETTE[glyph];
-  if (path === undefined) {
-    return <span className="flex-1" />;
-  }
-  const blocks = glyph === 'bars' || glyph === 'kpi';
-  return (
-    <span className="min-h-0 flex-1 text-seam-strong">
-      {/* Bars and the figure hang from the inline start; time in a line chart runs left to right in either direction. */}
-      <svg viewBox="0 0 120 40" preserveAspectRatio={glyph === 'kpi' ? 'xMaxYMid meet' : 'none'} aria-hidden="true" className={`block size-full ${blocks ? 'ltr:-scale-x-100' : ''}`}>
-        {/* Lines and rules keep their weight however large the card is; the blocks of bars scale with it. */}
-        <path d={path} fill="none" stroke="currentColor" {...(blocks ? { strokeWidth: 6 } : { strokeWidth: 2, vectorEffect: 'non-scaling-stroke' })} />
-      </svg>
-    </span>
-  );
-}
-
 function Blueprint({ widget, title, box, spaced }: Pick<OverlayProps, 'widget' | 'title' | 'box' | 'spaced'>) {
   const frame = spaced ? 'rounded-sheet' : 'outline-1 outline-seam';
   return (
@@ -67,11 +41,10 @@ function Blueprint({ widget, title, box, spaced }: Pick<OverlayProps, 'widget' |
       <span className="truncate ps-5 text-title-card font-semibold">{title}</span>
       {!box.heading && (
         <>
-          <span className="flex items-center gap-1.5 text-label text-muted">
-            <Icon name={cardGlyph(widget)} size={16} />
-            {t(cardTypeLabel(widget))}
+          <span className="ps-5 text-label text-muted">{t(cardTypeLabel(widget))}</span>
+          <span className="grid min-h-0 flex-1 place-items-center">
+            <CardSign widget={widget} size={36} className="text-muted opacity-60" />
           </span>
-          <Silhouette widget={widget} />
           <span className="self-start text-label font-medium text-ink-2">
             {widthLabel(box.width)} × {box.height}
           </span>

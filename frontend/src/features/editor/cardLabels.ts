@@ -1,5 +1,4 @@
 import type { Widget } from '../../api/types';
-import type { IconName } from '../../components/icons';
 import { t, type MessageKey } from '../../i18n';
 import { sizeWords } from '../../i18n/list';
 import { cardOf } from '../dashboards/cardKind';
@@ -13,15 +12,6 @@ export function cardTypeLabel(widget: Widget): MessageKey {
     return CHART_TYPE_LABEL[card.widget.chart_type];
   }
   return card.widget.chart_type === 'heading' ? 'widgets.type_heading' : 'widgets.type_text';
-}
-
-/** The glyph for a card's kind: a chart type draws its own shape, a text or heading its own. */
-export function cardGlyph(widget: Pick<Widget, 'chart_type'>): IconName {
-  const kind = widget.chart_type;
-  if (kind === 'text' || kind === 'heading' || kind === 'kpi' || kind === 'table') {
-    return kind;
-  }
-  return kind === 'pie' || kind === 'bar' ? 'bars' : 'line';
 }
 
 /** What a list calls the card: a query card's title, a heading's text, or a text's first line. */
