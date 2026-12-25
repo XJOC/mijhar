@@ -12,6 +12,8 @@ interface DashboardActions {
   rename: () => void;
   move: () => void;
   remove: () => void;
+  /** A copy only reads this one, so no lock holds it. */
+  copy?: (() => void) | undefined;
   /** Why there is nowhere to move it, for a builder who builds in no other folder. */
   nowhere?: string | undefined;
 }
@@ -28,11 +30,13 @@ export function dashboardGroups(locks: DashboardLocks, run: DashboardActions): M
   const { lock, delete_lock } = locks;
   const held = lock === null ? undefined : t('lock.move.public_link');
   const arrange: MenuItem[] = run.arrange === undefined ? [] : [{ label: t('arrange.menu'), icon: 'grid', lockedBy: held, run: run.arrange }];
+  const copy: MenuItem[] = run.copy === undefined ? [] : [{ label: t('browse.copy_dashboard'), icon: 'copy', run: run.copy }];
   return [
     [
       ...arrange,
       { label: t('browse.rename'), icon: 'edit', lockedBy: held, run: run.rename },
       { label: t('browse.move_to'), icon: 'folder', lockedBy: moveLock(locks, run.nowhere), run: run.move },
+      ...copy,
     ],
     [{ label: t('action.move_to_trash'), icon: 'trash', danger: true, lockedBy: delete_lock === null ? undefined : t(`lock.delete.${delete_lock}`), run: run.remove }],
   ];

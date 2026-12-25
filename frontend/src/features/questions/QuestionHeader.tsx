@@ -7,6 +7,8 @@ import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { canCopyQuestion } from '../browse/copy';
+import { LazyCopyQuestion } from '../browse/lazyCopy';
 import { RowMenu } from '../browse/RowMenu';
 import { modelSetupPath } from '../catalog/catalogRoute';
 import { ActionWords } from '../dashboards/ActionWords';
@@ -65,6 +67,7 @@ interface ActionsProps extends Pick<HeaderProps, 'question' | 'result'> {
   onAdd: () => void;
   onRemove: () => void;
   onReview: () => void;
+  onCopy: () => void;
 }
 
 /** Where the question becomes a model, for an admin; null while who asks is still being read. */
@@ -74,8 +77,8 @@ function useModelSetup(question: Question): string | null {
   return me.isSuccess && !me.isFetching && tree.isSuccess && !tree.isFetching ? modelSetupPath(me.data, tree.data, question) : null;
 }
 
-/** The "…" of rare actions: making a model of it, the assistant's edit and the trash. */
-function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 'onReview' | 'onRemove'>) {
+/** The "…" of rare actions: copying it, making a model of it, the assistant's edit and the trash. */
+function More({ question, onCopy, onReview, onRemove }: Pick<ActionsProps, 'question' | 'onCopy' | 'onReview' | 'onRemove'>) {
   const navigate = useNavigate();
   const setup = useModelSetup(question);
   return (
@@ -83,6 +86,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
       <RowMenu
         label={t('browse.actions_of').replace('{name}', question.title)}
         groups={[[
+          { label: t('question.copy'), icon: 'copy', run: onCopy, lockedBy: canCopyQuestion(question) ? undefined : t('copy.question_locked') },
           ...(setup === null ? [] : [{ label: t('catalogHome.setup'), icon: 'link' as const, run: () => void navigate(setup) }]),
           { label: t('edit_review.title'), icon: 'upload', run: onReview,
             lockedBy: question.lock === null ? undefined : lockReason(question) },
@@ -94,7 +98,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
 }
 
 /** What can be done with the question: the named actions of a dashboard's head, in one quiet row beside the title. */
-function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) {
+function Actions({ question, result, onAdd, onCopy, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
     <div role="group" aria-label={t('question.actions')} data-many={question.can_build ? '' : undefined} className={NAMED_ACTIONS}>
@@ -110,7 +114,7 @@ function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) 
         <Icon name="link" />
         <ActionWords full={t('question.copy_link')} short={t('question.short_link')} />
       </button>
-      {question.can_build && <More question={question} onReview={onReview} onRemove={onRemove} />}
+      {question.can_build && <More question={question} onCopy={onCopy} onReview={onReview} onRemove={onRemove} />}
     </div>
   );
 }
@@ -119,6 +123,7 @@ function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) 
 export function QuestionHeader({ question, result }: HeaderProps) {
   const crumbs = useCrumbs(question);
   const [active, setActive] = useState<'add' | 'review' | null>(null);
+  const [copying, setCopying] = useState(false);
   const dismiss = () => setActive(null);
   const [removing, setRemoving] = useState(false);
   return (
@@ -128,9 +133,10 @@ export function QuestionHeader({ question, result }: HeaderProps) {
       </div>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <h1 className={`page-title wrap-anywhere ${NAME_ROOM}`}>{question.title}</h1>
-        <Actions question={question} result={result} onAdd={() => setActive('add')} onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
+        <Actions question={question} result={result} onAdd={() => setActive('add')} onCopy={() => setCopying(true)} onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
       </div>
       {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}
+      {copying && <LazyCopyQuestion question={question} onClose={() => setCopying(false)} />}
       {removing && <RemoveQuestion question={question} onDismiss={() => setRemoving(false)} />}
       {active !== null && (
         <ErrorBoundary fallback={() => <ChunkFailed message="create.load_failed" onClose={dismiss} />}>

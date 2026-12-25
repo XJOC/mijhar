@@ -14,6 +14,7 @@ export type Editing =
   | { kind: 'rename-dashboard'; dashboardId: number }
   | { kind: 'confirm-dashboard'; dashboardId: number }
   | { kind: 'move'; dashboardId: number }
+  | { kind: 'copy'; dashboardId: number }
   | { kind: 'move-folder'; folderId: number };
 
 export const NOT_EDITING: Editing = { kind: 'none' };
