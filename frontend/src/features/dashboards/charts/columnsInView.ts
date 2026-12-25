@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
+export type Side = 'start' | 'end';
+
 /** A column's sides, in pixels from the edge where the table's rows start. */
 interface Edges {
   start: number;
@@ -26,6 +28,17 @@ export function columnsInView(columns: readonly Edges[], from: number, to: numbe
   return first === undefined || last === undefined || whole.length === columns.length ? null : { first, last, from, to };
 }
 
+/** How much shows of the column that is cut on each side, in pixels. */
+export function cutColumns(columns: readonly Edges[], view: ColumnsInView | null): Record<Side, number> {
+  if (view === null) return { start: 0, end: 0 };
+  const before = columns[view.first - 1];
+  const after = columns[view.last + 1];
+  return {
+    start: before === undefined ? 0 : Math.max(0, before.end - view.from),
+    end: after === undefined ? 0 : Math.max(0, view.to - after.start),
+  };
+}
+
 function measured(region: HTMLElement) {
   const box = region.getBoundingClientRect();
   const rtl = getComputedStyle(region).direction === 'rtl';
@@ -40,6 +53,28 @@ function measured(region: HTMLElement) {
   return { rtl, columns: Array.from(region.querySelectorAll('[data-column-name]'), edges), from: names === null ? 0 : edges(names).end, to };
 }
 
+// How far in from an edge a cut column dissolves at most.
+const DISSOLVE = 48;
+
+/**
+ * Lays the dissolving edges beside `region` over what shows of the cut columns, between the names and the totals of the
+ * columns. Set on the elements themselves: a scroll moves them at every step, and nothing else is drawn again.
+ */
+function layEdges(region: HTMLElement, columns: readonly Edges[], view: ColumnsInView | null) {
+  const cut = cutColumns(columns, view);
+  const head = region.querySelector('thead')?.offsetHeight ?? 0;
+  const foot = region.querySelector('tfoot')?.offsetHeight ?? 0;
+  for (const side of ['start', 'end'] as const) {
+    const edge = region.parentElement?.querySelector<HTMLElement>(`[data-edge="${side}"]`);
+    const width = Math.min(cut[side], DISSOLVE);
+    if (!edge) continue;
+    edge.style.insetInlineStart = `${String(side === 'start' ? (view?.from ?? 0) : (view?.to ?? 0) - width)}px`;
+    edge.style.inlineSize = `${String(width)}px`;
+    edge.style.insetBlockStart = `${String(head)}px`;
+    edge.style.blockSize = `${String(Math.max(0, region.clientHeight - head - foot))}px`;
+  }
+}
+
 /** Which columns of a table that scrolls sideways can be read, and a way to bring in the ones beside them. */
 export function useColumnsInView(region: RefObject<HTMLElement | null>, content: unknown) {
   const [view, setView] = useState<ColumnsInView | null>(null);
@@ -49,6 +84,7 @@ export function useColumnsInView(region: RefObject<HTMLElement | null>, content:
     const read = () => {
       const { columns, from, to } = measured(element);
       const next = columnsInView(columns, from, to);
+      layEdges(element, columns, next);
       setView((now) => (now?.first === next?.first && now?.last === next?.last && now?.from === next?.from && now?.to === next?.to ? now : next));
     };
     read();
@@ -63,7 +99,7 @@ export function useColumnsInView(region: RefObject<HTMLElement | null>, content:
     };
   }, [region, content]);
   /** Scrolls until the nearest column that is out of view on that side stands whole beside the names, or beside the totals. */
-  function reach(side: 'start' | 'end') {
+  function reach(side: Side) {
     if (region.current === null || view === null) return;
     const { rtl, columns, from, to } = measured(region.current);
     const next = side === 'end' ? columns[view.last + 1] : columns[view.first - 1];
