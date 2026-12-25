@@ -48,7 +48,7 @@ function Buttons({ item, lockId, busy, restoring, asking, onRestore, onPurge }: 
       <Button disabled={off} aria-label={named('trash.restore_named')} aria-describedby={lockId} onClick={onRestore}>
         {restoring ? t('form.saving') : t('trash.restore')}
       </Button>
-      <Button variant="danger" disabled={off} aria-expanded={asking} aria-label={named('trash.purge_named')} aria-describedby={lockId} onClick={onPurge}>
+      <Button variant="danger-row" disabled={off} aria-expanded={asking} aria-label={named('trash.purge_named')} aria-describedby={lockId} onClick={onPurge}>
         {t('trash.purge')}
       </Button>
     </div>

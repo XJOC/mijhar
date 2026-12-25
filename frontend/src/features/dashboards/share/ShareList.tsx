@@ -14,9 +14,6 @@ import { useNow } from '../../public/useNow';
 import { useRevoke } from '../../public/useRevoke';
 import { fill } from '../drill';
 
-const REVOKE_BUTTON =
-  'inline-flex h-control items-center rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash';
-
 interface RowProps {
   link: PublicLink;
   labelOf: (name: string) => string;
@@ -46,7 +43,7 @@ function LinkRow({ link, labelOf, onRevoked }: RowProps) {
                 type="button"
                 aria-label={fill(t('share.revoke_label'), { name: madeBy(link), date: created })}
                 onClick={revoke.ask}
-                className={REVOKE_BUTTON}
+                className={buttonClass('danger-row')}
               >
                 {t('share.revoke')}
               </button>

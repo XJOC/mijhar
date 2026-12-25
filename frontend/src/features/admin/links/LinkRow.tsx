@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Link } from 'react-router';
 
 import type { PublicLink } from '../../../api/types';
+import { buttonClass } from '../../../components/Button';
 import { bodyCellClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
@@ -25,12 +26,13 @@ function Fixed({ link }: { link: PublicLink }) {
   ));
 }
 
-/** When the link was last opened: its age, or that nobody has, and an amber dot with a sentence when it has gone stale. */
-function Opened({ link, now }: { link: PublicLink; now: number }) {
+/** When the link was last opened: its age, or that nobody has, and an amber dot with a sentence when it has gone stale. `alone` has no column's name over it. */
+function Opened({ link, now, alone = false }: { link: PublicLink; now: number; alone?: boolean }) {
   const stale = isStale(link, now);
   let text = t('share.row_never');
   if (link.last_opened_at !== null) {
-    text = ageWords(parseServerTime(link.last_opened_at), now);
+    const when = ageWords(parseServerTime(link.last_opened_at), now);
+    text = alone ? fill(t('share.row_opened'), { when }) : when;
   } else if (wasNeverOpened(link, now)) {
     text = t('links.never_opened');
   }
@@ -47,6 +49,22 @@ function Opened({ link, now }: { link: PublicLink; now: number }) {
   );
 }
 
+/** What the other columns say, under the name on a phone, where they have no room. */
+function PhoneLines({ link, now }: { link: PublicLink; now: number }) {
+  const date = dayWords(parseServerTime(link.created_at), now);
+  return (
+    <div className="mt-1 hidden flex-col gap-1 text-label text-muted max-phone:flex">
+      <span className="text-ink-2">
+        <Fixed link={link} />
+      </span>
+      <span>
+        <span className="block">{fill(t('share.row_by'), { name: madeBy(link), date })}</span>
+        <Opened link={link} now={now} alone />
+      </span>
+    </div>
+  );
+}
+
 /** A dashboard in a project itself has one name to show, not the same one twice. */
 function placeOf({ project_name: project, folder_name: folder }: PublicLink): string {
   return project === folder ? folder : fill(t('links.path'), { project, folder });
@@ -57,9 +75,6 @@ interface LinkRowProps {
   now: number;
   onRevoked: () => void;
 }
-
-const REVOKE_BUTTON =
-  'inline-flex h-control items-center whitespace-nowrap rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash';
 
 /**
  * One link as a table row, with its confirmation as a full-width row under it.
@@ -85,12 +100,7 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
             {link.dashboard_title}
           </Link>
           <span className="block text-label text-muted">{placeOf(link)}</span>
-          <span className="mt-1 hidden text-label text-ink-2 max-phone:block">
-            <Fixed link={link} />
-          </span>
-          <span className="mt-1 hidden text-label text-muted max-phone:block">
-            {madeBy(link)} · {day} · <Opened link={link} now={now} />
-          </span>
+          <PhoneLines link={link} now={now} />
         </td>
         <td className={`${cell} text-label text-ink-2`}>
           <Fixed link={link} />
@@ -110,7 +120,7 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
             aria-expanded={revoke.asking}
             aria-label={fill(t('share.revoke_label'), { name: madeBy(link), date: day })}
             onClick={revoke.ask}
-            className={REVOKE_BUTTON}
+            className={buttonClass('danger-row')}
           >
             {t('share.revoke')}
           </button>

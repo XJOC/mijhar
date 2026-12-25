@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'danger';
+type Variant = 'primary' | 'secondary' | 'danger' | 'danger-row';
 
 // DESIGN.md, Buttons: a bordered label until it is the one primary action, which is ink: the brand's colour is the answers'.
 const BASE =
@@ -11,6 +11,8 @@ const VARIANT_CLASS: Record<Variant, string> = {
   secondary: 'border-seam-strong bg-panel text-ink hover:bg-panel-2',
   danger:
     'border-dashed border-down-line text-down hover:border-solid hover:bg-down-wash',
+  // On every row of a list, where a frame on each would draw the eye to what is pressed least.
+  'danger-row': 'border-transparent text-down hover:bg-down-wash',
 };
 
 /** With `aria-disabled` while a request is out: dimmed, and still in the tab order, so the focus is not lost with the press. */
