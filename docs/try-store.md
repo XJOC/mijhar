@@ -60,7 +60,7 @@ Start in the folder with the [extracted executable](deploy/install.md#4-install-
 )
 ```
 
-Leave the terminal open. To stop the server, press Ctrl+C. To resume, repeat only this last block. Keep the trial directory private. It holds the app database and key alongside the sample. Skip the Docker stop and removal commands below.
+Leave the terminal open while you use the app. Keep the trial directory private. It holds the app database and key alongside the sample. Skip the Docker stop and removal commands below.
 
 </details>
 
@@ -68,7 +68,7 @@ Leave the terminal open. To stop the server, press Ctrl+C. To resume, repeat onl
 
 1. Open [localhost:18080](http://localhost:18080/) and create the local admin account. Use the exact address in the link.
 2. Open [Database connections](http://localhost:18080/settings/databases). Enter **Store** for the name, `store` for the identifier and select **SQLite**.
-3. Enter `SALES_DB_FILE` in the environment variable field. The Docker command already supplied its value. Select **Add database**.
+3. Enter `SALES_DB_FILE` in the environment variable field. The command that started the app already supplied its value. Select **Add database**.
 4. Under **All databases**, open **Store** and select **Test connection**. Wait for **Connection succeeded**.
 
 ## Build your first dashboard
@@ -84,7 +84,7 @@ FROM demo_orders
 WHERE region = 'West'
 ```
 
-3. Select **Run**. Check the result before saving.
+3. Select **Run**. Check that the three orders in the West came from two buyers and totaled 350 SAR before discounts and refunds.
 
 | orders | buyers | sales_sar |
 | ---: | ---: | ---: |
@@ -103,11 +103,13 @@ WHERE region = 'West'
 ORDER BY buyer, sold_on
 ```
 
-Buyer `B1` spent 100 SAR online and 150 SAR in the shop. Buyer `B3` spent 100 SAR online. Both purchases by `B1` count towards sales, but the buyer counts once. The fourth order came from the East, outside this filter.
+Buyer `B1` placed a 100 SAR order online and a 150 SAR order in the shop. Buyer `B3` placed one 100 SAR order online. The query adds all three order amounts with `SUM(gross)` and counts each buyer once with `COUNT(DISTINCT buyer)`. The fourth order came from the East, outside this filter.
 
 ## Return to your dashboard
 
-If you used Docker, stop the trial with `docker stop mijascope-trial`. Keep the sample file in place. Run `docker start mijascope-trial`, reopen [Home](http://localhost:18080/) and go to **Shop → Sales**. You should see the same three numbers.
+If you used Docker, stop the trial with `docker stop mijascope-trial`. Keep the sample file in place and run `docker start mijascope-trial`. If you used the executable, press Ctrl+C to stop the server and repeat the startup command from the same folder.
+
+Reopen [Home](http://localhost:18080/) and go to **Shop → Sales**. You should see the same three numbers.
 
 **Trying this for us?** Tell us if you could reopen **Sales**, how long it took to get there and which step first slowed you down. A short reply is enough. Keep credentials, files and logs private.
 
