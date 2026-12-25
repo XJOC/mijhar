@@ -14,6 +14,7 @@ set -u
 # The one file allowed to print with println!: CLI output the user asked for.
 CLI_OUTPUT_FILE="crates/bi-server/src/cli.rs"
 MAX_RUST_LINES=350
+COMMIT_OWNER="XJOC"
 APPROVED_DEPS="scripts/approved-deps.txt"
 I18N_DIR="frontend/src/i18n"
 AR_MESSAGES="$I18N_DIR/ar.json"
@@ -305,6 +306,16 @@ check_secret_files() {
   grep_tracked secret-file "private key in a tracked file" '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----'
 }
 
+# One name on the history. A machine's default account may be another, so a
+# clone without its own user.name would commit under it. GitHub's web merges
+# keep the author and commit as "GitHub". A shallow clone holds the last commit.
+check_commit_owner() {
+  git log --format='%h|%an|%cn' 2>/dev/null | awk -F '|' -v owner="$COMMIT_OWNER" '
+    $2 != owner || ($3 != owner && $3 != "GitHub") {
+      printf "%s:1: commit-owner: made by %s, committed by %s; every commit here is by %s\n", $1, $2, $3, owner
+    }'
+}
+
 run_checks() {
   cd "$1" 2>/dev/null || { echo "check-rules: no such directory: $1" >&2; exit 2; }
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "check-rules: not a git repository: $1" >&2; exit 2; }
@@ -320,6 +331,7 @@ run_checks() {
     check_error_codes
     check_i18n_keys
     check_arabic_in_code
+    check_commit_owner
   )
   if [ -n "$out" ]; then
     printf '%s\n' "$out"
@@ -359,6 +371,12 @@ make_fixture() {
   printf 'ملاحظات بالعربية مع English\n' >"$d/docs/notes.md"
 }
 
+# An empty commit in a fixture. $1 directory, $2 author, $3 committer.
+commit_as() {
+  GIT_AUTHOR_NAME=$2 GIT_COMMITTER_NAME=$3 GIT_AUTHOR_EMAIL=a@example.invalid GIT_COMMITTER_EMAIL=a@example.invalid \
+    git -C "$1" -c commit.gpgsign=false commit -q --allow-empty --no-verify -m "chore: sample"
+}
+
 # Each "case:rule" breaks one rule in a clean fixture.
 SELF_TEST_CASES="rust-file-size:rust-file-size approved-deps-cargo:approved-deps
   approved-deps-npm:approved-deps workspace-deps:workspace-deps allow-reason-rust:allow-reason
@@ -366,7 +384,8 @@ SELF_TEST_CASES="rust-file-size:rust-file-size approved-deps-cargo:approved-deps
   print-macro:print-macro bidi-chars:bidi-chars secret-file-env:secret-file secret-file-key:secret-file
   error-codes:error-codes error-codes-en:error-codes|i18n-keys i18n-missing-en:i18n-keys i18n-missing-ar:i18n-keys
   i18n-plural-en:i18n-keys i18n-plural-ar:i18n-keys i18n-extra-language:i18n-keys
-  arabic-string:arabic-in-code arabic-jsx:arabic-in-code arabic-after-comment:arabic-in-code"
+  arabic-string:arabic-in-code arabic-jsx:arabic-in-code arabic-after-comment:arabic-in-code
+  commit-author:commit-owner commit-committer:commit-owner"
 
 break_rule() {
   d=$1
@@ -392,6 +411,8 @@ break_rule() {
     arabic-string) printf 'const label = "نص";\n' >"$d/frontend/src/label.ts" ;;
     arabic-jsx) printf 'export const A = () => <b>نص</b>;\n' >"$d/frontend/src/A.tsx" ;;
     arabic-after-comment) printf '/* x */ const label = "نص"; // y\n' >"$d/frontend/src/label.ts" ;;
+    commit-author) commit_as "$d" "someone-else" "$COMMIT_OWNER" ;;
+    commit-committer) commit_as "$d" "$COMMIT_OWNER" "someone-else" ;;
     i18n-extra-language) printf '{\n  "only_here": "y"\n}\n' >"$d/$I18N_DIR/fr.json" ;;
   esac
 }
@@ -414,6 +435,8 @@ self_test() {
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/check-rules.XXXXXX") || exit 2
   trap 'rm -rf "$tmp"' EXIT
   make_fixture "$tmp/clean"
+  commit_as "$tmp/clean" "$COMMIT_OWNER" "$COMMIT_OWNER"
+  commit_as "$tmp/clean" "$COMMIT_OWNER" "GitHub"
   git -C "$tmp/clean" add -A
   failed=0
   reason=$(expect_result "$tmp/clean" "")

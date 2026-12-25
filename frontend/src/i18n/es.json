@@ -341,6 +341,7 @@
   "errors.unavailable": "El servidor se está reiniciando. Inténtelo de nuevo en un momento",
   "errors.sql_empty": "La consulta está vacía. Escriba una consulta",
   "errors.sql_unsupported": "No se pudo entender la consulta. Compruebe la sintaxis",
+  "errors.sql_too_long": "La consulta es demasiado larga o compleja. Acórtela o divídala",
   "errors.sql_multiple_statements": "Escriba solo una consulta",
   "errors.sql_not_select": "Solo se permiten consultas de lectura. Los datos no se pueden modificar",
   "errors.sql_foreign_database": "La consulta lee de una base de datos distinta a la de esta tarjeta. Lea únicamente de sus tablas",

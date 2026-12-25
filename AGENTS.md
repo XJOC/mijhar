@@ -43,7 +43,7 @@ dbg_macro = "deny"
 * `cargo test --workspace`
 * `npm run typecheck` و`npm run lint` و`npm run build`
 * الأمر `just check` يشغّلها كلها.
-* كل push إلى فرع `track/**` يشغّل الوصفات نفسها على أجهزة GitHub (`.github/workflows/check.yml`)، ومعها `just test-db` و`just mem-linux` و`just upgrade-linux` (الترقية من آخر إصدار منشور والرجوع إليه). نجاحها هناك يكفي بدل تشغيلها على الجهاز، ويُذكر رابط التشغيل في التقرير.
+* كل push إلى فرع `track/**` يشغّل الوصفات نفسها على أجهزة GitHub (`.github/workflows/check.yml`)، ومعها `just test-db` و`just test-stack` (حارس SQL على مكدس خيط العمل في بناء الإصدار) و`just mem-linux` و`just upgrade-linux` (الترقية من آخر إصدار منشور والرجوع إليه). نجاحها هناك يكفي بدل تشغيلها على الجهاز، ويُذكر رابط التشغيل في التقرير.
 
 ### هـ. الذاكرة
 1. لا `fetch_all` على قواعد المشاريع. الصفوف تُقرأ واحداً واحداً (`fetch`) وتُكتب مباشرة في مخزن الإخراج. لا `serde_json::Value` لكل خلية، ولا `Vec` من الصفوف.
@@ -60,6 +60,8 @@ dbg_macro = "deny"
 3. **حدود المسار:** عدّل فقط الملفات المكتوبة في ملف مسارك. إن احتجت ملفاً خارجها، توقف واكتب السبب في تقريرك؛ لا تعدّله.
 4. **استثناء واحد:** `Cargo.toml` في الجذر يقبل سطراً جديداً تحت `[workspace.dependencies]` لمكتبة من القسم 3، بأقل ميزات تلزم. لا يُعدَّل فيه سطر موجود. `Cargo.lock` و`package-lock.json` يتغيران تبعاً. واستثناء ثانٍ: المسار الذي يضيف رمز خطأ في Rust يضيف سطر ترجمته `errors.<code>` في `ar.json` و`en.json` في المسار نفسه، لأن `check-rules` يُفشل رمزاً بلا ترجمة.
 5. **Conventional Commits:** مثل `feat(engine/template): reject nested optional blocks`. commit صغير لكل خطوة تعمل، حتى يُستكمل العمل من آخر commit إن انقطعت المحادثة. بلا سطور `Co-authored-by`.
+   * **كل ما يحمل اسمًا في المشروع باسم `XJOC` وحده:** commit ووسم وتعليق وطلب سحب (المالك، 2026-12-24). قد يكون الحساب الافتراضي على الجهاز غيره، فلا تكتب به شيئًا. `check-rules` يرفض أي commit بغير هذا الاسم. صفحة الإصدار وحدها ينشئها `release.yml` باسم `github-actions`.
+   * أي أمر `gh` يكتب على GitHub يُسبق بإعداد المشروع: `GH_CONFIG_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/gh"`. تأكد قبله أن `gh api user --jq .login` بالإعداد نفسه يعيد `XJOC`، وإلا فلا تكتب. لا تبدّل حساب الجهاز بـ`gh auth switch`.
 6. **الظهور:** `pub` لما يستعمله crate آخر فقط، والباقي `pub(crate)` أو خاص.
 7. **السجل:** `tracing` وحده. `println!` فقط لإخراج أوامر CLI التي طلبها المستخدم.
 8. **الاختبارات:** اختبار الوحدة في الملف نفسه (`#[cfg(test)] mod tests`)، واختبار التكامل في `tests/`. لا شبكة في الاختبارات إلا قاعدة يحددها ملف المسار. الملفات المؤقتة عبر `tempfile`.

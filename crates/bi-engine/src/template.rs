@@ -11,7 +11,7 @@ use crate::source::SourceKind;
 
 mod lex;
 
-pub(crate) use lex::{comment_end, quoted_end};
+pub(crate) use lex::{comment_end, is_identifier_byte, quoted_end};
 
 /// Matches the UI's list filter limit; also caps the bind count per variable.
 const MAX_LIST_VALUES: usize = 100;

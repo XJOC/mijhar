@@ -327,6 +327,7 @@
   "errors.unavailable": "Der Server wird neu gestartet. Versuchen Sie es gleich noch einmal",
   "errors.sql_empty": "Die Abfrage ist leer. Schreiben Sie eine Abfrage",
   "errors.sql_unsupported": "Die Abfrage konnte nicht verarbeitet werden. Prüfen Sie ihre Syntax",
+  "errors.sql_too_long": "Die Abfrage ist zu lang oder zu komplex. Kürzen oder teilen Sie sie",
   "errors.sql_multiple_statements": "Schreiben Sie nur eine einzelne Abfrage",
   "errors.sql_not_select": "Es sind nur Leseabfragen zulässig. Daten können nicht geändert werden",
   "errors.sql_foreign_database": "Die Abfrage liest aus einer anderen Datenbank als der dieser Karte. Lesen Sie nur aus den Tabellen der Datenbank der Karte",

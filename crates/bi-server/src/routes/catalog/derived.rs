@@ -3,7 +3,8 @@
 mod access;
 #[cfg(test)]
 mod access_tests;
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod live_tests;
 mod step;
 #[cfg(test)]

@@ -2,7 +2,8 @@
 //! The project query never runs while holding SQLite's writer lock.
 
 mod impact;
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod live;
 mod snapshot;
 #[cfg(test)]

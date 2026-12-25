@@ -247,16 +247,23 @@ async function check() {
   assert.deepEqual(await ask(upgraded, content.admin, 'GET', models), { status: 200, body: [] });
   await make(upgraded, content.admin, '/admin/dashboards',
     { folder_id: content.folder.id, title: 'After the upgrade', description: '', filters: [] });
+  const last = await answers(upgraded, content);
   await upgraded.stop();
   const to = schema(data);
   console.log(`upgraded ${from} -> ${to}: ${Object.keys(before).length} answers kept, ${refused} of them refusals`);
 
+  const again = await serve(published, data);
   if (to > from) {
-    const wrong = await serve(published, data);
-    assert.ok(!wrong.ready, 'the published server must not open the upgraded database');
-    assert.equal(schema(data), to);
+    assert.ok(!again.ready, 'the published server must not open the upgraded database');
     console.log('the published server refuses the upgraded database and leaves it whole');
+  } else {
+    assert.ok(again.ready, await again.log());
+    const kept = await answers(again, content);
+    for (const key of Object.keys(kept)) assertKept(kept[key], last[key], key);
+    await again.stop();
+    console.log('without a migration the published server opens the upgraded database, answer for answer');
   }
+  assert.equal(schema(data), to);
 
   await cp(backup, join(restored, 'mijhar.db'));
   await cp(join(data, 'secret.key'), join(restored, 'secret.key'));

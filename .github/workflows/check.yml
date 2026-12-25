@@ -1,6 +1,6 @@
 # The quality gate of AGENTS.md on GitHub's machines, for every push to a
-# track: `just check`, the live database tests, the Linux memory check and the
-# upgrade from the published release.
+# track: `just check`, the live database tests, the SQL guard on a worker's
+# stack, the Linux memory check and the upgrade from the published release.
 # Each job calls the recipe a developer runs, so both give the same answer.
 name: check
 
@@ -86,6 +86,34 @@ jobs:
           restore-keys: check-databases-
 
       - run: just test-db
+
+  # The stack a level of a statement takes changes with the compiler, the
+  # parser and the profile, and only a release build has what ships.
+  stack:
+    name: guard stack
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust and just
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          sudo apt-get update && sudo apt-get install -y just
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-stack-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: check-stack-${{ runner.arch }}-
+
+      - run: just test-stack
 
   # arm64, like the machine the recorded figures were measured on.
   memory:

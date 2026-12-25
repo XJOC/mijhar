@@ -6,22 +6,30 @@ use std::fmt::Display;
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
-    ArrayElemTypeDef, DataType, Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments,
-    Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, TableFactor, Value,
-    Visit, Visitor,
+    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, InTarget, ObjectName,
+    ObjectNamePart, OrderByExpr, OrderBySort, Query, Select, SetExpr, Statement, TableFactor,
+    Value, Visit, Visitor,
 };
 use sqlparser::dialect::Dialect;
-use sqlparser::parser::Parser;
+use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::EngineError;
 use crate::source::SourceKind;
 use crate::{mysql, postgres, sqlite};
 
+mod attribute;
 mod lexical;
 mod linked;
+mod nesting;
+mod schema;
+mod words;
 
 pub use linked::{LinkedFilters, linked_filters};
+
+/// `sqlparser` needs up to a thousand times a text's length in memory for a
+/// moment: 1.9 GB for the 2 MB a request may carry, and 125 MB for this.
+const MAX_BYTES: usize = 128 * 1024;
 
 fn dialect(kind: SourceKind) -> &'static dyn Dialect {
     match kind {
@@ -48,28 +56,46 @@ fn guarded_statement(
     project_db: &str,
     kind: SourceKind,
 ) -> Result<Statement, EngineError> {
+    if sql.len() > MAX_BYTES {
+        return Err(EngineError::SqlTooLong);
+    }
     lexical::check(sql, kind)?;
-    // One tokenizer pass serves both the type check and the parser.
-    let tokens = Tokenizer::new(dialect(kind), sql)
+    // One tokenizer pass serves the checks on tokens and the parser.
+    let mut tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
+    lexical::check_cuts(sql, &tokens, kind)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
         return Err(EngineError::SqlForbiddenFunction);
     }
-    if kind == SourceKind::Sqlite && tokens.iter().any(is_split_bracket_name) {
-        return Err(EngineError::SqlUnsupported);
-    }
-    let mut statements = Parser::new(dialect(kind))
-        .with_tokens_with_locations(tokens)
+    words::settle(&mut tokens, kind);
+    let mut parser = Parser::new(dialect(kind))
+        .with_recursion_limit(nesting::levels(&tokens)?)
+        .with_tokens_with_locations(tokens);
+    let mut statements = parser
         .parse_statements()
-        .map_err(unsupported)?
+        .map_err(|error| match error {
+            ParserError::RecursionLimitExceeded => EngineError::SqlTooLong,
+            error => unsupported(error),
+        })?
         .into_iter();
+    // The parser takes `END` for the end of a block and leaves the rest unread.
+    // To a database it is a name, and all that follows it runs.
+    if parser.peek_token_ref().token != Token::EOF {
+        return Err(unsupported("text after the end of a query"));
+    }
     let statement = statements.next().ok_or(EngineError::SqlEmpty)?;
     if statements.next().is_some() {
         return Err(EngineError::SqlMultipleStatements);
     }
-    match statement.visit(&mut Guard { project_db, kind }) {
+    let mut guard = Guard {
+        project_db,
+        kind,
+        seen: attribute::Seen::default(),
+    };
+    match statement.visit(&mut guard) {
         ControlFlow::Break(error) => Err(error),
+        ControlFlow::Continue(()) if guard.seen.is_call() => Err(EngineError::SqlForbiddenFunction),
         ControlFlow::Continue(()) => Ok(statement),
     }
 }
@@ -87,20 +113,12 @@ fn names_catalog_type(token: &TokenWithSpan) -> bool {
     matches!(&token.token, Token::Word(word) if postgres::dialect::is_catalog_type(&word.value))
 }
 
-/// `[a]]b]` is one name to `sqlparser`, which doubles a closing bracket as it
-/// does a quote, and `[a]` followed by a stray `]` to SQLite, which has no such
-/// escape and refuses the query. Both end in a refusal today; a name with a
-/// bracket in it is refused here so that no later reading of it can differ.
-fn is_split_bracket_name(token: &TokenWithSpan) -> bool {
-    matches!(&token.token, Token::Word(word)
-        if word.quote_style == Some('[') && word.value.contains(']'))
-}
-
 /// Walks the whole AST, so a rule holds in every clause, subquery, CTE and
 /// `UNION` branch without listing them.
 struct Guard<'a> {
     project_db: &'a str,
     kind: SourceKind,
+    seen: attribute::Seen,
 }
 
 impl Visitor for Guard<'_> {
@@ -129,6 +147,10 @@ impl Visitor for Guard<'_> {
         if !select.optimizer_hints.is_empty() {
             return ControlFlow::Break(EngineError::SqlExecutableComment);
         }
+        // `LATERAL VIEW` is Hive's, and the walk passes the name in it by.
+        if !select.lateral_views.is_empty() {
+            return ControlFlow::Break(EngineError::SqlUnsupported);
+        }
         ControlFlow::Continue(())
     }
 
@@ -145,8 +167,10 @@ impl Visitor for Guard<'_> {
     }
 
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<EngineError> {
-        // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
+        self.check_column_types(factor)?;
+        self.note_table(factor);
         match factor {
+            // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
             TableFactor::Table {
                 name,
                 args: Some(_),
@@ -157,20 +181,61 @@ impl Visitor for Guard<'_> {
         }
     }
 
+    fn pre_visit_ident(&mut self, name: &Ident) -> ControlFlow<EngineError> {
+        if words::is_misread(name) {
+            return ControlFlow::Break(EngineError::SqlUnsupported);
+        }
+        ControlFlow::Continue(())
+    }
+
+    // The walk goes one call deeper for every link of a chain. Inside that call
+    // this would make each of them larger, by what the compiler chooses.
+    #[inline(never)]
     fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<EngineError> {
         match expr {
             Expr::Function(function) if self.reads_time_zone(function) => ControlFlow::Continue(()),
-            Expr::Function(function) => self.check_function(&function.name),
+            Expr::Function(function) => {
+                self.check_returned_type(function)?;
+                self.check_function(&function.name)
+            }
+            // SQLite reads the table that `x IN f(1)` makes.
+            Expr::In {
+                target:
+                    InTarget::Table {
+                        name,
+                        args: Some(_),
+                    },
+                ..
+            } => self.check_function(name),
             // `current_user` and its like need no parentheses.
             Expr::Identifier(name) => self.check_keyword(name),
             Expr::Cast { data_type, .. } => self.check_type(data_type),
+            // Only MySQL has a type in `CONVERT(x, f(1))`, and the others a call.
+            Expr::Convert { .. } if self.kind != SourceKind::MySql => {
+                ControlFlow::Break(EngineError::SqlUnsupported)
+            }
             Expr::TypedString(typed) => self.check_type(&typed.data_type),
+            Expr::Collate { collation, .. } => self.check_schema_of(collation),
+            Expr::BinaryOp { op, .. } => self.check_operator(op),
             // `db.table.column`; two parts are `table.column`.
-            Expr::CompoundIdentifier(parts) => match parts.as_slice() {
-                [_] | [_, _] => ControlFlow::Continue(()),
-                [db, _, _] => self.check_database(db),
-                _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
-            },
+            Expr::CompoundIdentifier(parts) => {
+                self.note_column(parts);
+                match parts.as_slice() {
+                    [_] | [_, _] => ControlFlow::Continue(()),
+                    [db, _, _] => self.check_database(db),
+                    _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
+                }
+            }
+            Expr::CompoundFieldAccess { root, access_chain } => {
+                self.check_fields(root, access_chain)
+            }
+            _ => ControlFlow::Continue(()),
+        }
+    }
+
+    fn pre_visit_order_by_expr(&mut self, order: &OrderByExpr) -> ControlFlow<EngineError> {
+        match &order.options.sort {
+            Some(OrderBySort::Using(operator)) => self.check_schema_of(operator),
             _ => ControlFlow::Continue(()),
         }
     }
@@ -215,26 +280,6 @@ impl Guard<'_> {
                 .is_some_and(|name| name.value.eq_ignore_ascii_case("current_setting"))
             && matches!(&argument.value, Value::SingleQuotedString(setting)
                 if setting.eq_ignore_ascii_case("timezone"))
-    }
-
-    /// A table is a PostgreSQL type too, so naming one of another schema
-    /// shows what that schema holds. The types of the system stay.
-    fn check_type(&self, data_type: &DataType) -> ControlFlow<EngineError> {
-        if self.kind != SourceKind::Postgres {
-            return ControlFlow::Continue(());
-        }
-        match data_type {
-            DataType::Array(ArrayElemTypeDef::SquareBracket(inner, _)) => self.check_type(inner),
-            DataType::Custom(name, _) => {
-                let schema = name.0.first().and_then(ObjectNamePart::as_ident);
-                if schema.is_some_and(|s| postgres::dialect::folded(s) == "pg_catalog") {
-                    return ControlFlow::Continue(());
-                }
-                self.check_qualified(name)?;
-                ControlFlow::Continue(())
-            }
-            _ => ControlFlow::Continue(()),
-        }
     }
 
     /// A relation named without a schema: PostgreSQL searches its catalog
@@ -452,9 +497,15 @@ mod tests {
 
     #[test]
     fn rejects_deep_nesting_without_overflow() {
-        // The parser's depth limit turns this into an error, not a stack overflow.
         let sql = format!("SELECT {}1{}", "(".repeat(5000), ")".repeat(5000));
-        rejects(&sql, EngineError::SqlUnsupported);
+        rejects(&sql, EngineError::SqlTooLong);
+    }
+
+    #[test]
+    fn rejects_a_text_longer_than_the_limit() {
+        let longest = format!("SELECT 1{}", " ".repeat(MAX_BYTES - "SELECT 1".len()));
+        accepts(&longest);
+        rejects(&format!("{longest} "), EngineError::SqlTooLong);
     }
 
     #[test]
@@ -671,7 +722,7 @@ mod tests {
             accepts("SELECT date_trunc('month', created_at), created_at::date FROM orders");
             accepts("SELECT count(*) FILTER (WHERE paid) FROM orders");
             accepts("SELECT * FROM generate_series(1, 10) AS g(n)");
-            accepts("SELECT pg_typeof(1), pg_size_pretty(1024)");
+            accepts("SELECT pg_column_size(1), pg_size_pretty(1024)");
             accepts("SELECT * FROM orders -- comment\n");
             accepts("SELECT j #> '{a}' FROM orders");
         }
@@ -785,6 +836,8 @@ mod tests {
                 "SELECT * FROM orders WHERE id = (SELECT pg_sleep(1)::text::int)",
                 "SELECT sales.pg_sleep(1)",
                 "SELECT pg_catalog.pg_sleep(1)",
+                "SELECT TREAT('/' AS pg_ls_dir)",
+                "SELECT * FROM treat(1 AS pg_sleep) AS s",
             ] {
                 rejects(sql, EngineError::SqlForbiddenFunction);
             }
@@ -916,5 +969,7 @@ mod tests {
 mod boundary_tests;
 #[cfg(test)]
 mod linked_tests;
+#[cfg(test)]
+mod reading_tests;
 #[cfg(test)]
 mod sqlite_tests;
