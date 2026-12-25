@@ -16,7 +16,7 @@ copy_asset() {
     cp "$src" "$out/$dest"
 }
 
-for file in index.html site.css site.js motion.js _headers; do
+for file in index.html site.css site.js motion.js _headers robots.txt sitemap.xml; do
     copy_asset "site/$file" "$file"
 done
 for src in docs/assets/logo.svg docs/assets/{dashboard,mobile}{,-ar}-{dark,light}.png \
