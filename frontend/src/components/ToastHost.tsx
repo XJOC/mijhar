@@ -1,9 +1,8 @@
 import { t } from '../i18n';
-import { Button } from './Button';
 import { Icon } from './icons';
 import { dismissToast, useToast } from './toast';
 
-/** The line that confirms a change and, when it can be undone, offers to. Flat like every surface (DESIGN.md, Elevation). */
+/** The line that confirms a change and, when it can be undone, offers to: ink on the page, so it is read before what is under it. */
 export function ToastHost() {
   const toast = useToast();
   if (toast === null) {
@@ -14,21 +13,22 @@ export function ToastHost() {
     <div
       key={toast.id}
       role="status"
-      className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[min(480px,calc(100vw-24px))] items-center gap-3 rounded-md border border-seam-strong bg-panel-2 py-2 pe-2 ps-3 text-control text-ink"
+      className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit max-w-[min(520px,calc(100vw-32px))] items-center gap-3 rounded-md bg-ink py-1.5 ps-4.5 pe-2 text-control text-panel"
     >
-      <Icon name="check" className="text-up" />
       <span className="min-w-0 flex-1 text-pretty">{toast.text}</span>
       {action !== undefined && (
-        <Button
+        <button
+          type="button"
           onClick={() => {
             action.run();
             dismissToast();
           }}
+          className="min-h-control shrink-0 px-2 font-semibold underline underline-offset-4"
         >
           {action.label}
-        </Button>
+        </button>
       )}
-      <button type="button" aria-label={t('action.close')} onClick={dismissToast} className="grid size-tool place-items-center rounded-sm text-muted hover:bg-panel hover:text-ink">
+      <button type="button" aria-label={t('action.close')} onClick={dismissToast} className="grid size-control shrink-0 place-items-center rounded-sm opacity-75 hover:opacity-100">
         <Icon name="close" size={16} />
       </button>
     </div>

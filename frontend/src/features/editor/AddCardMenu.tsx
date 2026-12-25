@@ -3,11 +3,9 @@ import { Link } from 'react-router';
 import type { Tab } from '../../api/types';
 import { buttonClass } from '../../components/Button';
 import { Icon, type IconName } from '../../components/icons';
-import { popoverItemClass, Popover } from '../../components/Popover';
+import { MENU_ROW } from '../../components/menu';
+import { Popover } from '../../components/Popover';
 import { t, type MessageKey } from '../../i18n';
-
-// Two lines to a row: the height must beat the one a menu row fixes.
-const ENTRY = `${popoverItemClass} h-auto! min-h-10 py-1.5`;
 
 interface AddEntry {
   glyph: IconName;
@@ -44,8 +42,8 @@ function Entry({ entry, locked, onPick }: { entry: AddEntry; locked: boolean; on
   // With no database to use, what reads one says why instead of opening.
   if (locked) {
     return (
-      <button type="button" aria-disabled="true" className={`${ENTRY} text-muted`}>
-        <Icon name="lock" className="text-muted" />
+      <button type="button" aria-disabled="true" className={`${MENU_ROW} text-muted!`}>
+        <Icon name="lock" />
         <EntryText label={t(entry.label)} hint={t('build.none_used')} />
       </button>
     );
@@ -53,15 +51,15 @@ function Entry({ entry, locked, onPick }: { entry: AddEntry; locked: boolean; on
   const words = <EntryText label={t(entry.label)} hint={t(entry.hint)} />;
   if (entry.to === undefined) {
     return (
-      <button type="button" onClick={onPick} className={ENTRY}>
-        <Icon name={entry.glyph} className="text-muted" />
+      <button type="button" onClick={onPick} className={MENU_ROW}>
+        <Icon name={entry.glyph} />
         {words}
       </button>
     );
   }
   return (
-    <Link to={entry.to} onClick={onPick} className={`${ENTRY} no-underline`}>
-      <Icon name={entry.glyph} className="text-muted" />
+    <Link to={entry.to} onClick={onPick} className={MENU_ROW}>
+      <Icon name={entry.glyph} />
       {words}
     </Link>
   );

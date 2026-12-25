@@ -31,7 +31,7 @@ function Pick({ value, label, gone, onRemove }: { value: string; label: string |
           </small>
         )}
       </span>
-      <IconButton size="card" label={t('valuelist.remove').replace('{name}', shown)} onClick={onRemove} className="hover:bg-panel">
+      <IconButton size="card" label={t('valuelist.remove').replace('{name}', shown)} onClick={onRemove} className="hover:bg-nav-hover">
         <Icon name="close" size={16} />
       </IconButton>
     </div>

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { FLOATING } from '../../components/menu';
 import { t } from '../../i18n';
 import { hasTabs } from '../dashboards/tabs';
 import { countScope, exportScope, type ExportScope } from './scope';
@@ -72,8 +73,7 @@ function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLDivEle
 }
 
 // A popover under the button above 760px; a bottom sheet over a scrim below it (docs/design/share.md, "Panels and sheets").
-const PANEL =
-  'absolute end-0 top-full z-30 mt-1.5 flex w-95 flex-col gap-3.5 rounded-md border border-seam-strong bg-panel-2 p-4 pt-3 max-phone:fixed max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:z-50 max-phone:mt-0 max-phone:max-h-[86vh] max-phone:w-auto max-phone:overflow-auto max-phone:rounded-t-[10px] max-phone:rounded-b-none';
+const PANEL = `absolute end-0 top-full z-30 mt-1.5 flex w-95 flex-col gap-3.5 ${FLOATING} p-4 pt-3 max-phone:fixed max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:z-50 max-phone:mt-0 max-phone:max-h-[86vh] max-phone:w-auto max-phone:overflow-auto max-phone:rounded-t-sheet max-phone:rounded-b-none`;
 
 interface SheetProps extends Omit<ExportPanelProps, 'busy' | 'triggerClassName'> {
   id: string;
@@ -88,7 +88,7 @@ function Head({ title, onClose }: { title: string; onClose: () => void }) {
         <h2 className="text-title font-semibold">{t('export.panel_title')}</h2>
         <p className="truncate text-label text-muted">{title}</p>
       </div>
-      <button type="button" aria-label={t('receipt.close')} onClick={onClose} className="hidden size-10 shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-panel max-phone:grid">
+      <button type="button" aria-label={t('receipt.close')} onClick={onClose} className="hidden size-10 shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-nav-hover max-phone:grid">
         <Icon name="close" />
       </button>
     </header>

@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { RunTick } from '../../../api/queryLog';
+import { FLOATING } from '../../../components/menu';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { runStamp } from './logTime';
@@ -43,7 +44,7 @@ function Tip({ tick, at, now }: { tick: RunTick; at: Hover; now: Date }) {
     <div
       role="tooltip"
       style={{ left, top: below ? at.bottom + 8 : at.top - 8 }}
-      className={`pointer-events-none fixed z-50 min-w-48 -translate-x-1/2 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 text-label ${below ? '' : '-translate-y-full'}`}
+      className={`pointer-events-none fixed z-50 min-w-48 -translate-x-1/2 ${FLOATING} px-2.75 py-2.25 text-label ${below ? '' : '-translate-y-full'}`}
     >
       <div className="mb-1 text-muted">
         <Figures text={runStamp(createdAt, now)} small />

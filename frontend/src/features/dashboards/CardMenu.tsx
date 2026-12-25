@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
+import { MENU, MENU_ROW, MENU_ROW_TALL } from '../../components/menu';
 import { t } from '../../i18n';
 import { StateMark } from '../mail/StateMark';
 import { AlertRows } from './AlertRows';
@@ -11,18 +12,14 @@ import { placeMenu, useMenuFollowsButton } from './menuPlacement';
 import { formatRunTime } from './runTime';
 import { CARD_TOOL } from './toolStyles';
 
-// One 44px row per tool; links take the menu's ink rather than the link colour.
-const ROW =
-  'flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
-
 /** The formats as rows after a seam: "تنزيل CSV", "تنزيل PDF", 44px each (docs/design/share.md, "Card tools"). */
 function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled: boolean; onChoose: (format: FormatChoice) => void }) {
   return (
     <>
       <hr className="my-1 border-seam" />
       {tool.formats.map((format) => (
-        <button key={format.id} type="button" data-card-tool={format.id} disabled={disabled} onClick={() => onChoose(format)} className={ROW}>
-          <Icon name={tool.icon} size={16} />
+        <button key={format.id} type="button" data-card-tool={format.id} disabled={disabled} onClick={() => onChoose(format)} className={MENU_ROW}>
+          <Icon name={tool.icon} />
           <span>{format.label}</span>
         </button>
       ))}
@@ -47,8 +44,8 @@ function AlertSection({ tool }: { tool: AlertTool }) {
   }, [open]);
   if (tool.summary.count === 0) {
     return (
-      <Link to={tool.newTo} data-card-tool={tool.id} className={ROW}>
-        <Icon name={tool.icon} size={16} />
+      <Link to={tool.newTo} data-card-tool={tool.id} className={MENU_ROW}>
+        <Icon name={tool.icon} />
         <span>{tool.label}</span>
       </Link>
     );
@@ -56,8 +53,8 @@ function AlertSection({ tool }: { tool: AlertTool }) {
   const state = bellState(tool.summary);
   return (
     <div ref={section}>
-      <button type="button" data-card-tool={tool.id} aria-expanded={open} onClick={() => setOpen(!open)} className={ROW}>
-        <Icon name={tool.icon} size={16} />
+      <button type="button" data-card-tool={tool.id} aria-expanded={open} onClick={() => setOpen(!open)} className={MENU_ROW}>
+        <Icon name={tool.icon} />
         <span>{tool.label}</span>
         {state !== null && <StateMark state={state} size={12} className="ms-auto" />}
       </button>
@@ -80,16 +77,16 @@ interface ToolRowProps {
 function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
   if ('to' in tool) {
     return (
-      <Link to={tool.to} data-card-tool={tool.id} className={ROW}>
-        <Icon name={tool.icon} size={16} className={tool.id === 'question' ? 'rtl:-scale-x-100' : ''} />
+      <Link to={tool.to} data-card-tool={tool.id} className={MENU_ROW}>
+        <Icon name={tool.icon} className={tool.id === 'question' ? 'rtl:-scale-x-100' : ''} />
         <span>{tool.label}</span>
       </Link>
     );
   }
   if (tool.id === 'locked') {
     return (
-      <button type="button" aria-disabled="true" data-card-tool={tool.id} className="flex w-full max-w-70 items-start gap-2.5 rounded-sm px-3 py-2 text-start text-control text-muted">
-        <Icon name={tool.icon} size={16} className="mt-1" />
+      <button type="button" aria-disabled="true" data-card-tool={tool.id} className={`${MENU_ROW_TALL} max-w-70 cursor-default text-muted!`}>
+        <Icon name={tool.icon} />
         <span>
           {t('widget.edit')}
           <small className="block text-label-small text-pretty">{tool.reason}</small>
@@ -104,8 +101,8 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
     return <AlertSection tool={tool} />;
   }
   return (
-    <button type="button" data-card-tool={tool.id} disabled={tool.disabled} onClick={() => onChoose(tool)} className={ROW}>
-      <Icon name={tool.icon} size={16} className={tool.spinning ? 'animate-spin' : ''} />
+    <button type="button" data-card-tool={tool.id} disabled={tool.disabled} onClick={() => onChoose(tool)} className={MENU_ROW}>
+      <Icon name={tool.icon} className={tool.spinning ? 'animate-spin' : ''} />
       <span>{tool.label}</span>
     </button>
   );
@@ -161,11 +158,11 @@ export function CardMenu({ tools, ranAt, onEnlarge }: CardMenuProps) {
         ref={menu}
         id={menuId}
         popover="auto"
-        className="fixed inset-auto m-0 min-w-48 rounded-md border border-seam-strong bg-panel-2 p-1 text-ink-2"
+        className={`fixed inset-auto m-0 min-w-48 ${MENU}`}
       >
         {onEnlarge !== undefined && (
-          <button type="button" data-card-tool="enlarge" onClick={() => choose(onEnlarge)} className={`${ROW} hidden max-phone:@max-[200px]:flex`}>
-            <Icon name="enlarge" size={16} />
+          <button type="button" data-card-tool="enlarge" onClick={() => choose(onEnlarge)} className={`${MENU_ROW} hidden max-phone:@max-[200px]:flex`}>
+            <Icon name="enlarge" />
             <span>{t('board.enlarge')}</span>
           </button>
         )}

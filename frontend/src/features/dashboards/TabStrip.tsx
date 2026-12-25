@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 
 import type { Tab } from '../../api/types';
 import { Icon } from '../../components/icons';
+import { MENU_ROW } from '../../components/menu';
 import { Popover } from '../../components/Popover';
 import { t } from '../../i18n';
 import { nextTabIndex, TAB_PANEL_ID, tabButtonId } from './tabs';
@@ -69,7 +70,7 @@ function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
                 onOpen(tab);
                 close();
               }}
-              className="flex min-h-11 w-full min-w-11 items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:-outline-offset-2 aria-[current=true]:font-medium aria-[current=true]:text-ink"
+              className={`${MENU_ROW} leading-[1.45] focus-visible:-outline-offset-2 aria-[current=true]:font-semibold`}
             >
               <Icon name="check" className={tab.id === openId ? 'text-accent-text' : 'invisible'} />
               <span className="min-w-0 wrap-anywhere">{tab.name}</span>

@@ -3,7 +3,8 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { BuilderDef } from '../../api/builder';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/icons';
-import { Popover, popoverItemClass } from '../../components/Popover';
+import { MENU_ROW } from '../../components/menu';
+import { Popover } from '../../components/Popover';
 import { t } from '../../i18n';
 import { NAMED_ACTION } from '../dashboards/cardTools';
 import { formatNumber } from '../dashboards/charts/format';
@@ -41,8 +42,6 @@ interface DeskMoreProps {
   onFold: () => void;
 }
 
-const ITEM = `${popoverItemClass} max-phone:h-11`;
-
 /** The steps a sample can be read after, each by name. */
 function useSampleSteps(): { key: string; label: string; query: BuilderDef }[] {
   const { def, labels } = useBuilderEnv();
@@ -74,7 +73,7 @@ function NextStage({ close }: { close: () => void }) {
   };
   return (
     <>
-      {!full && <button type="button" className={ITEM} onClick={advance}><Icon name="plus" size={18} />{t('builder.next_stage')}</button>}
+      {!full && <button type="button" className={MENU_ROW} onClick={advance}><Icon name="plus" size={18} />{t('builder.next_stage')}</button>}
       {(error || full) && <p role="status" className="max-w-64 px-2.5 py-1 text-label text-muted">{t(full ? 'builder.stage_limit' : 'builder.stage_invalid')}</p>}
     </>
   );
@@ -110,7 +109,7 @@ function Items({ entries, blocked, folded, onFold, close, onSample }: ItemsProps
       {entries.filter((group) => group.length > 0).map((group) => (
         <Group key={group[0]?.key}>
           {group.map((entry) => (
-            <button key={entry.key} type="button" disabled={entry.disabled} className={ITEM} onClick={pick(entry.onPick)}>
+            <button key={entry.key} type="button" disabled={entry.disabled} className={MENU_ROW} onClick={pick(entry.onPick)}>
               <Icon name={entry.icon} size={18} />
               {entry.label}
               {entry.count !== undefined && entry.count > 0 && <span className="font-figure text-figure-small text-muted">{formatNumber(entry.count)}</span>}
@@ -121,13 +120,13 @@ function Items({ entries, blocked, folded, onFold, close, onSample }: ItemsProps
       {!blocked && <Group><NextStage close={close} /></Group>}
       <Group>
         {steps.map((step) => (
-          <button key={step.key} type="button" aria-haspopup="dialog" className={ITEM} onClick={pick(() => onSample(step.label, step.query))}>
+          <button key={step.key} type="button" aria-haspopup="dialog" className={MENU_ROW} onClick={pick(() => onSample(step.label, step.query))}>
             <Icon name="eye" size={18} />{step.label}
           </button>
         ))}
       </Group>
       <Group>
-        <button type="button" className={ITEM} onClick={pick(onFold)}>
+        <button type="button" className={MENU_ROW} onClick={pick(onFold)}>
           <Icon name="chevronDown" size={18} className={folded ? '' : 'rotate-180'} />{t(folded ? 'builder.expand' : 'builder.fold')}
         </button>
       </Group>

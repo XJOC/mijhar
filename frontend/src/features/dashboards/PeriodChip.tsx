@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { FLOATING } from '../../components/menu';
 import { t, type MessageKey } from '../../i18n';
 import { ChipWords } from './ChipWords';
 import { CHIP_VALUE, FILTER_CHIP, FILTER_PLACE } from './filterChip';
@@ -174,7 +175,7 @@ function PeriodPanel({ id, state, today, onClose, onApply }: PanelProps) {
         id={id}
         role="dialog"
         aria-label={t('period.label')}
-        className="absolute start-0 top-full z-30 mt-1 w-130 max-w-[calc(100vw-2rem)] rounded-md border border-seam-strong bg-panel max-phone:fixed max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:mt-0 max-phone:max-h-[86vh] max-phone:w-auto max-phone:max-w-none max-phone:overflow-y-auto max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3"
+        className={`absolute start-0 top-full z-30 mt-1 w-130 max-w-[calc(100vw-2rem)] ${FLOATING} max-phone:fixed max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:mt-0 max-phone:max-h-[86vh] max-phone:w-auto max-phone:max-w-none max-phone:overflow-y-auto max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3`}
       >
         <div aria-hidden="true" className="mx-auto mt-2 mb-1.5 hidden h-1 w-9 rounded-hair bg-seam-strong max-phone:block" />
         <div className="grid grid-cols-[200px_minmax(0,1fr)] max-phone:grid-cols-1">

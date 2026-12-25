@@ -47,7 +47,7 @@ export function ThemeChoice() {
   }
 
   return (
-    <div className="px-2.5 pt-1 pb-2.5">
+    <div className="px-3 pt-1 pb-2.5">
       <span id={labelId} className="mb-1.5 block text-label text-muted">
         {t('theme.label')}
       </span>

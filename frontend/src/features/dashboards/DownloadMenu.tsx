@@ -2,20 +2,18 @@ import { useEffect, useId, useRef, type RefObject } from 'react';
 
 import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { MENU, MENU_ROW } from '../../components/menu';
 import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import type { DownloadTool, FormatChoice } from './cardTools';
 import { useMenuFollowsButton } from './menuPlacement';
 
-// 36px rows on the raised panel; the extension sits at the end in mono (docs/design/share.md, "Card tools").
-const ROW =
-  'flex h-field w-full items-center gap-2.5 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:bg-panel focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60';
-
-function FormatRows({ tool, page, onChoose }: { tool: DownloadTool; page: boolean; onChoose: (format: FormatChoice) => void }) {
+/** The extension sits at a format's end (docs/design/share.md, "Card tools"). */
+function FormatRows({ tool, onChoose }: { tool: DownloadTool; onChoose: (format: FormatChoice) => void }) {
   return tool.formats.map((format) => (
-    <button key={format.id} type="button" role="menuitem" data-card-tool={format.id} onClick={() => onChoose(format)} className={page ? `${ROW} max-phone:h-11` : ROW}>
-      <Icon name={tool.icon} size={18} />
-      <span className="font-medium">{format.name}</span>
+    <button key={format.id} type="button" role="menuitem" data-card-tool={format.id} onClick={() => onChoose(format)} className={MENU_ROW}>
+      <Icon name={tool.icon} />
+      <span>{format.name}</span>
       <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
         {format.extension}
       </span>
@@ -101,10 +99,10 @@ export function DownloadMenu({ tool, page = false, className, busy = false, butt
         role="menu"
         aria-label={t(page ? 'result.download_menu' : 'download.menu')}
         onKeyDown={moveMenuFocus}
-        className="fixed inset-auto m-0 w-62 rounded-md border border-seam-strong bg-panel-2 p-1"
+        className={`fixed inset-auto m-0 w-62 ${MENU}`}
       >
-        <p className="px-2.5 pt-1 pb-1.5 text-label text-muted">{t(page ? 'result.download_note' : 'download.menu')}</p>
-        <FormatRows tool={tool} page={page} onChoose={choose} />
+        <p className="px-3 pt-1 pb-1.5 text-label text-muted">{t(page ? 'result.download_note' : 'download.menu')}</p>
+        <FormatRows tool={tool} onChoose={choose} />
       </div>
     </>
   );

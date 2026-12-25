@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { Icon } from '../../components/icons';
+import { MENU, MENU_ROW, MENU_ROW_TALL } from '../../components/menu';
 import { t } from '../../i18n';
 import { BoardLinkAction, type BoardLinkState } from './BoardLinkAction';
 import { actionsOf, fill, isChosen, stepIndex, type DrillAction } from './drill';
@@ -8,7 +9,7 @@ import type { PickRequest } from './drillContext';
 import type { FilterValues } from '../../api/types';
 
 // Pixels: the menu's width cap, its gap under the pointer, and its room from the screen's edge.
-const WIDTH = 300;
+const WIDTH = 310;
 const GAP = 12;
 const EDGE = 8;
 // A tap sends a click after the menu opened under the finger; that click is not a choice.
@@ -63,16 +64,11 @@ interface ItemProps {
 /** One action: an icon, its label, and a muted line that says where it lands. */
 function Item({ icon, label, hint, onChoose }: ItemProps) {
   return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={onChoose}
-      className="flex min-h-13 w-full shrink-0 items-center gap-2.5 rounded-sm px-3 py-1 text-start text-body wrap-anywhere transition-colors duration-150 ease-standard hover:bg-panel focus-visible:bg-panel [@media(pointer:coarse)]:min-h-14"
-    >
-      <Icon name={icon} size={16} className="shrink-0 text-accent-text" />
+    <button type="button" role="menuitem" onClick={onChoose} className={MENU_ROW_TALL}>
+      <Icon name={icon} />
       <span className="flex min-w-0 flex-col">
-        <span className="text-ink">{label}</span>
-        <span className="text-control text-muted">{hint}</span>
+        {label}
+        <span className="text-label text-muted">{hint}</span>
       </span>
     </button>
   );
@@ -138,12 +134,12 @@ export function MarkMenu({ request, applied, board, onChoose, onClose }: MarkMen
       tabIndex={-1}
       aria-label={fill(t('drill.menu_label'), values)}
       onKeyDown={(event) => menuKey(event, dismiss)}
-      className="fixed z-50 overflow-y-auto overscroll-contain rounded-md border border-seam-strong bg-panel-2 p-1 text-ink-2 wrap-anywhere"
+      className={`fixed z-50 overflow-y-auto overscroll-contain wrap-anywhere ${MENU}`}
     >
-      <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 border-b border-seam px-3 pt-1.5 pb-2 text-body">
-        <bdi className="min-w-0 font-semibold text-ink">{target.value}</bdi>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pt-1 pb-1.5 text-control text-muted">
+        <bdi className="min-w-0">{target.value}</bdi>
         {figure !== null && (
-          <span dir="ltr" className="font-figure text-figure text-muted">
+          <span dir="ltr" className="font-figure text-figure text-ink">
             {figure}
           </span>
         )}
@@ -164,7 +160,7 @@ export function MarkMenu({ request, applied, board, onChoose, onClose }: MarkMen
         ),
       )}
       {!target.filter && !target.rows && (board?.kind === 'invalid' || board?.kind === 'unavailable') && (
-        <button type="button" role="menuitem" onClick={dismiss} className="min-h-11 w-full rounded-sm px-3 text-start text-control hover:bg-panel focus-visible:bg-panel">
+        <button type="button" role="menuitem" onClick={dismiss} className={MENU_ROW}>
           {t('action.close')}
         </button>
       )}

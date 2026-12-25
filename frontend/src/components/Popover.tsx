@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
+import { MENU } from './menu';
+
 interface PopoverProps {
   /** The trigger's content; the trigger itself is drawn here so it carries the ARIA wiring. */
   trigger: ReactNode;
@@ -22,8 +24,7 @@ const SHEET_PHONE =
 
 /**
  * A button that opens a small panel under it, closed by Escape, by a click
- * outside, or by the panel's own actions. Flat like every surface: the raised
- * panel and a strong seam, no shadow (DESIGN.md, Elevation).
+ * outside, or by the panel's own actions.
  */
 export function Popover({ trigger, label, triggerClassName, align = 'start', className = '', sheet = false, returnFocus = false, children }: PopoverProps) {
   const [open, setOpen] = useState(false);
@@ -63,7 +64,8 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', cla
   }
 
   return (
-    <div ref={root} className={`relative ${className}`}>
+    // Open, it rises over what stands after it on the page, such as the next tile's own buttons.
+    <div ref={root} className={`relative ${className} has-[>[aria-expanded=true]]:z-30`}>
       <button
         ref={button}
         type="button"
@@ -78,7 +80,7 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', cla
       {open && (
         <div
           id={panelId}
-          className={`absolute top-full z-30 mt-1 min-w-56 rounded-md border border-seam-strong bg-panel-2 p-1 ${align === 'start' ? 'start-0' : 'end-0'} ${sheet ? SHEET_PHONE : ''}`}
+          className={`absolute top-full z-30 mt-1 min-w-56 ${MENU} ${align === 'start' ? 'start-0' : 'end-0'} ${sheet ? SHEET_PHONE : ''}`}
         >
           {children(close)}
         </div>
@@ -86,7 +88,3 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', cla
     </div>
   );
 }
-
-/** A row inside a popover panel: the 32px nav item shape. */
-export const popoverItemClass =
-  'flex h-control w-full items-center gap-2 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:opacity-60';

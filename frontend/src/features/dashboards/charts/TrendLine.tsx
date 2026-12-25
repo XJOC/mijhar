@@ -1,6 +1,7 @@
 import { useState, type PointerEvent } from 'react';
 
 import type { Better } from '../../../api/types';
+import { FLOATING } from '../../../components/menu';
 import { t } from '../../../i18n';
 import { BarValue, useOnStage } from './BarList';
 import { formatCell } from './format';
@@ -78,7 +79,7 @@ function TrendTip({ series, better, frame, points, marked }: TipProps) {
     <div
       aria-hidden="true"
       style={{ [place.side === 'after' ? 'insetInlineStart' : 'insetInlineEnd']: place.offset, [place.edge]: 0 }}
-      className="pointer-events-none absolute z-10 min-w-42 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 text-label whitespace-nowrap"
+      className={`pointer-events-none absolute z-10 min-w-42 ${FLOATING} px-2.75 py-2.25 text-label whitespace-nowrap`}
     >
       <div dir={dir} className="flex flex-col gap-1">
         <p className="text-muted">{now.shown}</p>

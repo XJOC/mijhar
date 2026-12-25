@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { Button, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { FLOATING } from '../../components/menu';
 import { t } from '../../i18n';
 import { BuilderIcon } from './builderIcons';
 import './builder.css';
@@ -179,7 +180,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
         role="dialog"
         aria-labelledby={titleId}
         onKeyDown={onPanelKey}
-        className="builder-panel fixed z-50 flex w-96 sheet:w-102 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82dvh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
+        className={`builder-panel fixed z-50 flex w-96 sheet:w-102 flex-col ${FLOATING} max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82dvh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0`}
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-seam px-3 py-2.5">
           {onBack !== undefined && (

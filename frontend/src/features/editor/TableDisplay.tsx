@@ -5,6 +5,7 @@ import { Button } from '../../components/Button';
 import { TableEditing, type ResizeColumn } from '../../components/ColumnResize';
 import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
+import { FLOATING } from '../../components/menu';
 import { LINE_ACTION } from '../dashboards/cardTools';
 import { isIdColumn } from '../dashboards/charts/format';
 import { t } from '../../i18n';
@@ -192,7 +193,7 @@ export function TableDisplay({ draft, children }: DisplayProps) {
     {children(controls)}
     {table !== null && panel}
     {table !== null && limit && <p role="alert" className="px-4 text-down">{t('builder.column_limit')}</p>}
-    {table !== null && item && <div className="fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto rounded-md border border-seam-strong bg-panel p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto" onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
+    {table !== null && item && <div className={`fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto ${FLOATING} p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto`} onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
       <NameSelect label={t('builder.columns_title')} names={columns.map((c) => c.name)} value={item.name} onChange={edit} />
       <ColumnEditor result={table} columns={columns} item={item} apply={apply} close={() => edit(null)} />
     </div>}

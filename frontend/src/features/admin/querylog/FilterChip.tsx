@@ -98,7 +98,7 @@ export function MenuOption({ kind, checked, label, runs, help, tone, autoFocus =
       aria-checked={checked}
       autoFocus={autoFocus}
       onClick={onClick}
-      className={`grid min-h-field w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-sm px-2.5 py-1 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel focus-visible:bg-panel focus-visible:-outline-offset-2 max-phone:min-h-11 ${runs === 0 ? 'text-muted' : ''}`}
+      className={`grid min-h-field w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-sm px-2.5 py-1 text-start text-control transition-colors duration-150 ease-standard hover:bg-nav-hover focus-visible:bg-nav-hover focus-visible:-outline-offset-2 max-phone:min-h-11 ${runs === 0 ? 'text-muted' : ''}`}
     >
       <Box kind={kind} checked={checked} />
       <span className="flex min-w-0 flex-col items-start">

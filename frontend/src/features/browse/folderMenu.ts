@@ -42,10 +42,10 @@ export function folderMenuGroups({ adding, managed, place, nowhere }: FolderMenu
       { label: t('browse.move_to'), icon: 'folder', lockedBy: nowhere, run: run.move },
     ],
     [
-      { label: t('browse.move_up'), disabled: place.first, run: run.up },
-      { label: t('browse.move_down'), disabled: place.last, run: run.down },
+      { label: t('browse.move_up'), icon: 'arrowUp', disabled: place.first, run: run.up },
+      { label: t('browse.move_down'), icon: 'arrowDown', disabled: place.last, run: run.down },
     ],
-    [{ label: t('browse.delete_folder'), danger: true, run: run.remove }],
+    [{ label: t('browse.delete_folder'), icon: 'trash', danger: true, run: run.remove }],
   ];
   return [...(adding ? [add] : []), ...(managed ? manage : [])];
 }

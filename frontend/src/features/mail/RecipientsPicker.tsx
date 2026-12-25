@@ -4,6 +4,7 @@ import type { Me, User } from '../../api/types';
 import { IconButton } from '../../components/Button';
 import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
+import { MENU } from '../../components/menu';
 import { t } from '../../i18n';
 import { fill } from '../dashboards/drill';
 import { matchUsers, type Eligibility } from './recipients';
@@ -35,9 +36,9 @@ interface OptionsProps {
 
 function Options({ id, options, active, text, eligibility, folderName, onPick }: OptionsProps) {
   return (
-    <ul id={id} role="listbox" aria-label={t('mail.recipients_search')} className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-md border border-seam-strong bg-panel-2 p-1">
+    <ul id={id} role="listbox" aria-label={t('mail.recipients_search')} className={`absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-auto ${MENU}`}>
       {options.length === 0 && (
-        <li role="presentation" className="px-2.5 py-2 text-label text-ink-2 text-pretty">
+        <li role="presentation" className="px-3 py-2 text-label text-ink-2 text-pretty">
           {text.includes('@') ? t('mail.unknown_email') : t('mail.no_match')}
         </li>
       )}
@@ -55,7 +56,7 @@ function Options({ id, options, active, text, eligibility, folderName, onPick }:
               event.preventDefault();
               onPick(user);
             }}
-            className="flex cursor-pointer items-baseline justify-between gap-2.5 rounded-sm px-2.5 py-1.75 text-control aria-disabled:cursor-default aria-disabled:text-muted aria-selected:bg-panel aria-selected:ring-1 aria-selected:ring-accent aria-selected:ring-inset"
+            className="flex cursor-pointer items-baseline justify-between gap-3 rounded-sm px-3 py-2 text-control hover:bg-nav-hover aria-disabled:cursor-default aria-disabled:text-muted aria-disabled:hover:bg-transparent aria-selected:bg-nav-on"
           >
             <span>
               {user.name}

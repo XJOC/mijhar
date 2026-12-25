@@ -5,6 +5,7 @@ import { alertsKey, fetchAlerts } from '../../api/alerts';
 import { canRetry, errorMessage } from '../../api/errors';
 import type { Alert } from '../../api/types';
 import { Icon } from '../../components/icons';
+import { MENU_ROW_TALL } from '../../components/menu';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { cadenceWords, limitWords } from '../mail/alertText';
@@ -15,22 +16,19 @@ import { alertPath } from './alertLinks';
 import type { AlertTool } from './cardTools';
 import { fill } from './drill';
 
-const ROW =
-  'flex w-full items-start justify-between gap-3 rounded-sm px-3 py-2 text-start text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:bg-panel';
-
 function AlertRow({ alert }: { alert: Alert }) {
   const state = displayState(alert);
   return (
-    <Link to={alertPath(alert.id)} className={ROW}>
+    <Link to={alertPath(alert.id)} className={`${MENU_ROW_TALL} justify-between`}>
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium text-ink">{alert.name}</span>
+        <span className="truncate">{alert.name}</span>
         <span className="text-label-small text-muted">
           {limitWords(alert)}
           {t('alert.s.comma')}
           {cadenceWords(alert)}
         </span>
       </span>
-      <span className="mt-1 flex shrink-0 items-center gap-1.5 text-label-small text-ink-2">
+      <span className="flex shrink-0 items-center gap-1.5 text-label-small text-ink-2">
         <StateMark state={state} size={12} />
         {t(STATE_WORD[state])}
       </span>
@@ -43,19 +41,19 @@ function NewItem({ tool }: { tool: AlertTool }) {
   const off = mail.isSuccess && !mail.data.configured;
   const body = (
     <>
-      <Icon name="plus" size={16} className="mt-1 shrink-0" />
+      <Icon name="plus" />
       <span className="flex min-w-0 flex-col">
-        <span className="font-medium text-ink">{t('alert.bell_new')}</span>
+        {t('alert.bell_new')}
         <span className="text-label-small text-muted">{off ? t('alert.bell_mail_off') : tool.filtersNote}</span>
       </span>
     </>
   );
   return off ? (
-    <button type="button" disabled className={`${ROW} cursor-not-allowed justify-start opacity-70`}>
+    <button type="button" disabled className={MENU_ROW_TALL}>
       {body}
     </button>
   ) : (
-    <Link to={tool.newTo} className={`${ROW} justify-start`}>
+    <Link to={tool.newTo} className={MENU_ROW_TALL}>
       {body}
     </Link>
   );

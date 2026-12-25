@@ -2,11 +2,9 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import type { Tab } from '../../api/types';
 import { Icon } from '../../components/icons';
+import { MENU, MENU_ROW } from '../../components/menu';
 import { t } from '../../i18n';
 import { shiftIndex } from './tabInput';
-
-const ITEM =
-  'flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink';
 
 interface TabMenuButtonProps {
   tab: Tab;
@@ -78,23 +76,23 @@ export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onD
       role="menu"
       aria-label={t('tabs.menu')}
       style={{ insetInlineStart: offset }}
-      className="absolute top-full z-20 mt-1.5 w-60 rounded-md border border-seam-strong bg-panel-2 p-1"
+      className={`absolute top-full z-20 mt-1.5 w-60 ${MENU}`}
     >
-      <button type="button" role="menuitem" className={ITEM} onClick={() => choose(onRename)}>
+      <button type="button" role="menuitem" className={MENU_ROW} onClick={() => choose(onRename)}>
         {t('tabs.rename')}
       </button>
       {before !== null && (
-        <button type="button" role="menuitem" className={ITEM} onClick={() => choose(() => onMove(before))}>
+        <button type="button" role="menuitem" className={MENU_ROW} onClick={() => choose(() => onMove(before))}>
           {t('tabs.move_before').replace('{name}', tabs[index - 1]?.name ?? '')}
         </button>
       )}
       {after !== null && (
-        <button type="button" role="menuitem" className={ITEM} onClick={() => choose(() => onMove(after))}>
+        <button type="button" role="menuitem" className={MENU_ROW} onClick={() => choose(() => onMove(after))}>
           {t('tabs.move_after').replace('{name}', tabs[index + 1]?.name ?? '')}
         </button>
       )}
       <div role="separator" className="mx-1.5 my-1 h-px bg-seam" />
-      <button type="button" role="menuitem" className={`${ITEM} text-down`} onClick={() => choose(onDelete)}>
+      <button type="button" role="menuitem" className={`${MENU_ROW} text-down!`} onClick={() => choose(onDelete)}>
         {t('tabs.delete')}
       </button>
     </div>

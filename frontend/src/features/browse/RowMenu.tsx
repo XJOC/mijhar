@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { Popover, popoverItemClass } from '../../components/Popover';
+import { Popover } from '../../components/Popover';
 import { Icon, type IconName } from '../../components/icons';
+import { MENU_ROW, MENU_ROW_TALL } from '../../components/menu';
 
 export interface MenuItem {
   label: string;
-  icon?: IconName;
+  icon: IconName;
   danger?: boolean;
   disabled?: boolean;
   /** Why what the admin set up holds this action: the item shows a lock and the sentence, and does nothing. */
@@ -19,14 +20,12 @@ export type MenuGroup = readonly MenuItem[];
 const TRIGGER =
   'grid size-tool place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink max-phone:size-11';
 
-const ITEM = `${popoverItemClass} max-phone:h-11`;
-
 /** One action of a menu, or the same action locked with its sentence under its name. */
 export function MenuRow({ item, close }: { item: MenuItem; close: () => void }) {
   if (item.lockedBy !== undefined) {
     return (
-      <button type="button" role="menuitem" aria-disabled="true" className="flex w-full max-w-70 items-start gap-2 rounded-sm px-2.5 py-1.5 text-start text-control text-muted">
-        <Icon name="lock" className="mt-1" />
+      <button type="button" role="menuitem" aria-disabled="true" className={`${MENU_ROW_TALL} max-w-70 cursor-default text-muted!`}>
+        <Icon name="lock" />
         <span>
           {item.label}
           <small className="block text-label-small text-pretty">{item.lockedBy}</small>
@@ -43,9 +42,9 @@ export function MenuRow({ item, close }: { item: MenuItem; close: () => void }) 
         close();
         item.run();
       }}
-      className={`${ITEM} ${item.danger === true ? 'text-down hover:text-down' : ''}`}
+      className={`${MENU_ROW} ${item.danger === true ? 'text-down!' : ''}`}
     >
-      {item.icon !== undefined && <Icon name={item.icon} />}
+      <Icon name={item.icon} />
       {item.label}
     </button>
   );
@@ -64,7 +63,7 @@ export function MenuGroups({ groups, close }: { groups: readonly MenuGroup[]; cl
 
 /**
  * The "…" menu of a tile, a folder heading or a dashboard's title row: a panel
- * of actions on the raised surface, a bottom sheet on phones. Its trigger sits
+ * of actions, a bottom sheet on phones. Its trigger sits
  * above the stretched link of the tile it belongs to.
  */
 export function RowMenu({
@@ -84,7 +83,7 @@ export function RowMenu({
   leading?: ((close: () => void) => ReactNode) | undefined;
 }) {
   return (
-    <Popover label={label} trigger={<Icon name="more" size={18} />} triggerClassName={TRIGGER} align={align} sheet className={`z-10 ${className}`}>
+    <Popover label={label} trigger={<Icon name="more" size={18} />} triggerClassName={TRIGGER} align={align} sheet returnFocus className={`z-10 ${className}`}>
       {(close) => (
         <div role="menu" aria-label={label}>
           {leading !== undefined && <div className="mb-1 border-b border-seam pb-1">{leading(close)}</div>}

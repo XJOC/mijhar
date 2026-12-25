@@ -2,6 +2,7 @@ import { useId, useRef, type ReactNode } from 'react';
 
 import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { FLOATING } from '../../components/menu';
 import { t } from '../../i18n';
 import { useMenuFollowsButton } from './menuPlacement';
 
@@ -57,7 +58,7 @@ export function LockButton({ reason, label, className, children }: LockButtonPro
         popover="auto"
         role="dialog"
         aria-label={t('lock.title')}
-        className="fixed inset-auto m-0 w-72 max-w-[calc(100vw-16px)] rounded-md border border-seam-strong bg-panel-2 p-3 text-start text-control font-normal text-ink-2"
+        className={`fixed inset-auto m-0 w-72 max-w-[calc(100vw-16px)] ${FLOATING} p-3.5 text-start text-control font-normal text-ink-2`}
       >
         <p className="text-pretty">{reason}</p>
         <div className="mt-2.5 flex justify-end">

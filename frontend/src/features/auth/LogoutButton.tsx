@@ -4,7 +4,7 @@ import { apiSend } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { endSession } from '../../api/session';
 import { Icon } from '../../components/icons';
-import { popoverItemClass } from '../../components/Popover';
+import { MENU_ROW } from '../../components/menu';
 import { t } from '../../i18n';
 
 export function LogoutButton() {
@@ -18,7 +18,7 @@ export function LogoutButton() {
 
   return (
     <>
-      <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending} className={popoverItemClass}>
+      <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending} className={MENU_ROW}>
         <Icon name="logout" />
         {t('auth.logout')}
       </button>
