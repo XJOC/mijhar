@@ -2,12 +2,12 @@
 name: مِجهَر (Mijhar)
 description: Read-only dashboards and a table explorer over your own MySQL, built Arabic-first so that a board reads like a printed page.
 colors:
-  bg: "#0d0f12"
+  bg: "#0a0c0f"
   page: "{colors.bg}"
-  panel: "#171a1f"
-  panel-2: "#21262d"
-  seam: "#282d35"
-  seam-strong: "#47505b"
+  panel: "#1b1f26"
+  panel-2: "#262b33"
+  seam: "#2d333c"
+  seam-strong: "#4b545f"
   ink: "#eef0f2"
   ink-2: "#c5cbd3"
   muted: "#a3abb6"
@@ -18,16 +18,16 @@ colors:
   down: "#f08a7c"
   warn: "#e3b341"
   prev: "#78808b"
-  pale: "#353d48"
-  slice-2: "#8b9aa8"
-  slice-3: "#6a7886"
-  slice-4: "#4d5a67"
-  slice-5: "#363f4a"
+  pale: "#3a424d"
+  slice-2: "#9aa8b5"
+  slice-3: "#707e8c"
+  slice-4: "#4e5b68"
+  slice-5: "#363f49"
   field: "color-mix(in oklab, var(--color-accent) 45%, black)"
   on-field: "{colors.ink}"
   field-mass: "oklch(from var(--color-accent) min(l * 0.72, 0.51) calc(c * 0.72) h)"
-  grid: "#23272e"
-  skel: "#262b33"
+  grid: "#282d35"
+  skel: "#2b3139"
   syntax-keyword: "#6cc6e2"
   syntax-param: "#e3b341"
   syntax-function: "#c8a2f0"
@@ -36,10 +36,10 @@ colors:
   ink-hover: "color-mix(in oklab, var(--color-ink) 84%, var(--color-panel))"
   nav-on: "color-mix(in oklab, var(--color-ink) 11%, transparent)"
   nav-hover: "color-mix(in oklab, var(--color-ink) 6%, transparent)"
-  light-bg: "#e9eef1"
+  light-bg: "#dfe6ea"
   light-panel: "#ffffff"
   light-panel-2: "#f1f4f6"
-  light-seam: "#dde3e7"
+  light-seam: "#d4dce1"
   light-seam-strong: "#b4bec7"
   light-ink: "#14171b"
   light-ink-2: "#39414a"
@@ -48,19 +48,19 @@ colors:
   light-accent-text: "#0b6f8f"
   light-on-accent: "#ffffff"
   light-up: "#1a7541"
-  light-down: "#c0392b"
+  light-down: "#b83529"
   light-warn: "#8c5c00"
   light-prev: "#818892"
   light-pale: "#d3dbe1"
-  light-slice-2: "#7c919d"
-  light-slice-3: "#9db0ba"
-  light-slice-4: "#bccad1"
-  light-slice-5: "#d7e0e5"
+  light-slice-2: "#5b6e79"
+  light-slice-3: "#8498a3"
+  light-slice-4: "#b0bec6"
+  light-slice-5: "#d4dde2"
   light-field: "var(--color-accent)"
   light-on-field: "var(--color-on-accent)"
   light-field-mass: "color-mix(in oklab, var(--color-accent) 84%, oklch(from var(--color-on-accent) calc(1 - l) 0 0))"
   light-grid: "#e8ecef"
-  light-skel: "#e6ebee"
+  light-skel: "#d5dde2"
   light-syntax-keyword: "#0b6f8f"
   light-syntax-param: "#8c5c00"
   light-syntax-function: "#7b4bb3"
@@ -222,7 +222,7 @@ components:
     rounded: "{rounded.md}"
     padding: "10px 0"
   tooltip:
-    backgroundColor: "{colors.panel-2}"
+    backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
@@ -279,7 +279,7 @@ Keys prefixed `light-` are the light values of the unprefixed (dark) roles. In `
 
 **Chart Palette** (fixed order, never cycled; passes the dataviz palette checker: lightness, chroma, colour-blind and normal-vision separation, 3:1 contrast):
 
-| Slot | Dark (on #171a1f) | Light (on #ffffff) |
+| Slot | Dark (on #1b1f26) | Light (on #ffffff) |
 | --- | --- | --- |
 | 1 cyan | #3fa9c9 | #0479a3 |
 | 2 orange | #dd7b2e | #c95f14 |
@@ -295,7 +295,7 @@ Sixth and later series fold into one "أخرى" series in the prev grey. A compa
 
 A second colour is refused when its chroma is below 0.04, because it would merge with the prev grey, and when in either theme its OKLab distance from the first fill is below 0.10, or below 0.06 under protanopia or deuteranopia (Viénot 1999). It is judged only while charts follow the brand, and kept either way.
 
-**Numbers:** thousands separators on every displayed number (KPI, axes, tooltips, tables, explorer), keeping DECIMAL digits as returned; identifier columns (`id`, `*_id`, primary and foreign keys in the explorer) stay raw. Amount columns chosen in `visual_config.money` carry the official Saudi riyal symbol (SAMA, 2025) drawn as an embedded SVG sized to the figure's cap height, in the figure's colour, placed per SAMA's usage guide, with "ريال سعودي" as its accessible name. CSV exports stay raw.
+**Numbers:** thousands separators on every number shown. A figure is written with the digits that are read, and the exact value is on hover, in the copy and in the file: a drawing writes a DECIMAL with at most two digits after the point (three that are not zero below one), a table writes an amount with two and any other DECIMAL as returned, and names beside bars and cells of a coloured table round to whole numbers once the largest is in the thousands. Emails and alerts keep every digit. Identifier columns (`id`, `*_id`, primary and foreign keys in the explorer) stay raw. Amount columns chosen in `visual_config.money` carry the official Saudi riyal symbol (SAMA, 2025) drawn as an embedded SVG sized to the figure's cap height, in the figure's colour, placed per SAMA's usage guide, with "ريال سعودي" as its accessible name. CSV exports stay raw.
 - **Cyan Ink** (accent-text / light-accent-text): the accent when it is text or a small icon: links, the favourite star, the monogram's letter. In dark it is a lighter tint of the fill, and in light a darker one.
 - **On-Accent** (on-accent / light-on-accent): text and icons on an accent fill. The default identity fixes it in tokens (`#08161b` on the dark accent, white on the light one). A client colour takes its on-accent by the Per-Theme Lightness Rule.
 - **Accent Wash** (accent-wash, 15% of the accent): a checked row in a list of choices, the SQL lines a pill wrote, and the monogram tile. Text selection uses the same mix at 35%.
@@ -313,10 +313,10 @@ A second colour is refused when its chroma is below 0.04, because it would merge
 
 ### Neutral
 - **Frame** (bg): the top bar, the sidebar and the ground of pages and spaced boards. **Page** (page) is `bg`, and `.on-sheet` turns it to `panel`.
-- **Panel** (panel): cards, sheets, fields, filter chips and buttons. **Raised Panel** (panel-2): hover fills, the pressed segment, tooltips and menus.
-- **Seam** (seam): hairlines between joined cells and rows, and a field's border. **Strong Seam** (seam-strong): borders of buttons, filter chips, menus, tooltips and sheets; the chart crosshair and baseline.
+- **Panel** (panel): cards, sheets, fields, filter chips, buttons, and everything that floats over a page. **Raised Panel** (panel-2): the hover of a button or of a table row, the pressed segment of a tray, and quiet wells.
+- **Seam** (seam): hairlines between joined cells and groups. **Strong Seam** (seam-strong): borders of fields, buttons, filter chips and floating panels; the chart crosshair and baseline.
 - **Ink / Ink 2 / Muted** (ink, ink-2, muted): primary text and the primary button's fill (**ink-hover** under the pointer); card titles, legends and nav items; metadata, units and axis labels.
-- **Nav on / Nav hover** (nav-on, nav-hover): the open place and a hovered row on the frame, ink mixed with transparent.
+- **Nav on / Nav hover** (nav-on, nav-hover): the open place on the frame, the chosen one of a few quiet choices, a selected row; and the hover of a menu row or a named action. Ink mixed with transparent, so they sit on any ground.
 - **Grid** (grid): chart gridlines and the row rules inside tables. **Skeleton** (skel): loading bars.
 
 ### Named Rules
@@ -324,7 +324,7 @@ A second colour is refused when its chroma is below 0.04, because it would merge
 
 **The Three-Token Accent Rule.** The accent is never one value. Each theme carries a fill, a text variant, and an on-accent colour, and a client-chosen accent is accepted only when all three pass WCAG AA in both themes.
 
-**The Per-Theme Lightness Rule.** A client types its brand colour once. For each theme the colour keeps its OKLCH hue and chroma and moves only its lightness, toward contrast (lighter on the dark grounds, darker on the light ones), in steps of 0.004, until it passes; one that already passes is used as typed, and a result outside sRGB loses chroma, never hue. The fill has at least 3:1 against the theme's worst ground (dark `#21262d`, light `#e9eef1`) and at least 4.5:1 with its on-accent, which is white or `#0b0d10`, whichever contrasts it more. The text token is the fill, moved further if needed to 4.5:1 on the same ground. The one refusal is a colour with OKLCH chroma below 0.04. Mijhar's own identity keeps its hand-tuned tokens. The server and the browser run the same arithmetic, held together by one table of test vectors.
+**The Per-Theme Lightness Rule.** A client types its brand colour once. For each theme the colour keeps its OKLCH hue and chroma and moves only its lightness, toward contrast (lighter on the dark grounds, darker on the light ones), in steps of 0.004, until it passes; one that already passes is used as typed, and a result outside sRGB loses chroma, never hue. The fill has at least 3:1 against the theme's worst ground (dark `#262b33`, light `#dfe6ea`) and at least 4.5:1 with its on-accent, which is white or `#0b0d10`, whichever contrasts it more. The text token is the fill, moved further if needed to 4.5:1 on the same ground. The one refusal is a colour with OKLCH chroma below 0.04. Mijhar's own identity keeps its hand-tuned tokens. The server and the browser run the same arithmetic, held together by one table of test vectors.
 
 **The Syntax State Rule.** State takes the colours of syntax highlighting: green good, coral bad, amber pending, always with words or a glyph. On the field the state colours are white, and the words carry the news. Pending Amber also marks the exposure warning of a public link and a link shown once; Coral Fall also marks revoking.
 
@@ -344,7 +344,7 @@ Sizes are nominal (see the Optical Size Rule).
 - **Card title** (500, 16px, ink-2): a card's heading on a board, on up to two lines before it is cut. It is quiet, because what is under it is the answer. A figure card, a bar list and ranked bars keep one line on desktop. A dashboard tile's name is 600 in ink.
 - **Body** (400, 16px, 1.6): the base size and line height for running text.
 - **Control** (500, 15px): buttons, filters, segmented options, nav items, and table body text.
-- **Label** (400, 14px, muted): breadcrumbs, descriptions, captions, the board's "آخر تحديث", legends, units, and table headers (500).
+- **Label** (400, 14px, muted): breadcrumbs, descriptions, captions, legends, units, the facts of an answer (its rows, its period), and table headers (500).
 - **Card figure** (700, 1.08): sized by the card. `clamp(28px, 20cqi, var(--figure-max))`, shrunk further when its own measured width would pass the card's, so it is never cut. The ceiling is 64px in a one-row card, 176px in two rows, 200px in three (above 760px), and `min(232px, 26dvh)` on the answer stage. A period comparison's total shrinks to stay on one line, to 16px at the least, and past that it wraps.
 - **Figure** (15px; 18px leading a list row; 13px small): values, counts, times.
 - **Code** (JetBrains Mono 400, 14px, 1.75): the SQL block and a table's name. **Mono small** (13px): names in code, NULL, keyboard hints (⌘K).
@@ -366,9 +366,9 @@ The dashboard has 24 internal grid units. A quarter spans 6 units, a third 8, a 
 The organisation picks one of two card shapes for every dashboard at once, in settings › identity and appearance (owner decision, 2026-12-09, `docs/reports/ux-review.md`). It replaces the per-dashboard `layout` field of PROJECT_PLAN 2.7, and no dashboard differs from another. Both are first class on every screen; neither is a fallback of the other.
 
 - **Seamed** (default, متلاصقة): the board's page is one white sheet that meets the frame, with its top corner at inline-start rounded 18px above 760px. The cells share hairlines (a 1px gap, each cell's 1px `seam` outline), with a hairline over and under the board, and the board runs to both edges of the page. No radius on a cell.
-- **Spaced** (منفصلة): borderless cards with 18px corners (`rounded-sheet`), 16px apart (12px on phones), on the frame's ground.
+- **Spaced** (منفصلة): borderless cards with 18px corners (`rounded-sheet`), 20px apart (16px at 1240px and below, 14px on phones), on the frame's ground.
 
-Home, folder and database grids (see Map grids), the builder's parts and the miniature take the same shape. `useBoardLayout` is the one source.
+Home, folder and database grids (see Map grids), a question's answer, the builder's parts and the miniature take the same shape. `useBoardLayout` is the one source. Settings, alerts and reports keep the frame's ground and spaced cards in both shapes: they are forms, not a board.
 
 Each dashboard tab is a board of its own that follows every rule here. A heading card splits the board into segments. On the seamed board, empty cells inside a segment are blank panel, so the sheet stays whole.
 
@@ -387,7 +387,7 @@ Direction: the page is RTL. The SQL block, result previews, keyboard hints, and 
 
 ## Elevation & Depth
 
-The only `box-shadow` uses are inset rings that mark state (selection and the pressed segment) and a panel-coloured halo around a chart dot. Menus and popovers carry a strong-seam border; a sheet and the drawer separate from the page with a scrim.
+The only `box-shadow` uses are inset rings that mark state (selection and the pressed segment) and a panel-coloured halo around a chart dot. **What floats is the page's own white** (`FLOATING` in `components/menu.ts`): menus, popovers, value lists, side panels and chart tooltips are panel behind a 1px strong seam with 10px corners. A menu's rows are 44px, an icon and its words, and light with `nav-hover`; focus goes back to the button that opened it. A bottom sheet, a dialog and the drawer separate from the page with a scrim. The toast alone is ink with panel text, because it speaks over any ground.
 
 ### Named Rules
 **The Tone-Not-Line Rule.** A card has no border and no shadow. Depth and separation come from tone (frame, panel, raised panel) and space, or one shared hairline. Lines separate rows and joined cells, and outline controls and floating panels.
@@ -410,10 +410,12 @@ A button is a bordered label until it is the one primary action.
 - **Sign-in:** the one button in the accent with on-accent text, 44px and the card's width. Hover mixes 14% ink into the accent.
 - **Danger:** a dashed border in coral at 60%, with coral text. Hover turns the border solid and adds a 12% coral wash. It always sits apart from the other actions, next to a line that says what deletion touches.
 - **Icon button:** 40px square (32px on a card), raised-panel hover. Each icon button has an Arabic `aria-label`.
+- **Named action** (`NAMED_ACTION`, and `LINE_ACTION` alone on a line): icon and word in ink-2 with no border, 40px tall, `nav-hover` under the pointer. On phones a row of them is one line of columns as wide as their words, 48px tall, the icon over its word.
+- **One of a few choices** (`CHOICE`): the same quiet words, the chosen one filled with `nav-on` at 600. The forms of an answer, a card's sizes and the parts of an editor are chosen this way; a tray (below) is for the choices of a form.
 - **Focus:** every interactive element uses a 2px accent outline with a 2px offset.
 - **Transitions:** colour, 150ms.
 
-### Segmented control (period)
+### Segmented control (tray)
 - **Style:** a 10px panel tray with a 1px seam border and 3px padding, holding 36px options in muted text.
 - **State:** the pressed option (`aria-pressed="true"`) takes the raised panel, ink text, weight 500, and an inset 1px strong-seam ring. On phones the tray spans the full width and its options share the space equally.
 
@@ -423,7 +425,7 @@ Use the native menu and keyboard controls throughout the app, including the data
 Controls with their own chevron keep it. Multi-selects and list boxes keep their platform presentation.
 
 ### Filter select
-- **Style:** a 44px panel chip with 8px corners and a 1px strong-seam border. The muted field name comes first and the current value second at 600 ("المدينة كل المدن"), with a muted chevron at the end. Hover fills with the raised panel.
+- **Style:** a 44px panel chip with 8px corners and a 1px strong-seam border. The muted field name comes first and the current value second at 600 ("المدينة كل المدن"), with a muted chevron at the end. Hover fills with the raised panel. A linked filter is the same chip.
 - **Phones:** the chip is 52px, the name in label-small over the value, two chips in a row; one left over takes the whole row.
 
 ### Period filter
@@ -453,7 +455,7 @@ A filter whose values come from a query opens a panel of values under its chip. 
   - Its height is at most `min(500px, 100vh − 170px)`, and only the list scrolls.
   - It is a non-modal dialog. Esc, "إلغاء", or a click outside closes it without applying, and focus returns to the chip. ArrowDown on the chip opens it.
 - **Multiple choice** (560px wide):
-  - *Search:* a 38px field on the `bg` colour, focused when the panel opens.
+  - *Search:* a 44px field (`inputClass`), focused when the panel opens.
   - *List:* at inline-start. 44px rows, each with a 16px checkbox drawn in the system's colours: a strong-seam box, and when checked, the accent fill with an on-accent check.
   - *Chosen pane:* 200px at inline-end, behind a seam, on the panel mixed 40% toward `bg`. Its heading is "المختارة" with a count. Each chosen value is a 36px row with a 28px "إزالة" button. "مسح الاختيار" is a link below the rows. With nothing chosen, the pane says what the cards show.
   - Ticking a row changes only the panel's draft. The list keeps its order, so rows never jump under the pointer.
@@ -511,17 +513,19 @@ A filter whose values come from a query opens a panel of values under its chip. 
 Three screens show an answer: a question's page, the question builder and a dashboard. They share these rules (owner, 2026-12-22), and where an older line of this file differs, these hold.
 
 - **The answer is the largest thing on the screen.** At 1440 by 900 a question's answer takes at least 60% of the height, and the builder's at least 45% with a measure, a breakdown and a condition chosen. A single figure fills its stage; it is never small text in an empty panel.
-- **Every common action shows its name.** Icon and word, quiet (no border) until hover, 40px tall and 44px on phones, and one primary at most. Only rare or destructive actions go in "…". Nothing a person needs appears on hover alone. On phones the actions are one row of equal columns, the icon over its word.
-- **One place for each thing.** The place (crumbs and title) and the actions share the first line, the filters are the second, the answer is the rest. No panel repeats what another shows.
+- **Every common action shows its name** (see Named action), and one is primary at most. Only rare or destructive actions go in "…". Nothing a person needs appears on hover alone.
+- **One place for each thing.** A page's name and its actions share the first line. The name keeps at least 240px beside them; one longer than 28 letters asks for 384px and so takes a line of its own on a laptop (`nameRoom`). Under them one line holds the filters, a board's tabs or a question's facts (rows, period, "الصفوف غير مكتملة"), the forms of the answer and, last, "تحديث". The answer is the rest. No panel repeats what another shows.
+- **Freshness is on its button.** "تحديث 09:14" says when what is on the screen arrived and asks for it again; its accessible name says what it covers. No page has a line of its own for the time.
+- **Several numbers in one row** (see KPI cell) stand one under another on the stage, between hairlines, all in one size.
 - **The answer stage** (`.answer-stage` in `tokens.css`): the box an answer fills. It sets `--figure-max`, and the figure grows with its container up to it (`min(232px, 26dvh)`; see Card figure). A stage that holds a number stands on the field and writes in `on-field`, its trend included (see The lead card). Its padding is 24px at the sides (16px on phones) and 18px underneath.
 
-- **Both card shapes** (see Layout) reach these three screens whole. Seamed, parts share hairlines and a question's stage runs to the edges of the main area under one. Spaced, the stage, and the builder's side panel, rows and answer, are 18px-cornered cards 16px apart (12px on phones) inside the page's margins. `.answer-stage` takes the shape as `data-shape`.
+- **Both card shapes** (see Layout) reach these three screens whole. Seamed, parts share hairlines and a question's stage runs to the edges of the main area under one. Spaced, the stage, and the builder's side panel, rows and answer, are 18px-cornered cards 16px apart (14px on phones) inside the page's margins. `.answer-stage` takes the shape as `data-shape`.
 
 ### Cards / Containers (board cells)
 - **Shape:** spaced, a borderless card with 18px corners; seamed, a square cell with its hairline (see Layout).
 - **Background:** panel, or field for the lead card. A query card does not change on hover.
-- **Header:** the card title, then in muted text the period of a KPI series ("ديسمبر 2026") or the year a chart's labels leave out, then two buttons at inline-end that are always there: "كبّر", which opens the card on the answer stage over the page, and "⋯" (`aria-label` "إجراءات البطاقة") with every other action by name. An active alert bell stands before them. They draw at 32px with 18px icons, lighter until the pointer or the keyboard is in the card, and are 44px targets. The menu keeps one order: for whoever edits, "تعديل البطاقة" (it opens the card editor), then the card's question, refresh, the download formats after a seam ("تنزيل CSV", "تنزيل Excel", "تنزيل PDF"), and the alert; 44px rows, each with its icon and label. Its foot says when the card's result arrived. In a cell 200px wide or less on a phone the two buttons stand at the card's foot, at inline-end, so the title keeps the whole line and the figure follows it directly.
-- **Freshness:** a board says it once, under its title: "آخر تحديث" and the time of the oldest answer on show. A card carries no time of its own.
+- **Header:** the card title, then in muted text the period of a KPI series ("ديسمبر 2026"), or the year and the unit a chart's labels leave out ("2026، بالريال"), then two buttons at inline-end that are always there: "كبّر", which opens the card on the answer stage over the page, and "⋯" (`aria-label` "إجراءات البطاقة") with every other action by name. An active alert bell stands before them. They draw at 32px with 18px icons, lighter until the pointer or the keyboard is in the card, and are 44px targets. In a card half a phone wide "كبّر" is the first row of the menu, so the title keeps the line. The menu keeps one order: for whoever edits, "تعديل البطاقة" (it opens the card editor), then the card's question, refresh, the download formats after a seam ("تنزيل CSV", "تنزيل Excel", "تنزيل PDF"), and the alert. Its foot says when the card's result arrived. A card of a shared metric or of a comparison of periods has no download, no saving and no alert, enlarged too.
+- **Freshness:** the board's "تحديث" carries the time of the oldest answer on show. A card carries no time of its own.
 - **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in one Arabic sentence and offers "إعادة المحاولة"; an admin also gets "فتح في المحرر". It shows no machine code (the Editor-Only SQL Rule). *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
 
 ### The lead card
@@ -529,7 +533,7 @@ The first card of a tab that runs a query, in the board's order, when it is a KP
 
 ### Plots that write their own values
 A plot of one series writes names and values on its marks instead of drawing axes and grid lines:
-- **Columns:** value above and name inside the foot (`flat`), name below columns too short (`flat-under`), or both inside, reading up, when flat words do not fit (`upright`). The leading column (the longest, or the one a filter holds) takes the series' colour and the rest are `pale`. A column takes 84% of its slot, up to 112px.
+- **Columns:** value above and name inside the foot (`flat`), name below columns too short (`flat-under`), or both inside, reading up, when flat words do not fit (`upright`). The leading column (the longest, or the one a filter holds) takes the series' colour and the rest are `pale`; the one under the pointer takes the colour too. A column takes 84% of its slot, up to 112px. One period alone stands as a column, since a line of one point says nothing.
 - **Line and area:** on zero (`body`), a lone line over a 16% fill and an area solid, periods named at the foot. The highest point is dotted and named; the last is written beside the plot's end, over its period from 420px.
 - **Axes:** every other plot: several series, a negative value, columns too thin for words, under 220 by 96px, or a line whose lowest value is over half its highest, which keeps its own range.
 - **Words:** bold, in the unit of the largest, three digits that matter ("413 ألف", "1.26 مليون"; plain below 100,000). Tooltip and table hold the exact figure. Money carries the riyal symbol; where no value does, "بالريال" stands beside the plot.
@@ -538,14 +542,17 @@ A plot of one series writes names and values on its marks instead of drawing axe
 ### KPI cell
 The card title, then the figure, then the change as one sentence: "أعلى بـ5.9% من 4,276,253.20" ("أقل بـ…"; "بلا تغيير عن …"). The colour of "أعلى بـ5.9%" says whether it is good news (`better`): green or coral, and white on the field. The sentence is label size, growing with a tall card or a stage, and wraps rather than hide. In a one-row card the figure and sentence stand at the card's foot, so the figures of a row share one line. The KPI also has a series mode: see "KPI over a time series".
 
+- **Which number:** the column the card names (`y`), else `current_value`, measured against `previous_value`. When nothing says which, every column of the first row is a number of its own under its name (the person's for it, in their order), all in one size. A one-row card reads them across and a taller one down, side by side only where each has 136px; on a phone they stand one under another. The page, the print, the email and the alert read the same rule (`kpi.ts`, `reports/rows.rs`).
+- **A value that is not a number** is written smaller; a date in words.
+
 ### Line chart
-One series takes its face from "Plots that write their own values". With axes, a lone line is 3px; several are 2.5px, and a comparison series is 1.5px in prev; strokes do not scale. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart when there are two series or more. Hovering shows a 1px strong-seam crosshair, a 10px accent dot, and a tooltip (raised panel, strong-seam border, 10px corners) with the date and each value. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
+One series takes its face from "Plots that write their own values". With axes, a lone line is 3px; several are 2.5px, and a comparison series is 1.5px in prev; strokes do not scale. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart when there are two series or more. Hovering shows a 1px strong-seam crosshair, a 10px accent dot and the tooltip, a floating panel with the date and each value; with one series it is one line, the name and the value. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
 
 ### Pie ring
 
 When the pie value is automatic, prefer the first available numeric column other than `id` or a name ending in `_id` (case-insensitive). Keep the first available numeric identifier as a fallback. An explicit value column always wins. The dashboard and PDF share this selection.
 
-Keep the first twelve categories in query order and any later slice with at least 1% of the total. Combine smaller remaining slices into “أخرى” only if there are at least two. Keep each named slice linked to its source row. A long legend scrolls. On phones, lists with more than five names use two columns below the ring. Long names span both columns and can wrap onto a second line. With five slices or fewer, the largest (or the one a filter holds) takes the accent and the rest `slice-2` to `slice-5` by size. Larger pies use shades and hue rotations derived from the five theme slots, with grey reserved for the combined slice.
+Keep the first twelve categories in query order and any later slice with at least 1% of the total. Combine smaller remaining slices into “أخرى” only if there are at least two. Keep each named slice linked to its source row. A long legend scrolls. On phones, lists with more than five names use two columns below the ring. Long names span both columns and can wrap onto a second line. With five slices or fewer, the largest (or the one a filter holds) takes the accent and the rest `slice-2` to `slice-5` by size. Larger pies use shades and hue rotations derived from the five theme slots, with grey reserved for the combined slice. The builder offers no pie for values that make no total.
 
 The pie is a ring with a 62% hole. The sum is HTML text at 700 in the figures' face, with the riyal symbol for amounts and a muted total caption. The figure shrinks to fit. Cards narrower than 240px hide the centre figure. A one-row card keeps the ring and tooltip only. In taller cards the legend sits beside the ring and shifts below on phones or at a content width under 420px.
 
@@ -555,7 +562,7 @@ Beside the ring, every name has its percentage and, where the figures fit within
 In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9). Dates on the plot and in the tooltip are written in Arabic with Western digits: the day and the Gregorian month name ("6 نوفمبر"), a month-only value as its month, and the time kept after the date when the value carries one. The year is written once: beside the card's title when every date shares it, and on the labels when the chart spans more than one. A single month alone keeps its year. The value axis carries at most 4 labels, at round steps. All labels on one value axis share one unit, chosen from the largest label: plain numbers with thousands separators below 10,000 ("1,000" and "800", never "1 ألف" over "800"), "ألف" from 10,000, "مليون" from a million, "مليار" from a billion. A chart card one row tall (height صغير) hides its legend and keeps at most 3 value labels, so the plot and the x-axis labels fit without clipping.
 
 ### Bar list
-Each row has its name (at least a 56px column), a bar 22 to 34px tall that takes its share of the card's height (48px on the stage), and the value at 600 at the bar's end. The longest bar, or the lit one, takes the series' colour and the rest are pale. Where the list's largest value is in the thousands, values are written whole; the exact one stays in the title and the table. In a cell narrower than 320px each row stacks instead: the label at start and the value at end on one line, then the bar across the full width at 8px, so a long amount never squeezes the bar to a sliver. The loading skeleton takes the same stacked shape in a narrow cell. A footer carries the total. The bar list is the drawing of a single bar series with a few categories in the أعمدة type. The أعمدة أفقية type draws ranked or multi-series categories with the rules below.
+Each row has its name (at least a 56px column), a bar 22 to 26px tall that takes its share of the card's height (48px on the stage), and the value at 600 at the bar's end. Rows stand together from the top, at most 40px each. The longest bar, or the lit one, takes the series' colour and the rest are pale. Where the list's largest value is in the thousands, values are written whole; the exact one stays in the title and the table. In a cell narrower than 320px each row stacks instead: the label at start and the value at end on one line, then the bar across the full width at 8px, so a long amount never squeezes the bar to a sliver. The loading skeleton takes the same stacked shape in a narrow cell. A footer carries the total, unless the values make none: averages, extremes, shares and distinct counts added together are the total of nothing (`addsUp`). The bar list is the drawing of a single bar series with a few categories in the أعمدة type. The أعمدة أفقية type draws ranked or multi-series categories with the rules below.
 
 ### The Reference Mark Rule
 A reference a figure is measured against takes `prev`, the comparison grey: the compared point of a trend, the goal tick on a progress track, the band scale around a gauge. Colour states the verdict only with a glyph or a word beside it (the Syntax State Rule). No type has a needle dial, a 3D or trapezoid funnel, or a decorative gradient.
@@ -630,23 +637,27 @@ Each card that draws on canvas or SVG carries `role="img"` and one Arabic senten
 Each new type follows the board's four states, with skeletons in its own shape: a 24px figure bar and a 12px line (KPI, progress, with a 12px track for progress); a pulsing `skel` arc (gauge); label and bar rows (horizontal bars); name and track pairs (funnel); a block (bars with a line). KPI, progress and gauge are KPI-like: in a 1-row cell their empty and error states are one short sentence and one button, and they do not take the 290px minimum. The others follow the non-KPI rule.
 
 ### Data table
-- **Header:** 44px, 14px muted text at 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
-- **Rows:** 44px, 15px text, 14px inline padding, grid-colour rules between rows. Hover fills with the raised panel. In a card the outer columns start and end on the card's own padding, under its title.
-- **Values:** numbers are in the figures' face at 500 and end-aligned. An identifier is a label: as stored, at the start, selectable whole, and its column fits its longest value up to 20 characters. An identifier is `id`, a name ending `_id`, an Arabic name opening with "رقم", or a key from the schema.
-- **Dates:** a reader's table (a card, an answer, the rows page, the PDF) writes them in words ("20 ديسمبر 2026 21:56", seconds only when not zero). A builder's table (the explorer and the editor's previews) shows them as MySQL prints them. A column of dates fits its longest value. Copy and CSV keep the value as returned.
+- **Header:** 44px, 14px muted text at 500, a seam bottom rule. A name stands over its values: text at the start, numbers at the end, in both directions and in every table (card, explorer, previews). Sortable headers are ink-2 buttons whose chevron shows on hover, on focus and while sorted; touch screens show it always.
+- **Rows:** 44px, 15px text, 14px inline padding, grid-colour rules between rows. Hover fills with the raised panel. The outer columns start and end on the padding of the card that holds the table, under its title: the card's own on a board, 20px elsewhere. A selected row is filled with `nav-on`.
+- **Values:** numbers are in the figures' face at 500 and end-aligned; an amount is written with two digits, the exact one on hover. An identifier is a label: as stored, at the start, selectable whole, and its column fits its longest value up to 20 characters. An identifier is `id`, a name ending `_id`, an Arabic name opening with "رقم", or a key from the schema.
+- **Dates:** a reader's table (a card, an answer, the rows page, the PDF) writes them in words ("20 ديسمبر 2026 21:56", seconds only when not zero). A builder's table (the explorer and the editor's previews) shows them as MySQL prints them. A column whose dates are all the first of a month is written as months ("ديسمبر 2026"), with the exact date on hover. A column of dates fits its longest value. Copy and CSV keep the value as returned.
 - **Other:** a foreign-key value is a link. Status is a 7px dot plus a word. A table on a page of its own sits in an 18px-cornered panel.
+- **Lists of tables** (a database's page, the tables beside the SQL): those a person named first, then those that hold rows, then the empty ones, each by name (`usefulFirst`).
+
+### Coloured table
+One measure over two breakdowns is a table whose cells carry the measure's strength: `accent` from 5% to 38% of the way to the highest over panel, the one highest cell in the full accent, blanks and negatives without colour (`matrix.ts`). Cells are 4px apart with 5px corners. The names of both axes and the totals stay in sight while it scrolls, and the column side's name with the unit stands over its names. Rows and columns keep the question's order, dates in their own. A name a filter knows has a light dotted underline and is pressed for the filter; the cells are not pressed one by one. Totals stand only under values that make one.
 
 ### Pivot in levels
-The design is `docs/design/pivot-levels.md`. The table scrolls inside its own frame, at most 24rem tall. The column names stay at its top, and in a frame of 16rem or more the row names stay at its side, so no figure is read without both. A row opens and closes with a button 44px tall.
+The design is `docs/design/pivot-levels.md`. It is drawn as the other tables, without colour. The table scrolls inside its own frame, at most 24rem tall. The column names stay at its top, and in a frame of 16rem or more the row names stay at its side, so no figure is read without both. A row opens and closes with a button 44px tall.
 
 ### Models, metrics, linked filters, board links and period comparison
-Each has its own design in `docs/design/`: `data-models.md`, `shared-metrics.md`, `linked-filters.md`, `board-links.md` and `time-compare.md`. `docs/reports/analytics-212.md` holds what the reviewer measured and decided.
+Each has its own design in `docs/design/`: `data-models.md`, `shared-metrics.md`, `linked-filters.md`, `board-links.md` and `time-compare.md`. `docs/reports/analytics-212.md` holds what the reviewer measured and decided. In the look: the catalog lists models, their questions and their metrics as the pages' own cards, with only "موقوف" marked; a comparison of periods sizes its total to its place, as a card figure, and takes a whole row on phones; the way back from a linked board stands on the frame's ground over the page and names the board it goes to.
 
 ### Click on a mark (filter and rows)
 A mark filters the dashboard when its card's category column has the SQL name of one of the dashboard's filters and the filter accepts the value. It opens the rows behind it when its card has a rows source (`rows: true` in the dashboard reply) and the value can be sent (up to 1,000 characters; the column name up to 64). The name is the whole mapping; there is no mapping screen, and a click is never configured per click. A card whose `click` is `"off"` has neither action. The KPI, progress bar and gauge have no category and are never clickable. Neither is a NULL or blank value, the folded "أخرى" slice, a comparison series, or a table cell of a column no filter names. A mark that can do neither is plain: no pointer, no hover fill, no tab stop. A table has no category column: its cells open rows only in a column a filter is named after, or in the card's x when it sets one.
 - **Hit area:** a column's whole slot and its label; a bar-list, horizontal-bar or funnel row, whole; a pie slice or its name row; a line's nearest point; a table cell's text, 44px on touch.
 - **Mouse:** one action runs at once, with the pointer cursor; two (filter and rows) open the menu below. The hover tooltip gains a last line after a seam in label-small muted: "انقر لفلترة اللوحة بـ «الرياض»", "انقر لإزالة فلتر «الرياض»" when the filter already holds it, "انقر لعرض الصفوف" for rows alone, or "انقر لعرض الخيارات" when there are two. Rows take the raised panel on hover; a table cell underlines dotted. A mark with two actions is `aria-haspopup="menu"`.
-- **Touch:** a tap never runs an action. It opens the menu, even for one action, because there is no hover to preview it. The menu: 300px wide at most, raised panel, strong-seam border, 10px corners, no shadow, centred on the pointer and 12px below it, flipped above when the screen ends first. Its first line is the value (600) and the card's figure in muted text; each item has an icon, a verb and a muted line saying where it lands ("عرض الصفوف", "صفوف «الرياض» بفلاتر اللوحة نفسها"), 52px tall, 56px on touch; the filter comes first and rows second. A `menu` of `menuitem`s: it takes focus on the first item, Up, Down, Home and End move, Esc closes and returns focus to the mark, and a press outside, scrolling or Tab closes it. The click a tap sends after the menu opened is ignored for 350ms; a menu opened by mouse or keyboard has no such delay.
+- **Touch:** a tap never runs an action. It opens the menu, even for one action, because there is no hover to preview it. The menu is a floating panel up to 310px wide, centred on the pointer and 12px below it, flipped above when the screen ends first. Its first line is the value (600) and the card's figure in muted text; each item has an icon, a verb and a muted line saying where it lands ("عرض الصفوف", "صفوف «الرياض» بفلاتر اللوحة نفسها"), 52px tall, 56px on touch; the filter comes first and rows second. A `menu` of `menuitem`s: it takes focus on the first item, Up, Down, Home and End move, Esc closes and returns focus to the mark, and a press outside, scrolling or Tab closes it. The click a tap sends after the menu opened is ignored for 350ms; a menu opened by mouse or keyboard has no such delay.
 - **Writes:** the value replaces the filter's value, as one history entry, so Back undoes it. The same value again clears the filter ("إزالة فلتر «الرياض»").
 - **The lit mark:** while the filter holds a value of this card, that mark stays at full strength and the others drop to 55%, with `aria-current="true"` on it. A line keeps the dot on the lit point; written columns and ranked bars give it the series' colour. In a table the chosen cell is 600 with the inset accent ring.
 - **The note:** one line under the filter bar, drawn as the tab notice is: "فُلترت اللوحة: المدينة الرياض، من «الطلبات حسب المدينة»." with "تراجع" (one level, to the value before the click) and a close button, `role="status"`. It stays until the filter changes another way or it is closed; there is no timer. Undo and clearing, which leave no note, are read from a hidden status line.
