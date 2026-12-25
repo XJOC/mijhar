@@ -3366,6 +3366,7 @@
   "question.count.other": "{count} questions",
   "question.on_boards.one": "On 1 dashboard",
   "question.on_boards.other": "On {count} dashboards",
+  "question.on_no_board": "Not on a dashboard",
   "question.changes_boards.one": "A change here changes 1 dashboard.",
   "question.changes_boards.other": "A change here changes {count} dashboards.",
   "browse.folder_has_questions.one": "“{name}” is not deleted: it still holds a saved question.",

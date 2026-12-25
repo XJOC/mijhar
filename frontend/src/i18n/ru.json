@@ -2847,6 +2847,7 @@
   "question.on_boards.many": "На {count} дашбордах",
   "question.on_boards.one": "На {count} дашборде",
   "question.on_boards.other": "На {count} дашбордах",
+  "question.on_no_board": "Ни на одном дашборде",
   "question.changes_boards.few": "Изменение здесь изменит {count} дашборда.",
   "question.changes_boards.many": "Изменение здесь изменит {count} дашбордов.",
   "question.changes_boards.one": "Изменение здесь изменит {count} дашборд.",

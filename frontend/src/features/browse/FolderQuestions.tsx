@@ -28,10 +28,16 @@ export function questionsMatching(questions: readonly QuestionSummary[], text: s
   return words.length === 0 ? questions : questions.filter((question) => matchScore(foldName(question.title), words) !== null);
 }
 
-/** "On 2 dashboards · updated yesterday", in the question's own gender. */
-function meta(question: QuestionSummary): string {
-  const boards = plural('question.on_boards', question.dashboard_count, formatNumber(question.dashboard_count));
-  return `${boards} · ${t('question.updated').replace('{when}', agoWords(question.updated_at))}`;
+/** "On 2 dashboards · updated yesterday", in the question's own gender. A narrow tile breaks it between the two and not inside them. */
+function Meta({ question }: { question: QuestionSummary }) {
+  const count = question.dashboard_count;
+  return (
+    <small className="text-label text-muted">
+      <span className="inline-block">{count === 0 ? t('question.on_no_board') : plural('question.on_boards', count, formatNumber(count))}</span>
+      {' · '}
+      <span className="inline-block">{t('question.updated').replace('{when}', agoWords(question.updated_at))}</span>
+    </small>
+  );
 }
 
 function Row({ question, cell }: { question: QuestionSummary; cell: string }) {
@@ -48,7 +54,7 @@ function Row({ question, cell }: { question: QuestionSummary; cell: string }) {
         >
           {question.title}
         </Link>
-        <small className="text-label text-muted text-pretty">{meta(question)}</small>
+        <Meta question={question} />
       </span>
     </li>
   );

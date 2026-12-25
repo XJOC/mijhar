@@ -3642,6 +3642,7 @@
   "question.on_boards.few": "على {count} لوحات",
   "question.on_boards.many": "على {count} لوحة",
   "question.on_boards.other": "على {count} لوحة",
+  "question.on_no_board": "ليس على لوحة",
   "question.changes_boards.zero": "",
   "question.changes_boards.one": "التعديل يغيّر لوحة واحدة.",
   "question.changes_boards.two": "التعديل يغيّر لوحتين.",

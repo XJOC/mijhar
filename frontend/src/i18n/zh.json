@@ -2649,6 +2649,7 @@
   "question.only_hidden.other": "位于您无法查看的 {count} 个仪表板上。",
   "question.count.other": "{count} 个问题",
   "question.on_boards.other": "位于 {count} 个仪表板上",
+  "question.on_no_board": "不在任何仪表板上",
   "question.changes_boards.other": "此处的更改会影响 {count} 个仪表板。",
   "browse.folder_has_questions.other": "未删除“{name}”：其中仍包含 {count} 个已保存的问题。",
   "question.no_summary": "未进行汇总时，问题按原样显示各行。",

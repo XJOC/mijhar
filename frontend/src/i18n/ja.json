@@ -2649,6 +2649,7 @@
   "question.only_hidden.other": "表示権限のない{count}件のダッシュボードで使用。",
   "question.count.other": "{count}件の質問",
   "question.on_boards.other": "{count}件のダッシュボードで使用",
+  "question.on_no_board": "ダッシュボードでは未使用",
   "question.changes_boards.other": "ここでの変更は{count}件のダッシュボードに反映されます。",
   "browse.folder_has_questions.other": "「{name}」は削除されていません。保存済みの質問が{count}件残っています。",
   "question.no_summary": "集計がない場合、質問は行をそのまま表示します。",

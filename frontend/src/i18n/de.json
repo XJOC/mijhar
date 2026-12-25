@@ -2715,6 +2715,7 @@
   "question.count.other": "{count} Fragen",
   "question.on_boards.one": "Auf 1 Dashboard",
   "question.on_boards.other": "Auf {count} Dashboards",
+  "question.on_no_board": "Auf keinem Dashboard",
   "question.changes_boards.one": "Eine Änderung hier ändert 1 Dashboard.",
   "question.changes_boards.other": "Eine Änderung hier wirkt sich auf {count} Dashboards aus.",
   "browse.folder_has_questions.one": "„{name}“ wird nicht gelöscht: Er enthält noch eine gespeicherte Frage.",

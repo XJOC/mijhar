@@ -2781,6 +2781,7 @@
   "question.on_boards.many": "Sur {count} de tableaux de bord",
   "question.on_boards.one": "Sur {count} tableau de bord",
   "question.on_boards.other": "Sur {count} tableaux de bord",
+  "question.on_no_board": "Sur aucun tableau de bord",
   "question.changes_boards.many": "Une modification ici modifie {count} de tableaux de bord.",
   "question.changes_boards.one": "Une modification ici modifie {count} tableau de bord.",
   "question.changes_boards.other": "Une modification ici modifie {count} tableaux de bord.",

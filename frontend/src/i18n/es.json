@@ -2781,6 +2781,7 @@
   "question.on_boards.many": "En {count} de paneles",
   "question.on_boards.one": "En 1 panel",
   "question.on_boards.other": "En {count} paneles",
+  "question.on_no_board": "En ningún panel",
   "question.changes_boards.many": "Un cambio aquí modifica {count} de paneles.",
   "question.changes_boards.one": "Un cambio aquí modifica 1 panel.",
   "question.changes_boards.other": "Un cambio aquí modifica {count} paneles.",

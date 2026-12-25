@@ -2715,6 +2715,7 @@
   "question.count.other": "{count} soru",
   "question.on_boards.one": "1 panoda",
   "question.on_boards.other": "{count} panoda",
+  "question.on_no_board": "Hiçbir panoda değil",
   "question.changes_boards.one": "Buradaki bir değişiklik 1 panoyu değiştirir.",
   "question.changes_boards.other": "Buradaki bir değişiklik {count} panoyu değiştirir.",
   "browse.folder_has_questions.one": "“{name}” silinmedi: hâlâ kaydedilmiş 1 soru içeriyor.",
