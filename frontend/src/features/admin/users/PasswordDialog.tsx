@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { ApiError, apiSend } from '../../../api/client';
 import type { User } from '../../../api/types';
 import { t } from '../../../i18n';
+import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
-import { AlertBlock, COPY_PATH, PasswordField, PathIcon, authButtonClass, authSecondaryButtonClass } from '../../auth/authUi';
+import { AlertBlock, COPY_PATH, PasswordField, PathIcon } from '../../auth/authUi';
 import { generatePassword, passwordProblem } from '../../auth/passwordRules';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { trapTab } from './focusTrap';
@@ -73,15 +74,18 @@ interface ButtonsProps {
   onCancel: () => void;
 }
 
+// Both keep their focus while the password is sent, so they are dimmed instead of disabled.
+const WAITING = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
+
 function DialogButtons({ pending, failed, saveRef, onCancel }: ButtonsProps) {
   return (
     <div className="flex gap-2 max-phone:flex-col-reverse">
-      <button ref={saveRef} type="submit" aria-disabled={pending} aria-busy={pending} className={`${authButtonClass} phone:w-auto max-phone:h-11`}>
+      <Button ref={saveRef} type="submit" variant="primary" aria-disabled={pending} aria-busy={pending} className={WAITING}>
         {pending ? t('pwdialog.saving') : failed ? t('pwdialog.retry') : t('pwdialog.save')}
-      </button>
-      <button type="button" aria-disabled={pending} onClick={() => !pending && onCancel()} className={`${authSecondaryButtonClass} phone:w-auto max-phone:h-11`}>
+      </Button>
+      <Button aria-disabled={pending} onClick={() => !pending && onCancel()} className={WAITING}>
         {t('action.cancel')}
-      </button>
+      </Button>
     </div>
   );
 }
