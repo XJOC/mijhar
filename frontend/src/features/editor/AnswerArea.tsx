@@ -55,7 +55,7 @@ export function AnswerArea({ draft, answer, frame, onRun }: AnswerAreaProps) {
       <TrialValues draft={draft} />
       {frame === null ? <QuestionStage draft={draft} answer={answer} /> : (
         // A joined board runs to both edges of the page, and here to the sheet's.
-        <div className="flex flex-col gap-2 px-(--page-x) pb-6 [--page-x:24px] max-phone:[--page-x:16px]">
+        <div className="flex flex-col gap-2 px-(--page-x) pb-6 [--page-x:24px] max-phone:[--page-x:14px]">
           <FramedCard draft={draft} answer={answer} frame={frame} onRun={onRun} />
         </div>
       )}

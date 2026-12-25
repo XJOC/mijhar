@@ -31,7 +31,7 @@ export function LooksRunBar({ reason, preview, onRun, primary, tellError }: Omit
 }) {
   const words = useSubjectText();
   return (
-    <section className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 px-6 py-2 max-phone:px-4">
+    <section className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 px-6 py-2 max-phone:px-3.5">
       <LockLine className="flex-[1_1_24rem]">{reason}</LockLine>
       <Run preview={preview} onRun={onRun} primary={primary} />
       {tellError && preview.error !== null && (

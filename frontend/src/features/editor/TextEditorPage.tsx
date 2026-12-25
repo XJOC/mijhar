@@ -73,7 +73,7 @@ interface SaveBarProps {
 /** What stands between the text and its save, the way back, and the save. On a phone they stay under the thumb. */
 function SaveBar({ status, save, back }: SaveBarProps) {
   return (
-    <div className="flex items-center gap-1 max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-4 max-phone:py-2.5">
+    <div className="flex items-center gap-1 max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
       <span role="status" className={`me-1.5 text-control max-phone:flex-1 ${status.noteWarn ? 'text-warn' : 'text-muted'}`}>
         {t(status.note)}
       </span>
@@ -116,7 +116,7 @@ function TextEditor({ dashboard, widget, kind, tabParam }: TextEditorProps) {
   const headline = HEADLINE[form.kind][widget === null ? 'new' : 'edit'];
 
   const head = (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-6 pt-3 pb-1 max-phone:px-4 max-phone:pt-2.5">
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-6 pt-3 pb-1 max-phone:px-3.5 max-phone:pt-2.5">
       <div className="min-w-0 flex-1">
         <Breadcrumbs items={[...crumbs, { label: dashboard.title, to: back }]} />
         <h1 className="mt-0.5 text-headline font-bold">{t(headline)}</h1>

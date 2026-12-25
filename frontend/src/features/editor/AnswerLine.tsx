@@ -54,7 +54,7 @@ interface AnswerLineProps {
 export function AnswerLine({ views, says, children }: AnswerLineProps) {
   return (
     // Positioned, or the words kept for screen readers leave the line and widen the page.
-    <div className="relative flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2 max-phone:px-4">
+    <div className="relative flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2 max-phone:px-3.5">
       {views}
       {says}
       <div className="ms-auto flex items-center gap-0.5 max-phone:ms-0 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col">{children}</div>

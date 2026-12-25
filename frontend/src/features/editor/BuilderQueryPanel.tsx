@@ -42,7 +42,7 @@ function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => voi
   );
 }
 
-const NOTE = 'shrink-0 px-6 pb-3 max-phone:px-4';
+const NOTE = 'shrink-0 px-6 pb-3 max-phone:px-3.5';
 
 interface SqlProps {
   builder: BuilderCard;

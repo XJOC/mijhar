@@ -26,7 +26,7 @@ const LOOK: Record<StepName, string> = {
 };
 
 const STEP = 'flex min-w-0 flex-col gap-2 max-phone:grid max-phone:grid-cols-[5.25rem_minmax(0,1fr)] max-phone:gap-x-2';
-const STEPS = 'flex flex-col gap-6 px-5 py-4.5 max-sheet:px-4 max-phone:gap-2.5 max-phone:py-3.5';
+const STEPS = 'flex flex-col gap-6 px-5 py-4.5 max-sheet:px-4 max-phone:gap-2.5 max-phone:px-3.5 max-phone:py-3.5';
 
 // On a phone it starts under the pills, and takes the room under the step's name only when its words need it.
 const FOOT =
@@ -57,7 +57,7 @@ export function Steps({ children }: { children: ReactNode }) {
 
 /** A group of pills that wrap. */
 export function Pills({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{children}</div>;
+  return <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-phone:gap-x-1.5">{children}</div>;
 }
 
 /** The steps while the tables are being read: skeleton bars, and the pickers stay closed. */

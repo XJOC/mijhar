@@ -14,13 +14,13 @@ const SHAPES: Record<Layout, { frame: string; head: string; columns: string; bod
   spaced: {
     frame: '',
     head: '',
-    columns: 'gap-x-5 px-6 pt-3 pb-6 max-phone:gap-y-4 max-phone:px-4 max-phone:pb-4 [&>aside]:rounded-sheet [&>aside]:bg-panel',
+    columns: 'gap-x-5 px-6 pt-3 pb-6 max-phone:gap-y-4 max-phone:px-3.5 max-phone:pb-4 [&>aside]:rounded-sheet [&>aside]:bg-panel',
     body: 'rounded-sheet bg-panel max-phone:overflow-clip',
   },
 };
 
 // A card on its board keeps the board's ground around it, and runs to the same edges as the board does.
-const BOARD = 'phone:-ms-5 phone:-me-6 max-phone:-mx-4 max-phone:overflow-visible';
+const BOARD = 'phone:-ms-5 phone:-me-6 max-phone:-mx-3.5 max-phone:overflow-visible';
 
 interface DeskFrameProps {
   /** The organisation's card shape. */

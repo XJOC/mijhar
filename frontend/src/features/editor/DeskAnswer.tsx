@@ -50,10 +50,10 @@ export function DeskAnswer({ draft, runPrimary, frame, desk, slot, notice }: Des
           <SqlToggle builder={builder} open={open} id={id} onToggle={() => setOpen(!open)} />
           {desk.more}
         </AnswerLine>
-        {frame !== null && reason !== null && <p className="px-6 pb-2 text-label text-muted text-pretty max-phone:px-4">{t(reason)}</p>}
+        {frame !== null && reason !== null && <p className="px-6 pb-2 text-label text-muted text-pretty max-phone:px-3.5">{t(reason)}</p>}
         {/* A question's stage gives the reason of a failure itself; a card on its board has no room for it. */}
         <SqlNotes builder={builder} error={frame === null ? null : preview.error} onRun={draft.run} open={open} id={id} />
-        {notice && <div className="px-6 pb-2 max-phone:px-4">{notice}</div>}
+        {notice && <div className="px-6 pb-2 max-phone:px-3.5">{notice}</div>}
         <AnswerArea draft={draft} answer={answer} frame={frame} />
       </>
     )}</TableDisplay>

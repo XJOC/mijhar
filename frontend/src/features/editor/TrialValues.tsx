@@ -39,7 +39,7 @@ export function TrialValues({ draft }: { draft: CardDraft }) {
     <section
       aria-label={t('editor.filter_values')}
       onKeyDown={runOnEnter}
-      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-6 pb-2 max-phone:px-4 max-phone:[&>label]:basis-auto max-phone:[&>label]:h-auto
+      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-6 pb-2 max-phone:px-3.5 max-phone:[&>label]:basis-auto max-phone:[&>label]:h-auto
         max-phone:[&>label]:min-h-11 max-phone:[&>label>span]:whitespace-normal max-phone:[&>label>span]:wrap-anywhere"
     >
       {filters.map((filter) => (

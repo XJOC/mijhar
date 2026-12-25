@@ -9,7 +9,7 @@ import { useBoardLayout } from '../dashboards/useBoardLayout';
 // Spaced, it is a card on the ground.
 const LIST: Record<Layout, string> = {
   seamed: '-mx-3 border-y border-seam *:px-3',
-  spaced: 'overflow-clip rounded-sheet bg-panel *:px-5 max-phone:*:px-4',
+  spaced: 'overflow-clip rounded-sheet bg-panel *:px-5 max-phone:*:px-3.5',
 };
 
 /** What a question can start from, a line each. */
@@ -20,7 +20,7 @@ export function useStartList(): string {
 /** The start page's one column: what it asks, the way back at the end of that line, and the answers under it. */
 export function StartFrame({ head, children }: { head: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-240 px-6 pt-10 pb-15 max-phone:px-4 max-phone:pt-4">
+    <div className="mx-auto w-full max-w-240 px-6 pt-10 pb-15 max-phone:px-3.5 max-phone:pt-4">
       <div className="mb-4 flex items-start justify-between gap-x-4">
         <h1 className="page-title min-w-0 text-balance">{t('shelf.start_title')}</h1>
         {/* The way back is words with room to press around them, and the words are what line up with the list. */}

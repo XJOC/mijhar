@@ -73,7 +73,7 @@ export function QueryPanel({ sql, startOpen = false, onSql, filterNames, schema,
   const [open, setOpen] = useState(startOpen);
   const lines = sql.split('\n').length;
   return (
-    <div className="flex flex-col gap-2 px-6 pb-2 max-phone:px-4">
+    <div className="flex flex-col gap-2 px-6 pb-2 max-phone:px-3.5">
       <div className="-mx-2.75 flex flex-wrap items-center gap-0.5 phone:hidden">
         <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)} className={LINE_ACTION}>
           {open ? t('editor.hide_query') : t('editor.show_query')}{' '}

@@ -57,7 +57,7 @@ export function SqlAnswer({ draft, frame, settings, slot }: SqlAnswerProps) {
           <SettingsToggle settings={settings} />
           {!comparison && tools.buttons}
         </AnswerLine>
-        {!comparison && tools.notice && <div className="px-6 pb-2 max-phone:px-4">{tools.notice}</div>}
+        {!comparison && tools.notice && <div className="px-6 pb-2 max-phone:px-3.5">{tools.notice}</div>}
         <div {...(same ? {} : tabPanel(id, 'card'))} hidden={open !== 'card'} className={PANEL}><AnswerArea draft={draft} answer={answer} frame={frame} onRun={draft.run} /></div>
         {!same && <div {...tabPanel(id, 'rows')} hidden={open !== 'rows'} className={PANEL}>{open === 'rows' && <RowsStage answer={answer} />}</div>}
       </>

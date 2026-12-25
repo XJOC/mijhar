@@ -59,7 +59,7 @@ export function TableStep({ openKey, onOpen, missing }: StepProps) {
         {/* A later stage reads the answer of the one before it, which is no table to change. */}
         {def.source
           ? <StillPill>{t('builder.stage_source')}</StillPill>
-          : pill('table', { kind: 'table' }, <Face icon={<Icon name="table" />}><TableName table={def.table} struck={isGone(missing, 'table')} /></Face>, isGone(missing, 'table'))}
+          : pill('table', { kind: 'table' }, <Face icon={<Icon name="table" className="max-phone:hidden" />}><TableName table={def.table} struck={isGone(missing, 'table')} /></Face>, isGone(missing, 'table'))}
         {!hasSummary(def) && pill('columns', { kind: 'columns' }, columns, isGone(missing, 'column'), null)}
         {def.joins.map((join, index) => {
           const bad = missing.some(({ source }) => source.kind === 'join' && source.index === index);

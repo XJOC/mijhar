@@ -116,7 +116,7 @@ function TextArea({ form, onForm, labelId }: WriterProps & { labelId: string }) 
 export function TextEditorWriter({ form, onForm }: WriterProps) {
   const labelId = useId();
   return (
-    <section className="flex shrink-0 flex-col gap-2 px-6 pt-2 pb-3 max-phone:px-4">
+    <section className="flex shrink-0 flex-col gap-2 px-6 pt-2 pb-3 max-phone:px-3.5">
       {form.kind === 'text' ? (
         <TextArea form={form} onForm={onForm} labelId={labelId} />
       ) : (

@@ -90,7 +90,7 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
   const preview = { width: form.width, height: form.height, body, chart_type: 'text' } as const;
 
   return (
-    <section aria-label={t('text_editor.preview')} className="flex flex-col gap-2.5 px-(--page-x) pt-2 pb-6 [--page-x:24px] max-phone:[--page-x:16px]">
+    <section aria-label={t('text_editor.preview')} className="flex flex-col gap-2.5 px-(--page-x) pt-2 pb-6 [--page-x:24px] max-phone:[--page-x:14px]">
       <p className="text-label text-muted">
         <WhereLine form={form} tabName={tab?.name ?? null} beside={beside} overflows={text && overflows} />
       </p>

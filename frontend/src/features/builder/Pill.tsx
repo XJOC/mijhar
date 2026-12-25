@@ -46,7 +46,7 @@ export function Pill({ linkKey, open = false, bad = false, select = false, remov
       onBlur={light(false)}
       className={`inline-flex max-w-full items-stretch transition-shadow duration-150 ease-standard ${bad ? 'rounded-sm bg-down-wash text-down' : FILL} ${ring({ open, bad, lit })}`}
     >
-      <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={(event) => onOpen(event.currentTarget)} className={`${WORDS} ${remove ? 'pe-1.25' : 'pe-3.25'}`}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={(event) => onOpen(event.currentTarget)} className={`${WORDS} ${remove ? 'pe-1.25 max-phone:pe-0' : 'pe-3.25'}`}>
         <span className="min-w-0 wrap-anywhere">{children}</span>
         {select && <Icon name="chevronDown" size={16} />}
       </button>
@@ -72,7 +72,7 @@ export function Word({ children }: { children: ReactNode }) {
 const ADD_LOOK = {
   // An empty step is this button alone, as wide as the step, so what comes next is seen before it is read.
   wide: 'w-full px-3.25',
-  words: 'px-3.25',
+  words: 'px-3.25 max-phone:px-2.5',
   mark: 'w-field justify-center',
 } as const;
 

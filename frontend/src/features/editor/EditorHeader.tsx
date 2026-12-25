@@ -100,7 +100,7 @@ function Head({ draft, cancelTo, crumbs, refusal, waits = false, failure, beside
   const words = useSubjectText();
   const { status, save, builder } = draft;
   return (
-    <div className="relative flex flex-col gap-y-1 px-6 pt-3 max-phone:px-4 max-phone:pt-2.5">
+    <div className="relative flex flex-col gap-y-1 px-6 pt-3 max-phone:px-3.5 max-phone:pt-2.5">
       {crumbs !== undefined && <Breadcrumbs items={crumbs} />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <h1 className="sr-only">{draft.name === '' ? words('widgets.new_title') : draft.name}</h1>
