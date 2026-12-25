@@ -2929,12 +2929,12 @@ ORDER BY `month` ASC
   | `display` في Metabase | في مِجهَر | الإعدادات المقروءة |
   | --- | --- | --- |
   | `row` | `hbar` | `graph.dimensions` و`graph.metrics` |
-  | `combo` | `combo` | `graph.dimensions` و`graph.metrics`. `lines` من `series_settings.<عمود>.display` حين يكون `line` أو `area`، و`second_axis` حين يكون `axis` هو `right` |
+  | `bar` و`line` و`area` و`combo` | حسب نوع كل سلسلة | `graph.dimensions` و`graph.metrics`، و`series_settings.<عمود>.display` إن حُفظ وإلا نوع البطاقة. وفي `combo` بلا نوع محفوظ أول سلسلة خط والباقي أعمدة. أعمدة مع خط أو مساحة: `combo`، و`lines` ما ليس أعمدة، و`second_axis` حين يكون `axis` هو `right`. نوع واحد: رسمه. خطوط مع مساحات: `line` |
   | `funnel` | `funnel` | `funnel.dimension` و`funnel.metric` إن وُجدا |
   | `gauge` | `gauge` | `gauge.segments`: `min` من أول شريحة و`max` من آخرها، و`cuts` أول حد داخلي وآخر حد داخلي |
   | `progress` | `progress` | `progress.goal` إلى `goal.value` |
-  | `bar` و`area` و`combo` | كنوعها | `stackable.stack_type` إلى `stack`، و`area` بلا إعداد محفوظ مكدّسة |
-  | `bar` و`line` و`area` و`combo` | كنوعها | `graph.goal_value` إلى `goal.value` حين `graph.show_goal` |
+  | `bar` و`area` و`combo` | كما سبق | `stackable.stack_type`، أو `stackable.stacked` القديم حين يغيب، إلى `stack`. و`area` بلا إعداد محفوظ مكدّسة |
+  | `bar` و`line` و`area` و`combo` | كما سبق | `graph.goal_value` إلى `goal.value` حين `graph.show_goal` |
   | `smartscalar` | `kpi` بـ`kpi_mode: "series"` | `scalar.field`، و`scalar.switch_positive_negative` إلى `better: "down"` |
 
   * إعداد لا يمر بفحص `visual_config` (شرائح أقل من ثلاث، أو هدف غير موجب) يجعل البطاقة `kpi`.

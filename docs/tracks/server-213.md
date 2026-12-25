@@ -20,6 +20,8 @@
 - كلمة جديدة قصيرة أو طويلة: كما في `password::validate`، وقبل صرف أي تجزئة.
 - الكتابة في معاملة واحدة تأخذ قفل الكتابة أولًا، ولا تتم إلا إن كانت التجزئة المخزّنة هي التي تُحقق منها، والحساب مفعّلًا، والجلسة التي طلبت ما زالت قائمة. فمن أعاد المدير ضبط كلمته أثناء الطلب لا يكتب فوقها. ما خالف ذلك: `409 conflict`، أو `401` إن انتهت الجلسة.
 - تنتهي جلسات الحساب الأخرى كلها، وتبقى التي طلبت.
+- لا تُفتح جلسة بكلمة تغيّرت أثناء التحقق منها، سواء غيّرها صاحبها أو المدير أو أمر الخادم. فتح الجلسة بعد التحقق كتابة واحدة، شرطها أن التجزئة المخزّنة هي التي تُحقق منها وأن الحساب مفعّل.
+- إيقاف الدخول بالكلمة لا يمنع تغييرها، كما لا يمنع المدير من ضبط كلمة لغيره وقتها. تخفي الواجهة الخيار حين تقول `GET /auth/methods` إن الدخول بالكلمة متوقف (قرار المدير، 2026-12-25).
 - `GET /auth/me` ورد الدخول يحملان `has_password`، لتعرف الواجهة هل تعرض الخيار.
 - لا تُسجَّل كلمة ولا تجزئة. سطر سجل واحد برقم المستخدم.
 
@@ -31,7 +33,9 @@
 - `goal` الموجود: يبقى إلزاميًا في `progress`، ويصير اختياريًا في `bar` و`line` و`area` و`combo` بقيمة ثابتة وحدها (`Goal::Value`)، لا بعمود. مرفوض مع `stack: percent`، لأن محوره نسبة.
 - تُفحص في `widget_rules.rs` وحده، فيسري على الحفظ والنقل والأسئلة معًا.
 - لا أثر على SQL ولا الكاش ولا البريد ولا Excel.
-- **النقل من Metabase** (`tools/metabase-import/src/charts.rs`): `stackable.stack_type` بقيمة `stacked` أو `normalized` يصير `stack` حيث يُقبل، و`graph.show_goal` مع `graph.goal_value` يصير `goal`. وما لا يُقبل يبقى في التقرير كما هو اليوم (`Ignored::Stacking`)، ولا يصير الرسم بطاقة رقم بسببه.
+- **النقل من Metabase** (`tools/metabase-import/src/charts.rs`): `stackable.stack_type` بقيمة `stacked` أو `normalized` يصير `stack` حيث يُقبل، و`graph.show_goal` مع `graph.goal_value` يصير `goal`. حين يغيب `stackable.stack_type` يُقرأ `stackable.stacked` الذي حفظته الإصدارات القديمة، كما يفعل Metabase. وما لا يُقبل يبقى في التقرير كما هو اليوم (`Ignored::Stacking`)، ولا يصير الرسم بطاقة رقم بسببه.
+- **نوع كل سلسلة يحدد الرسم** (`charts/series.rs`)، لأن Metabase يحفظ للسلسلة نوعًا قد يخالف نوع بطاقتها. الأعمدة ومعها خط أو مساحة تصير `combo`، والأعمدة وحدها `bar`، والمساحات وحدها `area`، وما عدا ذلك `line`. وبطاقة `combo` بلا نوع محفوظ أول سلسلة فيها خط وما بعدها أعمدة. البطاقة ذات البُعدين تبقى كما كانت، لأن سلاسلها قيم في الصفوف لا أعمدة.
+- يكدّس Metabase الأعمدة على الأعمدة والمساحات على المساحات. المساحات التي تُرسم هنا خطوطًا تفقد تكديسها، فيذكره التقرير.
 
 ## 3. نسخ لوحة
 
@@ -54,13 +58,13 @@
 
 **كيف يُكتب:** كله أو لا شيء، في معاملة واحدة تأخذ قفل الكتابة أولًا وتتحقق من رقم الصلاحيات (`require_revision`). وما فُحص هو ما يُنسخ: إن تغيّرت اللوحة أو بطاقاتها أو تبويباتها بين الفحص والكتابة فـ`409 conflict`. لا يُستعلم مصدر أثناء القفل.
 
-**الذاكرة:** تُقرأ بطاقات اللوحة كما يقرؤها فتحها اليوم، ولا يُحتفظ بأكثر من ذلك.
+**الذاكرة:** تُقرأ بطاقات اللوحة كما يقرؤها فتحها اليوم، ثم تُقرأ ثانية تحت القفل للمقارنة، فتبقى نسختان من محتواها حتى تنتهي الكتابة. ومخطط المصدر الحي يُطلب مرة لكل بطاقة مقياس، قبل القفل.
 
 ## الملفات
 
 - `crates/bi-server/src/routes/me.rs` و`crates/bi-server/src/routes/me/password.rs` (جديد) واختباراته
 - `crates/bi-server/src/routes/mod.rs` و`crates/bi-server/src/routes/admin/mod.rs`: سطر لكل مسار، وقائمة الاختبار
-- `crates/bi-server/src/auth/mod.rs` و`crates/bi-server/src/auth/signin.rs`: `has_password`، وما يشترك فيه الدخول وتغيير الكلمة
+- `crates/bi-server/src/auth/mod.rs` و`crates/bi-server/src/auth/signin.rs` و`crates/bi-server/src/auth/session.rs` و`crates/bi-store/src/repos/sessions.rs`: `has_password`، وفتح الجلسة بالكلمة التي تُحقق منها
 - `crates/bi-server/src/error.rs`: الرمزان `wrong_password` و`copy_not_allowed`
 - `crates/bi-server/src/routes/admin/dashboards.rs` و`crates/bi-server/src/routes/admin/dashboards/copy.rs` (جديد) واختباراته
 - `crates/bi-server/src/routes/build.rs`: إتاحة قراءة صلاحيات المحتوى المحفوظة للطلب
@@ -68,7 +72,9 @@
 - `crates/bi-server/src/routes/admin/widgets/` و`crates/bi-server/src/routes/catalog/placement.rs` وملفاته: إتاحة فحص موجود لا نسخه
 - `crates/bi-store/src/repos/users.rs`، و`crates/bi-store/src/repos/dashboards/copy.rs` (جديد) و`crates/bi-store/src/repos/dashboards.rs`، و`crates/bi-store/src/repos/widgets/`، و`crates/bi-store/src/repos/catalog/metrics/placements.rs`، و`crates/bi-store/src/repos/tabs.rs`
 - `crates/bi-store/src/json_fields.rs` و`crates/bi-store/src/widget_rules.rs`، واختباراتهما في `crates/bi-store/tests/`
-- `tools/metabase-import/src/charts.rs` و`tools/metabase-import/src/export.rs` واختباراتهما
+- `tools/metabase-import/src/charts.rs` و`tools/metabase-import/src/charts/series.rs` (جديد) و`tools/metabase-import/src/export.rs` واختباراتها
+- `tools/metabase-import/src/fetch/cards.rs` و`scripts/metabase-export.jq`: مفتاح التكديس القديم وحده
+- `crates/bi-server/src/routes/public/field_tests.rs` و`crates/bi-server/src/routes/widgets/analytics_pivot_tests.rs`: انتظار الطابور نفسه بالمساعد `queued` بدل مدة ثابتة، بعد أن فشل أحدها على جهاز GitHub بطيء
 - `frontend/src/i18n/ar.json` و`frontend/src/i18n/en.json`: سطرا الخطأين وحدهما
 - `frontend/src/api/types.ts` و`frontend/src/api/visualTypes.ts`: الأنواع المقابلة وحدها، إن لزم لمطابقة العقد
 - `PROJECT_PLAN.md`: القسم 8 (المسارات) وما يلزم من القسم 7، بسطور قليلة
