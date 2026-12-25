@@ -70,11 +70,11 @@ async fn preview(live: &Live, mut draft: Value) -> (Value, Vec<Value>) {
     (draft, items)
 }
 
-fn impact(items: &[Value], kind: &str, id: i64, effect: &str, count: i64) {
+fn impact(items: &[Value], kind: &str, id: i64, title: &str, effect: &str, count: i64) {
     let mut matching = items.iter().filter(|i| i["kind"] == kind && i["id"] == id);
     let item = matching.next().unwrap();
     assert!(matching.next().is_none());
     assert_eq!(item["effect"], effect);
     assert_eq!(item["count"], count);
-    assert_eq!(item["title"], "");
+    assert_eq!(item["title"], title);
 }
