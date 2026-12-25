@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { pickGroups, searchGroups } from './columnPicker';
+import { keysLast, pickGroups, searchGroups } from './columnPicker';
+import { buildLabelIndex } from './labels';
 import { shopSchema } from './testSchema';
 import { bareDef } from './testDefs';
+import { shopLabels } from './testShelf';
 
 describe('pickGroups', () => {
-  it('lists the base table, then the tables a foreign key reaches, each with the key it is reached by', () => {
+  it('lists the base table, then the tables a foreign key reaches, each with the join it brings', () => {
     const groups = pickGroups(bareDef(), shopSchema(), 'condition');
-    expect(groups.map((g) => [g.role, g.table, g.via])).toEqual([
+    expect(groups.map((g) => [g.role, g.table, g.join?.column ?? null])).toEqual([
       ['base', 'orders', null],
       ['related', 'customers', 'customer_id'],
       ['related', 'coupons', 'coupon_id'],
-      ['related', 'order_items', 'order_items.order_id'],
+      ['related', 'order_items', 'id'],
     ]);
     expect(groups[1]?.join).toEqual({ table: 'customers', kind: 'left', from: 'orders', column: 'customer_id', ref_column: 'id' });
   });
@@ -47,12 +49,32 @@ describe('pickGroups', () => {
   });
 });
 
+describe('keysLast', () => {
+  it('puts what says something before the keys, each in its own order', () => {
+    const [orders] = pickGroups(bareDef(), shopSchema(), 'condition');
+    expect(keysLast(orders?.columns ?? [], shopSchema()).map((c) => c.name)).toEqual(['status', 'total', 'weight', 'created_at', 'id', 'customer_id', 'coupon_id']);
+  });
+});
+
 describe('searchGroups', () => {
-  it('keeps the columns whose name holds the text, ignoring case, and drops empty groups', () => {
-    const found = searchGroups(pickGroups(bareDef(), shopSchema(), 'condition'), ' CO');
-    expect(found.map((g) => [g.table, g.columns.map((c) => c.name)])).toEqual([
-      ['orders', ['coupon_id']],
-      ['coupons', ['code']],
-    ]);
+  const schema = shopSchema();
+  const search = (text: string, labels = shopLabels) =>
+    searchGroups(pickGroups(bareDef(), schema, 'condition'), text, buildLabelIndex(labels, schema)).map((g) => [g.table, g.columns.map((c) => c.name)]);
+
+  it('finds a column by its own name, ignoring case, and drops the tables with nothing found', () => {
+    expect(search(' STAT')).toEqual([['orders', ['status']]]);
+    expect(search('customer id')).toEqual([['orders', ['customer_id']]]);
+    expect(search('nothing')).toEqual([]);
+  });
+
+  it('finds a column by the name the admin gave it, however its letters are written', () => {
+    expect(search('amount')).toEqual([['orders', ['total']]]);
+    const arabic = { tables: [{ name: 'orders', label: 'الطلبات', columns: [{ name: 'total', label: 'الإجمالي' }] }] };
+    expect(search('اجمالي', arabic)).toEqual([['orders', ['total']]]);
+  });
+
+  it("shows all of another table found by its name, and not all of the question's own", () => {
+    expect(search('shop customers')).toEqual([['customers', ['id', 'city', 'joined_at']]]);
+    expect(search('shop orders')).toEqual([]);
   });
 });

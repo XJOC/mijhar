@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import type { BuilderDef, ColumnRef } from '../../api/builder';
 import { t } from '../../i18n';
 import { columnItem, type ColumnItem } from './columnItem';
-import { ColumnActionList, chosenEditor } from './ColumnMenu';
+import { ColumnActionList } from './ColumnMenu';
 import { buildLabelIndex } from './labels';
 import { bareDef, contractDef } from './testDefs';
 import { shopSchema } from './testSchema';
@@ -32,13 +32,10 @@ test('the menu names every action with the column, ends with its labels, and sta
   expect(html).not.toContain(t('shelf.edit_computed'));
 });
 
-test('a choice the question already has is marked and opens its editor instead of adding a twin', () => {
+test('a choice the question already has is marked', () => {
   const def = { ...bareDef(), measures: [{ fn: 'sum' as const, column: total, as: 'sum_total' }] };
-  expect(menu(def)).toContain(t('shelf.used'));
-  const { column } = item(def);
-  expect(chosenEditor(def, column, { zone: 'measure', fn: 'sum' })).toMatchObject({ kind: 'measure', index: 0 });
-  expect(chosenEditor(def, column, { zone: 'measure', fn: 'avg' })).toBeNull();
-  expect(chosenEditor(def, column, { zone: 'condition' })).toBeNull();
+  expect(menu(def).split(t('shelf.used'))).toHaveLength(2);
+  expect(menu(bareDef())).not.toContain(t('shelf.used'));
 });
 
 test('a computed column can also be edited', () => {

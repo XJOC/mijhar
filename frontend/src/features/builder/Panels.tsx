@@ -1,20 +1,16 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import type { BuilderBreakdown, BuilderDef, BuilderJoin, ColumnMeasure, ComputedColumn } from '../../api/builder';
-import { t } from '../../i18n';
+import type { BuilderDef, BuilderJoin, ComputedColumn } from '../../api/builder';
 import { BreakdownPanel } from './BreakdownPanel';
 import { BuilderEnvProvider, useBuilderEnv, type BuilderEnv } from './BuilderContext';
-import type { PickedColumn } from './columnActions';
+import { applyColumnAction, countRows, type ActionResult } from './columnActions';
 import { ColumnPanel } from './ColumnPanel';
 import { ColumnsPanel } from './ColumnsPanel';
-import { columnInfo } from './columnInfo';
 import { ComputedPanel } from './ComputedPanel';
 import { ConditionPanel } from './ConditionPanel';
-import { defaultCondition } from './conditionModel';
-import { defaultBreakdownName, defaultMeasureName } from './defaultNames';
 import * as ops from './defOps';
 import { JoinAddPanel, JoinEditPanel } from './JoinPanels';
-import { MeasureFnPanel, MeasurePanel, type MeasureFn } from './MeasurePanels';
+import { MeasureFnPanel, MeasurePanel } from './MeasurePanels';
 import { LimitPanel, SortPanel } from './OrderPanels';
 import type { PanelState } from './panelState';
 import { rowsOf } from './starters';
@@ -36,11 +32,6 @@ interface RouterProps {
   suggestions: ValueSuggestions;
 }
 
-/** The question with the related table of a just-picked column already joined, as that column's panel must see it. */
-function withJoin(def: BuilderDef, join: BuilderJoin | null): BuilderDef {
-  return join === null ? def : ops.saveJoin(def, null, join);
-}
-
 /** What the panels of one flow share: how to move to another panel from the same pill, and how to finish. */
 function useFlow({ open, setOpen, onDef }: RouterProps) {
   const env = useBuilderEnv();
@@ -56,30 +47,29 @@ function useFlow({ open, setOpen, onDef }: RouterProps) {
   };
 }
 
-/** The pickers a new condition, measure or breakdown starts from. */
-function ColumnPickers(props: RouterProps) {
-  const { env, anchor, go, close } = useFlow(props);
+/**
+ * The pickers a new choice starts from. One that lacks nothing changes the question at once, and its pill is there to
+ * change it further; a condition goes on to the editor that asks for its value.
+ */
+function Pickers(props: RouterProps) {
+  const { env, anchor, go, close, done } = useFlow(props);
+  const { def, schema } = env;
   const { state } = props.open;
-  const kindOf = ({ ref, join }: PickedColumn) => columnInfo(withJoin(env.def, join), env.schema, ref)?.kind ?? 'other';
-  const taken = ops.takenResultNames(env.def);
-  if (state.kind === 'cond-pick') {
-    const pick = (picked: PickedColumn) => go({ kind: 'cond', index: null, draft: defaultCondition(picked.ref, kindOf(picked)), join: picked.join });
-    return <ColumnPanel anchor={anchor} title={t('builder.condition_pick')} purpose="condition" onPick={pick} onClose={close} />;
+  const take = (result: ActionResult) => ('open' in result ? go(result.open) : done(result.def));
+  if (state.kind === 'measure-fn') {
+    return <MeasureFnPanel anchor={anchor} onPick={(fn) => (fn === 'count' ? take(countRows(def)) : go({ kind: 'pick', action: { zone: 'measure', fn } }))} onClose={close} />;
   }
-  if (state.kind === 'measure-pick') {
-    const fn: ColumnMeasure['fn'] = state.fn;
-    const pick = ({ ref, join }: PickedColumn) =>
-      go({ kind: 'measure', index: null, draft: { fn, column: ref, as: defaultMeasureName({ fn, column: ref }, taken) }, join });
-    return <ColumnPanel anchor={anchor} title={t('builder.measure_pick')} purpose="measure" fn={fn} onPick={pick} onBack={() => go({ kind: 'measure-fn' })} onClose={close} />;
-  }
-  if (state.kind === 'break-pick') {
-    const pick = (picked: PickedColumn) => {
-      const base: Pick<BuilderBreakdown, 'column' | 'bucket'> = { column: picked.ref, bucket: kindOf(picked) === 'date' ? 'month' : null };
-      go({ kind: 'break', index: null, draft: { ...base, as: defaultBreakdownName(base, taken) }, join: picked.join });
-    };
-    return <ColumnPanel anchor={anchor} title={t('builder.breakdown_pick')} purpose="breakdown" onPick={pick} onClose={close} />;
-  }
-  return null;
+  if (state.kind !== 'pick') return null;
+  const { action } = state;
+  return (
+    <ColumnPanel
+      anchor={anchor}
+      action={action}
+      onPick={(picked) => take(applyColumnAction(def, schema, picked, action))}
+      {...(action.zone === 'measure' ? { onBack: () => go({ kind: 'measure-fn' }) } : {})}
+      onClose={close}
+    />
+  );
 }
 
 function saveCalculation(env: BuilderEnv, index: number | null, column: ComputedColumn) {
@@ -142,63 +132,50 @@ function DataPanels(props: RouterProps) {
   }
 }
 
-/** A new measure starts from its function; a count has no column, so it goes straight to its editor. */
-function startMeasure(env: BuilderEnv, fn: MeasureFn): PanelState {
-  if (fn === 'count') {
-    return { kind: 'measure', index: null, draft: { fn: 'count', as: defaultMeasureName({ fn: 'count' }, ops.takenResultNames(env.def)) }, join: null };
-  }
-  return { kind: 'measure-pick', fn };
-}
-
-/**
- * The editors of a condition, a measure and a breakdown, each with a step back to its picker when it is new.
- * Their `def` already has the related table joined (see `PanelRouter`), so saving the choice saves the join too.
- */
+/** The editors of a condition, a measure and a breakdown. */
 function ChoicePanels(props: RouterProps) {
   const { env, anchor, go, close, done } = useFlow(props);
   const { def } = env;
   const { state } = props.open;
-  const end = (index: number | null, remove: () => BuilderDef, picker: PanelState) =>
-    index === null ? { onBack: () => go(picker) } : { onRemove: () => done(remove()) };
   switch (state.kind) {
     case 'cond': {
-      const index = state.index;
+      const { index, draft } = state;
       return (
         <ConditionPanel
           anchor={anchor}
           index={index}
-          initial={state.draft}
+          initial={draft}
           suggestions={props.suggestions}
           onSave={(condition) => done(ops.saveCondition(def, index, condition))}
-          {...end(index, () => ops.removeCondition(def, index ?? 0), { kind: 'cond-pick' })}
+          {...(index === null ? { onBack: () => go({ kind: 'pick', action: { zone: 'condition' } }) } : { onRemove: () => done(ops.removeCondition(def, index)) })}
           onClose={close}
         />
       );
     }
-    case 'measure-fn':
-      return <MeasureFnPanel anchor={anchor} onPick={(fn) => go(startMeasure(env, fn))} onClose={close} />;
     case 'measure': {
-      const index = state.index;
-      return (
+      const { index } = state;
+      const measure = def.measures[index];
+      return measure === undefined ? null : (
         <MeasurePanel
           anchor={anchor}
           index={index}
-          initial={state.draft}
-          onSave={(measure) => done(ops.saveMeasure(def, index, measure))}
-          {...end(index, () => ops.removeMeasure(def, index ?? 0), { kind: 'measure-fn' })}
+          initial={measure}
+          onSave={(next) => done(ops.saveMeasure(def, index, next))}
+          onRemove={() => done(ops.removeMeasure(def, index))}
           onClose={close}
         />
       );
     }
     case 'break': {
-      const index = state.index;
-      return (
+      const { index } = state;
+      const breakdown = def.breakdowns[index];
+      return breakdown === undefined ? null : (
         <BreakdownPanel
           anchor={anchor}
           index={index}
-          initial={state.draft}
-          onSave={(breakdown, reading) => done(ops.withReading(ops.saveBreakdown(def, index, breakdown), reading))}
-          {...end(index, () => ops.removeBreakdown(def, index ?? 0), { kind: 'break-pick' })}
+          initial={breakdown}
+          onSave={(next, reading) => done(ops.withReading(ops.saveBreakdown(def, index, next), reading))}
+          onRemove={() => done(ops.removeBreakdown(def, index))}
           onClose={close}
         />
       );
@@ -232,18 +209,16 @@ function OrderingPanels(props: RouterProps) {
   return null;
 }
 
-function pendingJoin(state: PanelState): BuilderJoin | null {
-  return 'join' in state ? state.join : null;
-}
-
 /** Whichever picker or editor is open, drawn over the page. */
 export function PanelRouter(props: RouterProps) {
   const env = useBuilderEnv();
-  const seen: BuilderEnv = { ...env, def: withJoin(env.def, pendingJoin(props.open.state)) };
+  const { state } = props.open;
+  // A new condition's editor sees the table its column came from as joined already, so saving it saves the join too.
+  const joined = state.kind === 'cond' && state.join !== null ? ops.saveJoin(env.def, null, state.join) : env.def;
   return (
-    <BuilderEnvProvider value={seen}>
+    <BuilderEnvProvider value={{ ...env, def: joined }}>
       <DataPanels {...props} />
-      <ColumnPickers {...props} />
+      <Pickers {...props} />
       <ChoicePanels {...props} />
       <OrderingPanels {...props} />
     </BuilderEnvProvider>

@@ -14,6 +14,8 @@ export interface BuilderEnv {
   /** The admin suggests values with SQL; anyone else with a question. */
   admin: boolean;
   limited?: boolean;
+  /** The result names a saved question opened with. */
+  kept?: readonly string[];
   values?: FilterValues | undefined;
   onDef?: (next: BuilderDef) => void;
 }

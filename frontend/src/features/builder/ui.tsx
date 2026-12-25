@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { ColumnRef } from '../../api/builder';
 import type { Schema } from '../../api/types';
+import { Icon } from '../../components/icons';
 import { t, type MessageKey } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { BuilderIcon, type BuilderIconName } from './builderIcons';
@@ -82,6 +83,16 @@ function columnMark(schema: Schema, ref: ColumnRef, info: ColumnInfo): BuilderIc
 export function ColumnIcon({ column, info, className = 'text-muted' }: { column: ColumnRef; info: ColumnInfo; className?: string }) {
   const { schema } = useBuilderEnv();
   return <BuilderIcon name={columnMark(schema, column, info)} size={18} className={className} />;
+}
+
+/** What the question already has, in a list that offers it: picking it again opens its editor. */
+export function UsedMark() {
+  return (
+    <>
+      <Icon name="check" size={16} className="shrink-0 text-accent-text" />
+      <span className="sr-only">{t('shelf.used')}</span>
+    </>
+  );
 }
 
 /** A 13px explanation under a step, the size of every explanation in the builder. */

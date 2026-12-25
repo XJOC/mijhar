@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { textProblem } from './fieldProblems';
 import { columnKind } from './columnKind';
+import { refWords } from './labels';
 import { quoteName } from './sqlText';
 import { questionTables } from './validateRefs';
 import { isNumberText, nameRule } from './validateText';
@@ -37,11 +38,11 @@ export function formula(left: string, operation: Operation, right: string, liter
 }
 
 function useCalculation() {
-  const { def, schema } = useBuilderEnv();
+  const { def, schema, labels } = useBuilderEnv();
   const tables = questionTables(def);
   const fields = schema.tables.filter((item) => tables.includes(item.name)).flatMap((table) =>
     table.columns.filter((c) => columnKind(c.type) === 'number' && !nameRule(c.name))
-      .map((c) => ({ name: `${table.name}.${c.name}`, sql: `${quoteName(table.name)}.${quoteName(c.name)}`, id: c.primary_key || /_id$/i.test(c.name) })));
+      .map((c) => ({ name: refWords({ table: table.name, name: c.name }, def, labels), sql: `${quoteName(table.name)}.${quoteName(c.name)}`, id: c.primary_key || /_id$/i.test(c.name) })));
   const [left, pick] = useState(fields.find((f) => !f.id)?.sql ?? fields[0]?.sql ?? '');
   const [operation, select] = useState<Operation>('plus');
   const [right, choose] = useState('');
@@ -50,7 +51,7 @@ function useCalculation() {
   const choices = fields.map((f) => <option key={f.sql} value={f.sql}>{f.name}</option>);
   const inputs = <>
     <Field label={t('builder.calc_field')}>{(id) =>
-      <select id={id} className={SELECT_CLASS} dir="ltr" value={left} onChange={(event) => pick(event.target.value)}>{choices}</select>}
+      <select id={id} className={SELECT_CLASS} value={left} onChange={(event) => pick(event.target.value)}>{choices}</select>}
     </Field>
     <Field label={t('builder.operation')}>{(id) =>
       <select id={id} className={SELECT_CLASS} value={operation} onChange={(event) => select(event.target.value as Operation)}>

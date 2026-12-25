@@ -4,7 +4,7 @@ import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { presetOf } from './conditionModel';
 import { columnLabel } from './labels';
-import { fnWord } from './MeasurePanels';
+import { fnWord } from './fnWords';
 import { measureWords } from './outputNames';
 import { Word } from './Pill';
 import { isComputedRef, isResultRef } from './refs';

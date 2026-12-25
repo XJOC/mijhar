@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 
 import type { BuilderJoin } from '../../api/builder';
-import { applyColumnAction, columnActions, type PickedColumn } from './columnActions';
+import { applyColumnAction, columnActions, countRows, type PickedColumn } from './columnActions';
 import { emptyDef, withTable } from './defOps';
 import { shopSchema } from './testSchema';
 
@@ -43,8 +43,23 @@ describe('applyColumnAction', () => {
     expect('def' in result && result.def.breakdowns.map((breakdown) => breakdown.column)).toEqual([city.ref]);
   });
 
+  it('opens the editor of a choice the question already has instead of adding a twin', () => {
+    const def = { ...orders, measures: [{ fn: 'sum' as const, column: own('total').ref, as: 'sum_total' }], breakdowns: [{ column: own('status').ref, bucket: null, as: 'status' }] };
+    expect(applyColumnAction(def, schema, own('total'), { zone: 'measure', fn: 'sum' })).toEqual({ open: { kind: 'measure', index: 0 } });
+    expect(applyColumnAction(def, schema, own('status'), { zone: 'breakdown' })).toEqual({ open: { kind: 'break', index: 0 } });
+    // Another function of the same column is another choice.
+    const average = applyColumnAction(def, schema, own('total'), { zone: 'measure', fn: 'avg' });
+    expect('def' in average && average.def.measures.map((measure) => measure.fn)).toEqual(['sum', 'avg']);
+  });
+
   it('asks for the value of a condition and changes nothing yet', () => {
     const result = applyColumnAction(orders, schema, own('status'), { zone: 'condition' });
     expect('open' in result && result.open.kind).toBe('cond');
   });
+});
+
+test('a count needs no column: it is added at once, and a second press opens the one there is', () => {
+  const counted = countRows(orders);
+  expect('def' in counted && counted.def.measures).toEqual([{ fn: 'count', as: 'count' }]);
+  expect('def' in counted && countRows(counted.def)).toEqual({ open: { kind: 'measure', index: 0 } });
 });

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 
-import { defaultBreakdownName, defaultMeasureName } from './defaultNames';
+import { defaultBreakdownName, defaultMeasureName, followsChoice } from './defaultNames';
 
 describe('default result names', () => {
   it('names a measure by its function and column, and a count by its own word', () => {
@@ -18,4 +18,10 @@ describe('default result names', () => {
     expect(defaultMeasureName({ fn: 'count' }, ['count'])).toBe('count_2');
     expect(defaultBreakdownName({ column: { table: 'o', name: 'd' }, bucket: 'day' }, ['day', 'day_2'])).toBe('day_3');
   });
+});
+
+test('a result name goes by its choice until somebody writes one, and a saved question keeps the names it opened with', () => {
+  expect(followsChoice('month', 'month')).toBe(true);
+  expect(followsChoice('period', 'month')).toBe(false);
+  expect(followsChoice('month', 'month', ['month', 'sum_total'])).toBe(false);
 });

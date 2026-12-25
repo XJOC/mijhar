@@ -1,43 +1,18 @@
 import type { ReactNode } from 'react';
 
-import type { BuilderDef, ColumnRef } from '../../api/builder';
+import type { ColumnRef } from '../../api/builder';
 import { Icon } from '../../components/icons';
 import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { BuilderIcon } from './builderIcons';
-import { applyColumnAction, columnActions, type ColumnAction, type PickedColumn, type Zone } from './columnActions';
+import { applyColumnAction, chosenAt, columnActions, type ColumnAction, type Zone } from './columnActions';
 import { columnItem, type ColumnItem } from './columnItem';
-import { fnWord } from './MeasurePanels';
+import { fnWord } from './fnWords';
 import { Panel, PanelBody } from './Panel';
-import type { OpenPanel, PanelState } from './panelState';
-import { isComputedRef, sameRef } from './refs';
-import { Id } from './ui';
-
-/** Where the question already has this very choice, or -1. A condition may repeat, so it never counts. */
-export function chosenAt(def: BuilderDef, column: PickedColumn, action: ColumnAction): number {
-  switch (action.zone) {
-    case 'measure':
-      return def.measures.findIndex((m) => m.fn !== 'count' && m.fn === action.fn && sameRef(m.column, column.ref));
-    case 'breakdown':
-      return def.breakdowns.findIndex((b) => sameRef(b.column, column.ref));
-    case 'sort':
-      return def.sort.findIndex((s) => !('result' in s.by) && sameRef(s.by, column.ref));
-    case 'condition':
-      return -1;
-  }
-}
-
-/** The editor of a choice the question already has, so picking it again changes it instead of adding a twin. */
-export function chosenEditor(def: BuilderDef, column: PickedColumn, action: ColumnAction): PanelState | null {
-  const index = chosenAt(def, column, action);
-  const measure = def.measures[index];
-  const breakdown = def.breakdowns[index];
-  const sort = def.sort[index];
-  if (action.zone === 'measure') return measure ? { kind: 'measure', index, draft: measure, join: null } : null;
-  if (action.zone === 'breakdown') return breakdown ? { kind: 'break', index, draft: breakdown, join: null } : null;
-  return action.zone === 'sort' && sort ? { kind: 'sort', index, draft: sort } : null;
-}
+import type { OpenPanel } from './panelState';
+import { isComputedRef } from './refs';
+import { Id, UsedMark } from './ui';
 
 const WORD = { breakdown: 'shelf.split', condition: 'shelf.filter', sort: 'shelf.sort' } as const;
 
@@ -71,30 +46,22 @@ export function ColumnActionList({ item, onChoose, onEdit, onLabels }: ActionLis
   const firstOfRows = actions.findIndex((action) => action.zone !== 'measure');
   return (
     <div role="menu" aria-label={name} onKeyDown={moveMenuFocus}>
-      {actions.map((action, index) => {
-        const chosen = chosenAt(def, item.column, action) >= 0;
-        return (
-          <button
-            key={action.zone === 'measure' ? action.fn : action.zone}
-            type="button"
-            role="menuitem"
-            data-first={index === 0 ? true : undefined}
-            onClick={() => onChoose(action)}
-            className={`${ROW} ${index > 0 && index === firstOfRows ? 'border-t border-seam' : ''}`}
-          >
-            <ActionIcon zone={action.zone} />
-            <span className="min-w-0 flex-1 wrap-anywhere">
-              {actionWord(action)} <bdi>{name}</bdi>
-            </span>
-            {chosen && (
-              <>
-                <Icon name="check" size={16} className="text-accent-text" />
-                <span className="sr-only">{t('shelf.used')}</span>
-              </>
-            )}
-          </button>
-        );
-      })}
+      {actions.map((action, index) => (
+        <button
+          key={action.zone === 'measure' ? action.fn : action.zone}
+          type="button"
+          role="menuitem"
+          data-first={index === 0 ? true : undefined}
+          onClick={() => onChoose(action)}
+          className={`${ROW} ${index > 0 && index === firstOfRows ? 'border-t border-seam' : ''}`}
+        >
+          <ActionIcon zone={action.zone} />
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            {actionWord(action)} <bdi>{name}</bdi>
+          </span>
+          {chosenAt(def, item.column, action) >= 0 && <UsedMark />}
+        </button>
+      ))}
       {onEdit && (
         <button type="button" role="menuitem" onClick={onEdit} className={`${ROW} border-t border-seam`}>
           <Icon name="edit" size={16} className="text-ink-2" />
@@ -139,8 +106,7 @@ export function ColumnMenu({ column, anchor, onStep, onOpen, onLabels, onClose }
   };
   const choose = (action: ColumnAction) => {
     onStep(action.zone);
-    const editor = chosenEditor(def, item.column, action);
-    const result = editor ? { open: editor } : applyColumnAction(def, schema, item.column, action);
+    const result = applyColumnAction(def, schema, item.column, action);
     if ('open' in result) onOpen(result.open, anchor);
     else onDef?.(result.def);
   };

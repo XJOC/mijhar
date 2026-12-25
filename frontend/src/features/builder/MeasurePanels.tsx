@@ -1,46 +1,43 @@
 import { useState } from 'react';
 
 import type { BuilderMeasure, ColumnMeasure, ColumnRef } from '../../api/builder';
-import { t, type MessageKey } from '../../i18n';
-import { useBuilderEnv } from './BuilderContext';
-import { pickGroups } from './columnPicker';
-import { defaultMeasureName } from './defaultNames';
+import { t } from '../../i18n';
+import { useBuilderEnv, type BuilderEnv } from './BuilderContext';
+import { keysLast, pickGroups } from './columnPicker';
+import { defaultMeasureName, followsChoice } from './defaultNames';
 import { takenResultNames } from './defOps';
 import { textProblem } from './fieldProblems';
+import { fnWord, MEASURE_FNS, type MeasureFn } from './fnWords';
+import { refWords } from './labels';
 import { Field, FieldError, MONO_INPUT, OptionRow, SELECT_CLASS } from './Options';
+import { countWords } from './outputNames';
 import { Panel, PanelBody, PanelFooter } from './Panel';
-import { BuilderIcon } from './builderIcons';
-import { isComputedRef, sameRef } from './refs';
+import { sameRef } from './refs';
+import { STEP_TITLE } from './Step';
+import { UsedMark } from './ui';
 
-export type MeasureFn = BuilderMeasure['fn'];
-
-export const MEASURE_FNS: MeasureFn[] = ['count', 'distinct', 'sum', 'avg', 'min', 'max', 'stddev'];
-
-const FN_WORD: Record<MeasureFn, MessageKey> = {
-  count: 'builder.fn.count',
-  distinct: 'builder.fn.distinct',
-  sum: 'builder.fn.sum',
-  avg: 'builder.fn.avg',
-  stddev: 'builder.fn.stddev',
-  min: 'builder.fn.min',
-  max: 'builder.fn.max',
-};
-
-export function fnWord(fn: MeasureFn): string {
-  return t(FN_WORD[fn]);
+interface MeasureFnProps {
+  anchor: HTMLElement | null;
+  onPick: (fn: MeasureFn) => void;
+  onClose: () => void;
 }
 
-/** "احسب": the aggregate functions. A count needs no column, so it goes straight to its editor. */
-export function MeasureFnPanel({ anchor, onPick, onClose }: { anchor: HTMLElement | null; onPick: (fn: MeasureFn) => void; onClose: () => void }) {
+/** "احسب": what can be worked out. All but a count go on to the column they are worked out of. */
+export function MeasureFnPanel({ anchor, onPick, onClose }: MeasureFnProps) {
+  const { def, schema, labels } = useBuilderEnv();
+  // A sum with no number to add up would lead to an empty list.
+  const fns = MEASURE_FNS.filter((fn) => fn === 'count' || pickGroups(def, schema, 'measure', fn).length > 0);
   return (
-    <Panel title={t('builder.measure_calc')} anchor={anchor} onClose={onClose}>
+    <Panel title={t(STEP_TITLE.measure)} anchor={anchor} onClose={onClose}>
       <PanelBody>
-        {MEASURE_FNS.map((fn) => (
-          <OptionRow key={fn} onPick={() => onPick(fn)}>
-            <BuilderIcon name="sum" className="text-muted" />
-            {fnWord(fn)}
-          </OptionRow>
-        ))}
+        <div>
+          {fns.map((fn) => (
+            <OptionRow key={fn} onPick={() => onPick(fn)}>
+              <span className="min-w-0 flex-1">{fn === 'count' ? countWords(def, { labels, schema }) : `${fnWord(fn)}…`}</span>
+              {fn === 'count' && def.measures.some((measure) => measure.fn === 'count') && <UsedMark />}
+            </OptionRow>
+          ))}
+        </div>
       </PanelBody>
     </Panel>
   );
@@ -48,19 +45,16 @@ export function MeasureFnPanel({ anchor, onPick, onClose }: { anchor: HTMLElemen
 
 interface MeasurePanelProps {
   anchor: HTMLElement | null;
-  /** null for a new measure. */
-  index: number | null;
+  index: number;
   initial: BuilderMeasure;
   onSave: (measure: BuilderMeasure) => void;
-  onRemove?: () => void;
-  onBack?: () => void;
+  onRemove: () => void;
   onClose: () => void;
 }
 
-function columnOptions(env: ReturnType<typeof useBuilderEnv>, fn: ColumnMeasure['fn']): ColumnRef[] {
-  return pickGroups(env.def, env.schema, 'measure', fn)
-    .filter((group) => group.role !== 'related')
-    .flatMap((group) => group.columns.map((column) => column.ref));
+function columnOptions({ def, schema }: BuilderEnv, fn: ColumnMeasure['fn']): ColumnRef[] {
+  const groups = pickGroups(def, schema, 'measure', fn).filter((group) => group.role !== 'related');
+  return keysLast(groups.flatMap((group) => group.columns), schema).map((column) => column.ref);
 }
 
 /** The column a changed function reads: the same one while it can, else the first it can. */
@@ -68,11 +62,8 @@ export function keptColumn(options: readonly ColumnRef[], current: ColumnRef | u
   return options.find((ref) => current !== undefined && sameRef(ref, current)) ?? options[0] ?? current;
 }
 
-function refText(ref: ColumnRef): string {
-  return isComputedRef(ref) ? ref.computed : `${ref.table}.${ref.name}`;
-}
-
 function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; current: ColumnRef; onPick: (ref: ColumnRef) => void }) {
+  const { def, labels } = useBuilderEnv();
   return (
     <Field label={t('builder.measure_column')}>
       {(id) => (
@@ -85,12 +76,11 @@ function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; cur
               onPick(picked);
             }
           }}
-          dir="ltr"
-          className={`${SELECT_CLASS} font-mono text-code`}
+          className={SELECT_CLASS}
         >
           {options.map((ref, position) => (
-            <option key={refText(ref)} value={position}>
-              {refText(ref)}
+            <option key={position} value={position}>
+              {refWords(ref, def, labels)}
             </option>
           ))}
         </select>
@@ -100,12 +90,12 @@ function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; cur
 }
 
 /** The editor of a measure: the function, the column, and "الاسم في النتيجة". */
-export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onBack, onClose }: MeasurePanelProps) {
+export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onClose }: MeasurePanelProps) {
   const env = useBuilderEnv();
+  const taken = takenResultNames(env.def, { measure: index });
   const [measure, setMeasure] = useState<BuilderMeasure>(initial);
-  const [named, setNamed] = useState(index !== null);
+  const [named, setNamed] = useState(!followsChoice(initial.as, defaultMeasureName(initial, taken), env.kept));
   const options = measure.fn === 'count' ? [] : columnOptions(env, measure.fn);
-  const taken = takenResultNames(env.def, index === null ? {} : { measure: index });
   const nameProblem = taken.includes(measure.as) ? 'builder.err.duplicate' : textProblem('name', measure.as);
   const ready = nameProblem === null && (measure.fn === 'count' || options.some((ref) => sameRef(ref, measure.column)));
   const changeFn = (fn: MeasureFn) => {
@@ -122,7 +112,7 @@ export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onBack,
   };
   const done = () => ready && onSave(measure);
   return (
-    <Panel title={t('builder.measure_title')} anchor={anchor} onClose={onClose} onDone={done} {...(onBack === undefined ? {} : { onBack })}>
+    <Panel title={t('builder.measure_title')} anchor={anchor} onClose={onClose} onDone={done}>
       <PanelBody>
         <Field label={t('builder.measure_fn')}>
           {(id) => (
@@ -153,7 +143,7 @@ export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onBack,
         </Field>
         {nameProblem !== null && <FieldError>{t(nameProblem)}</FieldError>}
       </PanelBody>
-      <PanelFooter {...(onRemove === undefined ? {} : { onRemove })} onDone={done} doneDisabled={!ready} />
+      <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!ready} />
     </Panel>
   );
 }

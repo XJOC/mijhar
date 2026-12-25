@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { columnInfo } from './columnInfo';
 import type { ColumnKind } from './columnKind';
-import { defaultBreakdownName } from './defaultNames';
+import { defaultBreakdownName, followsChoice } from './defaultNames';
 import { takenResultNames, type Reading } from './defOps';
 import { textProblem } from './fieldProblems';
 import { Field, FieldError, FullSegmented, MONO_INPUT } from './Options';
@@ -17,12 +17,10 @@ const BUCKETS: Bucket[] = ['day', 'week', 'month', 'quarter', 'year'];
 
 interface Props {
   anchor: HTMLElement | null;
-  /** null for a new breakdown. */
-  index: number | null;
+  index: number;
   initial: BuilderBreakdown;
   onSave: (breakdown: BuilderBreakdown, reading: Reading) => void;
-  onRemove?: () => void;
-  onBack?: () => void;
+  onRemove: () => void;
   onClose: () => void;
 }
 
@@ -70,14 +68,13 @@ function Periods({ value, onChange }: { value: Bucket; onChange: (bucket: Bucket
 }
 
 /** A breakdown by a column, or by a date at one of five periods (the week starts on Sunday). */
-export function BreakdownPanel({ anchor, index, initial, onSave, onRemove, onBack, onClose }: Props) {
+export function BreakdownPanel({ anchor, index, initial, onSave, onRemove, onClose }: Props) {
   const env = useBuilderEnv();
+  const taken = takenResultNames(env.def, { breakdown: index });
   const [draft, setDraft] = useState<BuilderBreakdown>(initial);
-  const [named, setNamed] = useState(index !== null);
+  const [named, setNamed] = useState(!followsChoice(initial.as, defaultBreakdownName(initial, taken), env.kept));
   const kind = columnInfo(env.def, env.schema, draft.column)?.kind ?? 'other';
-  const alone = env.def.breakdowns.length === (index === null ? 0 : 1);
-  const { reading, fits, fields } = useReading(env.def, alone, kind);
-  const taken = takenResultNames(env.def, index === null ? {} : { breakdown: index });
+  const { reading, fits, fields } = useReading(env.def, env.def.breakdowns.length === 1, kind);
   const problem = taken.includes(draft.as) ? 'builder.err.duplicate' : textProblem('name', draft.as);
   const setBucket = (bucket: Bucket) => {
     const next = { ...draft, bucket };
@@ -95,7 +92,6 @@ export function BreakdownPanel({ anchor, index, initial, onSave, onRemove, onBac
       anchor={anchor}
       onClose={onClose}
       onDone={done}
-      {...(onBack === undefined ? {} : { onBack })}
     >
       <PanelBody>
         {kind === 'date' && <Periods value={draft.bucket ?? 'month'} onChange={setBucket} />}
@@ -117,7 +113,7 @@ export function BreakdownPanel({ anchor, index, initial, onSave, onRemove, onBac
         </Field>
         {problem !== null && <FieldError>{t(problem)}</FieldError>}
       </PanelBody>
-      <PanelFooter {...(onRemove === undefined ? {} : { onRemove })} onDone={done} doneDisabled={!ready} />
+      <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!ready} />
     </Panel>
   );
 }

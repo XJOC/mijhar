@@ -79,7 +79,7 @@ export function ConditionStep(props: StepProps) {
       editor={(draft, index) => ({ kind: 'cond', index, draft, join: null })}
       without={(index) => onDef?.(ops.removeCondition(def, index))}
       words={(condition, gone) => <ConditionWords condition={condition} gone={gone} />}
-      add={{ opens: { kind: 'cond-pick' }, first: 'builder.condition_add', another: 'builder.condition_another' }}>
+      add={{ opens: { kind: 'pick', action: { zone: 'condition' } }, first: 'builder.condition_add', another: 'builder.condition_another' }}>
       <ConditionsMode />
     </Choices>
   );
@@ -89,7 +89,7 @@ export function MeasureStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
     <Choices {...props} name="measure" items={def.measures} notes={['measure']} removeLabel="desk.remove_measure"
-      editor={(draft, index) => ({ kind: 'measure', index, draft, join: null })}
+      editor={(_, index) => ({ kind: 'measure', index })}
       without={(index) => onDef?.(ops.removeMeasure(def, index))}
       words={(measure, gone) => <MeasureWords measure={measure} gone={gone} />}
       add={{ opens: { kind: 'measure-fn' }, first: 'builder.measure_add', another: 'builder.measure_another' }} />
@@ -100,10 +100,10 @@ export function BreakdownStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
     <Choices {...props} name="breakdown" items={def.breakdowns} notes={['breakdown']} removeLabel="desk.remove_breakdown"
-      editor={(draft, index) => ({ kind: 'break', index, draft, join: null })}
+      editor={(_, index) => ({ kind: 'break', index })}
       without={(index) => onDef?.(ops.removeBreakdown(def, index))}
       words={(breakdown, gone) => <BreakdownWords breakdown={breakdown} gone={gone} />}
-      add={{ opens: { kind: 'break-pick' }, first: 'builder.breakdown_add', another: 'builder.breakdown_another' }} />
+      add={{ opens: { kind: 'pick', action: { zone: 'breakdown' } }, first: 'builder.breakdown_add', another: 'builder.breakdown_another' }} />
   );
 }
 

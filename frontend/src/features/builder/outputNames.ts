@@ -4,8 +4,8 @@ import { t } from '../../i18n';
 import { presetOf } from './conditionModel';
 import { hasSummary, hasTable } from './defOps';
 import { joinDirection } from './joinDirection';
-import { columnLabel, tableLabel, type LabelIndex } from './labels';
-import { fnWord } from './MeasurePanels';
+import { fnWord } from './fnWords';
+import { columnWords, tableLabel, type LabelIndex } from './labels';
 import { isComputedRef } from './refs';
 
 // The server's caps on a column's label and on how many columns a table's settings name.
@@ -18,21 +18,21 @@ export interface NameSource {
   schema: Schema | undefined;
 }
 
-function columnWords(ref: ColumnRef, labels: LabelIndex): string {
-  return isComputedRef(ref) ? ref.computed : (columnLabel(labels, ref.table, ref.name) ?? ref.name);
-}
-
 /** The named thing a row of the question is, or null when a join may repeat it or nobody named it. */
 function countedThing(def: BuilderDef, { labels, schema }: NameSource): string | null {
   const whole = schema !== undefined && def.joins.every((join) => (join.kind === 'left' || join.kind === 'inner') && joinDirection(join, schema) === 'many_to_one');
   return whole ? tableLabel(labels, def.table) : null;
 }
 
-/** "مجموع المبلغ", and "عدد الطلبات" where a row is one order. */
-export function measureWords(measure: BuilderMeasure, def: BuilderDef, names: NameSource): string {
-  if (measure.fn !== 'count') return `${fnWord(measure.fn)} ${columnWords(measure.column, names.labels)}`;
+/** "عدد الطلبات" where a row is one order, and "عدد الصفوف" anywhere else. */
+export function countWords(def: BuilderDef, names: NameSource): string {
   const thing = countedThing(def, names);
   return thing === null ? fnWord('count') : t('builder.count_of').replace('{table}', thing);
+}
+
+/** "مجموع المبلغ", or what is counted. */
+export function measureWords(measure: BuilderMeasure, def: BuilderDef, names: NameSource): string {
+  return measure.fn === 'count' ? countWords(def, names) : `${fnWord(measure.fn)} ${columnWords(measure.column, names.labels)}`;
 }
 
 export function breakdownWords(breakdown: BuilderBreakdown, labels: LabelIndex): string {

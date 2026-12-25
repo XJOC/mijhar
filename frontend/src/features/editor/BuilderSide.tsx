@@ -90,6 +90,7 @@ export function BuilderDesk(props: BuilderDeskProps) {
         filters={draft.filters}
         schema={builder.schema}
         labels={builder.labels}
+        kept={builder.kept}
         missing={builder.missing}
         admin={builder.admin}
         limited={builder.limited}

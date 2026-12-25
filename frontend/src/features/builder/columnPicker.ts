@@ -1,7 +1,9 @@
 import type { BuilderDef, BuilderJoin, ColumnMeasure, ColumnRef } from '../../api/builder';
 import type { Schema } from '../../api/types';
+import { isKey } from './columnActions';
 import { allowsColumn, columnInfo, infoOfType, type ColumnInfo, type ColumnPurpose } from './columnInfo';
 import { suggestJoins } from './joinSuggestions';
+import { columnWords, nameSearch, tableLabel, type LabelIndex } from './labels';
 
 export interface PickColumn {
   ref: ColumnRef;
@@ -16,8 +18,6 @@ export interface PickGroup {
   table: string | null;
   /** The join that picking a column of a `related` group adds. */
   join: BuilderJoin | null;
-  /** For a `related` group: the key it is reached by, such as `coupon_id` or `order_items.order_id`. */
-  via: string | null;
   columns: PickColumn[];
 }
 
@@ -35,38 +35,34 @@ export function pickGroups(def: BuilderDef, schema: Schema, purpose: ColumnPurpo
     role: index === 0 ? 'base' : 'joined',
     table,
     join: null,
-    via: null,
     columns: tableColumns(schema, table, keep),
   }));
   groups.push({
     role: 'computed',
     table: null,
     join: null,
-    via: null,
     columns: def.computed
       .map((c) => ({ ref: { computed: c.name }, name: c.name, info: columnInfo(def, schema, { computed: c.name }) }))
       .flatMap((c) => (c.info !== null && keep(c.info) ? [{ ...c, info: c.info }] : [])),
   });
-  for (const suggestion of suggestJoins(def, schema)) {
-    const { join } = suggestion;
-    groups.push({
-      role: 'related',
-      table: join.table,
-      join,
-      via: suggestion.direction === 'many_to_one' ? join.column : `${join.table}.${join.ref_column}`,
-      columns: tableColumns(schema, join.table, keep),
-    });
+  for (const { join } of suggestJoins(def, schema)) {
+    groups.push({ role: 'related', table: join.table, join, columns: tableColumns(schema, join.table, keep) });
   }
   return groups.filter((group) => group.columns.length > 0);
 }
 
-/** The groups with only the columns whose name holds the typed text, ignoring case. */
-export function searchGroups(groups: PickGroup[], text: string): PickGroup[] {
-  const needle = text.trim().toLocaleLowerCase();
-  if (needle === '') {
-    return groups;
-  }
+/** A key stands for a row of another table and is rarely what anyone looks for, so it comes after what says something. */
+export function keysLast(columns: readonly PickColumn[], schema: Schema): PickColumn[] {
+  return [...columns].sort((a, b) => Number(isKey(schema, a.ref)) - Number(isKey(schema, b.ref)));
+}
+
+/** The groups with only the columns the text finds, by either of their names. Another table's own name finds all of it. */
+export function searchGroups(groups: PickGroup[], text: string, labels: LabelIndex): PickGroup[] {
+  const found = nameSearch(text);
   return groups
-    .map((group) => ({ ...group, columns: group.columns.filter((c) => c.name.toLocaleLowerCase().includes(needle)) }))
+    .map((group) => {
+      const whole = group.table !== null && group.role !== 'base' && found(group.table, tableLabel(labels, group.table));
+      return whole ? group : { ...group, columns: group.columns.filter(({ ref, name }) => found(name, columnWords(ref, labels))) };
+    })
     .filter((group) => group.columns.length > 0);
 }

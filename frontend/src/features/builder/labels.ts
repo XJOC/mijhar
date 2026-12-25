@@ -1,7 +1,9 @@
-import type { ProjectLabels } from '../../api/builder';
+import type { BuilderDef, ColumnRef, ProjectLabels } from '../../api/builder';
 import type { Schema } from '../../api/types';
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
+import { foldName, searchWords } from '../find/matching';
+import { isComputedRef } from './refs';
 
 /** What to show for a table or column: the admin's name with the original beside it, or the original alone. */
 export interface DisplayName {
@@ -46,6 +48,23 @@ export function tableLabel(index: LabelIndex, table: string): string | null {
 
 export function columnLabel(index: LabelIndex, table: string, column: string): string | null {
   return index.get(table)?.columns.get(column) ?? null;
+}
+
+/** A column by the name a person reads: the admin's, or its own. */
+export function columnWords(ref: ColumnRef, labels: LabelIndex): string {
+  return isComputedRef(ref) ? ref.computed : (columnLabel(labels, ref.table, ref.name) ?? ref.name);
+}
+
+/** The same as plain text in a list that mixes tables: "المبلغ" of the question's own, "العملاء: المدينة" of another. */
+export function refWords(ref: ColumnRef, def: BuilderDef, labels: LabelIndex): string {
+  const own = columnWords(ref, labels);
+  return isComputedRef(ref) || ref.table === def.table ? own : `${tableLabel(labels, ref.table) ?? ref.table}: ${own}`;
+}
+
+/** Whether typed text finds a thing by any one of its names, the admin's or the raw one, however their letters are written. */
+export function nameSearch(text: string): (...names: (string | null)[]) => boolean {
+  const words = searchWords(text);
+  return (...names) => names.some((name) => name !== null && words.every((word) => foldName(name).includes(word)));
 }
 
 /** How much a table holds. The database only estimates a long one, and does not count a view. */

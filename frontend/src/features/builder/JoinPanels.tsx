@@ -11,7 +11,7 @@ import { JoinSentence } from './JoinSentence';
 import { suggestJoins, type JoinSuggestion } from './joinSuggestions';
 import { JoinGlyph, JoinKeys, validKeys } from './JoinKeys';
 import { JoinStats } from './JoinStats';
-import { tableLabel } from './labels';
+import { nameSearch, tableLabel } from './labels';
 import { GroupHeading, NameSelect, NoMatches, OptionRow, RadioRow, SearchField } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
 import { Id, Hint, TableName } from './ui';
@@ -143,20 +143,19 @@ export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
   if (manual !== null) {
     return <ManualJoin anchor={anchor} initial={manual} tables={tables} onAdd={onAdd} onClose={onClose} back={() => setManual(null)} />;
   }
-  const needle = text.trim().toLowerCase();
-  const match = (name: string) => name.toLowerCase().includes(needle);
-  const byTable = (name: string) => match(name) || match(tableLabel(labels, name) ?? '');
+  const searching = text.trim() !== '';
+  const found = nameSearch(text);
   const all = suggestJoins(def, schema);
-  const suggestions = all.filter(({ join }) => byTable(join.table) || match(join.column) || match(join.ref_column));
+  const suggestions = all.filter(({ join }) => found(join.table, tableLabel(labels, join.table), join.column, join.ref_column));
   const linked = new Set(all.map(({ join }) => join.table));
-  const others = needle ? tables.filter((name) => !linked.has(name) && byTable(name)) : [];
+  const others = searching ? tables.filter((name) => !linked.has(name) && found(name, tableLabel(labels, name))) : [];
   return (
     <Panel title={t('builder.join_add')} anchor={anchor} onClose={onClose}>
       {tables.length > 0 && <SearchField value={text} onChange={setText} label={t('builder.join_search')} />}
       <PanelBody>
         {tables.length === 0
           ? <p className="px-3 py-2 text-label text-muted">{t('builder.join_no_tables')}</p>
-          : <JoinChoices suggestions={suggestions} manual={others} searching={!!needle} onAdd={onAdd} onManual={setManual} />}
+          : <JoinChoices suggestions={suggestions} manual={others} searching={searching} onAdd={onAdd} onManual={setManual} />}
       </PanelBody>
       {tables.length > 0 && (
         <button type="button" onClick={() => setManual('')}

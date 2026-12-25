@@ -4,7 +4,7 @@ import type { BuilderDef } from '../../api/builder';
 import type { ChartType, DashboardFilter, FilterValues, PreviewSource, QueryResult, Schema, VisualConfig } from '../../api/types';
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
-import { hasSummary, hasTable, isBare, rankNewPair } from '../builder/defOps';
+import { hasSummary, hasTable, isBare, rankNewPair, takenResultNames } from '../builder/defOps';
 import { columnInfo } from '../builder/columnInfo';
 import { relabel, stageLabels, suggestedName, type NameSource } from '../builder/outputNames';
 import { stageSchema } from '../builder/stages';
@@ -289,6 +289,7 @@ export function useBuilderCard(input: BuilderCardInput) {
     type.write(next, names, names.schema === undefined || !hasTable(next) ? null : suggestVisual(next, names.schema));
   };
   const history = useHistory(def, form.project_id, write, settler(physical.data));
+  const [kept] = useState(() => (isNew || form.builder === null ? [] : takenResultNames(form.builder)));
   const untouched = history.undo === undefined && history.redo === undefined;
   const late = isNew && settled && def !== null && hasTable(def) && !hasSummary(def) && form.visual_config.table_columns === undefined;
   return {
@@ -301,6 +302,7 @@ export function useBuilderCard(input: BuilderCardInput) {
     def,
     schema,
     labels,
+    kept,
     lines,
     fresh: useFreshLines(lines.map((line) => line.text).join('\n')),
     /** The question has no table, or names something that is gone. */

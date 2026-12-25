@@ -16,7 +16,7 @@ import { useSubject } from '../questions/words';
 import { folderOf } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { useBuilderEnv } from './BuilderContext';
-import { columnLabel, rowsHeld, tableLabel, type LabelIndex } from './labels';
+import { columnLabel, nameSearch, rowsHeld, tableLabel, type LabelIndex } from './labels';
 import { NoMatches, SearchField } from './Options';
 import { suggestedName } from './outputNames';
 import { rowsOf, starters } from './starters';
@@ -45,14 +45,14 @@ export interface StartRow {
 
 /** The tables the search matches by any name of the table or its columns: named tables first, then the larger ones. */
 export function startRows(tables: readonly SchemaTable[], labels: LabelIndex, text: string): StartRow[] {
-  const needle = text.trim().toLocaleLowerCase();
-  const has = (value: string | null) => value !== null && value.toLocaleLowerCase().includes(needle);
+  const searching = text.trim() !== '';
+  const found = nameSearch(text);
   const rows: StartRow[] = [];
   for (const table of tables) {
-    const hit = (name: string) => needle !== '' && (has(name) || has(columnLabel(labels, table.name, name)));
+    const hit = (name: string) => searching && found(name, columnLabel(labels, table.name, name));
     const names = table.columns.map((column) => column.name);
     const label = tableLabel(labels, table.name);
-    if (needle !== '' && !has(table.name) && !has(label) && !names.some(hit)) continue;
+    if (!found(table.name, label) && !names.some(hit)) continue;
     const ordered = [...names.filter(hit), ...names.filter((name) => !hit(name))];
     rows.push({
       table,

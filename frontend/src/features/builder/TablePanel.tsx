@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
-import { displayName, rowsHeld, tableLabel } from './labels';
+import { displayName, nameSearch, rowsHeld, tableLabel } from './labels';
 import { savedSource } from './stages';
 import { Hint, NameView } from './ui';
 
@@ -26,11 +26,8 @@ interface TablePanelProps {
 export function TableOptions({ current, hasChoices, onPick }: Pick<TablePanelProps, 'current' | 'hasChoices' | 'onPick'>) {
   const { schema, labels } = useBuilderEnv();
   const [text, setText] = useState('');
-  const needle = text.trim().toLocaleLowerCase();
-  const shown = schema.tables.filter((table) => {
-    const label = tableLabel(labels, table.name) ?? '';
-    return needle === '' || `${table.name} ${label}`.toLocaleLowerCase().includes(needle);
-  });
+  const found = nameSearch(text);
+  const shown = schema.tables.filter((table) => found(table.name, tableLabel(labels, table.name)));
   return (
     <>
       <div onKeyDown={(event) => {
@@ -86,7 +83,8 @@ function SavedList({ choose }: { choose: (id: number) => void }) {
   const query = useQuery(questionListQuery(null));
   return <QueryView query={query} loading={<Skeleton lines={3} />}>
     {(questions) => {
-      const matches = questions.filter((q) => q.project_id === projectId && q.title.toLocaleLowerCase().includes(text.trim().toLocaleLowerCase()));
+      const found = nameSearch(text);
+      const matches = questions.filter((q) => q.project_id === projectId && found(q.title));
       return <>
         <SearchField label={t('builder.saved_search')} value={text} onChange={setText} />
         {!matches.length && (text ? <NoMatches /> : <p className="p-3 text-label">{t('builder.no_saved')}</p>)}

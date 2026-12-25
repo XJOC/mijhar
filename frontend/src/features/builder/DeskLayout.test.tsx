@@ -39,6 +39,7 @@ function desk(change: Partial<DeskLayoutProps>): string {
     filters,
     schema: query('ready'),
     labels: new Map(),
+    kept: [],
     missing: [],
     admin: true,
     shape: 'seamed',

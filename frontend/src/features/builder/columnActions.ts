@@ -5,7 +5,7 @@ import { defaultCondition } from './conditionModel';
 import { defaultBreakdownName, defaultMeasureName } from './defaultNames';
 import { hasSummary, saveBreakdown, saveJoin, saveMeasure, saveSort, takenResultNames } from './defOps';
 import type { PanelState } from './panelState';
-import { isTableColumnRef } from './refs';
+import { isTableColumnRef, sameRef } from './refs';
 import { inOpeningOrder } from './starters';
 
 // What a column does when a step picks it and when its head is pressed over the rows. Both read this one table, so
@@ -26,7 +26,7 @@ export interface PickedColumn {
   join: BuilderJoin | null;
 }
 
-/** The question changes at once, or an editor asks for what is missing: a condition needs its value. */
+/** The question changes at once, or an editor opens: a condition needs its value, and a choice already made is changed. */
 export type ActionResult = { def: BuilderDef } | { open: PanelState };
 
 function withJoin(def: BuilderDef, join: BuilderJoin | null): BuilderDef {
@@ -66,7 +66,40 @@ export function columnActions(def: BuilderDef, schema: Schema, column: PickedCol
   return [...measures, ...split, { zone: 'condition' }, ...sort];
 }
 
+/** Where the question already has this very choice, or -1. A condition may repeat, so it never counts. */
+export function chosenAt(def: BuilderDef, column: PickedColumn, action: ColumnAction): number {
+  switch (action.zone) {
+    case 'measure':
+      return def.measures.findIndex((m) => m.fn !== 'count' && m.fn === action.fn && sameRef(m.column, column.ref));
+    case 'breakdown':
+      return def.breakdowns.findIndex((b) => sameRef(b.column, column.ref));
+    case 'sort':
+      return def.sort.findIndex((s) => !('result' in s.by) && sameRef(s.by, column.ref));
+    case 'condition':
+      return -1;
+  }
+}
+
+/** The editor of a choice the question already has, so picking it again changes it instead of adding a twin. */
+function chosenEditor(def: BuilderDef, column: PickedColumn, action: ColumnAction): PanelState | null {
+  const index = chosenAt(def, column, action);
+  if (index < 0) return null;
+  if (action.zone === 'measure') return { kind: 'measure', index };
+  if (action.zone === 'breakdown') return { kind: 'break', index };
+  const sort = def.sort[index];
+  return sort === undefined ? null : { kind: 'sort', index, draft: sort };
+}
+
+/** A count reads no column, so nothing is left to pick. */
+export function countRows(def: BuilderDef): ActionResult {
+  const index = def.measures.findIndex((measure) => measure.fn === 'count');
+  if (index >= 0) return { open: { kind: 'measure', index } };
+  return { def: saveMeasure(def, null, { fn: 'count', as: defaultMeasureName({ fn: 'count' }, takenResultNames(def)) }) };
+}
+
 export function applyColumnAction(def: BuilderDef, schema: Schema, column: PickedColumn, action: ColumnAction): ActionResult {
+  const editor = chosenEditor(def, column, action);
+  if (editor !== null) return { open: editor };
   const { ref, join } = column;
   const joined = withJoin(def, join);
   const kind = columnInfo(joined, schema, ref)?.kind ?? 'other';

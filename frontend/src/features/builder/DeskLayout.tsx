@@ -38,6 +38,7 @@ export interface DeskLayoutProps {
   filters: readonly DashboardFilter[];
   schema: UseQueryResult<Schema>;
   labels: LabelIndex;
+  kept: readonly string[];
   missing: Missing[];
   admin: boolean;
   limited?: boolean;
@@ -63,8 +64,8 @@ export interface DeskLayoutProps {
 
 /** What every part of the desk reads, once the tables are here. */
 function builderOf(props: DeskLayoutProps): BuilderEnv | null {
-  const { def, schema, labels, filters, projectId, admin, limited = false, values, onDef } = props;
-  return schema.data === undefined ? null : { def, schema: schema.data, labels, filters, projectId, admin, limited, values, onDef };
+  const { def, schema, labels, kept, filters, projectId, admin, limited = false, values, onDef } = props;
+  return schema.data === undefined ? null : { def, schema: schema.data, labels, kept, filters, projectId, admin, limited, values, onDef };
 }
 
 function useOpenPanel(def: BuilderDef, root: RefObject<HTMLDivElement | null>) {

@@ -67,7 +67,11 @@ interface PanelProps {
 
 /** The first thing a person types into or picks, so the panel opens ready for it. */
 function firstField(panel: HTMLElement): HTMLElement | null {
-  return panel.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), select, [aria-checked=true], [aria-pressed=true], [data-first]');
+  const field = panel.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), select, [aria-checked=true], [aria-pressed=true], [data-first]');
+  const option = panel.querySelector<HTMLElement>('[data-option]');
+  // On a phone a search would bring up the keyboard over the very list it searches.
+  const covers = option !== null && field?.dataset.search !== undefined && window.matchMedia(PHONE).matches;
+  return covers ? option : (field ?? option);
 }
 
 function watchPosition(element: HTMLElement, anchor: HTMLElement | null) {

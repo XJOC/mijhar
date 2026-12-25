@@ -3,9 +3,9 @@ import { t, type MessageKey } from '../../i18n';
 import type { BuilderEnv } from './BuilderContext';
 import { columnInfo } from './columnInfo';
 import type { ColumnKind } from './columnKind';
-import { pickGroups } from './columnPicker';
+import { keysLast, pickGroups } from './columnPicker';
 import { hasSummary } from './defOps';
-import { columnLabel, tableLabel } from './labels';
+import { refWords } from './labels';
 import { outputs } from './outputNames';
 import { isComputedRef, isResultRef } from './refs';
 
@@ -53,14 +53,8 @@ function resultTargets({ def, schema, labels }: BuilderEnv): SortTarget[] {
 export function sortTargets(env: BuilderEnv): SortTarget[] {
   const { def, schema, labels } = env;
   if (hasSummary(def)) return resultTargets(env);
-  return pickGroups(def, schema, 'sort')
-    .filter((group) => group.role !== 'related')
-    .flatMap((group) => group.columns)
-    .map(({ ref, name, info }) => {
-      const own = isComputedRef(ref) ? name : (columnLabel(labels, ref.table, ref.name) ?? name);
-      const table = isComputedRef(ref) || ref.table === def.table ? null : (tableLabel(labels, ref.table) ?? ref.table);
-      return { key: sortKey(ref), by: ref, text: table === null ? own : `${table}: ${own}`, kind: info.kind };
-    });
+  const columns = pickGroups(def, schema, 'sort').filter((group) => group.role !== 'related').flatMap((group) => group.columns);
+  return keysLast(columns, schema).map(({ ref, info }) => ({ key: sortKey(ref), by: ref, text: refWords(ref, def, labels), kind: info.kind }));
 }
 
 /** "الأكبر أولاً" alone where nothing else in the answer could be meant, and "المبلغ: الأكبر أولاً" where something could. */
