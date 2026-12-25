@@ -9,7 +9,6 @@ export type ChartProblem =
   | { kind: 'missing_column'; column: string }
   | { kind: 'pie_multiple_values' }
   | { kind: 'pie_negative' }
-  | { kind: 'kpi_columns' }
   | { kind: 'kpi_series_columns' }
   | { kind: 'progress_goal' }
   | { kind: 'gauge_range' }
@@ -32,8 +31,6 @@ export function problemMessage(problem: ChartProblem): MessageKey {
       return 'chart.pie_multiple_values';
     case 'pie_negative':
       return 'chart.pie_negative';
-    case 'kpi_columns':
-      return 'kpi.columns';
     case 'kpi_series_columns':
       return 'chart.kpi_series_columns';
     case 'progress_goal':

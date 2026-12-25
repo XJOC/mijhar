@@ -44,7 +44,7 @@
   "chart.missing_column": "La tarjeta apunta a una columna que no está en el resultado de la consulta. Modifique la tarjeta. Columna:",
   "chart.pie_negative": "Los gráficos circulares no pueden mostrar valores negativos. Elija un gráfico de barras o una tabla.",
   "chart.pie_multiple_values": "Un gráfico circular muestra una sola columna de valor. Elija una sola columna",
-  "kpi.columns": "Una tarjeta de KPI necesita una columna, o dos columnas llamadas current_value y previous_value",
+  "kpi.columns": "Cada columna del resultado es un número que se muestra con su nombre. Para comparar un número con uno anterior, llame a las dos columnas current_value y previous_value",
   "kpi.up": "Aumento",
   "kpi.down": "Descenso",
   "table.rows.many": "{count} de filas",

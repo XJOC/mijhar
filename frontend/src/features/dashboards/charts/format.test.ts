@@ -17,8 +17,10 @@ import {
   isDecimalText,
   isIdColumn,
   omittedYear,
+  isMonthColumn,
   writtenDate,
   isNumericCell,
+  readPlaces,
   toNumber,
 } from './format';
 
@@ -190,6 +192,17 @@ test('a value drawn from a DECIMAL column keeps the column\'s digits after the p
   expect(formatFixed(-1234.5, 2)).toBe('\u22121,234.50');
 });
 
+test('an average is drawn with the digits that are read of it, and a small ratio with the first that say something', () => {
+  // MySQL sends the average of a DECIMAL(10,2) with six digits after the point.
+  expect(columnDecimals(['284.374718', '1.500000', null])).toBe(2);
+  expect(columnDecimals(['0.345100', '0.020000'])).toBe(3);
+  expect(columnDecimals(['0.0345'])).toBe(4);
+  expect(columnDecimals(['0.0000'])).toBe(2);
+  // Never more than it came with, and never more than a DECIMAL can hold.
+  expect(columnDecimals(['0.5'])).toBe(1);
+  expect(readPlaces(1e-200)).toBe(30);
+});
+
 test('a column of plain numbers is grouped as it is, never rounded to a scale', () => {
   expect(formatFixed(76454.6, null)).toBe('76,454.6');
   expect(formatFixed(-3, null)).toBe('\u22123');
@@ -304,4 +317,15 @@ test('a written date is in words, with a time after it and its seconds only when
   expect(writtenDate('2026-12-20T21:56:05')).toBe('20 ديسمبر 2026 21:56:05');
   expect(writtenDate('2026-12')).toBe('ديسمبر 2026');
   expect(writtenDate('Tabuk')).toBeNull();
+});
+
+test('a column whose dates are all the first of a month is a column of months', () => {
+  expect(isMonthColumn(['2025-01-01', null, '2025-02-01'])).toBe(true);
+  expect(isMonthColumn(['2025-01', '2025-02'])).toBe(true);
+  expect(isMonthColumn(['2025-01-01', '2025-02-03'])).toBe(false);
+  expect(isMonthColumn(['2025-01-01 08:00:00', '2025-02-01 00:00:00'])).toBe(false);
+  // One alone may be a day.
+  expect(isMonthColumn(['2025-01-01'])).toBe(false);
+  expect(isMonthColumn(['2025-01-01', 'Tabuk'])).toBe(false);
+  expect(writtenDate('2025-01-01', true)).toBe('يناير 2025');
 });

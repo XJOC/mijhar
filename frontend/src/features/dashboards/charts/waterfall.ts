@@ -1,7 +1,8 @@
 import type { Better, Cell, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { fill } from '../drill';
-import { formatCell, formatDateLabels, formatNumber } from './format';
+import { formatFigure } from './figure';
+import { formatDateLabels, formatNumber } from './format';
 import { changeTone, type ChangeTone } from './kpi';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 
@@ -51,7 +52,7 @@ function labelOf(label: Cell): string {
 }
 
 function signed(value: Decimal): string {
-  return (value.units > 0n ? '+' : '') + formatCell(decimalText(value));
+  return (value.units > 0n ? '+' : '') + formatFigure(decimalText(value));
 }
 
 /** Reserve the last slot for Other only once we actually run out of room. */
@@ -100,8 +101,8 @@ function makeStep(before: Decimal, after: Decimal, item: Change, better: Better,
     from: Number(decimalText(before)),
     to: Number(decimalText(after)),
     delta,
-    text: total ? formatCell(decimalText(after)) : signed(item.value),
-    balance: formatCell(decimalText(after)),
+    text: total ? formatFigure(decimalText(after)) : signed(item.value),
+    balance: formatFigure(decimalText(after)),
     tone: total ? 'total' : changeTone(delta, better),
   };
 }
@@ -127,7 +128,7 @@ export function computeWaterfall(result: QueryResult, visual: VisualConfig, limi
   }
   const { opening, kept, other, rise, fall } = parts;
   let balance = opening?.value ?? ZERO;
-  const start = formatCell(decimalText(balance));
+  const start = formatFigure(decimalText(balance));
   const steps = opening === undefined ? [] : [makeStep(ZERO, balance, opening, better, true)];
   const count = result.rows.length - Number(first);
   const folded = count - kept.length;
@@ -147,7 +148,7 @@ export function computeWaterfall(result: QueryResult, visual: VisualConfig, limi
   }
   const names = formatDateLabels(steps.map((step) => step.name));
   steps.forEach((step, index) => { step.name = names[index] ?? step.name; });
-  const end = formatCell(decimalText(balance));
+  const end = formatFigure(decimalText(balance));
   return { ok: true, waterfall: { steps, start, end, count, folded, money: visual.money.includes(measure), rise, fall } };
 }
 

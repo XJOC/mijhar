@@ -2,7 +2,8 @@ import type { Cell, QueryResult } from '../../../api/types';
 import { numericColumns } from '../../../components/DataTable';
 import { dateLengths } from '../../../components/tableColumns';
 import { language, t } from '../../../i18n';
-import { formatCell, formatDateTime, isIdColumn, isNumericCell, writtenDate } from '../../dashboards/charts/format';
+import { formatFigure } from '../../dashboards/charts/figure';
+import { formatCell, formatDateTime, isIdColumn, isMonthColumn, isNumericCell, writtenDate } from '../../dashboards/charts/format';
 import { FIGURE, figure } from './figures';
 import { FONT_MONO } from './fonts';
 import { div, smart, span, txt, type Html } from './html';
@@ -21,6 +22,8 @@ interface Column {
   /** An identifier, written as stored. */
   raw: boolean;
   money: boolean;
+  /** Its dates are months, written without a day. */
+  month: boolean;
   /** A date in words needs more of the line than its neighbours. */
   grow: number;
 }
@@ -31,7 +34,8 @@ export function tableColumnsOf(result: QueryResult, money: readonly string[]): C
   const dates = dateLengths(result, true);
   return result.columns.map((name, index) => {
     const raw = isIdColumn(name);
-    return { name, raw, money: money.includes(name) && !raw, numeric: numeric[index] === true && !raw, grow: dates[index] === undefined ? 1 : 1.5 };
+    const month = isMonthColumn(result.rows.map((row) => row[index] ?? null));
+    return { name, raw, money: money.includes(name) && !raw, month, numeric: numeric[index] === true && !raw, grow: dates[index] === undefined ? 1 : 1.5 };
   });
 }
 
@@ -44,9 +48,9 @@ function cellHtml(cell: Cell, column: Column, colors: PdfColors): Html {
     return span('', txt(t(cell ? 'value.true' : 'value.false')));
   }
   if (isNumericCell(cell)) {
-    return figure(formatCell(cell, column.raw), column.money, colors.ink, 11.5, 500);
+    return figure(column.money ? formatFigure(cell) : formatCell(cell, column.raw), column.money, colors.ink, 11.5, 500);
   }
-  const text = typeof cell === 'string' ? (writtenDate(cell) ?? formatDateTime(cell)) : String(cell);
+  const text = typeof cell === 'string' ? (writtenDate(cell, column.month) ?? formatDateTime(cell)) : String(cell);
   // A written date in an English page is Latin and keeps its order; in Arabic the month's name carries it.
   return smart(text, FIGURE);
 }

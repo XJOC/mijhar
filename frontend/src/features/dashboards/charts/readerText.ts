@@ -2,7 +2,8 @@ import type { Cell } from '../../../api/types';
 import { plural, t, type MessageKey } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import type { Combo } from './combo';
-import { formatCell, formatFixed, formatNumber, formatShare } from './format';
+import { formatFigure } from './figure';
+import { formatFixed, formatNumber, formatShare } from './format';
 import type { Funnel } from './funnel';
 import type { Gauge } from './gauge';
 import { barFigure, type HBar } from './hbar';
@@ -23,7 +24,7 @@ function amount(text: string, money: boolean): string {
 }
 
 function figure(cell: Cell, money: boolean): string {
-  return amount(formatCell(cell), money);
+  return amount(formatFigure(cell), money);
 }
 
 function joined(names: readonly string[]): string {
@@ -51,7 +52,7 @@ export function kpiSeriesText(title: string, series: KpiSeries, better: Better):
     first: first.shown,
     last: last.shown,
   };
-  const common = { title, value: figure(last.cell, series.money), period: last.shown, previous: previous.shown, previousValue: formatCell(previous.cell), ...span };
+  const common = { title, value: figure(last.cell, series.money), period: last.shown, previous: previous.shown, previousValue: formatFigure(previous.cell), ...span };
   if (change === 0) {
     return say('reader.kpi_flat', common);
   }
@@ -67,7 +68,7 @@ export function progressText(title: string, progress: Progress): string {
   const values = {
     title,
     value: figure(progress.value, progress.money),
-    goal: amount(formatCell(progress.goalCell), progress.money),
+    goal: amount(formatFigure(progress.goalCell), progress.money),
     percent: progress.ratio === null ? '' : formatShare(progress.ratio),
   };
   if (progress.ratio === null) {

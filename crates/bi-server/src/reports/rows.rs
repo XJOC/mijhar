@@ -38,6 +38,30 @@ fn value_column(columns: &[String], config: &VisualConfig, single: bool) -> Opti
     by_config.or(fallback).filter(|at| *at < columns.len())
 }
 
+/// Whether a number card's row is several numbers, each read by its column's
+/// name, as the page draws it: nothing says which one the card shows, neither
+/// the card itself nor a column called `current_value`.
+fn several_numbers(kind: ChartType, config: &VisualConfig, columns: &[String]) -> bool {
+    let has = |wanted: &str| columns.iter().any(|name| name == wanted);
+    let names_one = matches!(config.y.as_slice(), [one] if has(one));
+    kind == ChartType::Kpi
+        && config.kpi_mode != Some(KpiMode::Series)
+        && columns.len() > 1
+        && !has("current_value")
+        && !names_one
+}
+
+/// What the person calls a column on the card, or its own name.
+fn written_name(config: &VisualConfig, column: &str) -> String {
+    config
+        .table_columns
+        .iter()
+        .find(|setting| setting.name == column)
+        .and_then(|setting| setting.label.as_deref())
+        .unwrap_or(column)
+        .to_owned()
+}
+
 fn label_column(columns: &[String], config: &VisualConfig) -> usize {
     config
         .x
@@ -91,7 +115,14 @@ pub fn body_of<B: AsRef<[u8]>>(
         chunks,
         Handlers {
             on_columns: |names: Vec<String>| {
-                reader.try_borrow_mut().map_err(|_| ())?.columns = names;
+                let mut reader = reader.try_borrow_mut().map_err(|_| ())?;
+                if several_numbers(kind, config, &names) {
+                    reader.keep = Keep::Table {
+                        rows: Vec::with_capacity(1),
+                        count: 0,
+                    };
+                }
+                reader.columns = names;
                 Ok(())
             },
             on_row: |cells: Vec<Cell>| {
@@ -176,6 +207,10 @@ impl<'a> Reader<'a> {
                 points.push_back(pair(label, cell));
             }
             Keep::Table { rows, count } => {
+                // A number card shows its first row alone.
+                if self.single && *count == 1 {
+                    return;
+                }
                 *count += 1;
                 if rows.len() < TABLE_ROWS {
                     rows.push(cells.iter().take(TABLE_COLUMNS).map(shown).collect());
@@ -220,11 +255,16 @@ impl<'a> Reader<'a> {
             Keep::Table { rows, count } => {
                 let shown = self.columns.len().min(TABLE_COLUMNS);
                 Body::Table(Table {
-                    columns: self.columns.iter().take(shown).cloned().collect(),
+                    columns: self
+                        .columns
+                        .iter()
+                        .take(shown)
+                        .map(|name| written_name(self.config, name))
+                        .collect(),
                     more_columns: self.columns.len() > TABLE_COLUMNS,
                     rows,
                     count,
-                    cut: truncated,
+                    cut: truncated && !self.single,
                     money: self
                         .columns
                         .iter()
@@ -355,9 +395,35 @@ mod tests {
         let named = r#"{"columns":["id","current_value"],"rows":[[7,12]],"truncated":false}"#;
         let got = read(named, ChartType::Kpi, &config(None, &[]));
         assert!(matches!(got.body, Body::Number(Number { value: Some(ref v), .. }) if v == "12"));
-        let plain = r#"{"columns":["id","n"],"rows":[[7,12]],"truncated":false}"#;
+        let plain = r#"{"columns":["n"],"rows":[[7]],"truncated":false}"#;
         let got = read(plain, ChartType::Kpi, &config(None, &[]));
         assert!(matches!(got.body, Body::Number(Number { value: Some(ref v), .. }) if v == "7"));
+    }
+
+    #[test]
+    fn a_number_card_of_several_columns_keeps_every_number_by_its_name() {
+        let json =
+            r#"{"columns":["sales","n"],"rows":[["7744821.69",41],["1",2]],"truncated":true}"#;
+        let mut cfg = config(None, &["sales", "n"]);
+        cfg.money = vec!["sales".to_owned()];
+        cfg.table_columns = vec![
+            serde_json::from_value(serde_json::json!({"name": "sales", "label": "المبيعات"}))
+                .unwrap(),
+        ];
+        let Body::Table(table) = read(json, ChartType::Kpi, &cfg).body else {
+            panic!("expected every number of the row")
+        };
+        assert_eq!(table.columns, ["المبيعات", "n"]);
+        assert_eq!(table.rows, [["7744821.69", "41"]]);
+        assert_eq!(table.money, [true, false]);
+        assert_eq!(table.count, 1);
+        assert!(!table.cut && !table.more_columns);
+
+        // A value beside what it is measured against is one number.
+        let pair =
+            r#"{"columns":["current_value","previous_value"],"rows":[[12,9]],"truncated":false}"#;
+        let got = read(pair, ChartType::Kpi, &config(None, &[]));
+        assert!(matches!(got.body, Body::Number(Number { value: Some(ref v), .. }) if v == "12"));
     }
 
     #[test]

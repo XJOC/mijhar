@@ -44,7 +44,7 @@
   "chart.missing_column": "La carte pointe vers une colonne absente du résultat de la requête. Modifiez la carte. Colonne :",
   "chart.pie_negative": "Les graphiques à secteurs ne peuvent pas afficher de valeurs négatives. Choisissez un graphique à barres ou un tableau.",
   "chart.pie_multiple_values": "Un graphique à secteurs affiche une seule colonne de valeur. Choisissez une seule colonne",
-  "kpi.columns": "Une carte KPI nécessite une colonne, ou deux colonnes nommées current_value et previous_value",
+  "kpi.columns": "Chaque colonne du résultat est un nombre affiché sous son nom. Pour comparer un nombre à un précédent, nommez les deux colonnes current_value et previous_value",
   "kpi.up": "En hausse",
   "kpi.down": "En baisse",
   "table.rows.many": "{count} de lignes",

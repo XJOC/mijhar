@@ -1,9 +1,11 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 
+import { FLOATING } from '../../../components/menu';
 import { language, t } from '../../../i18n';
 import { fill, stepIndex } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
-import { formatCell, formatShare } from './format';
+import { formatFigure } from './figure';
+import { formatShare } from './format';
 import { Figure } from './kpiParts';
 import { decimalText } from './pivotTotals';
 import { balance, nodeValue, type Flow, type FlowNode } from './sankey';
@@ -128,7 +130,7 @@ function Tip({ active, layout, size, money, marks }: TipProps) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute z-10 flex max-w-2/3 flex-col gap-1 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 text-label text-ink-2 wrap-anywhere ${nearEnd ? 'start-0' : 'end-0'} ${top < size.height / 2 ? 'bottom-0' : 'top-0'}`}
+      className={`pointer-events-none absolute z-10 flex max-w-2/3 flex-col gap-1 ${FLOATING} px-2.75 py-2.25 text-label text-ink-2 wrap-anywhere ${nearEnd ? 'start-0' : 'end-0'} ${top < size.height / 2 ? 'bottom-0' : 'top-0'}`}
     >
       {box && <NodeTip box={box} hint={marks.hint(index)} money={money} />}
       {ribbon && <FlowTip ribbon={ribbon} money={money} />}
@@ -165,7 +167,7 @@ interface HitProps {
 function Hit({ box, marks, index, current, focus, hover, pin, pinned }: HitProps) {
   const { node } = box;
   const target = marks.target(index);
-  const value = formatCell(nodeValue(node));
+  const value = formatFigure(nodeValue(node));
   return (
     <button
       type="button"

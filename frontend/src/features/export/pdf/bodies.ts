@@ -1,5 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { formatFigure } from '../../dashboards/charts/figure';
 import { formatCell, formatShare } from '../../dashboards/charts/format';
 import { computeGauge } from '../../dashboards/charts/gauge';
 import { problemMessage, type ChartProblem } from '../../dashboards/charts/problem';
@@ -56,12 +57,12 @@ export function progressBody(result: QueryResult, visual: VisualConfig, paint: P
   const { colors } = paint;
   const detail = [
     txt(`${t('progress.of')} `),
-    isolate(txt(formatCell(progress.goalCell))),
+    isolate(txt(formatFigure(progress.goalCell))),
     progress.ratio === null ? null : txt(' · '),
     progress.ratio === null ? null : isolate(txt(formatShare(progress.ratio))),
   ];
   return column(
-    bigFigure(formatCell(progress.value), progress.money && progress.valueNumber !== null, colors.ink, GOAL_FIGURE),
+    bigFigure(formatFigure(progress.value), progress.money && progress.valueNumber !== null, colors.ink, GOAL_FIGURE),
     div('display:flex;flex-direction:column;gap:8px', [
       progressTrack(progress, colors),
       span(`font-size:12px;color:${colors.muted}`, detail),
@@ -81,7 +82,7 @@ export function gaugeBody(result: QueryResult, visual: VisualConfig, paint: Pain
   const name = band === null ? null : span(`font-size:13px;font-weight:600;color:${tones[band.tone]}`, txt(t(band.name)));
   const scale = [isolate(txt(formatCell(gauge.min))), txt(' – '), isolate(txt(formatCell(gauge.max)))];
   return column(
-    bigFigure(formatCell(gauge.value), gauge.money && gauge.valueNumber !== null, colors.ink, GOAL_FIGURE),
+    bigFigure(formatFigure(gauge.value), gauge.money && gauge.valueNumber !== null, colors.ink, GOAL_FIGURE),
     div('display:flex;flex-direction:column;gap:8px', [
       name,
       trackBar(gauge.fraction, band === null ? colors.accent : tones[band.tone], colors.grid, 10),

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import type { ChartType, Layout, VisualConfig } from '../../api/types';
 import { isKpiLike, isLoneFigure } from '../dashboards/cardKind';
@@ -10,12 +10,15 @@ interface Answer {
 }
 
 /** How the drawing sits in the stage: a table meets its edges, a lone figure or a message stands in the middle. */
-function frameClass(answer: Answer, drawn: boolean, form: ChartType): string {
+function frameClass(answer: Answer, drawn: boolean, form: ChartType, numbers: number): string {
   if (!drawn) {
     return 'justify-center p-4 text-center [&_div]:justify-center';
   }
   if (form === 'table') {
     return '';
+  }
+  if (numbers > 0) {
+    return 'px-(--cell-x)';
   }
   if (!isLoneFigure(answer) || !isKpiLike(form)) {
     // Names start under the title, and a drawing with its words on it runs to the stage's edges, as on a board.
@@ -36,6 +39,7 @@ const HEIGHT = {
   band: 'phone:h-[clamp(20rem,46dvh,26rem)] phone:flex-none max-phone:min-h-64',
   figure: 'max-phone:min-h-64',
   trend: 'max-phone:min-h-[52dvh]',
+  numbers: 'max-phone:h-[calc(var(--numbers)*8.5rem)] max-phone:flex-none',
   drawing: 'max-phone:h-[70dvh] max-phone:flex-none',
 } as const;
 
@@ -48,6 +52,8 @@ interface AnswerStageProps {
   drawn: boolean;
   /** The organization's card shape: seamed meets the edges of the page, spaced is a card inside them. */
   shape: Layout;
+  /** How many numbers it shows together (`numbersShown`). */
+  numbers?: number;
   /** Nothing follows the answer on its page, so a lone figure takes the room that is left too. */
   last?: boolean;
   className?: string;
@@ -55,20 +61,22 @@ interface AnswerStageProps {
 }
 
 /** The box an answer is drawn in, on the question's page and on the builder's desk alike. */
-export function AnswerStage({ label, answer, form, drawn, shape, last = false, className = '', children }: AnswerStageProps) {
+export function AnswerStage({ label, answer, form, drawn, shape, numbers = 0, last = false, className = '', children }: AnswerStageProps) {
   // The brand's colour marks one number, with its trend or without, and nothing else.
-  const figure = drawn && form === 'kpi';
-  const height = !isKpiLike(form) ? HEIGHT.drawing : !isLoneFigure(answer) ? HEIGHT.trend : last ? HEIGHT.figure : HEIGHT.band;
+  const figure = drawn && form === 'kpi' && numbers === 0;
+  const several = drawn && numbers > 0;
+  const height = several ? HEIGHT.numbers : !isKpiLike(form) ? HEIGHT.drawing : !isLoneFigure(answer) ? HEIGHT.trend : last ? HEIGHT.figure : HEIGHT.band;
   return (
     <section
       aria-label={label}
       data-shape={shape}
       data-figure={figure || undefined}
+      style={several ? ({ '--numbers': numbers } as CSSProperties) : undefined}
       className={`answer-stage relative flex min-h-80 flex-1 flex-col overflow-hidden not-data-figure:bg-panel ${height} ${className}`}
     >
       {/* Out of the flow, so long rows scroll inside the stage instead of stretching it. */}
       <div className="absolute inset-0 flex flex-col">
-        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${drawn && form === 'pie' ? PIE_GROUP : frameClass(answer, drawn, form)}`}>
+        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${drawn && form === 'pie' ? PIE_GROUP : frameClass(answer, drawn, form, numbers)}`}>
           {children}
         </div>
       </div>

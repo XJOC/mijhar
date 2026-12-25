@@ -1,6 +1,7 @@
 import type { Better, Cell } from '../../../api/types';
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
+import { formatFigure } from './figure';
 import { figureEm, splitFraction } from './figureWidth';
 import { formatCell, formatChange, formatFixed, formatPercent, isNumericCell } from './format';
 import { changeTone } from './kpi';
@@ -35,19 +36,29 @@ export function Split({ whole, fraction }: { whole: string; fraction: string }) 
   );
 }
 
+interface FigureProps {
+  cell: Cell;
+  money: boolean;
+  /** Shrinks to its cell: by its own width, or by that of the widest it shares its size with, in em. */
+  fit?: boolean | number;
+}
+
 /**
- * A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. One that fills its cell
- * writes a large amount's fraction small, so the eye takes the amount first.
+ * A cell as a figure: grouped digits as they are read, NULL marked, an amount with the riyal symbol. One that fills its
+ * cell writes a large amount's fraction small, so the eye takes the amount first.
  */
-export function Figure({ cell, money, fit = false }: { cell: Cell; money: boolean; fit?: boolean }) {
-  const text = formatCell(cell);
+export function Figure({ cell, money, fit = false }: FigureProps) {
+  const text = formatFigure(cell);
+  const exact = formatCell(cell);
+  const title = text === exact ? undefined : exact;
   const amount = money && isNumericCell(cell);
-  if (!fit) {
-    return <span>{amount ? <Amount>{text}</Amount> : text}</span>;
+  if (fit === false) {
+    return <span title={title}>{amount ? <Amount>{text}</Amount> : text}</span>;
   }
   const [whole, fraction] = isNumericCell(cell) ? splitFraction(text) : [text, ''];
   const written = <Split whole={whole} fraction={fraction} />;
-  return <span style={{ fontSize: fitToCell(figureEm(whole, fraction, amount)) }}>{amount ? <Amount>{written}</Amount> : written}</span>;
+  const em = fit === true ? figureEm(whole, fraction, amount) : fit;
+  return <span title={title} style={{ fontSize: fitToCell(em) }}>{amount ? <Amount>{written}</Amount> : written}</span>;
 }
 
 /** A number a chart computed, with its column's digits after the point, as an amount when the column is. */
@@ -74,7 +85,8 @@ export const LEAD_FIGURE = 'font-figure text-[length:clamp(28px,20cqi,var(--figu
 export function KpiFigure({ cell, money, centred = false }: { cell: Cell; money: boolean; centred?: boolean }) {
   return (
     <span
-      dir="ltr"
+      // A date is words, which read in the page's own direction.
+      dir={cell === null || isNumericCell(cell) ? 'ltr' : 'auto'}
       className={`${centred ? 'self-center' : 'mt-2.5 [align-self:var(--figure-align,flex-start)] max-phone:mt-1'} ${LEAD_FIGURE} ${cell === null ? 'text-muted' : ''}`}
     >
       <Figure cell={cell} money={money} fit />

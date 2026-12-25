@@ -39,6 +39,24 @@ test('keeps first appearance, distinguishes zero from a missing pair and transpo
   expect(swapped.grand).toBe(normal.grand);
 });
 
+test('dates stand in order on both sides, even when the first rows skip some', () => {
+  const skipping = grid(result([['B', '2026-01-01', 2], ['B', '2026-03-01', 1], ['A', '2026-02-01', 3]]));
+  expect(skipping.cols).toEqual(['2026-01-01', '2026-02-01', '2026-03-01']);
+  expect(skipping.rows).toEqual(['B', 'A']);
+  expect(skipping.cells).toEqual([['2', null, '1'], [null, '3', null]]);
+  const side = grid(result([['2026-02', 'A', 1], ['2026-04', 'A', 2], ['2026-03', 'B', 3]]));
+  expect(side.rows).toEqual(['2026-02', '2026-03', '2026-04']);
+  expect(side.totals).toEqual(['1', '3', '2']);
+  // One row holds the later date alone: the other shows which way they go.
+  expect(grid(result([['A', '2026-02', 1], ['B', '2026-01', 2], ['B', '2026-02', 3]])).cols).toEqual(['2026-01', '2026-02']);
+});
+
+test('the newest first is an order of its own, on either side', () => {
+  expect(grid(result([['A', '2026-03', 1], ['B', '2026-03', 2], ['B', '2026-02', 3]])).cols).toEqual(['2026-03', '2026-02']);
+  const side = grid(result([['2026-03', 'A', 1], ['2026-03', 'B', 2], ['2026-01', 'A', 3], ['2026-02', 'B', 4]]));
+  expect(side.rows).toEqual(['2026-03', '2026-02', '2026-01']);
+});
+
 test('binds columns by name and does not mutate the source', () => {
   const source = { ...orders, columns: ['other', 'sales', 'region', 'month'], rows: [['ignored', 8, 'R', 'Jan']] };
   const before = structuredClone(source);

@@ -118,10 +118,28 @@ export function decimalPlaces(cell: Cell): number | null {
   return match[3] === undefined ? 0 : match[3].length - 1;
 }
 
-/** A column's DECIMAL scale from its cells, or null when none of them is DECIMAL text. */
+// What is read of a fraction: two digits beside a whole number, and below one the first three that are not zero.
+const PLACES = 2;
+const SMALL_DIGITS = 3;
+// A MySQL DECIMAL has no more.
+const MOST_PLACES = 30;
+
+/** How many digits after the point say something about a figure of this size. MySQL sends an average of money with six. */
+export function readPlaces(size: number): number {
+  return size >= 1 || size === 0 ? PLACES : Math.min(SMALL_DIGITS - 1 - Math.floor(Math.log10(size)), MOST_PLACES);
+}
+
+/**
+ * The digits after the point a drawing writes a DECIMAL column with: those it came with, up to what is read of its
+ * largest. Null when none of its cells is DECIMAL text.
+ */
 export function columnDecimals(cells: readonly Cell[]): number | null {
   const places = cells.map(decimalPlaces).filter((value) => value !== null);
-  return places.length === 0 ? null : Math.max(...places);
+  if (places.length === 0) {
+    return null;
+  }
+  const largest = cells.reduce<number>((most, cell) => Math.max(most, Math.abs(toNumber(cell) ?? 0)), 0);
+  return Math.min(Math.max(...places), readPlaces(largest));
 }
 
 // "رقم" at the start of a column's name, as in "رقم الطلب": a word to recognize, never one to show.
@@ -247,18 +265,34 @@ function readDate(label: string): DateLabel | null {
   return { date, year: Number(year), hasDay: day !== undefined, time };
 }
 
+/** Dates that are all the first of a month are months, however the query wrote them. One alone may be a day. */
+function areMonths(dates: readonly DateLabel[]): boolean {
+  return dates.length > 1 && dates.every(({ date, time }) => date.getUTCDate() === 1 && time === null);
+}
+
+/** The same of a column's cells, NULLs aside. */
+export function isMonthColumn(cells: readonly Cell[]): boolean {
+  const dates: DateLabel[] = [];
+  for (const cell of cells) {
+    if (cell === null) continue;
+    const date = typeof cell === 'string' ? readDate(cell) : null;
+    if (date === null) return false;
+    dates.push(date);
+  }
+  return areMonths(dates);
+}
+
 /**
  * Chart labels with each date written in Arabic, as DESIGN.md (Chart axes)
  * does: "6 نوفمبر" and "نوفمبر", the year only when the dates span more than
  * one (`omittedYear` is what the card's header adds), and a time kept after
- * its date. Dates that are all the first of a month are months, however the
- * query wrote them; one month alone keeps its year. Other labels stay as they
- * are.
+ * its date. Months are written without a day; one month alone keeps its year.
+ * Other labels stay as they are.
  */
 export function formatDateLabels(labels: readonly string[]): string[] {
   const dates = labels.map(readDate);
   const known = dates.filter((date) => date !== null);
-  const monthly = known.length > 1 && known.every((date) => date.date.getUTCDate() === 1 && date.time === null);
+  const monthly = areMonths(known);
   const firstYear = dates.find((date) => date !== null)?.year;
   const spansYears = dates.some((date) => date !== null && date.year !== firstYear);
   const day = spansYears ? dayYearFormat : dayFormat;
@@ -293,13 +327,13 @@ export function omittedYear(labels: readonly string[]): string | null {
 
 /**
  * A stored date as a reader's table writes it: "20 ديسمبر 2026", with its time after it ("21:56", its seconds only
- * when they are not zero). Null for text that is not a date.
+ * when they are not zero), or "ديسمبر 2026" in a column of months. Null for text that is not a date.
  */
-export function writtenDate(text: string): string | null {
+export function writtenDate(text: string, month = false): string | null {
   const parsed = readDate(text);
   if (parsed === null) {
     return null;
   }
-  const date = (parsed.hasDay ? dayYearFormat : monthYearFormat).format(parsed.date);
+  const date = (parsed.hasDay && !month ? dayYearFormat : monthYearFormat).format(parsed.date);
   return parsed.time === null ? date : `${date} ${parsed.time}`;
 }

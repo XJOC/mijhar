@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Amount } from '../../../components/Riyal';
 import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
 import { figureEm, splitFraction } from './figureWidth';
-import { formatFixed } from './format';
+import { formatFixed, readPlaces } from './format';
 import { COMPARE_TEXT, fitToCell, LEAD_FIGURE, Split, Triangle } from './kpiParts';
 import type { KpiPeriods } from './kpiPeriods';
 
@@ -174,11 +174,12 @@ export function PeriodComparison({ periods, money, decimals, caption = null }: {
     return <p role="status" className="wrap-anywhere text-body text-ink-2">{t('timeCard.overflow')}</p>;
   }
 
-  const current = formatFixed(periods.current, decimals);
+  const places = Math.min(decimals, readPlaces(Math.abs(periods.current)));
+  const current = formatFixed(periods.current, places);
   const comparison = periods.status === 'missing_base' ? null : {
     periods,
-    base: formatFixed(periods.base, decimals),
-    difference: (periods.difference > 0 ? '+' : '') + formatFixed(periods.difference, decimals),
+    base: formatFixed(periods.base, places),
+    difference: (periods.difference > 0 ? '+' : '') + formatFixed(periods.difference, places),
     ratio: periods.change === null ? null : percent.format(periods.change).replace('-', '−'),
   };
   return (

@@ -41,18 +41,17 @@ function Loaded({ kind, children }: { kind: ChartType; children: ReactNode }) {
 
 function SharedAmount({ widget, result, onReady }: WidgetBodyProps) {
   if (!matchesMetric(widget, result)) return <p role="alert" className="text-body text-ink-2">{t('cardSafety.metricUnavailable')}</p>;
-  const { money } = widget.visual_config;
   return (
     <div ref={onReady} tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2">
-      <KpiCard result={result} money={money} />
-      {money.length === 0 && <span className="text-control text-ink-2">{t('metricsUi.halala')}</span>}
+      <KpiCard result={result} visual={widget.visual_config} />
+      {widget.visual_config.money.length === 0 && <span className="text-control text-ink-2">{t('metricsUi.halala')}</span>}
     </div>
   );
 }
 
 function Kpi({ widget, result, onReady }: WidgetBodyProps) {
   const { visual_config: visual, title, height } = widget;
-  if (visual.kpi_mode !== 'series') return <KpiCard result={result} money={visual.money} better={visual.better} />;
+  if (visual.kpi_mode !== 'series') return <KpiCard result={result} visual={visual} rows={height} />;
   const series = <KpiSeriesCard result={result} visual={visual} title={title} rows={height} />;
   return (
     <Loaded kind="kpi">

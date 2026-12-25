@@ -3,7 +3,8 @@ import type { CSSProperties } from 'react';
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
-import { formatCell, formatShare } from './format';
+import { formatFigure } from './figure';
+import { formatShare } from './format';
 import { COMPARE_TEXT, Figure, KpiFigure, Triangle, Value } from './kpiParts';
 import { computeProgress, type Progress } from './progress';
 import { progressText } from './readerText';
@@ -121,7 +122,7 @@ export function ProgressCard({ result, visual, title }: ProgressCardProps) {
   const { progress } = computed;
   // Without a ratio there is no foot, so the goal stays beside the figure in every cell.
   const moves = progress.ratio !== null;
-  const goalEm = GOAL_WORD_EM + (formatCell(progress.goalCell).length + (progress.money ? 1.5 : 0)) * GOAL_CHAR_EM;
+  const goalEm = GOAL_WORD_EM + (formatFigure(progress.goalCell).length + (progress.money ? 1.5 : 0)) * GOAL_CHAR_EM;
   return (
     <div role="group" aria-label={progressText(title, progress)} className={`mt-0.5 flex flex-col gap-1.5 ${COMPARE_TEXT}`}>
       <div

@@ -86,6 +86,11 @@ describe('visualOnType: a type picked starts valid', () => {
     expect(visualOnType('hbar', plain).x).toBe('day');
   });
 
+  it('reads the whole row of a number, whatever columns the chart before it drew', () => {
+    expect(visualOnType('kpi', { ...plain, y: ['total'] })).toEqual({ x: null, y: [], money: ['total'] });
+    expect(visualOnType('kpi', { ...plain, y: ['total'], kpi_mode: 'series' })).toEqual({ ...plain, y: ['total'], kpi_mode: 'series' });
+  });
+
   it('drops the settings of the type it leaves', () => {
     expect(visualOnType('bar', full)).toEqual(plain);
   });

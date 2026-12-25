@@ -43,7 +43,7 @@ export function MarkButton({ marks, index, name, figure }: MarkButtonProps) {
       tabIndex={marks.tabIndex(index)}
       onFocus={() => marks.focused(index)}
       onClick={(event) => marks.pick(index, event.nativeEvent, event.currentTarget, figure)}
-      className="absolute inset-0 z-1 min-h-11 min-w-11 cursor-pointer rounded-sm bg-transparent transition-colors duration-150 ease-standard hover:bg-panel-2/60 focus-visible:-outline-offset-2"
+      className="absolute inset-0 z-1 min-h-11 min-w-11 cursor-pointer rounded-sm bg-transparent transition-colors duration-150 ease-standard hover:bg-nav-hover focus-visible:-outline-offset-2"
     />
   );
 }

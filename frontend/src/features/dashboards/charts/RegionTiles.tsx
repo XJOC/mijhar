@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 
-import { Amount } from '../../../components/Riyal';
 import { useTheme, type Theme } from '../../../components/theme';
 import { language, t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
+import { Figure } from './kpiParts';
 import type { RegionMap, RegionTile } from './regions';
 
 const DARK = [8, 22, 38, 56, 80];
@@ -42,7 +42,7 @@ function Tile({ tile, index, marks, money, showValue, theme, colors }: TileProps
       {marks.target(index) === null && <span className="sr-only">{label}</span>}
       <span aria-hidden="true" className="w-full truncate text-label-small font-medium">{short}</span>
       <span aria-hidden="true" dir="ltr" className={`max-w-full truncate font-figure text-figure-small ${value && !showValue ? 'hidden max-phone:block' : ''}`}>
-        {value === null ? '—' : money ? <Amount>{value.figure}</Amount> : value.figure}
+        {value === null ? '—' : <Figure cell={value.cell} money={money} />}
       </span>
       {value && <MarkButton marks={marks} index={index} name={name} figure={figure} />}
     </li>
@@ -52,19 +52,19 @@ function Tile({ tile, index, marks, money, showValue, theme, colors }: TileProps
 function Key({ map, colors }: { map: RegionMap; colors: string[] }) {
   const high = map.ranked[0];
   const low = map.ranked.at(-1);
-  const figure = (text: string | undefined) => (
+  const figure = (end: typeof high) => (
     <bdi dir="ltr" className="max-w-full truncate font-figure text-figure-small">
-      {map.money ? <Amount>{text}</Amount> : text}
+      {end !== undefined && <Figure cell={end.cell} money={map.money} />}
     </bdi>
   );
   return (
     <div aria-hidden="true" className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-label-small text-muted">
       {t('regions.low')}
-      {figure(low?.figure)}
+      {figure(low)}
       <span className="flex gap-0.5">
         {colors.map((color) => <i key={color} style={{ backgroundColor: color }} className="h-2 w-4.5 rounded-hair border border-seam-strong" />)}
       </span>
-      {figure(high?.figure)}
+      {figure(high)}
       {t('regions.high')}
     </div>
   );

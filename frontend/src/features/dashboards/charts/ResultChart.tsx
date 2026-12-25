@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { useMarks, type Marks } from '../drillContext';
+import { addsUp } from './addsUp';
 import { BarList } from './BarList';
 import { drawsBarList } from './barLayout';
 import { resolveAxes } from './axes';
@@ -58,9 +59,9 @@ interface CanvasPlotProps extends Omit<ResultChartProps, 'result' | 'visual'> {
   marks: Marks;
 }
 
-/** What is written beside a pie: its total and, per slice, its share and value. */
+/** What is written beside a pie: its total, when its values make one, and per slice its share and value. */
 function pieWords(data: ChartData) {
-  return { total: pieSum(data), shares: pieShares(data), figures: data.shown.map((_, index) => figureText(data.series[0], index)) };
+  return { total: addsUp(data.series[0]?.name ?? '') ? pieSum(data) : null, shares: pieShares(data), figures: data.shown.map((_, index) => figureText(data.series[0], index)) };
 }
 
 function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {

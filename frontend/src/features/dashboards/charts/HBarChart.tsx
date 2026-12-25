@@ -6,7 +6,7 @@ import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
 import { resolveAxes } from './axes';
-import { barStyle, BarValue, ListFoot, longestFigure, ROW_BAR, ROWS_LIST, STAGE_FIGURE, STAGE_NAME, useOnStage } from './BarList';
+import { barStyle, BarValue, ListFoot, longestFigure, QUIET_BAR, ROW_BAR, ROW_LIGHTS, ROWS_LIST, STAGE_FIGURE, STAGE_NAME, useOnStage } from './BarList';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { formatNumber } from './format';
@@ -56,7 +56,7 @@ function Row({ hbar, index, colors, marks, figure, leading }: RowProps) {
   return (
     <li
       data-row
-      className={`${markRowClass(marks, index)} col-span-2 grid grid-cols-subgrid @max-[292px]:col-span-1 @max-[292px]:flex @max-[292px]:flex-col @max-[292px]:gap-1 @max-[292px]:py-1.25`}
+      className={`${markRowClass(marks, index)} ${ROW_LIGHTS} col-span-2 grid grid-cols-subgrid @max-[292px]:col-span-1 @max-[292px]:flex @max-[292px]:flex-col @max-[292px]:gap-1 @max-[292px]:py-1.25`}
     >
       <MarkButton marks={marks} index={index} name={label} figure={exact} />
       <span className="flex min-w-0 max-w-[40cqi] items-baseline gap-2.5 self-center py-1.25 in-[.answer-stage]:py-0.5 @max-[292px]:max-w-none @max-[292px]:justify-between @max-[292px]:py-0">
@@ -74,8 +74,8 @@ function Row({ hbar, index, colors, marks, figure, leading }: RowProps) {
           <span key={series.name} className="flex min-w-0 items-center gap-2.5">
             <i
               aria-hidden="true"
-              className={`block min-w-px shrink-0 rounded-hair font-figure ${multi ? 'h-2.5 text-figure-small in-[.answer-stage]:h-[clamp(22px,62cqb/var(--rows),48px)]' : `${ROW_BAR} text-figure font-semibold @max-[292px]:h-2`} ${STAGE_FIGURE} w-(--bar-inline) @max-[292px]:w-(--bar-stacked)`}
-              style={{ ...barStyle(series.values[index] ?? null, largest, figure), backgroundColor: multi || index === leading ? colors[k] : 'var(--color-pale)' } as CSSProperties}
+              className={`block min-w-px shrink-0 rounded-hair font-figure ${multi ? 'h-2.5 text-figure-small in-[.answer-stage]:h-[clamp(22px,62cqb/var(--rows),48px)]' : `${ROW_BAR} text-figure font-semibold @max-[292px]:h-2`} ${STAGE_FIGURE} w-(--bar-inline) @max-[292px]:w-(--bar-stacked) ${multi || index === leading ? '' : QUIET_BAR}`}
+              style={{ ...barStyle(series.values[index] ?? null, largest, figure), backgroundColor: multi || index === leading ? colors[k] : undefined }}
             />
             <span
               dir="ltr"

@@ -213,13 +213,13 @@ export function barDataset(series: Series, color: string): ChartDataset<'bar'> {
   };
 }
 
-/** The leading column in the series' colour and the rest pale, wide enough to be written on. */
+/** The leading column in the series' colour, as the one under the pointer, and the rest pale; wide enough to be written on. */
 function writtenColumns(series: Series, color: string, theme: ChartTheme, words: PlotWords): ChartDataset<'bar'> {
   const colors = series.values.map((_, index) => (index === words.leading ? color : theme.pale));
   return {
     ...barDataset(series, color),
     backgroundColor: colors,
-    hoverBackgroundColor: colors,
+    hoverBackgroundColor: color,
     maxBarThickness: THICKEST_COLUMN,
     categoryPercentage: COLUMN_SHARE,
     barPercentage: 1,
@@ -268,7 +268,8 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
-      layout: { padding: wordRoom(type, face, words) },
+      // Chart.js keeps half a line's width free around the plot, which would frame a body that runs to the card's edges.
+      layout: { autoPadding: !written, padding: wordRoom(type, face, words) },
       // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),

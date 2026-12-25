@@ -36,6 +36,16 @@ export function addValue(sum: Decimal | null, value: Decimal): Decimal {
   return { units, scale };
 }
 
+/** Rounded as MySQL rounds a DECIMAL, half away from zero, with no double in between. */
+export function roundDecimal({ units, scale }: Decimal, places: number): Decimal {
+  if (scale <= places) {
+    return { units, scale };
+  }
+  const step = 10n ** BigInt(scale - places);
+  const half = step / 2n;
+  return { units: (units + (units < 0n ? -half : half)) / step, scale: places };
+}
+
 export function decimalText(amount: Decimal | null): string | null {
   if (amount === null) {
     return null;

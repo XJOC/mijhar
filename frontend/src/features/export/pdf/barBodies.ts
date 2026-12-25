@@ -1,5 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { plural, t } from '../../../i18n';
+import { formatFigure } from '../../dashboards/charts/figure';
 import { figureEm } from '../../dashboards/charts/figureWidth';
 import { formatCell, formatNumber, formatShare } from '../../dashboards/charts/format';
 import { computeFunnel } from '../../dashboards/charts/funnel';
@@ -67,10 +68,12 @@ function barRow(hbar: HBar, row: number, pitch: number, layout: Layout, colors: 
   return div(`display:flex;align-items:center;gap:${String(GAP)}px;height:${String(pitch)}px`, [name, div('display:flex;flex-direction:column;justify-content:center;gap:2px', bars)]);
 }
 
-function barFoot(total: number | string, money: boolean, hidden: number, colors: PdfColors): Html {
+/** As on screen: the total where the values make one, and how many rows had no room. */
+function barFoot(total: number | string | null, money: boolean, hidden: number, colors: PdfColors): Html | null {
+  if (total === null && hidden === 0) return null;
   const more = hidden > 0 ? plural('hbar.more', hidden, formatNumber(hidden)) : '';
   return div(`display:flex;justify-content:space-between;align-items:center;height:${String(FOOT)}px;font-size:12px;color:${colors.muted}`, [
-    div('display:flex;align-items:center;gap:5px', [span('', txt(t('chart.total'))), figure(formatCell(total), money, colors.ink2, 12)]),
+    total === null ? null : div('display:flex;align-items:center;gap:5px', [span('', txt(t('chart.total'))), figure(formatFigure(total), money, colors.ink2, 12)]),
     span('', txt(more)),
   ]);
 }
@@ -137,7 +140,7 @@ export function funnelBody(result: QueryResult, visual: VisualConfig, box: Box, 
   const fit = Math.max(Math.floor((box.height - 14) / 24), 1);
   const steps = computed.funnel.steps.slice(0, fit);
   const rows = steps.map((step) => {
-    const text = formatCell(step.cell);
+    const text = formatFigure(step.cell);
     const rate = step.conversion === null ? '' : ` · ${formatShare(step.conversion)}`;
     return div('display:flex;align-items:center;gap:10px;height:24px', [
       div(`display:flex;width:110px;font-size:12px;color:${colors.ink2};overflow:hidden;white-space:nowrap`, smart(step.name)),

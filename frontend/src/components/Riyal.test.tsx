@@ -34,8 +34,8 @@ test('a table shows the symbol only on numbers of an amount column', () => {
 
 test('a KPI in an amount column shows the symbol on the value and the previous value', () => {
   const result = { columns: ['current_value', 'previous_value'], rows: [[125000, 100000]], truncated: false };
-  const html = renderToStaticMarkup(<KpiCard result={result} money={['current_value']} />);
+  const html = renderToStaticMarkup(<KpiCard result={result} visual={{ x: null, y: [], money: ['current_value'] }} />);
   expect(html.split(symbol)).toHaveLength(3);
   expect(html).toContain('125,000');
-  expect(renderToStaticMarkup(<KpiCard result={result} money={[]} />)).not.toContain(symbol);
+  expect(renderToStaticMarkup(<KpiCard result={result} visual={{ x: null, y: [], money: [] }} />)).not.toContain(symbol);
 });

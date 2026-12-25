@@ -63,3 +63,14 @@ it('says no unit where the figures carry the symbol, as one line and a bar list 
   const cities: QueryResult = { columns: ['month', 'revenue'], rows: [['Riyadh', 5]], truncated: false };
   expect(headerPeriod('bar', visual, cities)).toBeNull();
 });
+
+it('names the year a coloured table leaves out of its dates, on whichever side they are', () => {
+  const result: QueryResult = { columns: ['city', 'month', 'sales'], rows: [['Riyadh', '2026-01-01', 5], ['Riyadh', '2026-02-01', 6], ['Jeddah', '2026-01-01', 7]], truncated: false };
+  const visual: VisualConfig = { x: 'city', col_col: 'month', y: ['sales'], money: [] };
+  expect(headerPeriod('pivot', visual, result)).toBe('2026');
+  expect(headerPeriod('pivot', { ...visual, x: 'month', col_col: 'city' }, result)).toBe('2026');
+  // One month alone is written with its year.
+  const one: QueryResult = { ...result, rows: [['Riyadh', '2026-01', 5], ['Jeddah', '2026-01', 7]] };
+  expect(headerPeriod('pivot', visual, one)).toBeNull();
+  expect(headerPeriod('pivot', { ...visual, col_col: 'gone' }, result)).toBeNull();
+});

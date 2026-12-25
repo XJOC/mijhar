@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { displayedCell } from '../../../components/tableColumns';
 import { t, type MessageKey } from '../../../i18n';
+import { formatDateLabels } from './format';
 import { computePivot } from './pivot';
-import { PivotGrid } from './PivotGrid';
+import { PivotGrid, type PivotAxis } from './PivotGrid';
 import { PivotSource } from './PivotSourceView';
 
 interface Props {
@@ -33,6 +35,12 @@ export function PivotChart(props: Props) {
   return props.visual.pivot_levels === undefined ? <FlatPivot {...props} /> : <PivotSource {...props} />;
 }
 
+function axisOf(visual: VisualConfig, column: string, raw: string[]): PivotAxis {
+  const setting = visual.table_columns?.find((one) => one.name === column);
+  const dates = formatDateLabels(raw);
+  return { column, label: setting?.label || column, names: raw.map((name, i) => displayedCell(setting, name) ?? dates[i] ?? name) };
+}
+
 function FlatPivot({ result, visual, title }: Props) {
   const row = visual.x;
   const column = visual.col_col;
@@ -50,8 +58,8 @@ function FlatPivot({ result, visual, title }: Props) {
       <PivotGrid
         pivot={computed.pivot}
         title={title}
-        row={row}
-        column={column}
+        row={axisOf(visual, row, computed.pivot.rows)}
+        column={axisOf(visual, column, computed.pivot.cols)}
         totals={visual.totals ?? { rows: true, cols: true }}
         money={visual.money.includes(value)}
       />

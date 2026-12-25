@@ -3,11 +3,13 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode,
 import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
 import { displayedCell, dateLengths, keyLengths, layoutColumns, shownLengths } from './tableColumns';
 import type { Cell, QueryResult, TableColumn } from '../api/types';
+import { formatFigure } from '../features/dashboards/charts/figure';
 import {
   formatCell,
   formatDateTime,
   formatNumber,
   isIdColumn,
+  isMonthColumn,
   isNumericCell,
   writtenDate,
 } from '../features/dashboards/charts/format';
@@ -107,13 +109,23 @@ function SortButton({ name, header, numeric, sort, onSort }: { name: string; hea
   );
 }
 
+interface CellTextProps {
+  cell: Cell;
+  raw?: boolean;
+  money?: boolean | undefined;
+  words?: boolean;
+  month?: boolean | undefined;
+}
+
 /**
- * One cell: numbers grouped with a DECIMAL's own digits ("1,786.80"), and an
- * identifier (`raw`) as stored. Other text is shown as sent, except that a
+ * One cell: numbers grouped with a DECIMAL's own digits ("1,786.80"), an amount
+ * to the halala when an average gave it more, and an identifier (`raw`) as
+ * stored. Other text is shown as sent, except that a
  * boolean reads as yes or no, and a date in words where the table is a reader's
- * (`words`) or as MySQL prints it where it is a builder's.
+ * (`words`), without its day in a column of months, or as MySQL prints it where
+ * it is a builder's.
  */
-export function CellText({ cell, raw = false, money = false, words = false }: { cell: Cell; raw?: boolean; money?: boolean; words?: boolean }) {
+export function CellText({ cell, raw = false, money = false, words = false, month = false }: CellTextProps) {
   if (cell === null) {
     return (
       <span className="rounded-xs bg-panel-2 px-1 font-mono text-mono-small text-muted">{t('value.null')}</span>
@@ -123,23 +135,26 @@ export function CellText({ cell, raw = false, money = false, words = false }: { 
     // A TINYINT(1) arrives as true or false; the page reads it in Arabic, while CSV keeps it raw.
     return <>{t(cell ? 'value.true' : 'value.false')}</>;
   }
-  if (!isNumericCell(cell)) {
-    return <>{typeof cell === 'string' ? ((words ? writtenDate(cell) : null) ?? formatDateTime(cell)) : String(cell)}</>;
+  if (typeof cell === 'string' && !isNumericCell(cell)) {
+    const date = words ? writtenDate(cell, month) : null;
+    return date !== null && month ? <span title={cell}>{date}</span> : <>{date ?? formatDateTime(cell)}</>;
   }
-  const text = formatCell(cell, raw);
+  const exact = formatCell(cell, raw);
+  const text = money && !raw ? formatFigure(cell) : exact;
   // In a right-to-left page a leading minus would otherwise land after the digits.
   return (
-    <span dir="ltr" className="font-figure text-figure font-medium">
+    <span dir="ltr" title={text === exact ? undefined : exact} className="font-figure text-figure font-medium">
       {money && !raw ? <Amount>{text}</Amount> : text}
     </span>
   );
 }
 
-/** Per column: whether its numbers read as stored, and whether they are amounts. */
-function columnKinds(columns: string[], keyColumns?: ReadonlySet<string>, money?: readonly string[]) {
+/** Per column: whether its numbers read as stored, whether they are amounts, and whether its dates are months. */
+function columnKinds({ columns, rows }: QueryResult, keyColumns?: ReadonlySet<string>, money?: readonly string[]) {
   return {
     raw: columns.map((name) => isIdColumn(name) || keyColumns?.has(name) === true),
     money: columns.map((name) => money?.includes(name) === true),
+    months: columns.map((_, index) => isMonthColumn(rows.map((row) => row[index] ?? null))),
   };
 }
 
@@ -248,7 +263,7 @@ function TableRows({ layout, result, numeric, kinds, first, last, rowRef, render
   const content = (name: string, index: number, cell: Cell, pref?: TableColumn) => {
     const raw = kinds.raw[index] === true;
     if (renderCell) return renderCell(name, cell, raw);
-    const shown = displayedCell(pref, cell) ?? <CellText cell={cell} raw={raw} money={kinds.money[index]} words={words} />;
+    const shown = displayedCell(pref, cell) ?? <CellText cell={cell} raw={raw} money={kinds.money[index]} words={words} month={kinds.months[index]} />;
     return !raw && editing?.cell && typeof cell === 'string' && cell.length
       ? editing.cell(name, cell, shown)
       : shown;
@@ -316,7 +331,7 @@ export function DataTable({
   const [viewport, setViewport] = useState(FIRST_GUESS);
   const words = variant === 'card';
   const dates = useMemo(() => dateLengths(result, words), [result, words]);
-  const kinds = useMemo(() => columnKinds(result.columns, keyColumns, money), [result.columns, keyColumns, money]);
+  const kinds = useMemo(() => columnKinds(result, keyColumns, money), [result, keyColumns, money]);
   // An identifier is a label made of digits: it stands at the start, as names do.
   const numeric = useMemo(() => numericColumns(result).map((number, index) => number && kinds.raw[index] !== true), [result, kinds]);
   const sorting = onSort === undefined ? null : { sort, onSort };

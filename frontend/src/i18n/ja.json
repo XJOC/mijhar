@@ -42,7 +42,7 @@
   "chart.missing_column": "カードがクエリ結果にない列を参照しています。カードを編集してください。対象の列：",
   "chart.pie_negative": "円グラフには負の値を表示できません。棒グラフまたはテーブルを選択してください。",
   "chart.pie_multiple_values": "円グラフに表示できる値の列は1つです。1つの列を選択してください",
-  "kpi.columns": "KPIカードには1列、または current_value と previous_value という名前の2列が必要です",
+  "kpi.columns": "結果の各列は、列名の下に1つの数値として表示されます。以前の値と比較するには、2つの列に current_value と previous_value という名前を付けてください",
   "kpi.up": "上昇",
   "kpi.down": "下降",
   "table.rows.other": "{count}行",

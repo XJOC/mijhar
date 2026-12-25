@@ -79,7 +79,7 @@ export function MarkTable({ result, money, category, columns }: MarkTableProps) 
         onClick={(event) =>
           pick({ target, source: card.title, cardId, point: pointOf(event.nativeEvent, event.currentTarget), figure: null, returnTo: event.currentTarget })
         }
-        className={`max-w-full cursor-pointer truncate rounded-sm px-1 underline decoration-dotted underline-offset-4 transition-colors duration-150 ease-standard hover:bg-panel-2 ${size} ${lit ? 'font-semibold ring-1 ring-accent ring-inset' : ''}`}
+        className={`max-w-full cursor-pointer truncate rounded-sm px-1 underline decoration-seam-strong decoration-dotted underline-offset-4 transition-colors duration-150 ease-standard hover:bg-panel-2 ${size} ${lit ? 'font-semibold ring-1 ring-accent ring-inset' : ''}`}
       >
         {text}
       </button>

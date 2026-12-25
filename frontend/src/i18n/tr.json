@@ -43,7 +43,7 @@
   "chart.missing_column": "Kart, sorgu sonucunda bulunmayan bir sütuna işaret ediyor. Kartı düzenleyin. Sütun:",
   "chart.pie_negative": "Pasta grafikler negatif değerleri gösteremez. Çubuk grafik veya tablo seçin.",
   "chart.pie_multiple_values": "Pasta grafik tek bir değer sütunu gösterir. Tek bir sütun seçin",
-  "kpi.columns": "Bir KPI kartı tek bir sütuna ya da current_value ve previous_value adlı iki sütuna ihtiyaç duyar",
+  "kpi.columns": "Sonucun her sütunu, adının altında gösterilen bir sayıdır. Bir sayıyı öncekiyle karşılaştırmak için iki sütuna current_value ve previous_value adlarını verin",
   "kpi.up": "Yukarı",
   "kpi.down": "Aşağı",
   "table.rows.one": "1 satır",

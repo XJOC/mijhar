@@ -42,7 +42,7 @@
   "chart.missing_column": "卡片引用的列不在查询结果中。请编辑卡片。列：",
   "chart.pie_negative": "饼图无法显示负值。请选择柱状图或表格。",
   "chart.pie_multiple_values": "饼图只能显示一个值列。请只选择一列",
-  "kpi.columns": "KPI 卡片需要一列，或名为 current_value 和 previous_value 的两列",
+  "kpi.columns": "结果的每一列都是一个数字，显示在其列名下。要将数字与之前的数字比较，请将两列命名为 current_value 和 previous_value",
   "kpi.up": "上升",
   "kpi.down": "下降",
   "table.rows.other": "{count} 行",

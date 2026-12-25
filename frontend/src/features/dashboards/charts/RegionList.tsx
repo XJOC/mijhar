@@ -1,7 +1,7 @@
-import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import { fill } from '../drill';
 import { formatNumber } from './format';
+import { Figure } from './kpiParts';
 import type { RegionMap } from './regions';
 import { useFittingRows } from './useFit';
 
@@ -18,7 +18,7 @@ function RegionRow({ value, map }: { value: RegionMap['ranked'][number]; map: Re
       <div className="flex min-w-0 items-baseline justify-between gap-1 text-label-small">
         <span className="truncate" title={value.name}>{value.name}</span>
         <span dir="ltr" className="max-w-full truncate font-figure text-figure-small" title={value.figure}>
-          {map.money ? <Amount>{value.figure}</Amount> : value.figure}
+          <Figure cell={value.cell} money={map.money} />
         </span>
       </div>
       <span aria-hidden="true" className="mt-1 block h-1.5 rounded-xs bg-panel-2">

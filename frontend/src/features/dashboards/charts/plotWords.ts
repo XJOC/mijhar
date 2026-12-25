@@ -19,9 +19,38 @@ function footName(ctx: CanvasRenderingContext2D, name: string, x: number, base: 
   ctx.fillText(name, x, under ? base + WORD_LINE - 8 : base - WORD_GAP);
 }
 
+/** A name, then its value, read up from the foot of a column. */
+function uprightWords(ctx: CanvasRenderingContext2D, theme: ChartTheme, words: PlotWords, index: number, x: number, foot: number) {
+  const start = theme.dir === 'rtl' ? -1 : 1;
+  const name = words.names[index] ?? '';
+  ctx.save();
+  ctx.translate(x, foot - WORD_GAP);
+  ctx.rotate((-start * Math.PI) / 2);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'middle';
+  ctx.font = wordFont(theme, false);
+  ctx.fillText(name, 0, 0);
+  const after = start * (ctx.measureText(name).width + WORD_GAP);
+  ctx.font = wordFont(theme, true);
+  ctx.fillText(words.values[index] ?? '', after, 0);
+  ctx.restore();
+}
+
+/** Runs `write` in `inside` below `top`, and in `outside` where the words go on past it. */
+function paintedAcross(ctx: CanvasRenderingContext2D, { width, top, foot }: { width: number; top: number; foot: number }, inside: string, outside: string, write: () => void) {
+  for (const [from, to, color] of [[0, top, outside], [top, foot, inside]] as const) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, from, width, to - from);
+    ctx.clip();
+    ctx.fillStyle = color;
+    write();
+    ctx.restore();
+  }
+}
+
 /** Names and values on the columns themselves. Upright, both read up from the foot; past a short column's top they go on over the panel. */
 export function columnWords(theme: ChartTheme, face: PlotFace): Plugin<AxisType> {
-  const start = theme.dir === 'rtl' ? -1 : 1;
   return {
     id: 'columnWords',
     afterDatasetDraw(chart, { meta, index: at }) {
@@ -29,33 +58,22 @@ export function columnWords(theme: ChartTheme, face: PlotFace): Plugin<AxisType>
       if (words === undefined || meta.type !== 'bar') {
         return;
       }
-      const { ctx } = chart;
+      const { ctx, width: across } = chart;
+      const pointed = chart.getActiveElements()[0]?.index;
       ctx.save();
       ctx.direction = theme.dir;
       meta.data.forEach((bar, index) => {
         const { x, y, base } = bar.getProps(['x', 'y', 'base']);
-        const name = words.names[index] ?? '';
-        const value = words.values[index] ?? '';
         const foot = chart.chartArea.bottom;
-        const strong = index === words.leading ? theme.onAccent : theme.ink;
+        const strong = index === words.leading || index === pointed ? theme.onAccent : theme.ink;
         if (face === 'upright') {
-          ctx.save();
-          ctx.translate(x, foot - WORD_GAP);
-          ctx.rotate((-start * Math.PI) / 2);
-          ctx.textAlign = 'start';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = strong;
-          ctx.font = wordFont(theme, false);
-          ctx.fillText(name, 0, 0);
-          const after = start * (ctx.measureText(name).width + WORD_GAP);
-          ctx.font = wordFont(theme, true);
-          ctx.fillText(value, after, 0);
-          ctx.restore();
+          const box = { width: across, top: Math.min(y, base), foot };
+          paintedAcross(ctx, box, strong, theme.ink, () => uprightWords(ctx, theme, words, index, x, foot));
           return;
         }
         ctx.font = wordFont(theme, false);
         ctx.fillStyle = face === 'flat' ? strong : theme.text;
-        footName(ctx, name, x, foot, face !== 'flat');
+        footName(ctx, words.names[index] ?? '', x, foot, face !== 'flat');
         ctx.fillStyle = theme.ink;
         const width = amount(ctx, theme, words, index, null);
         amount(ctx, theme, words, index, { x: x - width / 2, y: Math.min(y, base) - WORD_GAP });

@@ -29,6 +29,23 @@ test('pivot labels both dimensions, marks gaps and sums exact values', () => {
   expect(table).toContain('<tfoot');
 });
 
+test('both sides are written as a person reads them, and what a click sends stays as the answer has it', () => {
+  const columns: VisualConfig['table_columns'] = [
+    { name: 'office', label: 'Branch', hidden: false, values: { A: 'North' } },
+    { name: 'month', hidden: false },
+  ];
+  const dated: QueryResult = { ...result, rows: [['A', '2026-02-01', '1500.60'], ['B', '2026-01-01', '20.10'], ['B', '2026-02-01', '700.40']] };
+  const table = render(dated, { ...visual, table_columns: columns });
+  expect(table).toContain('Sales · Branch × month');
+  expect(table).toContain('>North<');
+  expect(table).not.toContain('>A<');
+  expect(table.indexOf('يناير')).toBeLessThan(table.indexOf('فبراير'));
+  // The cells are whole, and say the rest when asked.
+  expect(table).toContain('title="1,500.60">1,501<');
+  // One cell leads, in the brand's own colour.
+  expect(table.split('bg-accent text-on-accent')).toHaveLength(2);
+});
+
 test('row and column totals can be independently hidden', () => {
   for (const rows of [true, false]) {
     for (const cols of [true, false]) {

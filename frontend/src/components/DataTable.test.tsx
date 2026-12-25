@@ -213,6 +213,22 @@ test('a reader’s card writes dates in words, and a builder’s table as stored
   expect(renderToStaticMarkup(<DataTable result={result} />)).toContain('2026-12-20');
 });
 
+test('a reader’s column of months is written without a day, with the stored date on it', () => {
+  const result = { columns: ['month', 'day'], rows: [['2025-01-01', '2025-01-01'], [null, null], ['2025-02-01', '2025-02-03']], truncated: false };
+  const html = renderToStaticMarkup(<DataTable result={result} variant="card" />);
+  expect(html).toContain('<span title="2025-01-01">يناير 2025</span>');
+  expect(html).toContain('>1 يناير 2025<');
+  expect(html).toContain('>3 فبراير 2025<');
+});
+
+test('an amount is written to the halala, with the exact one on it, and any other number with every digit', () => {
+  const result = { columns: ['average', 'rate'], rows: [['284.374718', '24.713552']], truncated: false };
+  const html = renderToStaticMarkup(<DataTable result={result} money={['average']} />);
+  expect(html).toMatch(/title="284\.374718"[^>]*>.*284\.37</);
+  expect(html).toContain('>24.713552<');
+  expect(renderToStaticMarkup(<DataTable result={{ ...result, rows: [['0.0375', '1']] }} money={['average']} />)).toContain('0.0375');
+});
+
 test('in an answer a column of short words takes less than an equal share, and a long one no more', () => {
   const result = { columns: ['city', 'total', 'note'], rows: [['Riyadh', '1234567.50', 'a note much longer than its column']], truncated: false };
   const widths = (html: string) => [...html.matchAll(/<th [^>]*style="width:calc\(var\(--spacing\) \* (\d+)/g)].map(([, units]) => Number(units));

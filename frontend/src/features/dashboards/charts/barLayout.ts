@@ -14,9 +14,14 @@ const DATE = /^\d{4}-\d{2}(-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?)?$/;
 // MySQL TIME, whose hours may pass 24.
 const TIME = /^-?\d{1,3}:\d{2}(:\d{2}(\.\d+)?)?$/;
 
+/** A date as MySQL sends it, whose text sorts as time does. */
+export function isDate(label: string): boolean {
+  return DATE.test(label);
+}
+
 /** A date or a time as MySQL sends it, which reads as a sequence rather than a name. */
 export function isTime(label: string): boolean {
-  return DATE.test(label) || TIME.test(label);
+  return isDate(label) || TIME.test(label);
 }
 
 /**

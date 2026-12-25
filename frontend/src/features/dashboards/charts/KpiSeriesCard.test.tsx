@@ -181,10 +181,10 @@ test('waiting, partial or invalid runs give their reason without the daily numbe
 
 test('a period cannot fall through to an ordinary single figure or a plot', () => {
   const single = { columns: ['cost'], rows: [[4242]], truncated: false };
-  const figure = renderToStaticMarkup(<KpiCard result={single} money={[]} />);
+  const figure = renderToStaticMarkup(<KpiCard result={single} visual={{ x: null, y: [], money: [] }} />);
   expect(figure).toContain('4,242');
   const blocked = [
-    <KpiCard result={{ ...single, period: options }} money={[]} />,
+    <KpiCard result={{ ...single, period: options }} visual={{ x: null, y: [], money: [] }} />,
     <ResultChart type="pie" result={executed} visual={series} label="cost" cols={4} rows={2} />,
     <ResultChart type="line" result={daily} visual={saved} label="cost" cols={4} rows={2} />,
   ];

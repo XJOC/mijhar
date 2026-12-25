@@ -10,7 +10,7 @@ import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { isKpiLike, isLoneFigure } from '../dashboards/cardKind';
+import { isKpiLike, isLoneFigure, numbersShown } from '../dashboards/cardKind';
 import { answerForms } from '../dashboards/charts/forms';
 import { FilterBar } from '../dashboards/FilterBar';
 import { readFilterValues, writeFilterValues } from '../dashboards/filters';
@@ -94,7 +94,7 @@ function Loaded({ question }: { question: Question }) {
   const clear = filtered ? () => setParams(writeFilterValues(question.filters, {}, params)) : undefined;
   return (
     <>
-      <div data-shape={shape} className={isLoneFigure(question) ? FIGURE_SCREEN : FIRST_SCREEN}>
+      <div data-shape={shape} className={isLoneFigure(question) && numbersShown(question, run.data) === 0 ? FIGURE_SCREEN : FIRST_SCREEN}>
         <QuestionHeader question={question} result={tools.buttons} facts={<AnswerFacts run={run} period={period} counted={!isKpiLike(view.form)} />} />
         {tools.notice}
         <div className="my-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:mt-0 [&>form]:m-0 [&>form]:flex-1">

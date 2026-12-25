@@ -40,6 +40,13 @@ test('a pie with a negative slice explains the issue in the PDF before drawing a
   expect(html).toContain(t('chart.pie_negative'));
 });
 
+test('a number card of several columns prints each under its name, and a date in words', () => {
+  const visual_config = { x: null, y: [], money: ['sales'], table_columns: [{ name: 'sales', label: 'Sales', hidden: false }] };
+  const result = { columns: ['sales', 'n', 'last'], rows: [['7744821.69', 41, '2026-12-25']], truncated: false };
+  const html = cardInside({ widget: { ...widget, chart_type: 'kpi', visual_config }, run: { status: 'ok', result, ranAt: 0 } }, ctx);
+  for (const text of ['Sales', '7,744,821', '>n<', '>41<', '>last<', '25 ديسمبر 2026']) expect(html).toContain(text);
+});
+
 test.each(['bar', 'hbar'] as const)('PDF %s labels preserve large decimal cells', (chart_type) => {
   const result = { columns: ['city', 'total'], rows: [['a', '9007199254740993.20'], ['b', '-9007199254740992.10']], truncated: false };
   const html = cardInside({ widget: { ...widget, chart_type }, run: { status: 'ok', result, ranAt: 0 } }, ctx);

@@ -6,6 +6,7 @@ import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { UpdatedAt } from '../dashboards/BoardFreshness';
 import { CardBody } from '../dashboards/CardBody';
+import { numbersShown } from '../dashboards/cardKind';
 import { formatNumber } from '../dashboards/charts/format';
 import { AnswerStage } from './AnswerStage';
 
@@ -90,6 +91,7 @@ export function QuestionResult({ question, run, form, shape, onClearFilters }: Q
       form={form}
       drawn={run.isSuccess && run.data.rows.length > 0}
       shape={shape}
+      numbers={numbersShown({ ...question, chart_type: form }, run.data)}
       className="data-[shape=seamed]:-mx-6 data-[shape=seamed]:border-y data-[shape=seamed]:border-seam max-phone:data-[shape=seamed]:-mx-3.5"
     >
       <Drawing question={question} run={run} form={form} onClearFilters={onClearFilters} />

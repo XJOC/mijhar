@@ -1,13 +1,15 @@
 import type { Better, Cell, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { formatFigure } from '../../dashboards/charts/figure';
 import { figureEm, splitFraction } from '../../dashboards/charts/figureWidth';
 import { formatCell, formatChange, formatFixed, isNumericCell } from '../../dashboards/charts/format';
-import { changeTone, computeKpi, type ChangeTone } from '../../dashboards/charts/kpi';
+import { changeTone, computeKpi, isAmount, severalNumbers, widestFigure, type ChangeTone, type NamedNumber } from '../../dashboards/charts/kpi';
 import { computeKpiSeries, type KpiSeries } from '../../dashboards/charts/kpiSeries';
+import { across } from '../../dashboards/charts/numbersAcross';
 import { kpiLineMode } from '../../dashboards/charts/trend';
 import { problemBody, type Box, type Paint } from './bodies';
 import { bigFigure, figure } from './figures';
-import { div, isolate, span, txt, type Html } from './html';
+import { div, isolate, smart, span, txt, type Html } from './html';
 import type { PdfColors } from './palette';
 import { trendBody, type TrendPlace } from './trendBody';
 
@@ -62,7 +64,7 @@ function compare({ change, better, previous, money, period, size }: Comparison, 
     // "من" and its amount move to the next line together, as on screen.
     div('display:flex;align-items:center;gap:4px', [
       change === 0 ? null : span('', txt(t('kpi.than'))),
-      figure(formatCell(previous), money && isNumericCell(previous), colors.muted, size, 500),
+      figure(formatFigure(previous), money && isNumericCell(previous), colors.muted, size, 500),
     ]),
     period === undefined ? null : span('', txt(`${t('kpi.in')} ${period}`)),
   ]);
@@ -72,16 +74,39 @@ function block(number: Html, line: Html | null): Html {
   return div('display:flex;flex-direction:column;gap:6px', [number, line]);
 }
 
+// The least room of one number beside others, the space between two and between two lines, and a name's line, as on screen.
+const NUMBER_ROOM = 136;
+const NUMBER_GAP = 24;
+const LINE_GAP = 6;
+const NAME_LINE = 20;
+
+/** Several numbers of one row, each under its name and all in one size. Paper does not scroll, so many make them smaller. */
+function numbersBody(numbers: readonly NamedNumber[], money: readonly string[], room: FigureRoom, colors: PdfColors): Html {
+  const beside = across(numbers.length, room.rows, Math.max(1, Math.floor((room.width + NUMBER_GAP) / (NUMBER_ROOM + NUMBER_GAP))));
+  const lines = Math.ceil(numbers.length / beside);
+  const width = (room.width - NUMBER_GAP * (beside - 1)) / beside;
+  const height = (room.height - LINE_GAP * (lines - 1)) / lines;
+  const size = Math.min(width * 0.2, FIGURE_MAX[Math.min(room.rows, 3)] ?? FIGURE_MIN, (height - NAME_LINE) * 0.9, width / widestFigure(numbers, money));
+  return div(`display:flex;flex-wrap:wrap;gap:${String(LINE_GAP)}px ${String(NUMBER_GAP)}px`, numbers.map(({ column, name, cell }) =>
+    div(`display:flex;flex-direction:column;width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;overflow:hidden`, [
+      div(`display:flex;height:${String(NAME_LINE)}px;overflow:hidden;white-space:nowrap;font-size:12.5px;color:${colors.muted}`, smart(name)),
+      bigFigure(formatFigure(cell), money.includes(column) && isNumericCell(cell), cell === null ? colors.muted : colors.ink, size),
+    ]),
+  ));
+}
+
 export function kpiBody(result: QueryResult, visual: VisualConfig, room: FigureRoom, paint: Paint): Html {
-  const computed = computeKpi(result);
+  const numbers = severalNumbers(result, visual);
+  if (numbers !== null) return numbersBody(numbers, visual.money, room, paint.colors);
+  const computed = computeKpi(result, visual.y);
   if (!computed.ok) {
     return problemBody(computed.problem, paint);
   }
   const { value, previous, change } = computed.kpi;
-  const money = result.columns.some((column) => visual.money.includes(column));
+  const money = isAmount(result.columns, visual);
   const amount = money && isNumericCell(value);
   const { colors } = paint;
-  const text = formatCell(value);
+  const text = formatFigure(value);
   const size = figureSize(text, amount, room.width, room.rows);
   const line = change === null ? null : compare({ change, better: visual.better ?? 'up', previous, money, size: compareSize(room) }, colors);
   return block(bigFigure(text, amount, value === null ? colors.muted : colors.ink, size), line);

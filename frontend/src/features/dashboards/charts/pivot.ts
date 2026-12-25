@@ -1,4 +1,5 @@
 import type { QueryResult } from '../../../api/types';
+import { isDate } from './barLayout';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 
 export const MAX_ROWS = 500;
@@ -37,16 +38,29 @@ type Problem = 'truncated' | 'empty' | 'columns' | 'dimension' | 'value' | 'rows
 type PivotResult = { ok: true; pivot: Pivot } | { ok: false; problem: Problem };
 type Groups = Map<string, Map<string, Decimal | null>>;
 
-function grid(groups: Groups, cols: string[], duplicate: boolean): Pivot {
+/**
+ * One side's names: dates in order, which the first rows do not show when they skip some, and other names as they came.
+ * `lists` holds the names beside each name of the other side: newest first in every one is an order the query asked for.
+ */
+function inOrder(names: string[], lists: string[][]): string[] {
+  if (!names.every(isDate)) return names;
+  const rising = [...names].sort();
+  const orders = lists.filter((list) => list.length > 1);
+  const falls = orders.length > 0 && orders.every((list) => list.every((name, i) => i === 0 || name < (list[i - 1] ?? '')));
+  return falls ? rising.reverse() : rising;
+}
+
+function grid(groups: Groups, rows: string[], cols: string[], duplicate: boolean): Pivot {
   const sums = cols.map<Decimal | null>(() => null);
   const totals: (string | null)[] = [];
   const cells: Pivot['cells'] = [];
   let grand: Decimal | null = null;
-  for (const group of groups.values()) {
+  for (const name of rows) {
+    const group = groups.get(name);
     let total: Decimal | null = null;
     const row: (string | null)[] = [];
     for (const [i, col] of cols.entries()) {
-      const value = group.get(col) ?? null;
+      const value = group?.get(col) ?? null;
       row.push(decimalText(value));
       if (value !== null) {
         total = addValue(total, value);
@@ -59,10 +73,10 @@ function grid(groups: Groups, cols: string[], duplicate: boolean): Pivot {
       grand = addValue(grand, total);
     }
   }
-  return { rows: [...groups.keys()], cols, cells, totals, sums: sums.map(decimalText), grand: decimalText(grand), duplicate };
+  return { rows, cols, cells, totals, sums: sums.map(decimalText), grand: decimalText(grand), duplicate };
 }
 
-/** Keep at most 500 × 24 pairs. The query supplies the aggregation and the order of both axes. */
+/** Keep at most 500 × 24 pairs. The query supplies the aggregation and the order of both axes, except of dates. */
 export function computePivot(result: QueryResult, fields: PivotFields): PivotResult {
   if (result.truncated) {
     return { ok: false, problem: 'truncated' };
@@ -80,7 +94,7 @@ export function computePivot(result: QueryResult, fields: PivotFields): PivotRes
   const colIndex = columns.indexOf(fields.column);
   const valueIndex = columns.indexOf(fields.value);
   const groups: Groups = new Map();
-  const cols = new Set<string>();
+  const cols = new Map<string, string[]>();
   let duplicate = false;
   for (const record of result.rows) {
     const row = record[rowIndex];
@@ -101,9 +115,13 @@ export function computePivot(result: QueryResult, fields: PivotFields): PivotRes
       duplicate = true;
       continue;
     }
-    cols.add(col);
-    if (cols.size > MAX_COLUMNS) {
+    const beside = cols.get(col);
+    if (beside) {
+      beside.push(row);
+    } else if (cols.size === MAX_COLUMNS) {
       return { ok: false, problem: 'cols' };
+    } else {
+      cols.set(col, [row]);
     }
     const cell = record[valueIndex];
     const value = cell === null ? null : pivotValue(cell);
@@ -112,5 +130,7 @@ export function computePivot(result: QueryResult, fields: PivotFields): PivotRes
     }
     group.set(col, value);
   }
-  return { ok: true, pivot: grid(groups, [...cols], duplicate) };
+  const rows = inOrder([...groups.keys()], [...cols.values()]);
+  const across = inOrder([...cols.keys()], [...groups.values()].map((group) => [...group.keys()]));
+  return { ok: true, pivot: grid(groups, rows, across, duplicate) };
 }

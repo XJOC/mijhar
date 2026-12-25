@@ -1,4 +1,4 @@
-import type { QueryResult, VisualConfig } from '../../../api/types';
+import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import { fill } from '../drill';
@@ -8,6 +8,8 @@ import { REGIONS, regionId, type Id } from './regionNames';
 
 interface RegionValue {
   raw: string;
+  cell: Cell;
+  /** Every digit it came with, for its name and its sentence; the drawing writes `cell` as it is read. */
   figure: string;
   units: bigint;
   level: number;
@@ -30,7 +32,7 @@ export interface RegionMap {
   duplicate: boolean;
 }
 
-type Reading = { raw: string; figure: string; decimal: Decimal };
+type Reading = { raw: string; cell: Cell; figure: string; decimal: Decimal };
 type Problem = 'unknown' | 'invalid' | 'no_values' | 'truncated' | 'empty';
 type Result = { ok: false; problem: Problem } | { ok: true; map: RegionMap };
 
@@ -55,9 +57,9 @@ function layout(readings: Map<Id, Reading | null>): Pick<RegionMap, 'tiles' | 'r
     const region = { name, short: shortName(id, name), col, row };
     const entry = readings.get(id);
     if (!entry) return { ...region, value: null };
-    const { raw, figure, decimal } = entry;
+    const { raw, cell, figure, decimal } = entry;
     const units = decimal.units * 10n ** BigInt(scale - decimal.scale);
-    return { ...region, value: { raw, figure, units, level: 0 } };
+    return { ...region, value: { raw, cell, figure, units, level: 0 } };
   });
   const ascending = tiles.flatMap(({ value }) => value ? [value.units] : []).sort((a, b) => Number(a - b));
   const ranked = tiles.flatMap(({ name, value }) => {
@@ -102,7 +104,7 @@ export function computeRegions(result: QueryResult, visual: VisualConfig): Resul
     }
     const decimal = pivotValue(cell);
     if (!decimal || cell === undefined) return { ok: false, problem: 'invalid' };
-    readings.set(id, { raw, figure: formatCell(cell), decimal });
+    readings.set(id, { raw, cell, figure: formatCell(cell), decimal });
   }
   if (!readings.size) return { ok: false, problem: 'unknown' };
   const { tiles, ranked } = layout(readings);

@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { filtersSummary } from '../export/summary';
 import { cardState } from './AnalyticCard';
 import { CardBody, type CardFace } from './CardBody';
-import { isLoneFigure } from './cardKind';
+import { isLoneFigure, numbersShown } from './cardKind';
 import { CardMenu } from './CardMenu';
 import type { CardActions } from './CardStates';
 import { NAMED_ACTION, type CardTool } from './cardTools';
@@ -95,7 +95,7 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
 function Stage({ widget, layout, run, actions, info, form }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { form: ChartType }) {
   const { kind, result } = cardState(widget, run);
   const answered = kind === 'data';
-  const figure = form === 'kpi' && answered;
+  const figure = form === 'kpi' && answered && numbersShown(widget, result) === 0;
   return (
     <div
       data-shape={layout}

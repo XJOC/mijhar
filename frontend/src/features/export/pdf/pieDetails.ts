@@ -14,8 +14,7 @@ function heading(title: string, pie: PrintedPie, paint: Paint): Html {
   const { colors } = paint;
   return div(`display:flex;height:${String(TITLE_HEIGHT)}px;align-items:center;gap:12px`, [
     div('flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:17px;font-weight:600', smart(title)),
-    div(`font-size:13px;color:${colors.muted}`, txt(t('chart.pie_total'))),
-    figure(pie.total, pie.money, colors.ink, 17, 700),
+    ...(pie.total === null ? [] : [div(`font-size:13px;color:${colors.muted}`, txt(t('chart.pie_total'))), figure(pie.total, pie.money, colors.ink, 17, 700)]),
   ]);
 }
 

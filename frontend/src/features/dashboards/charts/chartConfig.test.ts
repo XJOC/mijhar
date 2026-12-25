@@ -82,6 +82,12 @@ test('a value line is 2.5px, 3px when alone, and the previous period is a 1.5px 
   expect(alone.data.datasets[0]?.borderWidth).toBe(3);
 });
 
+test('the column under the pointer takes the colour the leading one has', () => {
+  const months = { labels: ['a', 'b'], shown: ['a', 'b'], series: [{ name: 'x', values: [3, 1], money: false, decimals: null }], other: false };
+  const columns = chartConfig(months, 'bar', theme, noTip, rows, undefined, 'flat');
+  expect(columns.data.datasets[0]).toMatchObject({ backgroundColor: ['#111111', theme.pale], hoverBackgroundColor: '#111111' });
+});
+
 test('pie colors each slice and turns NULL into an empty slice', () => {
   const slices = { labels: ['a', 'b', 'c'], shown: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false, decimals: null }], other: false };
   const pie = chartConfig(slices, 'pie', theme, noTip, rows);

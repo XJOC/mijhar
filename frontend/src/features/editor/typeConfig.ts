@@ -134,6 +134,10 @@ export function visualOnType(type: ChartType, visual: VisualConfig): VisualConfi
   if (type === 'gauge' && next.range === undefined) {
     next.range = DEFAULT_RANGE;
   }
+  // One value reads no axes: a column left from a chart would hide the row's other numbers.
+  if (type === 'kpi' && next.kpi_mode !== 'series') {
+    return { ...next, x: null, y: [] };
+  }
   if (type === 'combo') {
     next.lines = next.lines === undefined ? y.slice(1) : syncLines(visual, y);
   }

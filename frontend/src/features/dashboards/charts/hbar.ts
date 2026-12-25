@@ -1,7 +1,8 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { addsUp } from './addsUp';
 import { toChartData, type ChartData } from './chartData';
 import { figureText } from './figure';
-import { formatNumber, isDecimalText } from './format';
+import { formatFixed, formatNumber, isDecimalText, readPlaces } from './format';
 import { isComparison } from './palette';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 import type { ChartProblem } from './problem';
@@ -12,8 +13,8 @@ export interface HBar {
   data: ChartData;
   /** The longest bar's value over every series: the scale all bars share. */
   largest: number;
-  /** The first series' total over every row, shown or not. */
-  total: number | string;
+  /** The first series' total over every row, shown or not; null when its values make none. */
+  total: number | string | null;
   /** Per series: a `previous_*` column is the comparison and draws in `prev`. */
   comparison: boolean[];
 }
@@ -38,12 +39,17 @@ export function barFigure(result: QueryResult, data: ChartData, row: number, at 
 // From here a fraction is detail beside a bar: the exact figure stays in the row's name, its title and the table.
 const WHOLE_FROM = 1000;
 
-/** A figure as a list writes it beside its bar: whole where the list's largest is in the thousands. */
+/**
+ * A figure as a list writes it beside its bar: whole where the list's largest is in the thousands, else with the digits
+ * that are read of that largest, so every row has as many. One that is already as short stays as it came.
+ */
 export function shortFigure(text: string | null, value: number | null, largest: number): string | null {
-  if (text === null || value === null || largest < WHOLE_FROM || Math.abs(value) < 10 || !text.includes('.')) {
+  if (text === null || value === null) {
     return text;
   }
-  return formatNumber(Math.round(value));
+  const whole = largest >= WHOLE_FROM && Math.abs(value) >= 10;
+  const short = whole ? formatNumber(Math.round(value)) : formatFixed(value, readPlaces(largest));
+  return short.length < text.length ? short : text;
 }
 
 /** The row whose bar takes the colour: the lit one while a filter holds a mark, else the longest. The rest are pale. */
@@ -54,11 +60,14 @@ export function leadingRow(values: readonly (number | null)[], lit: number | nul
   return values.reduce<number>((best, value, index) => ((value ?? -Infinity) > (values[best] ?? -Infinity) ? index : best), 0);
 }
 
-/** Bar lengths may be rounded to doubles, but the footer needs the original cells. */
-export function barTotal(result: QueryResult, data: ChartData): number | string {
+/** Bar lengths may be rounded to doubles, but the footer needs the original cells. Null when the values make no total. */
+export function barTotal(result: QueryResult, data: ChartData): number | string | null {
   const [first] = data.series;
   if (first === undefined) {
     return 0;
+  }
+  if (!addsUp(first.name)) {
+    return null;
   }
   const column = result.columns.indexOf(first.name);
   let sum: Decimal | null = null;

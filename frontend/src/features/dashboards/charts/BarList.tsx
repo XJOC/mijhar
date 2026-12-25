@@ -46,17 +46,25 @@ export function BarValue({ text, money }: { text: string | null; money: boolean 
 export const ROWS_LIST = 'flex-1 content-start [container-type:size] max-phone:auto-rows-auto max-phone:gap-y-2.5 in-[.answer-stage]:auto-rows-auto in-[.answer-stage]:content-evenly in-[.answer-stage]:gap-y-1';
 export const STAGE_NAME = 'in-[.answer-stage]:text-[length:clamp(var(--text-control),min(48cqb/var(--rows),4cqi),20px)]';
 export const STAGE_FIGURE = 'in-[.answer-stage]:text-[length:clamp(var(--text-figure),min(48cqb/var(--rows),4cqi),20px)]';
+// A row that opens something says so on its bar, which takes the colour under the pointer; the row itself stays clear.
+export const ROW_LIGHTS = '[&>button]:hover:bg-transparent';
+export const QUIET_BAR = 'bg-pale transition-colors duration-150 ease-standard pointer-fine:in-[li:has(>button:hover)]:bg-series-1';
 export const ROW_BAR = 'h-[clamp(22px,50cqb/var(--rows),26px)] in-[.answer-stage]:h-[clamp(22px,62cqb/var(--rows),48px)]';
 
-/** The list's foot: the total of every row, and how many of them the cell had no room for. */
-export function ListFoot({ total, money, more = '' }: { total: number | string; money: boolean; more?: string }) {
+/** The list's foot: the total of every row where they make one, and how many of them the cell had no room for. */
+export function ListFoot({ total, money, more = '' }: { total: number | string | null; money: boolean; more?: string }) {
+  if (total === null && more === '') {
+    return null;
+  }
   return (
     <div className="mt-2.5 flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 text-label text-muted">
-      <p>
-        {t('chart.total')} <span dir="ltr" className="font-semibold text-ink-2">
-          <Figure cell={total} money={money} />
-        </span>
-      </p>
+      {total !== null && (
+        <p>
+          {t('chart.total')} <span dir="ltr" className="font-semibold text-ink-2">
+            <Figure cell={total} money={money} />
+          </span>
+        </p>
+      )}
       <p className="empty:hidden">{more}</p>
     </div>
   );
@@ -96,7 +104,7 @@ export function BarList({ result, data, marks }: BarListProps) {
           return (
             <li
               key={`${String(index)}-${label}`}
-              className={`${marks.active && marks.target(index) !== null ? 'col-span-2 grid grid-cols-subgrid items-center' : 'contents'} ${markRowClass(marks, index)} max-phone:[&>button]:-inset-y-[5.5px] @max-[292px]:col-span-1 @max-[292px]:grid @max-[292px]:grid-cols-[minmax(0,1fr)_auto] @max-[292px]:items-center @max-[292px]:gap-x-2.5 @max-[292px]:gap-y-1`}
+              className={`${marks.active && marks.target(index) !== null ? 'col-span-2 grid grid-cols-subgrid items-center' : 'contents'} ${markRowClass(marks, index)} ${ROW_LIGHTS} max-phone:[&>button]:-inset-y-[5.5px] @max-[292px]:col-span-1 @max-[292px]:grid @max-[292px]:grid-cols-[minmax(0,1fr)_auto] @max-[292px]:items-center @max-[292px]:gap-x-2.5 @max-[292px]:gap-y-1`}
             >
               <MarkButton marks={marks} index={index} name={label} figure={exact} />
               <span className={`max-w-40 truncate font-medium @max-[292px]:max-w-none in-[.answer-stage]:max-w-[30cqi] ${STAGE_NAME}`} title={label}>
@@ -105,7 +113,7 @@ export function BarList({ result, data, marks }: BarListProps) {
               <span className="flex min-w-0 items-center gap-2.5 @max-[292px]:contents">
                 <span
                   aria-hidden="true"
-                  className={`${ROW_BAR} w-(--bar-inline) shrink-0 rounded-hair font-figure text-figure font-semibold ${STAGE_FIGURE} ${index === leading ? 'bg-series-1' : 'bg-pale'} @max-[292px]:col-span-2 @max-[292px]:row-start-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)`}
+                  className={`${ROW_BAR} w-(--bar-inline) shrink-0 rounded-hair font-figure text-figure font-semibold ${STAGE_FIGURE} ${index === leading ? 'bg-series-1' : QUIET_BAR} @max-[292px]:col-span-2 @max-[292px]:row-start-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)`}
                   style={barStyle(value, largest, figure)}
                 />
                 <span

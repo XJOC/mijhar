@@ -1,77 +1,114 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 
-import { columnAlign } from '../../../components/DataTable';
 import { rowWindow } from '../../../components/DataTableWindow';
 import { RiyalSymbol } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import { useMarks, type Marks } from '../drillContext';
 import { formatCell } from './format';
+import { matrixScale, type MatrixScale } from './matrix';
 import type { Pivot } from './pivot';
+
+/** One side of the table: its column, and what stands on it, as a person reads them. */
+export interface PivotAxis {
+  /** The column as the answer names it, which a click sends. */
+  column: string;
+  label: string;
+  /** The names in the pivot's order: dates in words, values under the names given to them. */
+  names: string[];
+}
 
 interface Props {
   pivot: Pivot;
-  row: string;
-  column: string;
+  row: PivotAxis;
+  column: PivotAxis;
   title: string;
   totals: { rows: boolean; cols: boolean };
   money: boolean;
 }
 
-// As in every other table, figures line up by their units and the outer cells stand on the card's own padding.
-const CELL = `h-11 whitespace-nowrap border-b border-grid bg-panel px-3.5 last:pe-(--cell-x,14px) ${columnAlign(true).text}`;
-const FIRST = 'sticky start-0 z-1 border-b border-grid bg-panel ps-(--cell-x,14px) pe-3.5 text-start font-medium';
-const LAST = 'sticky end-0 border-s border-seam font-semibold max-phone:static';
+// The outer cells stand on the card's own padding, and what is pinned covers the cells that pass under it.
+const FIRST = 'sticky start-0 z-1 bg-panel ps-(--cell-x,14px) pe-3.5 text-start font-medium';
+const LAST = 'sticky end-0 bg-panel ps-3.5 pe-(--cell-x,14px) text-center font-semibold max-phone:static';
+// Names of both axes stand on one line, which is a finger's height where they can be tapped.
+const HEAD = 'h-9 pointer-coarse:h-11';
+// On the answer stage the rows share its height, as a bar list's do, and their words grow with them.
+const STAGE_ROW = 'in-[.answer-stage]:h-[clamp(40px,(100cqb_-_var(--edges))_/_var(--rows)_-_4px,72px)]';
+const STAGE_TEXT = 'in-[.answer-stage]:text-[length:clamp(var(--text-figure),min(36cqb_/_var(--rows),1.9cqi),18px)]';
 
 function useAxisMarks(names: string[], axis: string, action: 'all' | 'rows') {
   const source = useMemo(() => ({ columns: [axis], rows: names.map((name) => [name]), truncated: false }), [names, axis]);
   return useMarks(source, axis, undefined, action);
 }
 
-function Label({ marks, name, index }: { marks: Marks; name: string; index: number }) {
-  if (marks.target(index) === null) return <bdi>{name}</bdi>;
+/** An axis's name. A long one wraps once and then ends, so every row keeps its height. */
+function Name({ marks, shown, index, className }: { marks: Marks; shown: string | undefined; index: number; className: string }) {
+  const words = <bdi className={`line-clamp-2 w-max leading-tight whitespace-normal ${className}`}>{shown}</bdi>;
+  if (marks.target(index) === null) return words;
   return (
     <button
       type="button"
-      className="h-11 text-accent-text hover:underline aria-pressed:font-semibold"
+      className="-mx-1 min-h-9 cursor-pointer rounded-sm px-1 text-start underline decoration-seam-strong decoration-dotted underline-offset-4 pointer-coarse:min-h-11 transition-colors duration-150 ease-standard hover:bg-panel-2 aria-pressed:font-semibold aria-pressed:ring-1 aria-pressed:ring-accent aria-pressed:ring-inset"
       aria-pressed={marks.lit(index)}
       title={marks.hint(index) ?? undefined}
       onClick={(event) => marks.pick(index, event.nativeEvent, event.currentTarget, null)}
     >
-      <bdi>{name}</bdi>
+      {words}
     </button>
   );
 }
 
-function number(value: string | null) {
-  return value === null ? <span className="text-muted" aria-label={t('pivot.none')}>—</span> : <bdi dir="ltr">{formatCell(value)}</bdi>;
+/** A figure, whose title says the whole of it where the cell rounds it. */
+function Value({ cell, scale }: { cell: string | null | undefined; scale: MatrixScale }) {
+  if (cell === null || cell === undefined) return <span className="text-muted" aria-label={t('pivot.none')}>—</span>;
+  const exact = formatCell(cell);
+  const shown = scale.write(cell);
+  return <bdi dir="ltr" title={shown === exact ? undefined : exact}>{shown}</bdi>;
+}
+
+function Tinted({ cell, scale }: { cell: string | null; scale: MatrixScale }) {
+  const tint = scale.tint(cell);
+  const colour = tint === 100 ? 'bg-accent text-on-accent' : 'bg-[color-mix(in_oklab,var(--color-accent)_var(--tint),var(--color-panel))]';
+  return (
+    <td className="p-0.5 last:pe-(--cell-x,2px)">
+      <span
+        style={{ '--tint': `${tint.toFixed(1)}%` } as CSSProperties}
+        className={`flex h-10 min-w-18.5 items-center justify-center rounded-xs px-2.5 font-figure text-figure font-semibold ${colour} ${STAGE_ROW} ${STAGE_TEXT}`}
+      >
+        <Value cell={cell} scale={scale} />
+      </span>
+    </td>
+  );
 }
 
 function Header({ pivot, row, column, totals, money }: Props) {
-  const marks = useAxisMarks(pivot.cols, column, 'rows');
+  const marks = useAxisMarks(pivot.cols, column.column, 'rows');
   return (
-    <thead className="sticky top-0 z-3 bg-panel text-label text-muted [&_th]:border-seam">
+    <thead className={`sticky top-0 z-3 text-label text-muted ${STAGE_TEXT}`}>
       <tr>
-        <th scope="col" rowSpan={2} className={`${FIRST} pb-2.5 align-bottom`}><bdi>{row}</bdi></th>
+        <th scope="col" rowSpan={2} className={`${FIRST} align-bottom`}><span className={`flex items-center ${HEAD}`}><bdi>{row.label}</bdi></span></th>
         {/* The unit belongs to every figure under this name. */}
-        <th scope="colgroup" colSpan={pivot.cols.length} className="h-9 px-3.5 text-start font-medium"><bdi>{column}</bdi> {money && <RiyalSymbol />}</th>
-        {totals.rows && <th scope="col" rowSpan={2} className={`${CELL} ${LAST} pb-2.5 align-bottom`}>{t('pivot.total')}</th>}
+        <th scope="colgroup" colSpan={pivot.cols.length} className="h-7 bg-panel px-2.5 text-start font-medium"><bdi>{column.label}</bdi> {money && <RiyalSymbol />}</th>
+        {totals.rows && <th scope="col" rowSpan={2} className={`${LAST} align-bottom`}><span className={`flex items-center justify-center ${HEAD}`}>{t('pivot.total')}</span></th>}
       </tr>
       <tr>
-        {/* Beside the totals, which start in the row above, the last name is not the outer cell. */}
-        {pivot.cols.map((name, i) => <th key={name} scope="col" className={`${CELL} font-medium ${totals.rows ? 'last:pe-3.5!' : ''}`}><Label marks={marks} index={i} name={name} /></th>)}
+        {pivot.cols.map((name, i) => (
+          <th key={name} scope="col" className={`${HEAD} bg-panel px-2.5 text-center font-medium last:pe-(--cell-x,10px)`}>
+            <Name marks={marks} index={i} shown={column.names[i]} className="mx-auto max-w-40 text-center" />
+          </th>
+        ))}
       </tr>
     </thead>
   );
 }
 
-function Footer({ pivot, totals }: Props) {
+function Footer({ pivot, totals, scale }: Props & { scale: MatrixScale }) {
   if (!totals.cols) return null;
   return (
-    <tfoot className="sticky bottom-0 z-2 bg-panel font-figure text-figure font-semibold">
-      <tr aria-rowindex={pivot.rows.length + 3} className="[&>*]:border-t [&>*]:border-b-0 [&>*]:border-t-seam-strong">
-        <th scope="row" className={`${FIRST} text-control font-semibold!`}>{t('pivot.total')}</th>
-        {pivot.cols.map((col, i) => <td className={CELL} key={col}>{number(pivot.sums[i] ?? null)}</td>)}
-        {totals.rows && <td className={`${CELL} ${LAST}`}>{number(pivot.grand)}</td>}
+    <tfoot className={`sticky bottom-0 z-2 text-figure font-semibold ${STAGE_TEXT}`}>
+      <tr aria-rowindex={pivot.rows.length + 3} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam-strong [&>*]:bg-panel">
+        <th scope="row" className={`${FIRST} font-semibold!`}>{t('pivot.total')}</th>
+        {pivot.cols.map((col, i) => <td className="px-2.5 text-center font-figure last:pe-(--cell-x,10px)" key={col}><Value cell={pivot.sums[i]} scale={scale} /></td>)}
+        {totals.rows && <td className={`${LAST} font-figure`}><Value cell={pivot.grand} scale={scale} /></td>}
       </tr>
     </tfoot>
   );
@@ -81,9 +118,11 @@ function Spacer({ cols, height }: { cols: number; height: number }) {
   return height > 0 ? <tr aria-hidden="true"><td colSpan={cols} className="p-0" style={{ height }} /></tr> : null;
 }
 
+/** Two names across each other: the higher a pair's figure, the more of the brand's colour its cell takes. */
 export function PivotGrid(props: Props) {
   const { pivot, row, title, totals } = props;
-  const marks = useAxisMarks(pivot.rows, row, 'all');
+  const marks = useAxisMarks(pivot.rows, row.column, 'all');
+  const scale = useMemo(() => matrixScale(pivot.cells), [pivot]);
   const [view, setView] = useState({ offset: 0, height: 440, rowHeight: 44 });
   const virtual = pivot.rows.length > 100;
   const limit = Math.max(0, pivot.rows.length * view.rowHeight - view.height);
@@ -93,9 +132,11 @@ export function PivotGrid(props: Props) {
   return (
     <div
       role="region"
-      aria-label={`${title} · ${row} × ${props.column}`}
+      aria-label={`${title} · ${row.label} × ${props.column.label}`}
       tabIndex={0}
-      className="-mx-(--cell-x,0px) max-h-96 min-h-0 flex-1 overflow-auto focus-visible:-outline-offset-2 in-[.answer-stage]:max-h-none"
+      // What the header and the totals leave is the rows' to share.
+      style={{ '--rows': pivot.rows.length, '--edges': totals.cols ? '118px' : '73px' } as CSSProperties}
+      className="-mx-(--cell-x,0px) max-h-96 min-h-0 flex-1 overflow-auto focus-visible:-outline-offset-2 in-[.answer-stage]:max-h-none in-[.answer-stage]:[container-type:size]"
       onScroll={(event) => {
         if (!virtual) return;
         const el = event.currentTarget;
@@ -110,16 +151,18 @@ export function PivotGrid(props: Props) {
           {pivot.rows.slice(range.first, range.last).map((label, i) => {
             const at = range.first + i;
             return (
-              <tr key={label} aria-rowindex={at + 3} className="hover:[&>*]:bg-panel-2">
-                <th scope="row" className={FIRST}><Label marks={marks} name={label} index={at} /></th>
-                {pivot.cols.map((col, j) => <td key={col} className={`${CELL} font-figure text-figure`}>{number(pivot.cells[at]?.[j] ?? null)}</td>)}
-                {totals.rows && <td className={`${CELL} ${LAST} font-figure text-figure`}>{number(pivot.totals[at] ?? null)}</td>}
+              <tr key={label} aria-rowindex={at + 3}>
+                <th scope="row" className={`${FIRST} ${STAGE_TEXT}`}>
+                  <Name marks={marks} index={at} shown={row.names[at]} className="max-w-72 max-phone:max-w-36" />
+                </th>
+                {pivot.cols.map((col, j) => <Tinted key={col} cell={pivot.cells[at]?.[j] ?? null} scale={scale} />)}
+                {totals.rows && <td className={`${LAST} font-figure text-figure ${STAGE_TEXT}`}><Value cell={pivot.totals[at]} scale={scale} /></td>}
               </tr>
             );
           })}
           <Spacer cols={cols} height={range.after} />
         </tbody>
-        <Footer {...props} />
+        <Footer {...props} scale={scale} />
       </table>
     </div>
   );

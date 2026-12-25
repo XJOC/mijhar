@@ -1,5 +1,6 @@
 import type { ChartType, QueryResult, TextCardType, VisualConfig, Widget } from '../../api/types';
 import { drawsBarList } from './charts/barLayout';
+import { severalNumbers } from './charts/kpi';
 
 /** A card that runs a query and draws its result. */
 export type QueryWidget = Widget & { chart_type: ChartType };
@@ -59,6 +60,18 @@ export function isKpiLike(type: Widget['chart_type']): type is 'kpi' | 'progress
 /** One figure and its comparison, with nothing drawn under it: no table behind it is worth a switch. */
 export function isLoneFigure({ chart_type: type, visual_config: visual }: { chart_type: ChartType; visual_config: VisualConfig }): boolean {
   return isKpiLike(type) && visual.kpi_mode !== 'series';
+}
+
+/**
+ * How many numbers a card shows together, each under its name; 0 for one number and for every other drawing. Before
+ * the answer is in, the settings say it.
+ */
+export function numbersShown({ chart_type: type, visual_config: visual }: { chart_type: ChartType; visual_config: VisualConfig }, result: QueryResult | undefined): number {
+  if (type !== 'kpi' || visual.kpi_mode === 'series') {
+    return 0;
+  }
+  const count = result === undefined ? visual.y.length : (severalNumbers(result, visual)?.length ?? 0);
+  return count > 1 ? count : 0;
 }
 
 /** Cards whose title steps back, because the figure or the bars under it lead. */

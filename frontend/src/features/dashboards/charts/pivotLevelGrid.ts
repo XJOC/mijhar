@@ -1,6 +1,6 @@
 import { formatCell } from './format';
 import type { PivotNode } from './pivotLevels';
-import { decimalText, pivotValue, type Decimal } from './pivotTotals';
+import { decimalText, pivotValue, roundDecimal, type Decimal } from './pivotTotals';
 
 export function visiblePivotRows(root: PivotNode, open: ReadonlySet<string>): PivotNode[] {
   const rows: PivotNode[] = [];
@@ -32,13 +32,7 @@ export function togglePivotRow(root: PivotNode, open: ReadonlySet<string>, key: 
 function shownDecimal(value: string): Decimal | undefined {
   const amount = pivotValue(value);
   if (!amount) return undefined;
-  let { units, scale } = amount;
-  if (scale > 2) {
-    const step = 10n ** BigInt(scale - 2);
-    const half = step / 2n;
-    units = (units + (units < 0n ? -half : half)) / step;
-    scale = 2;
-  }
+  let { units, scale } = roundDecimal(amount, 2);
   while (scale > 0 && units % 10n === 0n) {
     units /= 10n;
     scale--;

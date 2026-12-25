@@ -1,6 +1,7 @@
 import type { ChartDataset, Plugin } from 'chart.js';
 import { useCallback, useMemo, useState } from 'react';
 
+import { FLOATING } from '../../../components/menu';
 import { Amount, RiyalSymbol } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import type { Marks } from '../drillContext';
@@ -128,7 +129,7 @@ function Tip({ tip, step, money, hint }: { tip: ChartTip; step: WaterfallStep; m
       ref={ref}
       dir={document.documentElement.dir}
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 text-label text-ink"
+      className={`pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 ${FLOATING} px-2.75 py-2.25 text-label text-ink`}
       style={{ top: tip.y, left: tipLeft(tip, size?.width ?? 0) }}
     >
       <p className="truncate text-label-small text-muted">{step.name}</p>

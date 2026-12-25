@@ -44,7 +44,7 @@
   "chart.missing_column": "O cartão aponta para uma coluna que não está no resultado da consulta. Edite o cartão. Coluna:",
   "chart.pie_negative": "Gráficos de pizza não podem exibir valores negativos. Escolha um gráfico de barras ou uma tabela.",
   "chart.pie_multiple_values": "Um gráfico de pizza exibe uma coluna de valor. Escolha uma única coluna",
-  "kpi.columns": "Um cartão de KPI precisa de uma coluna ou de duas colunas chamadas current_value e previous_value",
+  "kpi.columns": "Cada coluna do resultado é um número exibido com o seu nome. Para comparar um número com um anterior, chame as duas colunas de current_value e previous_value",
   "kpi.up": "Para cima",
   "kpi.down": "Para baixo",
   "table.rows.many": "{count} de linhas",

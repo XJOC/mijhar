@@ -43,7 +43,7 @@
   "chart.missing_column": "Die Karte verweist auf eine Spalte, die nicht im Abfrageergebnis enthalten ist. Bearbeiten Sie die Karte. Spalte:",
   "chart.pie_negative": "Kreisdiagramme können keine negativen Werte anzeigen. Wählen Sie ein Balkendiagramm oder eine Tabelle.",
   "chart.pie_multiple_values": "Ein Kreisdiagramm zeigt eine Wertespalte an. Wählen Sie eine einzelne Spalte aus",
-  "kpi.columns": "Eine KPI-Karte benötigt eine Spalte oder zwei Spalten namens current_value und previous_value",
+  "kpi.columns": "Jede Spalte des Ergebnisses ist eine Zahl unter ihrem Namen. Um eine Zahl mit einer früheren zu vergleichen, nennen Sie die beiden Spalten current_value und previous_value",
   "kpi.up": "Gestiegen",
   "kpi.down": "Gesunken",
   "table.rows.one": "1 Zeile",

@@ -1,4 +1,5 @@
 import { t } from '../../../i18n';
+import { addsUp } from '../../dashboards/charts/addsUp';
 import type { ChartData } from '../../dashboards/charts/chartData';
 import { figureText } from '../../dashboards/charts/figure';
 import { figureEm } from '../../dashboards/charts/figureWidth';
@@ -31,7 +32,8 @@ export function printedPie(data: ChartData, colors: readonly string[]) {
     share: shares[index] ?? '',
   }));
   return {
-    total: formatFixed(pieSum(data) ?? 0, series?.decimals ?? null),
+    /** Null when the slices' values make none. */
+    total: addsUp(series?.name ?? '') ? formatFixed(pieSum(data) ?? 0, series?.decimals ?? null) : null,
     money: series?.money === true,
     other: data.other,
     slices,
@@ -66,9 +68,12 @@ export function pieLayout(box: Box, pie: PrintedPie) {
 
 /** Real PDF text inside the ring, scaled to its hole including the currency glyph. */
 function ring(src: string, side: number, pie: PrintedPie, { colors }: Paint): Html {
+  const square = `width:${String(side)}px;height:${String(side)}px`;
+  if (pie.total === null) {
+    return div(`flex-shrink:0;${square}`, img(src, side, side));
+  }
   const hole = side * RING_CUTOUT;
   const size = Math.min(26, Math.floor((hole * 0.84) / figureEm(pie.total, '', pie.money)));
-  const square = `width:${String(side)}px;height:${String(side)}px`;
   const centre = div(`position:absolute;inset:0;${square};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px`, [
     figure(pie.total, pie.money, colors.ink, size, 700),
     div(`font-size:${side < 120 ? '9' : '11'}px;color:${colors.muted}`, txt(t('chart.pie_total'))),

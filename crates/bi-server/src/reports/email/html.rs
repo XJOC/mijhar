@@ -300,8 +300,10 @@ fn table_block(page: &mut Page, table: &Table) {
 pub(super) fn table_note(table: &Table) -> Option<String> {
     let shown = table.rows.len();
     let has_more_rows = table.cut || usize::try_from(table.count).is_ok_and(|count| count > shown);
-    if !has_more_rows && !table.more_columns {
-        return None;
+    if !has_more_rows {
+        return table
+            .more_columns
+            .then(|| "أعمدة أخرى في اللوحة".to_owned());
     }
     let total = if table.cut {
         format!("أكثر من {}", grouped(&table.count.to_string()))

@@ -41,8 +41,10 @@ function periodOfResult(type: ChartType, visual: VisualConfig, result: QueryResu
     const year = omittedYear(points.map((point) => point.label));
     return year === null ? last.shown : `${last.shown} ${year}`;
   }
-  const x = OVER_TIME.includes(type) ? resolveAxes(result, type, visual).x : null;
-  return x === null || !result.columns.includes(x) ? null : omittedYear(axisLabels(result, x));
+  // A pivot writes its dates on either side of the table, each once.
+  const axes = type === 'pivot' ? [visual.x, visual.col_col ?? null] : [OVER_TIME.includes(type) ? resolveAxes(result, type, visual).x : null];
+  const years = axes.map((x) => (x === null || !result.columns.includes(x) ? null : omittedYear([...new Set(axisLabels(result, x))])));
+  return years.find((year) => year !== null) ?? null;
 }
 
 /** What a card's header adds after its title, in muted text: the period, then the unit ("2026، بالريال"). */

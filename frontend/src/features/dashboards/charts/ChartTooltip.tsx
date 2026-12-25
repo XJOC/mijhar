@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { FLOATING } from '../../../components/menu';
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import type { ChartData } from './chartData';
@@ -52,6 +53,26 @@ function TipValue({ row }: { row: TipRow }) {
   return row.money ? <Amount>{text}</Amount> : <>{text}</>;
 }
 
+function Swatch({ row }: { row: TipRow }) {
+  return <span aria-hidden="true" className={`shrink-0 rounded-hair ${row.square ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: row.color }} />;
+}
+
+const FIGURE = 'ms-auto ps-3 font-figure text-figure text-ink';
+
+/** One series' point on one line: the card's title has already said what is measured. A slice keeps its colour beside its name. */
+function Reading({ label, row, share, pie }: { label: string; row: TipRow; share: string | undefined; pie: boolean }) {
+  return (
+    <p className="flex items-center gap-1.5 text-label text-ink-2">
+      {pie && <Swatch row={{ ...row, square: true }} />}
+      <span className="min-w-0 whitespace-normal wrap-anywhere">{label}</span>
+      <span dir="ltr" className={`${FIGURE} font-semibold`}>
+        <TipValue row={row} />
+      </span>
+      {share && <span dir="ltr" className="font-figure text-muted">{share}</span>}
+    </p>
+  );
+}
+
 /** Keep the full tooltip inside the canvas, including slices at twelve and six o'clock. */
 function useTipPosition(tip: ChartTip) {
   const ref = useRef<HTMLDivElement>(null);
@@ -73,13 +94,17 @@ function useTipPosition(tip: ChartTip) {
 }
 
 /**
- * The raised panel beside the crosshair: the x label, then each series with
- * its swatch and value. Its text runs in the page's direction.
+ * The raised panel beside the crosshair: the x label with its value, or under
+ * it each of several series with its swatch and value. Its text runs in the
+ * page's direction.
  */
 export function ChartTooltip(props: ChartTooltipProps) {
-  const { tip, data, dir } = props;
+  const { tip, data, dir, pie } = props;
   const first = tip.points[0];
+  const label = first === undefined ? '' : (data.shown[first.index] ?? '');
   const share = first && props.shares?.[first.index];
+  const rows = tipRows(props);
+  const [only] = rows;
   const { ref, position } = useTipPosition(tip);
   return (
     <div
@@ -87,19 +112,24 @@ export function ChartTooltip(props: ChartTooltipProps) {
       aria-hidden="true"
       dir={dir}
       style={position}
-      className="pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 whitespace-nowrap"
+      className={`pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 ${FLOATING} px-2.75 py-2.25 whitespace-nowrap`}
     >
-      {first !== undefined && <p className="text-label-small whitespace-normal text-muted wrap-anywhere">{data.shown[first.index]}</p>}
-      {tipRows(props).map((row, index) => (
-        <p key={index} className="flex items-center gap-1.5 text-label text-ink-2">
-          <span aria-hidden="true" className={`shrink-0 rounded-hair ${row.square ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: row.color }} />
-          <span className="min-w-0 truncate">{row.name}</span>
-          <span dir="ltr" className="ms-auto ps-3 font-figure text-figure text-ink">
-            <TipValue row={row} />
-          </span>
-          {share && <span dir="ltr" className="font-figure text-muted">{share}</span>}
-        </p>
-      ))}
+      {data.series.length === 1 && only !== undefined ? (
+        <Reading label={label} row={only} share={share} pie={pie} />
+      ) : (
+        <>
+          {first !== undefined && <p className="text-label-small whitespace-normal text-muted wrap-anywhere">{label}</p>}
+          {rows.map((row, index) => (
+            <p key={index} className="flex items-center gap-1.5 text-label text-ink-2">
+              <Swatch row={row} />
+              <span className="min-w-0 truncate">{row.name}</span>
+              <span dir="ltr" className={FIGURE}>
+                <TipValue row={row} />
+              </span>
+            </p>
+          ))}
+        </>
+      )}
       {props.hint !== undefined && props.hint !== null && <p className="border-t border-seam pt-1.5 text-label-small whitespace-normal text-muted wrap-anywhere">{props.hint}</p>}
     </div>
   );
