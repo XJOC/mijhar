@@ -115,7 +115,7 @@ export const MORE_ACTION =
  * the words are short, six of them leave "refresh" no room to write its time, which its name still says.
  */
 export const NAMED_ACTIONS =
-  'flex flex-wrap items-center gap-0.5 stacked:grid stacked:w-full stacked:auto-cols-[minmax(0,auto)] stacked:grid-flow-col stacked:items-stretch short-words:has-[>:nth-child(6)]:[&_time]:hidden';
+  'flex flex-wrap items-center gap-0.5 stacked:grid stacked:w-full stacked:auto-cols-[minmax(0,auto)] stacked:grid-flow-col stacked:items-stretch stacked:gap-x-0 short-words:has-[>:nth-child(6)]:[&_time]:hidden';
 
 /** The room a page's name takes beside its actions: its own length on one line, past which the actions go under it. */
 export const NAME_ROOM = 'min-w-0 max-w-full grow';

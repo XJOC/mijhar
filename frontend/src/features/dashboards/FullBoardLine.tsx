@@ -31,7 +31,7 @@ export function FullBoardLine({ filters, widgets }: { filters: readonly Dashboar
   const exit = useRef<HTMLButtonElement>(null);
   useEffect(() => exit.current?.focus({ preventScroll: true }), []);
   return (
-    <div ref={line} className="flex min-h-control flex-wrap items-center justify-end gap-x-4 gap-y-2 text-control text-muted max-phone:pb-1.5">
+    <div ref={line} className="flex min-h-control flex-wrap items-center justify-end gap-x-4 gap-y-2 text-control text-muted pb-1.5">
       {oldest !== null && (
         <span>
           {t('board.updated')}{' '}
