@@ -9,9 +9,10 @@ use std::cmp::Ordering;
 
 use bi_engine::limits::Output;
 use bi_store::decimal::Decimal;
-use bi_store::json_fields::Pick;
+use bi_store::json_fields::{Pick, TableColumn};
 use bi_store::repos::alerts::Op;
 
+use crate::mail::Columns;
 use crate::query::scan::{Cell, Handlers, scan};
 
 /// Rows and columns a table alert keeps for its message.
@@ -26,8 +27,9 @@ pub enum Shape<'a> {
     Card { preferred: Option<&'a str> },
     /// A column of any card, made one number by `pick`.
     Column { name: &'a str, pick: Pick },
-    /// "Rows appear": whether there is a row, and the first few.
-    Rows,
+    /// "Rows appear": whether there is a row, and the first few, with the
+    /// columns the card shows.
+    Rows { settings: &'a [TableColumn] },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,7 +126,8 @@ struct Parsed {
 
 struct Reader<'a> {
     shape: Shape<'a>,
-    columns: Vec<String>,
+    /// The columns of the sample; none for a number.
+    listed: Columns<'a>,
     /// The column the number is in; unused by "rows appear".
     at: usize,
     rows: u64,
@@ -139,7 +142,7 @@ impl<'a> Reader<'a> {
     fn new(shape: Shape<'a>) -> Self {
         Self {
             shape,
-            columns: Vec::new(),
+            listed: Columns::default(),
             at: 0,
             rows: 0,
             sample: Vec::new(),
@@ -152,30 +155,31 @@ impl<'a> Reader<'a> {
     fn columns(&mut self, names: &[String]) -> Result<(), ValueError> {
         let find = |wanted: &str| names.iter().position(|name| name == wanted);
         self.at = match self.shape {
-            Shape::Rows => 0,
+            Shape::Rows { settings } => {
+                self.listed = Columns::of(settings, names, SAMPLE_COLUMNS);
+                0
+            }
             Shape::Column { name, .. } => find(name).ok_or(ValueError::ColumnMissing)?,
             Shape::Card {
                 preferred: Some(name),
             } => find(name).ok_or(ValueError::ColumnMissing)?,
             Shape::Card { preferred: None } => find("current_value").unwrap_or(0),
         };
-        self.columns = names.to_vec();
         Ok(())
     }
 
     fn row(&mut self, cells: &[Cell]) -> Result<(), ValueError> {
         self.rows += 1;
-        if matches!(self.shape, Shape::Rows) {
+        if matches!(self.shape, Shape::Rows { .. }) {
             if self.sample.len() < SAMPLE_ROWS {
-                self.sample
-                    .push(cells.iter().take(SAMPLE_COLUMNS).map(Cell::text).collect());
+                self.sample.push(self.listed.cells(cells));
             }
             return Ok(());
         }
         let cell = cells.get(self.at).unwrap_or(&Cell::Null);
         match self.shape {
             Shape::Card { .. } if self.rows == 1 => self.kept = Some(number(cell)?),
-            Shape::Card { .. } | Shape::Rows => {}
+            Shape::Card { .. } | Shape::Rows { .. } => {}
             Shape::Column { pick, .. } => self.pick(pick, cell)?,
         }
         Ok(())
@@ -221,10 +225,10 @@ impl<'a> Reader<'a> {
 
     fn finish(self, truncated: bool) -> Result<Reading, ValueError> {
         match self.shape {
-            Shape::Rows => Ok(Reading::Rows(Sample {
+            Shape::Rows { .. } => Ok(Reading::Rows(Sample {
                 count: self.rows,
                 more: truncated,
-                columns: self.columns.into_iter().take(SAMPLE_COLUMNS).collect(),
+                columns: self.listed.titles(),
                 rows: self.sample,
             })),
             Shape::Column {
@@ -280,6 +284,9 @@ mod tests {
         }
         writer.finish()
     }
+
+    /// A card without column settings.
+    const PLAIN: Shape<'_> = Shape::Rows { settings: &[] };
 
     fn pick(name: &str, pick: Pick) -> Shape<'_> {
         Shape::Column { name, pick }
@@ -507,7 +514,7 @@ mod tests {
             })
             .collect();
         let out = result(&["a", "b", "c", "d", "e"], &rows);
-        let Reading::Rows(sample) = read(&out, Shape::Rows).unwrap() else {
+        let Reading::Rows(sample) = read(&out, PLAIN).unwrap() else {
             panic!("rows expected");
         };
         assert_eq!(sample.count, 8);
@@ -518,11 +525,32 @@ mod tests {
         assert_eq!(sample.rows[4][0], "4");
 
         let none = result(&["a"], &[]);
-        let Reading::Rows(empty) = read(&none, Shape::Rows).unwrap() else {
+        let Reading::Rows(empty) = read(&none, PLAIN).unwrap() else {
             panic!("rows expected");
         };
         assert_eq!(empty.count, 0);
         assert!(!Reading::Rows(empty).holds(Op::Rows, None));
+    }
+
+    #[test]
+    fn the_sample_holds_no_column_the_card_hides() {
+        let settings: Vec<TableColumn> = serde_json::from_value(serde_json::json!([
+            {"name": "total", "label": "المبلغ"},
+            {"name": "phone", "hidden": true},
+        ]))
+        .unwrap();
+        let out = result(
+            &["id", "phone", "total"],
+            &[vec![Out::Int(7), Out::Text("0500"), Out::Int(12)]],
+        );
+        let rows = Shape::Rows {
+            settings: &settings,
+        };
+        let Reading::Rows(sample) = read(&out, rows).unwrap() else {
+            panic!("rows expected");
+        };
+        assert_eq!(sample.columns, ["المبلغ", "id"]);
+        assert_eq!(sample.rows, [["12", "7"]]);
     }
 
     #[test]
@@ -539,7 +567,7 @@ mod tests {
             writer.cell(Out::Int(n));
             writer.end_row();
         }
-        let Reading::Rows(sample) = read(&writer.finish(), Shape::Rows).unwrap() else {
+        let Reading::Rows(sample) = read(&writer.finish(), PLAIN).unwrap() else {
             panic!("rows expected");
         };
         assert_eq!((sample.count, sample.more), (2, true));
@@ -573,7 +601,7 @@ mod tests {
             rows: 0,
             truncated: false,
         };
-        assert_eq!(read(&output, Shape::Rows), Err(ValueError::Empty));
+        assert_eq!(read(&output, PLAIN), Err(ValueError::Empty));
         assert_eq!(ValueError::Empty.code(), "alert_value_empty");
         assert_eq!(ValueError::ColumnMissing.code(), "alert_column_missing");
     }

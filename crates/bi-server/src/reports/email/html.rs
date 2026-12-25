@@ -1,6 +1,8 @@
 //! The HTML of the report message: tables and inline styles only, which every
 //! mail client draws, written into a buffer with a cap.
 
+use bi_store::decimal::Decimal;
+
 use super::{Facts, ReportMail, change_words, unit_of};
 use crate::mail::format::{clip, escape, grouped};
 use crate::mail::frame::{ACCENT, CORAL, INK_2, MAX_CELL_CHARS, MUTED, PANEL_2, Page, SEAM};
@@ -273,7 +275,8 @@ fn table_block(page: &mut Page, table: &Table) {
     for row in &table.rows {
         page.push("<tr>");
         for (cell, money) in row.iter().zip(&table.money) {
-            let text = if *money {
+            // A missing amount, or one the card names, is no number to put a unit beside.
+            let text = if *money && Decimal::parse(cell).is_some() {
                 format!("{}{}", grouped(cell), unit_of(true))
             } else {
                 cell.clone()

@@ -10,6 +10,7 @@ use bi_store::json_fields::{Goal, KpiMode, VisualConfig};
 use bi_store::models::ChartType;
 
 use super::blocks::{Bars, Body, LAST, Number, Pair, TABLE_COLUMNS, TABLE_ROWS, TOP, Table};
+use crate::mail::Columns;
 use crate::mail::format::clip;
 use crate::mail::frame::MAX_CELL_CHARS;
 use crate::query::scan::{Cell, Handlers, scan};
@@ -66,9 +67,12 @@ enum Keep {
 }
 
 struct Reader<'a> {
+    kind: ChartType,
     single: bool,
     config: &'a VisualConfig,
     columns: Vec<String>,
+    /// The columns of a table that the message lists.
+    listed: Columns<'a>,
     keep: Keep,
 }
 
@@ -91,7 +95,7 @@ pub fn body_of<B: AsRef<[u8]>>(
         chunks,
         Handlers {
             on_columns: |names: Vec<String>| {
-                reader.try_borrow_mut().map_err(|_| ())?.columns = names;
+                reader.try_borrow_mut().map_err(|_| ())?.columns(names);
                 Ok(())
             },
             on_row: |cells: Vec<Cell>| {
@@ -132,14 +136,22 @@ impl<'a> Reader<'a> {
             },
         };
         Self {
+            kind,
             single: matches!(
                 kind,
                 ChartType::Kpi | ChartType::Progress | ChartType::Gauge
             ),
             config,
             columns: Vec::new(),
+            listed: Columns::default(),
             keep,
         }
+    }
+
+    fn columns(&mut self, names: Vec<String>) {
+        let settings = self.config.column_settings(self.kind);
+        self.listed = Columns::of(settings, &names, TABLE_COLUMNS);
+        self.columns = names;
     }
 
     fn row(&mut self, cells: &[Cell]) {
@@ -178,7 +190,13 @@ impl<'a> Reader<'a> {
             Keep::Table { rows, count } => {
                 *count += 1;
                 if rows.len() < TABLE_ROWS {
-                    rows.push(cells.iter().take(TABLE_COLUMNS).map(shown).collect());
+                    let texts = self.listed.cells(cells);
+                    rows.push(
+                        texts
+                            .iter()
+                            .map(|text| clip(text, MAX_CELL_CHARS))
+                            .collect(),
+                    );
                 }
             }
         }
@@ -217,22 +235,18 @@ impl<'a> Reader<'a> {
                 others: others.map(|(sum, count)| (sum.to_string(), count)),
             }),
             Keep::Series(points) => Body::Series(points.into_iter().collect()),
-            Keep::Table { rows, count } => {
-                let shown = self.columns.len().min(TABLE_COLUMNS);
-                Body::Table(Table {
-                    columns: self.columns.iter().take(shown).cloned().collect(),
-                    more_columns: self.columns.len() > TABLE_COLUMNS,
-                    rows,
-                    count,
-                    cut: truncated,
-                    money: self
-                        .columns
-                        .iter()
-                        .take(shown)
-                        .map(|name| self.config.money.contains(name))
-                        .collect(),
-                })
-            }
+            Keep::Table { rows, count } => Body::Table(Table {
+                columns: self.listed.titles(),
+                more_columns: self.listed.more,
+                rows,
+                count,
+                cut: truncated,
+                money: self
+                    .listed
+                    .iter()
+                    .map(|column| self.config.money.contains(&column.name))
+                    .collect(),
+            }),
         };
         Read { body, money }
     }
@@ -520,6 +534,31 @@ mod tests {
             assert_eq!(table.rows[1], ["1", "name 1", "", "true"]);
             assert_eq!(table.money, [false, true, false, false]);
         }
+    }
+
+    #[test]
+    fn a_table_is_mailed_as_its_card_shows_it() {
+        let json = r#"{"columns":["id","phone","total","status"],"rows":[[7,"0500","12.50",1]],"truncated":false}"#;
+        let mut cfg = config(None, &[]);
+        cfg.money = vec!["total".to_owned()];
+        cfg.table_columns = serde_json::from_value(serde_json::json!([
+            {"name": "total", "label": "المبلغ"},
+            {"name": "phone", "hidden": true},
+            {"name": "status", "values": {"1": "مكتمل"}},
+        ]))
+        .unwrap();
+        let Body::Table(table) = read(json, ChartType::Table, &cfg).body else {
+            panic!()
+        };
+        assert_eq!(table.columns, ["المبلغ", "status", "id"]);
+        assert_eq!(table.rows, [["12.50", "مكتمل", "7"]]);
+        assert_eq!(table.money, [true, false, false]);
+        assert!(!table.more_columns);
+        // A chart that a message can only write as a table draws from every column of its result.
+        let Body::Table(table) = read(json, ChartType::Waterfall, &cfg).body else {
+            panic!()
+        };
+        assert_eq!(table.columns, ["id", "phone", "total", "status"]);
     }
 
     #[test]

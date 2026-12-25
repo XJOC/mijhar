@@ -142,7 +142,7 @@ A workbench like the scheduled report editor: no tree above 760px, a breadcrumb 
   - the limit track, drawn with table cells so it renders in Gmail, Outlook and Apple Mail
   - "فوق الحد بـ 3" in amber with the glyph
   - "الفحص السابق: 48 الساعة 6:00 م", muted, so the reader sees which way the number is moving
-- **For "تظهر صفوف":** the count of rows in the same place, and under it the card's first five rows and first four columns, with "أول 5 صفوف من 12" and "الجدول كاملاً في اللوحة". No track.
+- **For "تظهر صفوف":** the count of rows in the same place, and under it the card's first five rows and the first four columns it shows (a hidden column stays out), with "أول 5 صفوف من 12" and "الجدول كاملاً في اللوحة". No track.
 - **The filters line:** "الفترة: اليوم 6 ديسمبر، المدينة: كل المدن. الرقم محسوب بهذه الفلاتر دائماً."
 - **Foot:** the alert sentence in the second person ("يصلك بريد ... ولا يتكرر حتى يعود الرقم إلى 50 أو أقل"), "أضافك إليه بدر العمري. أوقف وصوله إليّ", and "فُحص اليوم الساعة 7:00 م من مشروع «المتجر الإلكتروني». بواسطة مجهر".
 - **Subject and preheader:** the subject is "تنبيه: الطلبات الملغاة اليوم 53، والحد 50". The preheader is "فوق الحد بـ 3 الساعة 7:00 م. الفحص السابق 48." Mail clients show both as plain right-to-left text, where a leading sign moves to the wrong side of the figure. So the distance is a word ("فوق", "تحت"), never a sign, as in `schedule.md`.

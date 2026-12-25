@@ -3,6 +3,7 @@
 //! send through here.
 
 pub mod audience;
+mod columns;
 pub mod config;
 pub mod format;
 pub mod frame;
@@ -19,6 +20,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::error::AppError;
 
+pub(crate) use columns::Columns;
 pub use message::Content;
 pub(crate) use send::{Delivery, Target, deliver_checked};
 

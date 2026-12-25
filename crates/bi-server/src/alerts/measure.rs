@@ -166,7 +166,7 @@ async fn run(
 fn rows_wanted(rule: &Rule<'_>, target: &Target) -> u64 {
     match shape(rule, target) {
         Shape::Card { .. } => 1,
-        Shape::Rows => u64::try_from(SAMPLE_ROWS).unwrap_or(1),
+        Shape::Rows { .. } => u64::try_from(SAMPLE_ROWS).unwrap_or(1),
         Shape::Column { .. } => u64::MAX,
     }
 }
@@ -176,7 +176,9 @@ fn rows_wanted(rule: &Rule<'_>, target: &Target) -> u64 {
 pub fn shape<'a>(rule: &'a Rule<'_>, target: &'a Target) -> Shape<'a> {
     let config = &target.widget.visual_config;
     match (rule.op, rule.value) {
-        (Op::Rows, _) => Shape::Rows,
+        (Op::Rows, _) => Shape::Rows {
+            settings: config.column_settings(target.widget.chart_type),
+        },
         (_, AlertValue::Column(pick)) => Shape::Column {
             name: &pick.column,
             pick: pick.pick,
