@@ -39,7 +39,7 @@
 
 ## الفحوص
 
-على الجهاز، قبل دمج ما دخل `main` أثناء العمل:
+على الجهاز، بعد دمج `main` ومعه صفحة السؤال الجديدة:
 
 | الفحص | النتيجة |
 | --- | --- |
@@ -47,7 +47,7 @@
 | `cargo clippy --workspace --all-targets -- -D warnings` | ناجح |
 | `cargo test --workspace` | 2812 ناجحًا، بلا فشل |
 | `npm run typecheck` و`npm run lint` و`npm run build` | ناجحة |
-| `npm run test` | 3654 ناجحًا، بلا فشل |
+| `npm run test` | 3660 ناجحًا، بلا فشل |
 | `check-rules` واختباره الذاتي | ناجحان |
 
 لم يُشغَّل: `just mem` و`test-db` و`test-stack` و`upgrade-linux`، ولم يُقس حجم أول تحميل قبل التغيير وبعده. مسار الاستعلام لم يتغير ولا ترحيل.
