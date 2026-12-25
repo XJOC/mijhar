@@ -9,7 +9,7 @@ const SHAPES: Record<Layout, { frame: string; head: string; columns: string; bod
     frame: 'on-sheet bg-panel',
     head: 'border-b border-seam pb-3',
     columns: 'phone:[&>aside]:border-e max-phone:[&>aside]:border-b [&>aside]:border-seam',
-    body: '',
+    body: 'max-phone:overflow-visible',
   },
   spaced: {
     frame: '',
@@ -20,7 +20,7 @@ const SHAPES: Record<Layout, { frame: string; head: string; columns: string; bod
 };
 
 // A card on its board keeps the board's ground around it, and runs to the same edges as the board does.
-const BOARD = 'phone:-ms-5 phone:-me-6 max-phone:-mx-4';
+const BOARD = 'phone:-ms-5 phone:-me-6 max-phone:-mx-4 max-phone:overflow-visible';
 
 interface DeskFrameProps {
   /** The organisation's card shape. */
@@ -47,7 +47,7 @@ export function DeskFrame({ shape, head, side, onBoard, children, ref }: DeskFra
       <div className={`grid min-h-0 flex-1 grid-cols-[368px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] max-sheet:grid-cols-[320px_minmax(0,1fr)] max-phone:flex max-phone:flex-col ${style.columns}`}>
         {side}
         {/* What is in it folds by its own width, not the window's. */}
-        <div className={`@container col-start-2 flex min-h-0 min-w-0 flex-col overflow-auto max-phone:flex-1 max-phone:overflow-visible ${onBoard && shape === 'spaced' ? BOARD : style.body}`}>
+        <div className={`@container col-start-2 flex min-h-0 min-w-0 flex-col overflow-auto max-phone:flex-1 ${onBoard && shape === 'spaced' ? BOARD : style.body}`}>
           {children}
         </div>
       </div>

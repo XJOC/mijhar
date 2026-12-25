@@ -31,3 +31,12 @@ test("a table meets the stage's edges, and a drawing starts where its title does
   expect(stage('table')).not.toContain('px-(--cell-x)');
   expect(stage('line')).toContain('px-(--cell-x)');
 });
+
+test('what stands over a drawing leaves it mounted, in the frame that places it', () => {
+  const html = renderToStaticMarkup(
+    <AnswerStage label="Sales" answer={{ chart_type: 'kpi', visual_config: visual }} form="kpi" drawn shape="seamed" over="rows">
+      drawing
+    </AnswerStage>,
+  );
+  expect(html).toMatch(/>rows<\/div><div hidden="" class="[^"]*my-auto[^"]*">drawing<\/div>/);
+});

@@ -57,12 +57,16 @@ interface AnswerStageProps {
   numbers?: number;
   /** Nothing follows the answer on its page, so a lone figure takes the room that is left too. */
   last?: boolean;
+  /** What stands in the drawing's place for now, while the drawing stays mounted under it. */
+  over?: ReactNode;
   className?: string;
   children: ReactNode;
 }
 
+const BODY = '@container flex min-h-0 flex-1 flex-col overflow-auto';
+
 /** The box an answer is drawn in, on the question's page and on the builder's desk alike. */
-export function AnswerStage({ label, answer, form, drawn, shape, numbers = 0, last = false, className = '', children }: AnswerStageProps) {
+export function AnswerStage({ label, answer, form, drawn, shape, numbers = 0, last = false, over = null, className = '', children }: AnswerStageProps) {
   // The brand's colour marks one number, with its trend or without, and nothing else.
   const figure = drawn && form === 'kpi' && numbers === 0;
   const several = drawn && numbers > 0;
@@ -77,7 +81,8 @@ export function AnswerStage({ label, answer, form, drawn, shape, numbers = 0, la
     >
       {/* Out of the flow, so long rows scroll inside the stage instead of stretching it. */}
       <div className="absolute inset-0 flex flex-col">
-        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${drawn && form === 'pie' ? PIE_GROUP : frameClass(answer, drawn, form, numbers, last)}`}>
+        {over !== null && <div className={BODY}>{over}</div>}
+        <div hidden={over !== null} className={`${BODY} ${drawn && form === 'pie' ? PIE_GROUP : frameClass(answer, drawn, form, numbers, last)}`}>
           {children}
         </div>
       </div>
