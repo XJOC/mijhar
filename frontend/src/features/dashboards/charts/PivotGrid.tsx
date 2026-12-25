@@ -1,9 +1,11 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { rowWindow } from '../../../components/DataTableWindow';
-import { t } from '../../../i18n';
+import { Icon } from '../../../components/icons';
+import { plural, t } from '../../../i18n';
 import { useMarks, type Marks } from '../drillContext';
-import { formatCell } from './format';
+import { useColumnsInView, type ColumnsInView } from './columnsInView';
+import { formatCell, formatNumber } from './format';
 import { matrixScale, type MatrixScale } from './matrix';
 import type { Pivot } from './pivot';
 
@@ -24,8 +26,8 @@ interface Props {
   totals: { rows: boolean; cols: boolean };
 }
 
-// The outer cells stand on the card's own padding, and what is pinned covers the cells that pass under it. They dissolve
-// at its edge: cut there, "91,120" would read "1,120". The gradients are physical, so each direction has its own.
+// The outer cells stand on the card's own padding, and what is pinned covers the cells that pass under it, whose colour
+// dissolves at its edge. The gradients are physical, so each direction has its own.
 const FIRST =
   'sticky start-0 z-1 from-transparent to-panel to-[16px] ps-(--cell-x,14px) pe-8 text-start font-medium ltr:bg-linear-to-l rtl:bg-linear-to-r';
 const LAST =
@@ -35,6 +37,8 @@ const HEAD = 'h-9 pointer-coarse:h-11';
 // On the answer stage the rows share its height, as a bar list's do, and their words grow with them.
 const STAGE_ROW = 'in-[.answer-stage]:h-[clamp(40px,(100cqb_-_var(--edges))_/_var(--rows)_-_4px,72px)]';
 const STAGE_TEXT = 'in-[.answer-stage]:text-[length:clamp(var(--text-figure),min(36cqb_/_var(--rows),1.9cqi),18px)]';
+// By arithmetic, so a scroll sets two numbers on the region and touches no cell.
+const WHOLE = 'opacity-[clamp(0,(var(--at)_-_var(--first)_+_1)_*_(var(--last)_-_var(--at)_+_1),1)]';
 
 function useAxisMarks(names: string[], axis: string, action: 'all' | 'rows') {
   const source = useMemo(() => ({ columns: [axis], rows: names.map((name) => [name]), truncated: false }), [names, axis]);
@@ -66,7 +70,12 @@ function Value({ cell, scale }: { cell: string | null | undefined; scale: Matrix
   return <bdi dir="ltr" title={shown === exact ? undefined : exact}>{shown}</bdi>;
 }
 
-function Tinted({ cell, scale }: { cell: string | null; scale: MatrixScale }) {
+/** What a column says while it stands whole. Cut at the edge, "91,120" would read "1,120", so there it keeps its colour and says nothing. */
+function Whole({ at, children }: { at: number; children: ReactNode }) {
+  return <span style={{ '--at': at } as CSSProperties} className={`block transition-opacity duration-150 ease-standard ${WHOLE}`}>{children}</span>;
+}
+
+function Tinted({ cell, at, scale }: { cell: string | null; at: number; scale: MatrixScale }) {
   const tint = scale.tint(cell);
   const colour = tint === 100 ? 'bg-accent text-on-accent' : 'bg-[color-mix(in_oklab,var(--color-accent)_var(--tint),var(--color-panel))]';
   return (
@@ -75,25 +84,68 @@ function Tinted({ cell, scale }: { cell: string | null; scale: MatrixScale }) {
         style={{ '--tint': `${tint.toFixed(1)}%` } as CSSProperties}
         className={`flex h-10 min-w-18.5 items-center justify-center rounded-xs px-2.5 font-figure text-figure font-semibold ${colour} ${STAGE_ROW} ${STAGE_TEXT}`}
       >
-        <Value cell={cell} scale={scale} />
+        <Whole at={at}><Value cell={cell} scale={scale} /></Whole>
       </span>
     </td>
   );
 }
 
-function Header({ pivot, row, column, totals }: Props) {
+type Side = 'start' | 'end';
+
+interface MoreProps {
+  side: Side;
+  count: number;
+  onReach: (side: Side) => void;
+}
+
+/** How many columns are out of view on one side, and the way to them. A pointer's alone: a reader has the whole table, and the arrow keys scroll it. */
+function More({ side, count, onReach }: MoreProps) {
+  const chevron = <Icon name="chevronForward" size={16} className={side === 'end' ? 'rtl:-scale-x-100' : 'ltr:-scale-x-100'} />;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      data-more={side}
+      // Hidden from a reader, it must not take the focus either.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => onReach(side)}
+      className={`flex cursor-pointer items-center gap-0.5 font-medium text-accent-text after:absolute after:-inset-2 hover:underline ${side === 'end' ? 'sticky end-[calc(100%-var(--to)+10px)] ms-auto' : 'relative'}`}
+    >
+      {side === 'start' && chevron}
+      {plural('hbar.more', count, formatNumber(count))}
+      {side === 'end' && chevron}
+    </button>
+  );
+}
+
+// The side's name and both ways fit on one line from here on. In less, the way back waits until nothing is left ahead.
+const BOTH_WAYS = 360;
+
+function Header({ pivot, row, column, totals, view, onReach }: Props & { view: ColumnsInView | null; onReach: MoreProps['onReach'] }) {
   const marks = useAxisMarks(pivot.cols, column.column, 'rows');
+  const ahead = view === null ? 0 : pivot.cols.length - 1 - view.last;
+  const behind = view === null || (ahead > 0 && view.to - view.from < BOTH_WAYS) ? 0 : view.first;
   return (
     <thead className={`sticky top-0 z-3 bg-panel text-label text-muted ${STAGE_TEXT}`}>
       <tr>
-        <th scope="col" rowSpan={2} className={`${FIRST} align-bottom`}><span className={`flex items-center ${HEAD}`}><bdi>{row.label}</bdi></span></th>
-        <th scope="colgroup" colSpan={pivot.cols.length} className="h-7 px-2.5 text-start font-medium"><bdi>{column.label}</bdi></th>
-        {totals.rows && <th scope="col" rowSpan={2} className={`${LAST} align-bottom`}><span className={`flex items-center justify-center ${HEAD}`}>{t('pivot.total')}</span></th>}
+        <th scope="col" data-names="" rowSpan={2} className={`${FIRST} align-bottom`}><span className={`flex items-center ${HEAD}`}><bdi>{row.label}</bdi></span></th>
+        <th scope="colgroup" colSpan={pivot.cols.length} className="h-7 text-start font-medium">
+          {/* It stays in view while its columns pass under the names. */}
+          <span className="flex items-center gap-3">
+            <span className="sticky start-(--from) flex items-center gap-3 ps-2.5">
+              <bdi>{column.label}</bdi>
+              {behind > 0 && <More side="start" count={behind} onReach={onReach} />}
+            </span>
+            {ahead > 0 && <More side="end" count={ahead} onReach={onReach} />}
+          </span>
+        </th>
+        {totals.rows && <th scope="col" data-totals="" rowSpan={2} className={`${LAST} align-bottom`}><span className={`flex items-center justify-center ${HEAD}`}>{t('pivot.total')}</span></th>}
       </tr>
       <tr>
         {pivot.cols.map((name, i) => (
-          <th key={name} scope="col" className={`${HEAD} px-2.5 text-center font-medium last:pe-(--cell-x,10px)`}>
-            <Name marks={marks} index={i} shown={column.names[i]} className="mx-auto max-w-40 text-center" />
+          <th key={name} scope="col" data-column-name="" className={`${HEAD} px-2.5 text-center font-medium last:pe-(--cell-x,10px)`}>
+            <Whole at={i}><Name marks={marks} index={i} shown={column.names[i]} className="mx-auto max-w-40 text-center" /></Whole>
           </th>
         ))}
       </tr>
@@ -107,7 +159,7 @@ function Footer({ pivot, totals, scale }: Props & { scale: MatrixScale }) {
     <tfoot className={`sticky bottom-0 z-2 bg-panel text-figure font-semibold ${STAGE_TEXT}`}>
       <tr aria-rowindex={pivot.rows.length + 3} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam-strong">
         <th scope="row" className={`${FIRST} font-semibold!`}>{t('pivot.total')}</th>
-        {pivot.cols.map((col, i) => <td className="px-2.5 text-center font-figure last:pe-(--cell-x,10px)" key={col}><Value cell={pivot.sums[i]} scale={scale} /></td>)}
+        {pivot.cols.map((col, i) => <td className="px-2.5 text-center font-figure last:pe-(--cell-x,10px)" key={col}><Whole at={i}><Value cell={pivot.sums[i]} scale={scale} /></Whole></td>)}
         {totals.rows && <td className={`${LAST} font-figure`}><Value cell={pivot.grand} scale={scale} /></td>}
       </tr>
     </tfoot>
@@ -123,20 +175,27 @@ export function PivotGrid(props: Props) {
   const { pivot, row, title, totals } = props;
   const marks = useAxisMarks(pivot.rows, row.column, 'all');
   const scale = useMemo(() => matrixScale(pivot.cells), [pivot]);
+  const region = useRef<HTMLDivElement>(null);
+  const columns = useColumnsInView(region, pivot);
   const [view, setView] = useState({ offset: 0, height: 440, rowHeight: 44 });
   const virtual = pivot.rows.length > 100;
   const limit = Math.max(0, pivot.rows.length * view.rowHeight - view.height);
   const offset = virtual ? Math.min(view.offset, limit) : 0;
   const range = rowWindow({ ...view, offset }, pivot.rows.length, virtual ? 8 : 100);
   const cols = pivot.cols.length + 1 + Number(totals.rows);
+  const { first = 0, last = pivot.cols.length - 1, from = 0, to } = columns.view ?? {};
   return (
     <div
+      ref={region}
       role="region"
       aria-label={`${title} · ${row.label} × ${props.column.label}`}
       tabIndex={0}
-      // What the header and the totals leave is the rows' to share.
-      style={{ '--rows': pivot.rows.length, '--edges': totals.cols ? '118px' : '73px' } as CSSProperties}
-      className="-mx-(--cell-x,0px) max-h-96 min-h-0 flex-1 overflow-auto focus-visible:-outline-offset-2 in-[.answer-stage]:max-h-none in-[.answer-stage]:[container-type:size]"
+      // What the header and the totals leave is the rows' to share, and what the names and the totals leave the columns'.
+      style={{
+        '--rows': pivot.rows.length, '--edges': totals.cols ? '118px' : '73px',
+        '--first': first, '--last': last, '--from': `${from.toFixed(1)}px`, '--to': to === undefined ? '100%' : `${to.toFixed(1)}px`,
+      } as CSSProperties}
+      className="-mx-(--cell-x,0px) max-h-96 min-h-0 flex-1 scroll-ps-(--from) scroll-pe-[calc(100%-var(--to))] overflow-auto focus-visible:-outline-offset-2 in-[.answer-stage]:max-h-none in-[.answer-stage]:[container-type:size]"
       onScroll={(event) => {
         if (!virtual) return;
         const el = event.currentTarget;
@@ -145,7 +204,7 @@ export function PivotGrid(props: Props) {
       }}
     >
       <table className="min-w-full border-separate border-spacing-0 whitespace-nowrap text-control" aria-rowcount={2 + pivot.rows.length + Number(totals.cols)}>
-        <Header {...props} />
+        <Header {...props} view={columns.view} onReach={columns.reach} />
         <tbody>
           <Spacer cols={cols} height={range.before} />
           {pivot.rows.slice(range.first, range.last).map((label, i) => {
@@ -155,7 +214,7 @@ export function PivotGrid(props: Props) {
                 <th scope="row" className={`${FIRST} ${STAGE_TEXT}`}>
                   <Name marks={marks} index={at} shown={row.names[at]} className="max-w-72 max-phone:max-w-36" />
                 </th>
-                {pivot.cols.map((col, j) => <Tinted key={col} cell={pivot.cells[at]?.[j] ?? null} scale={scale} />)}
+                {pivot.cols.map((col, j) => <Tinted key={col} cell={pivot.cells[at]?.[j] ?? null} at={j} scale={scale} />)}
                 {totals.rows && <td className={`${LAST} font-figure text-figure ${STAGE_TEXT}`}><Value cell={pivot.totals[at]} scale={scale} /></td>}
               </tr>
             );
