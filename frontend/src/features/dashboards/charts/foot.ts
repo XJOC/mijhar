@@ -51,8 +51,8 @@ export interface FootName {
 
 /**
  * The names written: the last always, which is the one the figure is of, and the others an equal step apart, the smallest
- * that keeps them clear of each other. A plot whose first point stands on its very edge starts there, so that point is
- * named too. No name leaves the plot.
+ * that keeps them clear of each other. Months say from when to when the plot runs, and so does a point that stands on its
+ * very edge: there the first is named too. No name leaves the plot.
  */
 export function footNames(foot: Foot, xAt: (at: number) => number, measure: (name: string) => number, from: number, to: number): FootName[] {
   const start = from + EDGE;
@@ -69,7 +69,7 @@ export function footNames(foot: Foot, xAt: (at: number) => number, measure: (nam
   if (first === undefined || last === undefined || last.x - last.half < start) {
     return [];
   }
-  const ends = foot.points && first.held && clear(first, last);
+  const ends = (!foot.points || first.held) && clear(first, last);
   let kept = [last];
   for (let step = 1; step < names.length; step += 1) {
     const tried = stepped(names.length, step, ends).flatMap((index) => names[index] ?? []);

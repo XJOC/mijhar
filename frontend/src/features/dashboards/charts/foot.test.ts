@@ -60,16 +60,25 @@ test('days that run over several months are named by the months, each in the mid
   // July is the 31 days after the six of June, which are named only where the others leave them room.
   expect(across(1820)).toMatchObject([{ name: 'يونيو', x: 34 }, { name: 'يوليو', x: 210 }, { name: 'أغسطس' }, { name: 'سبتمبر' }, { name: 'أكتوبر' }, { name: 'نوفمبر' }, { name: 'ديسمبر' }]);
   expect(across(460).map(({ name }) => name)).toEqual(['يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']);
-  // On a phone they thin evenly back from the last.
-  expect(across(300).map(({ name }) => name)).toEqual(['أغسطس', 'أكتوبر', 'ديسمبر']);
+  // On a phone they thin between the first whole month and the last.
+  expect(across(300).map(({ name }) => name)).toEqual(['يوليو', 'أكتوبر', 'ديسمبر']);
 });
 
-test('the last month is named also where the plot shows only its first days, and the others step back from it', () => {
+test('the last month is named also where the plot shows only its first days', () => {
   const days = dates('2026-12-06', 183);
   const foot = plotFoot(days, formatDateLabels(days));
   const across = (plot: number) => footNames(foot, (at) => (at * plot) / 182, () => 40, 0, plot);
   expect(across(300).map(({ name }) => name)).toEqual(['يونيو', 'سبتمبر', 'ديسمبر']);
   expect(across(300).at(-1)?.x).toBe(300 - 14 - 20);
+});
+
+test('a year of weeks says the month it starts with, whatever the width', () => {
+  const weeks = dates('2026-12-27', 52, 7);
+  const foot = plotFoot(weeks, formatDateLabels(weeks));
+  for (const plot of [362, 700, 1000, 1200]) {
+    const names = footNames(foot, (at) => (at * plot) / 51, () => 44, 0, plot).map(({ name }) => name);
+    expect([names[0], names.at(-1)]).toEqual(['يناير', 'ديسمبر']);
+  }
 });
 
 test('the days of two months keep their own names', () => {
