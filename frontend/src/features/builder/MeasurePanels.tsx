@@ -63,6 +63,11 @@ function columnOptions(env: ReturnType<typeof useBuilderEnv>, fn: ColumnMeasure[
     .flatMap((group) => group.columns.map((column) => column.ref));
 }
 
+/** The column a changed function reads: the same one while it can, else the first it can. */
+export function keptColumn(options: readonly ColumnRef[], current: ColumnRef | undefined): ColumnRef | undefined {
+  return options.find((ref) => current !== undefined && sameRef(ref, current)) ?? options[0] ?? current;
+}
+
 function refText(ref: ColumnRef): string {
   return isComputedRef(ref) ? ref.computed : `${ref.table}.${ref.name}`;
 }
@@ -104,7 +109,7 @@ export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onBack,
   const nameProblem = taken.includes(measure.as) ? 'builder.err.duplicate' : textProblem('name', measure.as);
   const ready = nameProblem === null && (measure.fn === 'count' || options.some((ref) => sameRef(ref, measure.column)));
   const changeFn = (fn: MeasureFn) => {
-    const column = fn === 'count' ? undefined : (columnOptions(env, fn)[0] ?? ('column' in measure ? measure.column : undefined));
+    const column = fn === 'count' ? undefined : keptColumn(columnOptions(env, fn), 'column' in measure ? measure.column : undefined);
     const next: BuilderMeasure = fn === 'count' || column === undefined ? { fn: 'count', as: measure.as } : { fn, column, as: measure.as };
     setMeasure(named ? next : { ...next, as: defaultMeasureName(next, taken) });
   };
