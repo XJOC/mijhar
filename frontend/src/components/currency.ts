@@ -6,14 +6,8 @@ export type Currency = string;
 /** What amounts are in until the organization chooses another currency. */
 export const RIYAL: Currency = 'SAR';
 
-/** The ISO 4217 currencies people pay with today. The browser's own list also holds those that were withdrawn. */
-export const CURRENCIES: readonly Currency[] = (
-  'SAR AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK ' +
-  'DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR ' +
-  'KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB ' +
-  'PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS ' +
-  'UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG'
-).split(' ');
+/** The choices, in the order they are listed: the Gulf and its neighbours, then the currencies most trade is in. */
+export const CURRENCIES: readonly Currency[] = 'SAR AED KWD QAR BHD OMR EGP JOD IQD MAD USD EUR GBP TRY INR PKR CNY JPY RUB BRL'.split(' ');
 
 /**
  * What every amount is in: the organization's setting (`Identity.currency`). It stands on the page's root, where the
@@ -47,7 +41,7 @@ function findSign(code: Currency): string {
 
 const signs = new Map<Currency, string>();
 
-/** The sign written beside an amount, such as "$", "د.إ" or "CHF". The riyal's is drawn (`CurrencySign`). */
+/** The sign written beside an amount, such as "$", "د.إ" or "R$". The riyal's is drawn (`CurrencySign`). */
 export function currencySign(code: Currency): string {
   const sign = signs.get(code) ?? findSign(code);
   signs.set(code, sign);
@@ -72,9 +66,9 @@ export function writtenUnit(): string {
   return code === RIYAL ? t('chart.in_riyals') : currencyName(code);
 }
 
-/** Every currency under its name in the page's language, in that language's order. */
+/** The choices under their names in the page's language. */
 export function namedCurrencies(): { code: Currency; name: string }[] {
-  return CURRENCIES.map((code) => ({ code, name: currencyName(code) })).sort((a, b) => a.name.localeCompare(b.name, language.code));
+  return CURRENCIES.map((code) => ({ code, name: currencyName(code) }));
 }
 
 /** The space between a sign and its figure, in em of the figure. */

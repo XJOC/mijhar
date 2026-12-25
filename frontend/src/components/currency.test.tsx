@@ -27,7 +27,7 @@ test('a preview shows its draft currency over the saved one', () => {
 
 test('a bare sign belongs to one currency, and the others that share it say which they are', () => {
   expect(['USD', 'EUR', 'GBP', 'JPY', 'TRY', 'INR'].map(currencySign)).toEqual(['$', '€', '£', '¥', '₺', '₹']);
-  expect(currencySign('CAD')).toBe('CA$');
+  expect(currencySign('CNY')).toBe('CN¥');
   const bare = CURRENCIES.filter((code) => ['$', '£', '¥'].includes(currencySign(code)));
   expect(bare.sort()).toEqual(['GBP', 'JPY', 'USD']);
 });
