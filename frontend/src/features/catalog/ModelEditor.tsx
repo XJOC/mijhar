@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { modelSourceColumns } from '../../api/catalog';
 import type { Meaning, Model, ModelDraft, ModelField } from '../../api/catalogTypes';
 import { ApiError } from '../../api/client';
+import { currencyName } from '../../components/currency';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Field, inputClass } from '../../components/form';
@@ -297,7 +298,7 @@ function MeaningInput({ field, type, previous, errors, update }: RowProps) {
           {attrs => (
             <select {...attrs} value={field.unit ?? ''} className={input} onChange={e => update({ unit: e.target.value })}>
               <option value="">{t('modelsUi.chooseCurrency')}</option>
-              <option value="riyal">{t('money.riyal')}</option>
+              <option value="riyal">{currencyName()}</option>
               <option value="halala">{t('modelsUi.halala')}</option>
             </select>
           )}

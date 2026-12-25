@@ -55,8 +55,8 @@ export function SettingsToggle({ settings: { open, toggle } }: { settings: Pick<
   );
 }
 
-/** The database's line at the head of the side; no line where there is nothing to choose. */
-export const SIDE_DATABASE = 'shrink-0 border-b border-seam px-4 py-0.5 empty:hidden max-phone:px-3.5 max-phone:py-1';
+/** The database at the head of the side, on the edge its steps stand on; no room is kept where there is nothing to choose. */
+export const SIDE_DATABASE = 'shrink-0 px-5 pt-4 empty:hidden max-sheet:px-4 max-phone:px-3.5 max-phone:pt-3.5';
 
 interface DeskSideProps {
   settings: DisplaySettings;

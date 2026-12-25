@@ -18,7 +18,7 @@ fn base() -> AlertMail {
             value: "48".to_owned(),
             at: at("2026-12-09 15:00:00"),
         }),
-        money: false,
+        unit: String::new(),
         filters: vec![("الفترة".to_owned(), "2026-12-09".to_owned())],
         open_url: "https://bi.example.com/dashboards/4?day=2026-12-09".to_owned(),
         leave_url: "https://bi.example.com/alerts/7/leave".to_owned(),
@@ -119,7 +119,7 @@ fn the_distance_is_a_word_never_a_sign() {
 #[test]
 fn money_follows_the_figure_and_numbers_are_grouped() {
     let mut mail = base();
-    mail.money = true;
+    mail.unit = " ر.س".to_owned();
     mail.reading = Reading::Number("1234567.50".to_owned());
     mail.limit = Some("1000000".to_owned());
     let sent = render(&mail);

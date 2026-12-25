@@ -20,7 +20,7 @@ import { plotFace, wordWidth } from './plotFace';
 import { PieNames } from './PieNames';
 import { PieTotal } from './PieTotal';
 import { pieShares, pieSum } from './pieSum';
-import { leftOut } from './splitData';
+import { leftOut, namesSeries } from './splitData';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
 import { useSize } from './useSize';
@@ -68,7 +68,7 @@ function CanvasPlot({ data, type, label, cols, rows, plot }: CanvasPlotProps) {
   const reading = pie !== null && names !== 'none' && inspected !== null && inspected < data.shown.length ? inspected : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar' || data.stack !== undefined} note={leftOut(data)} />}
+      {pie === null && legend && namesSeries(data) && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares={type === 'bar' || data.stack !== undefined} note={leftOut(data)} />}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
           one row tall gives it what is left, so nothing is cut. Keyed by the reading of the
           tokens, the type and the face, because its plugins keep what they were made with. A pie's names sit beside that
@@ -77,7 +77,7 @@ function CanvasPlot({ data, type, label, cols, rows, plot }: CanvasPlotProps) {
         <div ref={ref} className={`flex min-w-0 flex-1 flex-col ${legend ? 'min-h-30' : 'min-h-0'} ${pie !== null ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
           <div className="relative min-h-0 flex-1">
             <ChartCanvas key={`${look.key}-${type}-${face}`} config={config} label={label} activeIndex={pie !== null ? reading ?? active : marks.active ? active : undefined} />
-            {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} series={plot.series} figure={plot.figure} onActive={(at, series) => { setActive(at); setActiveSeries(series); }} />}
+            {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} series={plot.series} piled={data.stack !== undefined} figure={plot.figure} onActive={(at, series) => { setActive(at); setActiveSeries(series); }} />}
             {pie !== null && pie.total !== null && <PieTotal total={pie.total} money={first?.money === true} decimals={first?.decimals ?? null} />}
             {tip !== null && reading === null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie !== null} shares={pie?.shares ?? []} dir={look.theme.dir} current={activeSeries} hint={plot.hintAt(tip.points[0]?.index ?? -1)} />}
           </div>

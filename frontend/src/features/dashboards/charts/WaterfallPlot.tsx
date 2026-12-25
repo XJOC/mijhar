@@ -2,7 +2,7 @@ import type { ChartDataset, Plugin } from 'chart.js';
 import { useCallback, useMemo, useState } from 'react';
 
 import { FLOATING } from '../../../components/menu';
-import { Amount, RiyalSymbol } from '../../../components/Riyal';
+import { Amount, CurrencySign } from '../../../components/Amount';
 import { t } from '../../../i18n';
 import type { Marks } from '../drillContext';
 import { CanvasMarks } from './CanvasMarks';
@@ -163,7 +163,7 @@ export function WaterfallPlot(props: Props) {
   const key = [look.key, marks.litIndex, ...steps.map((s) => s.tone + s.text)].join('|');
   return (
     <div dir="ltr" className="relative min-h-0 flex-1" onPointerLeave={() => setTip(null)}>
-      {money && <span className="absolute start-0 top-0 text-label text-muted"><RiyalSymbol /></span>}
+      {money && <span className="absolute start-0 top-0 text-label text-muted"><CurrencySign /></span>}
       <ChartCanvas key={key} config={config} label={label} activeIndex={marks.active ? focused : undefined} />
       {marks.active && <CanvasMarks marks={marks} label={title} names={steps.map((s) => s.name)} figure={(i) => steps[i]?.text ?? null} onActive={setActive} />}
       {tip !== null && step !== undefined && <Tip tip={tip} step={step} money={money} hint={marks.hint(index)} />}

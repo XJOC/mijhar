@@ -13,7 +13,7 @@ import { printedFace } from './plots';
 // Every word is 7px a character, so the face depends only on the box.
 beforeAll(() => {
   const pen = { font: '', measureText: (text: string) => ({ width: text.length * 7 }) };
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) });
+  vi.stubGlobal('document', { documentElement: { dataset: {} }, createElement: () => ({ getContext: () => pen }) });
 });
 afterAll(() => vi.unstubAllGlobals());
 

@@ -20,10 +20,10 @@ export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-label-small text-muted text-pretty">{children}</p>;
 }
 
-export const STEP_TITLES = ['identity.step_name', 'identity.step_logo', 'identity.step_color', 'identity.step_charts', 'identity.step_shape'] as const satisfies readonly MessageKey[];
+export const STEP_TITLES = ['identity.step_name', 'identity.step_logo', 'identity.step_color', 'identity.step_charts', 'identity.step_shape', 'identity.step_currency'] as const satisfies readonly MessageKey[];
 
 /** "التالي: ..." at the foot of an open step. */
-export function NextStep({ to, onOpen }: { to: 1 | 2 | 3 | 4; onOpen: (step: number) => void }) {
+export function NextStep({ to, onOpen }: { to: 1 | 2 | 3 | 4 | 5; onOpen: (step: number) => void }) {
   return (
     <Button className="mt-0.5 self-start" onClick={() => onOpen(to)}>
       {t('identity.next').replace('{step}', t(STEP_TITLES[to]))}

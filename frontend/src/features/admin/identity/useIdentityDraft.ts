@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } 
 
 import type { ChartMode, Identity } from '../../../api/identity';
 import type { Layout } from '../../../api/types';
+import type { Currency } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { normalizeHex, type Hex } from '../../identity/colorMath';
 import { draftOf, judge, restoreEdits, withLayout, without, type Edits, type PickedLogo, type Slot } from './draft';
@@ -93,6 +94,7 @@ export function useIdentityDraft(saved: Identity, savedLayout: Layout) {
     setSlotError: (slot: Slot, message: string) => setSlotErrors((current) => ({ ...current, [slot]: message })),
     setName: (name: string) => setEdits((current) => ({ ...current, name })),
     setMode: (mode: ChartMode) => setEdits((current) => ({ ...current, mode })),
+    setCurrency: (currency: Currency) => setEdits((current) => ({ ...current, currency })),
     setLayout: (layout: Layout) => setEdits((current) => withLayout(current, layout, savedLayout)),
     ...colorActions(setEdits),
     ...logoActions(setEdits, setSlotErrors),

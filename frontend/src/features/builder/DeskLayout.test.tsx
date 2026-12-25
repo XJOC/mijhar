@@ -37,6 +37,8 @@ function desk(change: Partial<DeskLayoutProps>): string {
     entries: [],
     answer: ({ more }) => <>{more}answer-slot</>,
     onBoard: false,
+    isNew: false,
+    onShow: () => undefined,
     onSql: undefined,
     ...change,
   };
@@ -72,6 +74,37 @@ test('a question shows its steps one under another, with a pill for each choice'
   // Two or more conditions say they hold together.
   expect(words).toContain(t('builder.conditions_all'));
   expect(html).toContain('answer-slot');
+});
+
+test('a new question is asked on a page of its steps, and has no answer beside them until it is asked for', () => {
+  const html = desk({ def: bareDef(), isNew: true });
+  expect(html).toContain(`>${t('desk.show_answer')}</button>`);
+  expect(html).not.toContain('answer-slot');
+  // The order and the shown columns wait for the answer.
+  for (const later of ['data-zone="sort"', t('shelf.all_columns')]) {
+    expect(html).not.toContain(later);
+    expect(desk({ def: bareDef() })).toContain(later);
+  }
+  // One saved already, and one that came with its calculation, stand beside their answer.
+  for (const over of [{ def: bareDef() }, { isNew: true }]) {
+    expect(desk(over)).toContain('answer-slot');
+    expect(desk(over)).not.toContain(t('desk.show_answer'));
+  }
+});
+
+test('the database of a new question stands in the step of its table', () => {
+  const html = desk({ def: bareDef(), isNew: true });
+  const table = html.slice(html.indexOf('data-zone="table"'), html.indexOf('data-zone="measure"'));
+  expect(table).toContain('database-slot');
+  expect(html.split('database-slot')).toHaveLength(2);
+});
+
+test('an empty step of a new question offers ready choices, and the steps beside an answer do not', () => {
+  const asked = text(desk({ def: bareDef(), isNew: true }));
+  const ready = [`${t('builder.fn.sum')} total`, t('desk.bucket.month'), t('builder.preset.this_month')];
+  for (const words of ready) expect(asked).toContain(words);
+  const beside = text(desk({ def: bareDef() }));
+  for (const words of ready) expect(beside).not.toContain(words);
 });
 
 test('joined, the steps and the answer are one sheet; spaced, two cards, except around a card on its board', () => {

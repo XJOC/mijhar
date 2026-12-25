@@ -31,6 +31,8 @@ interface DeskFrameProps {
   side: ReactNode;
   /** What is edited is a card, shown in its board's row. */
   onBoard: boolean;
+  /** What is under the name is as tall as its content, where the shape draws it as a card. */
+  hugs?: boolean;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }
@@ -39,7 +41,7 @@ interface DeskFrameProps {
  * The frame every editor works in, whatever its question is written with (DESIGN.md, Question builder): the name
  * across the page, under it what the question is made of at inline-start, and beside that its answer.
  */
-export function DeskFrame({ shape, head, side, onBoard, children, ref }: DeskFrameProps) {
+export function DeskFrame({ shape, head, side, onBoard, hugs = false, children, ref }: DeskFrameProps) {
   const style = SHAPES[shape];
   return (
     <div ref={ref} data-shape={shape} className={`desk flex min-h-0 min-w-0 flex-col max-phone:min-h-[calc(100dvh-52px)] ${style.frame}`}>
@@ -47,7 +49,7 @@ export function DeskFrame({ shape, head, side, onBoard, children, ref }: DeskFra
       <div className={`grid min-h-0 flex-1 grid-cols-[368px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] max-sheet:grid-cols-[320px_minmax(0,1fr)] max-phone:flex max-phone:flex-col ${style.columns}`}>
         {side}
         {/* What is in it folds by its own width, not the window's. */}
-        <div className={`@container ${side === null ? 'col-span-full' : 'col-start-2'} flex min-h-0 min-w-0 flex-col overflow-auto max-phone:flex-1 ${onBoard && shape === 'spaced' ? BOARD : style.body}`}>
+        <div className={`@container ${side === null ? 'col-span-full' : 'col-start-2'} flex min-h-0 min-w-0 flex-col overflow-auto max-phone:flex-1 ${onBoard && shape === 'spaced' ? BOARD : style.body} ${hugs && shape === 'spaced' ? 'max-h-full self-start max-phone:flex-none max-phone:self-auto' : ''}`}>
           {children}
         </div>
       </div>

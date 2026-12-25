@@ -64,6 +64,9 @@ export interface CardInfo {
 
 export const CardContext = createContext<CardInfo>({ id: null, title: '', rows: false, off: false });
 
+/** Whether a click's menu is open over the board. */
+export const MenuOpenContext = createContext(false);
+
 type BoardReturn = { cardId: number; column: string; value: string };
 export const BoardReturnContext = createContext<BoardReturn | null>(null);
 

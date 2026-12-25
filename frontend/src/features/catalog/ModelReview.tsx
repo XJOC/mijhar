@@ -6,6 +6,7 @@ import type { FieldDraft, Model, ModelDraft } from '../../api/catalogTypes';
 import { ApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { accessDenied, currentAccessKey, handleDirectAccessError } from '../../api/session';
+import { currencyName } from '../../components/currency';
 import { Button } from '../../components/Button';
 import { CellText, numericColumns } from '../../components/DataTable';
 import { Dialog } from '../../components/Dialog';
@@ -231,7 +232,7 @@ export function ModelColumn({ name, type }: { name: string; type: string }) {
 }
 
 function FieldSummary({ field, type, title }: { field: FieldDraft; type: string; title?: MessageKey }) {
-  const unit = field.unit === 'riyal' ? t('money.riyal') : field.unit === 'halala' ? t('modelsUi.halala') : field.unit;
+  const unit = field.unit === 'riyal' ? currencyName() : field.unit === 'halala' ? t('modelsUi.halala') : field.unit;
   return (
     <div className="min-w-0">
       {title && <p className="text-control font-medium text-ink-2">{t(title)}</p>}

@@ -1,7 +1,9 @@
+import { currency, currencySign, RIYAL } from '../../../components/currency';
 import type { ChartTheme } from './chartConfig';
 import type { ChartData, PlotType } from './chartData';
 import { formatMark } from './format';
 import { leadingRow } from './hbar';
+import { namesSeries } from './splitData';
 
 /**
  * How a plot says what it shows (DESIGN.md, Plots that write their own values). One series writes its names and values
@@ -41,10 +43,10 @@ export interface PlotWords {
   leading: number;
 }
 
-/** The words of a plot with one series; null when several share it. */
+/** The words of a plot of one series; null where series have names, which their marks have no room for. */
 export function plotWords(data: ChartData, lit: number | null): PlotWords | null {
-  const [series, second] = data.series;
-  if (series === undefined || second !== undefined) {
+  const [series] = data.series;
+  if (series === undefined || namesSeries(data)) {
     return null;
   }
   const largest = Math.max(0, ...series.values.map((value) => Math.abs(value ?? 0)));
@@ -61,8 +63,6 @@ export const WORD_GAP = 10;
 /** The line of values above flat columns, and the line of names below short marks. */
 export const WORD_LINE = 26;
 
-// The riyal symbol and its space before a figure.
-const SYMBOL_ROOM = 14;
 // A column takes this much of its slot, up to a width past which it reads as a block.
 export const COLUMN_SHARE = 0.84;
 export const THICKEST_COLUMN = 112;
@@ -76,6 +76,12 @@ interface PlotRoom {
   height: number;
 }
 
+/** The currency's sign and its space before a figure. The riyal's is drawn, not written. */
+function signRoom(width: WordWidth): number {
+  const code = currency();
+  return code === RIYAL ? 14 : width(currencySign(code), true) + 4;
+}
+
 function columnFace(words: PlotWords, lowest: number, room: PlotRoom, width: WordWidth): PlotFace {
   const column = Math.min(THICKEST_COLUMN, (room.width / words.names.length) * COLUMN_SHARE);
   if (column < UPRIGHT_FROM) {
@@ -83,7 +89,7 @@ function columnFace(words: PlotWords, lowest: number, room: PlotRoom, width: Wor
   }
   const name = Math.max(...words.names.map((text) => width(text, false)));
   const value = Math.max(...words.values.map((text) => width(text ?? '', true)));
-  if (Math.max(name, value + (words.money ? SYMBOL_ROOM : 0)) + WORD_GAP <= column) {
+  if (Math.max(name, value + (words.money ? signRoom(width) : 0)) + WORD_GAP <= column) {
     return (room.height - WORD_LINE) * lowest >= WORD_LINE + WORD_GAP ? 'flat' : 'flat-under';
   }
   return name + value + 3 * WORD_GAP <= room.height ? 'upright' : 'axes';

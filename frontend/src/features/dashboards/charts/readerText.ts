@@ -12,6 +12,7 @@ import { changeTone, type ChangeTone } from './kpi';
 import type { KpiSeries } from './kpiSeries';
 import type { Progress } from './progress';
 import type { Better } from '../../../api/types';
+import { spokenUnit } from '../../../components/currency';
 
 type Values = Record<string, string>;
 
@@ -21,7 +22,7 @@ function say(key: MessageKey, values: Values): string {
 }
 
 function amount(text: string, money: boolean): string {
-  return money ? `${text} ${t('reader.riyal')}` : text;
+  return money ? `${text} ${spokenUnit()}` : text;
 }
 
 function figure(cell: Cell, money: boolean): string {

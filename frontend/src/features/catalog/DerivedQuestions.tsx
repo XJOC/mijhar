@@ -6,7 +6,7 @@ import type { Model, ModelField, ModelQuestion, NewDerived } from '../../api/cat
 import { errorMessage } from '../../api/errors';
 import { Button, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
-import { Amount } from '../../components/Riyal';
+import { Amount } from '../../components/Amount';
 import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';

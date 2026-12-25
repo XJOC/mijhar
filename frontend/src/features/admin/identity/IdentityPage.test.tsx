@@ -15,6 +15,7 @@ const identity: Identity = {
   primary_color: null,
   second_color: null,
   chart_mode: 'follow',
+  currency: 'SAR',
   tokens: null,
   logos: { light: null, dark: null },
 };

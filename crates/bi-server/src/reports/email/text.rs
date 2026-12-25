@@ -3,7 +3,7 @@
 //! it.
 
 use super::html::{cause_words, table_note};
-use super::{Facts, ReportMail, change_words, unit_of};
+use super::{Facts, ReportMail, change_words};
 use crate::mail::format::{clip, grouped};
 use crate::mail::frame::MAX_CELL_CHARS;
 use crate::reports::blocks::{Body, Number, Pair, Section};
@@ -26,7 +26,7 @@ pub(super) fn build(mail: &ReportMail, facts: &Facts, shown: usize) -> String {
                 title, money, body, ..
             } => {
                 lines.push(clip(title, MAX_CELL_CHARS));
-                lines.extend(body_lines(unit_of(*money), body));
+                lines.extend(body_lines(mail.unit_of(*money), body));
             }
         }
     }

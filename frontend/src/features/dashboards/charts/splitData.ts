@@ -20,6 +20,11 @@ export interface Split {
   left: number;
 }
 
+/** Whether the series are told apart by name. A split chart keeps its names and axes when a filter leaves it one value, or it would turn into another drawing. */
+export function namesSeries({ split, series }: Pick<ChartData, 'split' | 'series'>): boolean {
+  return split !== undefined || series.length > 1;
+}
+
 /** How many values a split chart draws of all it has, when it cannot add up the rest: said wherever the chart is, on paper too. */
 export function leftOut({ split, series }: Pick<ChartData, 'split' | 'series'>): string | null {
   return split === undefined || split.left === 0 ? null : fill(t('chart.split_left'), { shown: formatNumber(series.length), count: formatNumber(series.length + split.left) });

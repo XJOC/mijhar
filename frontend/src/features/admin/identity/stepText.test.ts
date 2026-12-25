@@ -4,7 +4,7 @@ import { t } from '../../../i18n';
 import { judge, type Draft } from './draft';
 import { chartsSummary, colorReport, colorSummary, faviconLine, logoSummary, secondReport, stepsDone } from './stepText';
 
-const draft: Draft = { name: 'Rawasi', primary: '#2747A8', second: '#B8862B', mode: 'follow', light: null, dark: null };
+const draft: Draft = { name: 'Rawasi', primary: '#2747A8', second: '#B8862B', mode: 'follow', currency: 'SAR', light: null, dark: null };
 const square = { url: 'blob:a', width: 64, height: 64, wide: false, picked: null };
 
 const colour = (over: Partial<Draft>) => {
@@ -40,7 +40,8 @@ test('the logo and the tab icon are described by what users will see', () => {
 });
 
 test('a step is ticked when it holds a valid value of the client', () => {
-  expect(stepsDone(draft, judge(draft, {}), 'spaced')).toEqual([true, false, true, true, true]);
+  expect(stepsDone(draft, judge(draft, {}), 'spaced')).toEqual([true, false, true, true, true, false]);
   const mijhar: Draft = { ...draft, name: t('identity.default_name'), primary: null, second: null };
-  expect(stepsDone(mijhar, judge(mijhar, {}), 'seamed')).toEqual([false, false, false, false, false]);
+  expect(stepsDone(mijhar, judge(mijhar, {}), 'seamed')).toEqual([false, false, false, false, false, false]);
+  expect(stepsDone({ ...draft, currency: 'USD' }, judge(draft, {}), 'seamed').at(-1)).toBe(true);
 });

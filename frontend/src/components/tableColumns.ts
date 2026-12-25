@@ -1,6 +1,7 @@
 import type { Cell, QueryResult, TableColumn } from '../api/types';
 import { isDateTimeCell } from '../features/dashboards/charts/dates';
 import { isNumericCell } from '../features/dashboards/charts/format';
+import { signLetters } from './currency';
 
 // A DATE, or a DATETIME or TIMESTAMP, as the server sends it.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,7 +50,7 @@ export function keyLengths({ rows }: QueryResult, raw: readonly boolean[]): (num
  */
 export function shownLengths({ columns, rows }: QueryResult, money: readonly boolean[]): number[] {
   return columns.map((name, index) => {
-    const symbol = money[index] === true ? 2 : 0;
+    const symbol = money[index] === true ? signLetters() : 0;
     let longest = name.length;
     for (const row of rows) {
       const cell = row[index] ?? null;

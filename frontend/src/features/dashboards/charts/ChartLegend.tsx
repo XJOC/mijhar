@@ -8,11 +8,8 @@ interface ChartLegendProps {
   note?: string | null;
 }
 
-/** Above the plot, in the page's own text (DESIGN.md, Line chart). One series needs none. */
+/** Above the plot, in the page's own text (DESIGN.md, Line chart). One series needs none, but on a split chart. */
 export function ChartLegend({ names, colors, squares = false, note = null }: ChartLegendProps) {
-  if (names.length < 2) {
-    return null;
-  }
   return (
     <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label text-ink-2 in-[.answer-stage]:text-[length:clamp(var(--text-label),1.6cqi,18px)]">
       {names.map((name, index) => (

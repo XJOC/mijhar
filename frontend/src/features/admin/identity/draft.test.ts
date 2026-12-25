@@ -10,6 +10,7 @@ const saved: Identity = {
   primary_color: '#2747A8',
   second_color: '#B8862B',
   chart_mode: 'follow',
+  currency: 'SAR',
   tokens: null,
   logos: { light: logo, dark: { ...logo, url: '/api/v1/identity/logo/dark?v=2' } },
 };
@@ -26,7 +27,7 @@ describe('the draft', () => {
   });
 
   test('marks only the step that changed', () => {
-    expect(changed(saved, { name: 'Rawasi ' })).toEqual({ name: false, logo: false, color: false, charts: false, shape: false });
+    expect(changed(saved, { name: 'Rawasi ' })).toEqual({ name: false, logo: false, color: false, charts: false, shape: false, currency: false });
     expect(changed(saved, { name: 'Other' })).toMatchObject({ name: true, logo: false });
     expect(changed(saved, { second: null })).toMatchObject({ color: false, charts: true });
     expect(changed(saved, { dark: 'remove' })).toMatchObject({ logo: true });
@@ -35,7 +36,7 @@ describe('the draft', () => {
   test('holds a card shape only while it differs from the saved one, and marks its step', () => {
     expect(withLayout({}, 'spaced', 'seamed')).toEqual({ layout: 'spaced' });
     expect(withLayout({ layout: 'spaced', name: 'Other' }, 'seamed', 'seamed')).toEqual({ name: 'Other' });
-    expect(changed(saved, { layout: 'spaced' })).toEqual({ name: false, logo: false, color: false, charts: false, shape: true });
+    expect(changed(saved, { layout: 'spaced' })).toEqual({ name: false, logo: false, color: false, charts: false, shape: true, currency: false });
     expect(isChanged(changed(saved, { layout: 'spaced' }))).toBe(true);
   });
 
@@ -59,7 +60,16 @@ describe('the draft', () => {
     expect(isRestored(of(edits), edits)).toBe(true);
     expect(isRestored(of({}), {})).toBe(false);
     expect(isChanged(changed(saved, edits))).toBe(true);
-    expect(inputOf(of(edits))).toEqual({ product_name: t('identity.default_name'), primary_color: null, second_color: null, chart_mode: 'follow' });
+    expect(inputOf(of(edits))).toEqual({ product_name: t('identity.default_name'), primary_color: null, second_color: null, chart_mode: 'follow', currency: 'SAR' });
+  });
+
+  test('a currency is saved with the identity, and a return to Mijhar keeps it', () => {
+    const steps = changed(saved, { currency: 'USD' });
+    expect(steps).toMatchObject({ currency: true, name: false, shape: false });
+    expect(isChanged(steps)).toBe(true);
+    expect(isChanged(changed(saved, { currency: 'SAR' }))).toBe(false);
+    expect(restoreEdits(t('identity.default_name'), { currency: 'USD' }).currency).toBe('USD');
+    expect(inputOf(of({ currency: 'USD' })).currency).toBe('USD');
   });
 
   test('sends the name trimmed', () => {

@@ -14,10 +14,15 @@ export function rowsFooter(rows: number, truncated: boolean): string {
   return truncated ? fill(t('rows.cut'), { count }) : plural('table.rows', rows, count);
 }
 
+/** A clicked value as the tables write it: a date in words. */
+export function valueText(value: string): string {
+  return writtenDate(value) ?? value;
+}
+
 /** The value a mark stands for, or both of them on a split chart, a date as the tables write it. */
 export function markText({ value, split }: { value: string; split?: Pick<RowsBy, 'value'> }): string {
   const values = split === undefined ? [value] : [value, split.value];
-  return values.map((one) => writtenDate(one) ?? one).join(`${t('list.comma')} `);
+  return values.map(valueText).join(`${t('list.comma')} `);
 }
 
 /** One read-only condition of the rows page: a field name and what it is set to. */

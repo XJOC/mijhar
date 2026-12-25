@@ -9,6 +9,7 @@ test('Mijhar has no tokens and no logos, and a client identity has both themes',
     primary_color: null,
     second_color: null,
     chart_mode: 'follow',
+  currency: 'SAR',
     tokens: null,
     logos: { light: null, dark: null },
   } satisfies Identity;
@@ -16,7 +17,7 @@ test('Mijhar has no tokens and no logos, and a client identity has both themes',
     light: { url: '/api/v1/identity/logo/light?v=0', width: 512, height: 128, wide: true },
     dark: null,
   } satisfies IdentityLogos;
-  const input = { product_name: 'ours', primary_color: '#2747A8', second_color: null, chart_mode: 'fixed' } satisfies IdentityInput;
+  const input = { product_name: 'ours', primary_color: '#2747A8', second_color: null, chart_mode: 'fixed', currency: 'USD' } satisfies IdentityInput;
   const client = {
     ...input,
     tokens: {

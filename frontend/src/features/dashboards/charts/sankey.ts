@@ -1,4 +1,5 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { currencyName } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { fill } from '../drill';
 import { formatFigure } from './figure';
@@ -156,7 +157,7 @@ export function nodeValue(node: FlowNode): string | null {
 
 export function sankeyText(chart: Sankey, title: string): string {
   const top = chart.flows.reduce((best, flow) => largestFirst(flow, best) < 0 ? flow : best);
-  const amount = (cell: Cell) => [formatFigure(cell), ...(chart.money ? [t('money.riyal')] : [])].join(' ');
+  const amount = (cell: Cell) => [formatFigure(cell), ...(chart.money ? [currencyName()] : [])].join(' ');
   return fill(t('sankey.summary'), {
     title, nodes: formatNumber(chart.count), layers: formatNumber(chart.layers.length),
     sources: formatNumber(chart.layers[0]?.length ?? 0), total: amount(chart.total),

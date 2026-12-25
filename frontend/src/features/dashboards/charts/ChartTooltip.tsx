@@ -1,11 +1,13 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { FLOATING } from '../../../components/menu';
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
 import { t } from '../../../i18n';
-import { seriesLabel, type ChartData } from './chartData';
+import { MenuOpenContext } from '../drillContext';
+import { seriesLabel, type ChartData, type Series } from './chartData';
 import type { Direction } from './chartConfig';
 import { formatFixed } from './format';
+import { namesSeries } from './splitData';
 import { pileShare, pileTotal, shareText } from './stack';
 import { tipLeft, type ChartTip } from './tooltip';
 
@@ -37,10 +39,17 @@ interface TipRow {
   current: boolean;
 }
 
-function tipRows({ tip, data, colors, pie, squares = [], current = null }: ChartTooltipProps): TipRow[] {
+/** The series that make the pile: a combo's lines measure something else, and count in no total. */
+function pileParts({ data, squares }: ChartTooltipProps): Series[] {
+  return squares === undefined ? data.series : data.series.filter((_, index) => squares[index] === true);
+}
+
+function tipRows(props: ChartTooltipProps): TipRow[] {
+  const { tip, data, colors, pie, squares = [], current = null } = props;
+  const parts = pileParts(props);
   const rows = tip.points.map((point) => {
     const series = data.series[pie ? 0 : point.series];
-    const share = data.stack === 'percent' ? pileShare(data.series, point.series, point.index) : null;
+    const share = data.stack === 'percent' && series !== undefined ? pileShare(parts, parts.indexOf(series), point.index) : null;
     return {
       name: series === undefined ? '' : seriesLabel(series),
       color: colors[pie ? point.index : point.series],
@@ -57,10 +66,11 @@ function tipRows({ tip, data, colors, pie, squares = [], current = null }: Chart
 }
 
 /** The whole of a pile, which its height shows and no part says. */
-function totalRow({ tip, data }: ChartTooltipProps): TipRow | null {
-  const index = tip.points[0]?.index;
-  const [first] = data.series;
-  const total = data.stack === undefined || index === undefined ? null : pileTotal(data.series, index);
+function totalRow(props: ChartTooltipProps): TipRow | null {
+  const index = props.tip.points[0]?.index;
+  const parts = pileParts(props);
+  const [first] = parts;
+  const total = props.data.stack === undefined || index === undefined ? null : pileTotal(parts, index);
   return total === null || first === undefined ? null : { name: t('chart.total'), color: undefined, square: false, value: total, money: first.money, decimals: first.decimals, share: null, current: false };
 }
 
@@ -92,7 +102,7 @@ function Reading({ label, row, share, pie }: { label: string; row: TipRow; share
   );
 }
 
-/** Keep the full tooltip inside the canvas, including slices at twelve and six o'clock. */
+/** Keep the full tooltip inside the canvas, including slices at twelve and six o'clock. One taller than its plot rises over the legend: under the plot the next card would cover its last lines. */
 function useTipPosition(tip: ChartTip) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
@@ -106,7 +116,7 @@ function useTipPosition(tip: ChartTip) {
   const height = box?.height ?? 0;
   const position: CSSProperties = {
     left: box === null ? 0 : tipLeft(tip, box.width),
-    top: tip.centred ? `clamp(0px, ${String(tip.y - height / 2)}px, 100% - ${String(height)}px)` : tip.y,
+    top: tip.centred ? `clamp(0px, ${String(tip.y - height / 2)}px, 100% - ${String(height)}px)` : `min(${String(tip.y)}px, 100% - ${String(height)}px)`,
     visibility: box === null ? 'hidden' : undefined,
   };
   return { ref, position };
@@ -115,9 +125,13 @@ function useTipPosition(tip: ChartTip) {
 /**
  * The raised panel beside the crosshair: the x label with its value, or under
  * it each of several series with its swatch and value. Its text runs in the
- * page's direction.
+ * page's direction. A click's menu repeats its figures, so it gives way to one.
  */
 export function ChartTooltip(props: ChartTooltipProps) {
+  return useContext(MenuOpenContext) ? null : <TipPanel {...props} />;
+}
+
+function TipPanel(props: ChartTooltipProps) {
   const { tip, data, dir, pie } = props;
   const first = tip.points[0];
   const label = first === undefined ? '' : (data.shown[first.index] ?? '');
@@ -134,7 +148,7 @@ export function ChartTooltip(props: ChartTooltipProps) {
       style={position}
       className={`pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 ${FLOATING} px-2.75 py-2.25 whitespace-nowrap`}
     >
-      {data.series.length === 1 && only !== undefined ? (
+      {!namesSeries(data) && only !== undefined ? (
         <Reading label={label} row={only} share={share} pie={pie} />
       ) : (
         <>

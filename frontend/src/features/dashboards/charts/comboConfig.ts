@@ -7,7 +7,7 @@ import { axisBounds, type Combo } from './combo';
 import { NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
 import { WORD_LINE } from './plotFace';
-import { aimAt, goalLine } from './goalLine';
+import { aimAt, goalLine, goalRoom } from './goalLine';
 import { crosshair, DIMMED_ALPHA, dimOthers } from './plotMarks';
 import { footWords, standOn } from './plotWords';
 import { piled, pileTotal, shareLabel } from './stack';
@@ -114,7 +114,7 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
     const color = colors[index] ?? theme.accent;
     if (kinds[index] === 'bar') {
       const bar = { ...barDataset(series, color), order: BARS_FIRST, hoverBackgroundColor: color, yAxisID: 'y' };
-      return data.stack === undefined || bars.length < 2 ? bar : piled(bar, bars, bars.indexOf(series), data.stack, theme.panel);
+      return data.stack === undefined ? bar : piled(bar, bars, bars.indexOf(series), data.stack, theme.panel);
     }
     return { ...lineDataset(series, color, theme, { width: 2.5, fill: null }), order: LINES_LAST, yAxisID: secondAxis ? 'y1' : 'y' };
   });
@@ -127,7 +127,7 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
-      layout: { padding: { bottom: foot === null ? 0 : WORD_LINE } },
+      layout: { padding: goalRoom({ bottom: foot === null ? 0 : WORD_LINE }, data.goal) },
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },

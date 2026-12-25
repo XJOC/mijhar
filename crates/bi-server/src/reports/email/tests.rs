@@ -37,6 +37,7 @@ pub(super) fn mail(sections: Vec<Section>) -> ReportMail {
     ReportMail {
         report_name: "مبيعات الأسبوع".to_owned(),
         project_name: "المتجر".to_owned(),
+        amount_unit: " ر.س".to_owned(),
         dashboard_title: "المبيعات".to_owned(),
         sections,
         filters: vec![("المدينة".to_owned(), "الرياض، جدة".to_owned())],
@@ -214,4 +215,14 @@ fn the_foot_says_when_it_was_made_and_by_whom_it_was_added() {
             .text
             .contains("أوقف وصوله إليّ: https://bi.example.com/schedules/4/leave")
     );
+}
+
+#[test]
+fn every_amount_follows_the_organizations_currency() {
+    let mut mail = mail(six_cards());
+    mail.amount_unit = " USD".to_owned();
+    let sent = render(&mail);
+    for part in [&sent.html, &sent.text] {
+        assert!(part.contains(" USD") && !part.contains("ر.س"), "{part}");
+    }
 }

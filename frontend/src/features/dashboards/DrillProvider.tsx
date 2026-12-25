@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import type { DashboardFilter, FilterValues } from '../../api/types';
 import { linksFor } from './boardJump';
 import { opensMenu, seriesTarget, type DrillAction } from './drill';
-import { DrillContext, NoteContext, type DrillApi, type PickRequest } from './drillContext';
+import { DrillContext, MenuOpenContext, NoteContext, type DrillApi, type PickRequest } from './drillContext';
 import { MarkMenu } from './MarkMenu';
 import { useBoardLink } from './useBoardLink';
 import { useDashboard } from './useDashboard';
@@ -87,7 +87,9 @@ export function DrillProvider({ dashboardId, filters, applied, onChange, childre
   return (
     <DrillContext value={drill}>
       <NoteContext value={noteApi}>
-        <FilterStripContext value={strip}>{children}</FilterStripContext>
+        <FilterStripContext value={strip}>
+          <MenuOpenContext value={menu !== null}>{children}</MenuOpenContext>
+        </FilterStripContext>
       </NoteContext>
       {menu !== null && (
         <ActionMenu

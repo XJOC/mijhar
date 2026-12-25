@@ -1,4 +1,5 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { writtenUnit } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { seriesLabel, toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
 import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../dashboards/charts/chartConfig';
@@ -7,7 +8,7 @@ import { comboConfig } from '../../dashboards/charts/comboConfig';
 import { plotColors } from '../../dashboards/charts/palette';
 import { plotFace, wordWidth } from '../../dashboards/charts/plotFace';
 import { Chart } from '../../dashboards/charts/register';
-import { leftOut } from '../../dashboards/charts/splitData';
+import { leftOut, namesSeries } from '../../dashboards/charts/splitData';
 import { problemBody, type Box, type Paint } from './bodies';
 import type { CardContext } from './cards';
 import { div, img, smart, span, txt, type Html } from './html';
@@ -65,7 +66,7 @@ function legendRow(items: readonly LegendItem[], end: string | null, paint: Pain
 
 /** The face the plot's pixels allow, as the screen asks it: the legend's row is taken off first. */
 export function printedFace(data: ChartData, type: PlotType, box: Box, legendShown: boolean, theme: ChartTheme) {
-  const named = legendShown && data.series.length >= 2;
+  const named = legendShown && namesSeries(data);
   const size: Box = { width: box.width, height: Math.max(box.height - (named ? LEGEND_HEIGHT + 4 : 0), 60) };
   return { face: plotFace(data, type, size, wordWidth(theme)), size, named };
 }
@@ -101,10 +102,10 @@ function comboLegend(combo: Combo, theme: ChartTheme, paint: Paint): Html {
   const money = !combo.secondAxis && combo.data.series.every((series) => series.money);
   const items = combo.data.series.map((series, index): LegendItem => {
     const line = combo.kinds[index] === 'line';
-    const notes = [line ? t('combo.right_axis') : '', series.money ? t('chart.in_riyals') : ''].filter((note) => note !== '');
+    const notes = [line ? t('combo.right_axis') : '', series.money ? writtenUnit() : ''].filter((note) => note !== '');
     return { name: seriesLabel(series), color: colors[index] ?? theme.accent, line, note: combo.secondAxis ? notes.join(' · ') : '' };
   });
-  return legendRow(items, money ? t('chart.in_riyals') : null, paint);
+  return legendRow(items, money ? writtenUnit() : null, paint);
 }
 
 export function comboBody(result: QueryResult, visual: VisualConfig, box: Box, rows: number, paint: Paint, theme: ChartTheme): Html {

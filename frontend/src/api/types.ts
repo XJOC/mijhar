@@ -137,7 +137,7 @@ export interface VisualConfig {
   end_total?: boolean;
   x: string | null;
   y: string[];
-  /** Columns shown as riyal amounts; the server sends [] for widgets saved without it. */
+  /** Columns shown as amounts, in the organization's currency; the server sends [] for widgets saved without it. */
   money: string[];
   /** kpi only. Default "single". */
   kpi_mode?: KpiMode;

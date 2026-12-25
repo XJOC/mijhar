@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { KpiCard } from '../features/dashboards/charts/KpiCard';
 import { t } from '../i18n';
 import { DataTable } from './DataTable';
-import { Amount } from './Riyal';
+import { Amount } from './Amount';
 
 const symbol = `role="img" aria-label="${t('money.riyal')}"`;
 
