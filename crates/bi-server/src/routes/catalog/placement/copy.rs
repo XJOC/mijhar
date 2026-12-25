@@ -78,3 +78,6 @@ pub(crate) async fn recheck_copy(
     let model = &checked.published.model;
     access::recheck(conn, browser, authorized, board, model, &checked.source).await
 }
+
+#[cfg(test)]
+mod tests;

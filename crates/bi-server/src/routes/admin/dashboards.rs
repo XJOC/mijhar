@@ -30,6 +30,8 @@ use crate::state::AppState;
 mod copy;
 
 pub use self::copy::copy;
+#[cfg(test)]
+pub(crate) use self::copy::{Checked, write};
 
 #[derive(Debug, Serialize)]
 pub struct DashboardBody {
