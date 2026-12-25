@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
-import type { DashboardFilter, FilterValues, PreviewSource, Schema } from '../../api/types';
+import type { ChartType, DashboardFilter, FilterValues, PreviewSource, QueryResult, Schema } from '../../api/types';
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
 import { hasSummary, hasTable, isBare, rankNewPair } from '../builder/defOps';
@@ -12,10 +12,11 @@ import { rowsOf } from '../builder/starters';
 import { newLines } from '../builder/linkedSqlMarks';
 import { findMissing } from '../builder/missing';
 import { previewQuestion, previewText } from '../builder/previewSql';
-import { suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
+import { cardNumbers, suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
 import { useBuilderSchema, useLabelIndex } from '../builder/useBuilderData';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { initialHistory, record, travel } from './builderHistory';
+import { forAnswer, pivotTotals } from './matrixSuggestion';
 import { useBuilderPreview } from './useBuilderPreview';
 import type { Preview } from './usePreview';
 import { visualOnType } from './typeConfig';
@@ -55,11 +56,25 @@ function wholeQuestion(def: BuilderDef | null, capped: boolean, access: CardAcce
 
 /** The form with the suggested type and the columns it reads: x the first breakdown, the values the first measure. */
 export function applySuggestion(form: WidgetForm, suggestion: VisualSuggestion, isNew: boolean): WidgetForm {
-  const typed = withType(form, suggestion.type, isNew);
-  return {
-    ...typed,
-    visual_config: { ...visualOnType(suggestion.type, typed.visual_config), x: suggestion.x, y: suggestion.y, money: suggestion.money },
-  };
+  const { type, x, y, money, col_col } = suggestion;
+  const typed = withType(form, type, isNew);
+  const visual = { ...visualOnType(type, typed.visual_config), x, y, money };
+  if (type !== 'pivot' || col_col === undefined) return { ...typed, visual_config: visual };
+  // The totals go with the measure, which may be another one now.
+  delete visual.totals;
+  return { ...typed, visual_config: { ...visual, col_col, ...pivotTotals(form.builder, y[0]) } };
+}
+
+function drawsAs({ chart_type: type, visual_config: visual }: WidgetForm, suggestion: VisualSuggestion): boolean {
+  return type === suggestion.type && (suggestion.col_col === undefined || visual.col_col === suggestion.col_col);
+}
+
+/** The drawing the question calls for, as its own answer allows it. */
+function useSuggestion(def: BuilderDef | null, schema: Schema | undefined, answer: QueryResult | null, drawn: ChartType): VisualSuggestion | null {
+  return useMemo(
+    () => (def === null || schema === undefined || !hasTable(def) ? null : forAnswer(suggestVisual(def, schema), answer, drawn)),
+    [def, schema, answer, drawn],
+  );
 }
 
 /** The lines the latest change wrote, for one wash; empty before the first change and after 1.4 seconds. */
@@ -115,18 +130,28 @@ function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm']
   const [picked, setPicked] = useState(!isNew);
   /** The form over a new question: its columns named, with the suggested type while none was picked. */
   const written = (current: WidgetForm, before: BuilderDef | null, next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) => {
-    const named = { ...current, builder: next, sql_query: builderSql(next), visual_config: relabel(current.visual_config, before, next, names) };
-    return !picked && suggested !== null ? applySuggestion(named, suggested, isNew) : named;
+    const visual = relabel(current.visual_config, before, next, names);
+    // A sum added to a number is another number beside it, not one left out.
+    const number = current.chart_type === 'kpi' && visual.kpi_mode !== 'series';
+    const named = { ...current, builder: next, sql_query: builderSql(next), visual_config: number ? { ...visual, y: cardNumbers(next) } : visual };
+    return !picked && suggested !== null ? applySuggestion(named, forAnswer(suggested, null, current.chart_type), isNew) : named;
   };
   return {
     picked,
+    /** The form as the answer calls for it to be drawn; null when it is, and once a person has picked. */
+    redrawn: picked || suggestion?.reason !== 'two_breakdowns' || drawsAs(form, suggestion) ? null : applySuggestion(form, suggestion, isNew),
     written,
     write: (next: BuilderDef, names: NameSource, suggested: VisualSuggestion | null) =>
       setForm((current) => written(current, current.builder, next, names, suggested)),
-    /** Another type is a pick, and going back to the suggested one hands the choice back to the question. */
+    /**
+     * Another type is a pick, and going back to the suggested one hands the choice back to the question. So are the
+     * sides and totals of a coloured table set by hand, which the next change must not turn back.
+     */
     onUserForm: (next: WidgetForm) => {
       if (next.chart_type !== form.chart_type) {
         setPicked(!isNew || next.chart_type !== suggestion?.type);
+      } else if (next.chart_type === 'pivot' && (['x', 'col_col', 'totals'] as const).some((key) => next.visual_config[key] !== form.visual_config[key])) {
+        setPicked(true);
       }
       setForm(next);
     },
@@ -243,7 +268,8 @@ export function useBuilderCard(input: BuilderCardInput) {
   const def = access === 'looks' ? null : form.builder;
   const { physical, schema, labels, settled, namesOf } = useQuestionTables(form.project_id, def);
   const question = useQuestionPreview(input, def, schema.data);
-  const suggestion = def === null || schema.data === undefined || !hasTable(def) ? null : suggestVisual(def, schema.data);
+  const answer = preview.ranSql === question.previewSql ? preview.result : null;
+  const suggestion = useSuggestion(def, schema.data, answer, form.chart_type);
   const lines = def === null ? [] : builderLines(def);
   const type = useSuggestedType(form, setForm, isNew, suggestion);
   const write = (next: BuilderDef) => {
@@ -270,8 +296,10 @@ export function useBuilderCard(input: BuilderCardInput) {
     broken: def !== null && (!hasTable(def) || question.missing.length > 0),
     /** The name the question's own words make; empty before a table is chosen. */
     name: def === null ? '' : suggestedName(def, { labels, schema: schema.data }),
-    /** The form with what was read after it opened; null when there is nothing to add. */
-    opening: late && physical.data !== undefined ? lateStart(def, physical.data, untouched, (next) => type.written(form, null, next, namesOf(next), suggestion)) : null,
+    /** The form with what was read after it was written: the table's names, then the answer. Null when nothing is new. */
+    opening: late && physical.data !== undefined
+      ? lateStart(def, physical.data, untouched, (next) => type.written(form, null, next, namesOf(next), suggestion))
+      : answer && type.redrawn,
     suggestion,
     picked: type.picked,
     onUserForm: type.onUserForm,

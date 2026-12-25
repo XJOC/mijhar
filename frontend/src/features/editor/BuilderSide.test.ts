@@ -16,10 +16,23 @@ test('a number alone and rows as they are have one drawing, which needs no butto
   expect(deskShapes('single_measure', 'table', null)).toEqual(['kpi', 'table']);
 });
 
-test('a rare shape needs a result that fits it', () => {
-  expect(deskShapes('two_breakdowns', 'table', null)).toEqual(['table', 'bar']);
+test('a pie is offered for the parts of a whole, which averages are not', () => {
+  expect(deskShapes('category_breakdown', 'bar', null, [], false)).toEqual(['bar', 'table']);
+  expect(deskShapes('category_breakdown', 'pie', null, [], false)).toEqual(['bar', 'table', 'pie']);
+});
+
+test('several sums are numbers when nothing splits them, and rows first when something does', () => {
+  expect(deskShapes('several_measures', 'kpi', null)).toEqual(['kpi', 'table']);
+  expect(deskShapes('several_by_date', 'table', null)).toEqual(['table', 'line', 'bar']);
+  expect(deskShapes('several_by_category', 'table', null)).toEqual(['table', 'bar']);
+});
+
+test('two names are crossed or read as rows, and are crossed only in an answer that can be', () => {
+  expect(deskShapes('two_breakdowns', 'table', null)).toEqual(['table']);
   const result = { columns: ['city', 'status', 'n'], rows: [['a', 'b', 1]], truncated: false };
-  expect(deskShapes('two_breakdowns', 'table', result)).toEqual(['table', 'pivot', 'bar']);
+  expect(deskShapes('two_breakdowns', 'table', result)).toEqual(['pivot', 'table']);
+  // The buttons keep their places while the next answer is read.
+  expect(deskShapes('two_breakdowns', 'pivot', null)).toEqual(['pivot', 'table']);
 });
 
 test('the shape the card has is always one of them', () => {

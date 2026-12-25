@@ -10,6 +10,8 @@ export type VisualReason =
   | 'single_measure'
   | 'two_breakdowns'
   | 'several_measures'
+  | 'several_by_date'
+  | 'several_by_category'
   | 'no_summary';
 
 export interface VisualSuggestion {
@@ -17,7 +19,9 @@ export interface VisualSuggestion {
   reason: VisualReason;
   /** The first breakdown's name in the result, for charts with an x axis. */
   x: string | null;
-  /** The first measure's name in the result. */
+  /** The second one's, across the top of a coloured table. */
+  col_col?: string;
+  /** The names in the result of what is drawn: the first measure, or all of them as numbers side by side. */
   y: string[];
   /** The columns that are amounts of money. */
   money: string[];
@@ -67,29 +71,40 @@ function choose(def: BuilderDef, schema: Schema): Pick<VisualSuggestion, 'type' 
     return { type: 'table', reason: 'no_summary' };
   }
   if (breakdowns.length >= 2) {
-    return { type: 'table', reason: 'two_breakdowns' };
+    return { type: breakdowns.length === 2 && measures.length === 1 ? 'pivot' : 'table', reason: 'two_breakdowns' };
   }
   const [only] = breakdowns;
-  if (only !== undefined) {
-    return isDateBreakdown(def, schema, only)
-      ? { type: 'line', reason: 'date_breakdown' }
-      : { type: 'bar', reason: 'category_breakdown' };
+  if (only === undefined) {
+    return { type: 'kpi', reason: measures.length === 1 ? 'single_measure' : 'several_measures' };
   }
-  return measures.length === 1
-    ? { type: 'kpi', reason: 'single_measure' }
-    : { type: 'table', reason: 'several_measures' };
+  const dated = isDateBreakdown(def, schema, only);
+  // One scale would flatten an average beside a sum, and the first alone would leave the others out: rows show them all.
+  if (measures.length > 1) {
+    return { type: 'table', reason: dated ? 'several_by_date' : 'several_by_category' };
+  }
+  return dated ? { type: 'line', reason: 'date_breakdown' } : { type: 'bar', reason: 'category_breakdown' };
+}
+
+/**
+ * The numbers a card draws from the question's one row: every sum. The first row of a split question is read whole,
+ * with the name it belongs to.
+ */
+export function cardNumbers({ measures, breakdowns }: BuilderDef): string[] {
+  return breakdowns.length === 0 ? measures.map((measure) => measure.as) : [];
 }
 
 /** The chart type the question's shape calls for (docs/design/builder.md), with the columns it reads. */
 export function suggestVisual(def: BuilderDef, schema: Schema): VisualSuggestion {
   const { type, reason } = choose(def, schema);
-  const charted = type === 'line' || type === 'bar' || type === 'kpi';
-  const first = def.measures[0];
+  const charted = type !== 'table';
+  const drawn = type === 'kpi' ? cardNumbers(def) : def.measures.slice(0, 1).map((measure) => measure.as);
+  const [down, across] = def.breakdowns;
   return {
     type,
     reason,
-    x: type === 'line' || type === 'bar' ? (def.breakdowns[0]?.as ?? null) : null,
-    y: charted && first !== undefined ? [first.as] : [],
+    x: charted ? (down?.as ?? null) : null,
+    ...(type === 'pivot' && across !== undefined && { col_col: across.as }),
+    y: charted ? drawn : [],
     money: reason === 'no_summary' ? moneyColumns(def, schema) : def.measures.filter((m) => isMoney(def, schema, m)).map((m) => m.as),
   };
 }

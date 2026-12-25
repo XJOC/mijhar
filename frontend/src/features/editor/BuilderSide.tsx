@@ -110,6 +110,8 @@ const WHY: Record<VisualReason, MessageKey> = {
   single_measure: 'builder.why.single_measure',
   two_breakdowns: 'builder.why.two_breakdowns',
   several_measures: 'builder.why.several_measures',
+  several_by_date: 'builder.why.several_by_row',
+  several_by_category: 'builder.why.several_by_row',
   no_summary: 'builder.why.no_summary',
 };
 

@@ -8,6 +8,7 @@ import type { VisualReason } from '../builder/suggestVisual';
 import { isKpiLike } from '../dashboards/cardKind';
 import { drawingFace } from '../dashboards/drawingFace';
 import { CHOICE } from '../dashboards/FormSwitch';
+import { makesTotal } from './matrixSuggestion';
 import { fittingTypes, rareType } from './rareAxes';
 import { applySuggestion } from './useBuilderCard';
 import type { CardDraft } from './useCardDraft';
@@ -18,20 +19,22 @@ const SHAPES_FOR: Record<VisualReason, readonly ChartType[]> = {
   date_breakdown: ['line', 'bar', 'table'],
   category_breakdown: ['bar', 'pie', 'table'],
   single_measure: ['kpi', 'table'],
-  two_breakdowns: ['table', 'pivot', 'bar'],
-  several_measures: ['table', 'kpi'],
+  two_breakdowns: ['pivot', 'table'],
+  several_measures: ['kpi', 'table'],
+  several_by_date: ['table', 'line', 'bar'],
+  several_by_category: ['table', 'bar'],
   no_summary: ['table', 'bar'],
 };
 
 /**
- * The few shapes worth a button: what the question's form calls for, the rare ones only when the result fits them,
- * and always the ones it has or has just had. Rows as they are and a number alone have one drawing, which needs no
- * button.
+ * The few shapes worth a button: what the question's form calls for, the rare ones only when the result fits them, a
+ * pie only of `parts` of a whole, and always the ones it has or has just had. Rows as they are and a number alone have
+ * one drawing, which needs no button.
  */
-export function deskShapes(reason: VisualReason, current: ChartType, result: QueryResult | null, left: readonly ChartType[] = []): ChartType[] {
+export function deskShapes(reason: VisualReason, current: ChartType, result: QueryResult | null, left: readonly ChartType[] = [], parts = true): ChartType[] {
   if ((reason === 'no_summary' && current === 'table') || (reason === 'single_measure' && isKpiLike(current))) return [];
   const fits: readonly ChartType[] = fittingTypes(result);
-  const shapes = SHAPES_FOR[reason].filter((type) => !rareType(type) || fits.includes(type));
+  const shapes = SHAPES_FOR[reason].filter((type) => (type === 'pie' ? parts : !rareType(type) || type === current || fits.includes(type)));
   return [...new Set([...shapes, ...left, current])];
 }
 
@@ -61,7 +64,7 @@ export function DeskShapes({ draft }: { draft: CardDraft }) {
   const { suggestion } = builder;
   if (suggestion === null) return null;
   const result = draft.preview.lastGood?.result ?? null;
-  const shapes = deskShapes(suggestion.reason, form.chart_type, result, Object.keys(drawings) as ChartType[]);
+  const shapes = deskShapes(suggestion.reason, form.chart_type, result, Object.keys(drawings) as ChartType[], makesTotal(builder.def, suggestion.y[0]));
   if (shapes.length === 0) return null;
   const pick = (type: ChartType) => {
     if (type === form.chart_type) return;

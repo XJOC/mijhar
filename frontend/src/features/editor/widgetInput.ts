@@ -6,6 +6,7 @@ import { databaseOf, type QueryWidget } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
 import { HALF } from '../dashboards/units';
 import { authorable } from '../questions/access';
+import { pivotTotals } from './matrixSuggestion';
 import { usesBuilderSummary } from './previewInput';
 import { initialAxes, rareType, validAxes } from './rareAxes';
 import { configProblem, visualFor, visualOnType } from './typeConfig';
@@ -65,10 +66,11 @@ export function emptyWidget(projectId: number, builder: BuilderDef | null = null
 export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean, result?: QueryResult | null): WidgetForm {
   const visual = visualOnType(chartType, form.visual_config);
   const followsType = isNew && form.height === defaultHeight(form.chart_type);
+  const axes = result && chartType !== form.chart_type && rareType(chartType) ? initialAxes(chartType, result, visual) : visual;
   return {
     ...form,
     chart_type: chartType,
-    visual_config: result && chartType !== form.chart_type && rareType(chartType) ? initialAxes(chartType, result, visual) : visual,
+    visual_config: chartType === 'pivot' && axes !== visual ? { ...axes, ...pivotTotals(form.builder, axes.y[0]) } : axes,
     height: followsType ? defaultHeight(chartType) : form.height,
   };
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { PreviewCard } from './PreviewCard';
 import { PreviewDrill } from './PreviewDrill';
-import { builderState } from './previewParts';
+import { builderState, drawable } from './previewParts';
 import type { CardDraft } from './useCardDraft';
 
 /** Where a card's preview stands: in its board's row. */
@@ -26,7 +26,7 @@ export function FramedCard({ draft, frame, onRun }: FramedCardProps) {
   const layout = useBoardLayout();
   const card = (
     <PreviewCard
-      form={{ ...form, title: draft.name }}
+      form={{ ...drawable(draft), title: draft.name }}
       preview={draft.preview}
       layout={layout}
       lead={frame.leads && form.chart_type === 'kpi'}

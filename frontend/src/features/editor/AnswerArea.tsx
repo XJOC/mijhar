@@ -1,6 +1,7 @@
 import { DataTable } from '../../components/DataTable';
 import type { Layout } from '../../api/types';
 import { t } from '../../i18n';
+import { numbersShown } from '../dashboards/cardKind';
 import { formatNumber } from '../dashboards/charts/format';
 import { headerPeriod } from '../dashboards/headerPeriod';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
@@ -8,7 +9,7 @@ import { AnswerStage } from '../questions/AnswerStage';
 import { FramedCard, type PreviewFrame } from './FramedCard';
 import { PreviewBody } from './PreviewBody';
 import { PreviewDrill } from './PreviewDrill';
-import { builderState, dropCondition } from './previewParts';
+import { builderState, drawable, dropCondition } from './previewParts';
 import { TrialValues } from './TrialValues';
 import type { CardDraft } from './useCardDraft';
 
@@ -44,14 +45,15 @@ function Facts({ draft }: { draft: CardDraft }) {
 
 /** A question's answer, on the stage its own page draws it on. */
 function QuestionStage({ draft }: { draft: CardDraft }) {
-  const { form, preview, builder, access } = draft;
+  const { preview, builder, access } = draft;
+  const form = drawable(draft);
   const shape = useBoardLayout();
   const state = builderState(draft);
   const held = state !== undefined && state !== 'ready';
   const rows = preview.pending || preview.error !== null || held ? null : preview.result;
   const drawn = rows !== null && rows.rows.length > 0;
   return (
-    <AnswerStage last label={draft.name} answer={form} form={form.chart_type} drawn={drawn} shape={shape}
+    <AnswerStage last label={draft.name} answer={form} form={form.chart_type} drawn={drawn} shape={shape} numbers={numbersShown(form, rows ?? undefined)}
       className={`${PLACE[shape]} ${drawn && draft.sqlNewerThanRun ? 'opacity-50' : ''}`}>
       <PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>
         {drawn && form.chart_type === 'table' ? (

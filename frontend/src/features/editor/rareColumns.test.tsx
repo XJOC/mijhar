@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
+import type { BuilderDef } from '../../api/builder';
 import type { QueryResult } from '../../api/types';
 import { t } from '../../i18n';
+import { emptyDef, withTable } from '../builder/defOps';
 import { ColumnsGroup } from './ColumnsGroup';
 import { fittingTypes, validAxes } from './rareAxes';
 import { TypeTiles } from './TypeTiles';
@@ -59,6 +61,21 @@ test('validation catches stale or ambiguous columns before saving', () => {
   expect(validAxes('sankey', config, { ...flow, columns: ['from', 'from', 'v'] })).toBe(false);
   expect(setupProblem(form, places)).toEqual({ kind: 'rare_axes' });
   expect(setupProblem(withType(emptyWidget(1), 'pivot', true))).toEqual({ kind: 'rare_axes' });
+});
+
+test('the shorter list of names goes across the top, and a total is of what adds up', () => {
+  const wide: QueryResult = { columns: ['status', 'city', 'v'], rows: Array.from({ length: 40 }, (_, i) => ['s' + String(i % 3), 'c' + String(i), i]), truncated: false };
+  expect(fittingTypes(wide)).toEqual(['sankey', 'pivot']);
+  const def: BuilderDef = {
+    ...withTable(emptyDef(), 'orders'),
+    breakdowns: [{ column: { table: 'orders', name: 'status' }, bucket: null, as: 'status' }, { column: { table: 'orders', name: 'city' }, bucket: null, as: 'city' }],
+  };
+  const crossed = (fn: 'sum' | 'avg') =>
+    withType(emptyWidget(1, { ...def, measures: [{ fn, column: { table: 'orders', name: 'total' }, as: 'v' }] }), 'pivot', true, wide).visual_config;
+  expect(crossed('sum')).toEqual({ x: 'city', col_col: 'status', y: ['v'], money: [] });
+  expect(crossed('avg').totals).toEqual({ rows: false, cols: false });
+  // A written query says nothing of how its value was counted.
+  expect(withType(emptyWidget(1), 'pivot', true, wide).visual_config.totals).toBeUndefined();
 });
 
 test('a missing dimension is never suggested or saved for a pivot or flow', () => {

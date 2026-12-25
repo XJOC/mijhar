@@ -45,23 +45,33 @@ describe('suggestVisual by the shape of the summary', () => {
     });
   });
 
-  it('suggests a table for two breakdowns, even with a date', () => {
+  it('crosses one measure over two breakdowns, even with a date', () => {
     const suggestion = suggestVisual(def([count], [byMonth, byStatus]), shopSchema());
-    expect(suggestion).toMatchObject({ type: 'table', reason: 'two_breakdowns', x: null, y: [] });
+    expect(suggestion).toEqual({ type: 'pivot', reason: 'two_breakdowns', x: 'month', col_col: 'status', y: ['n'], money: [] });
+  });
+
+  it('suggests a table for more than one measure over two breakdowns, and for a third breakdown', () => {
+    const rows = { type: 'table', reason: 'two_breakdowns', x: null, y: [] };
+    const two: BuilderMeasure[] = [count, { fn: 'sum', column: total, as: 's' }];
+    const byTotal: BuilderBreakdown = { column: total, bucket: null, as: 'total' };
+    expect(suggestVisual(def(two, [byMonth, byStatus]), shopSchema())).toMatchObject(rows);
+    expect(suggestVisual(def([], [byMonth, byStatus]), shopSchema())).toMatchObject(rows);
+    expect(suggestVisual(def([count], [byMonth, byStatus, byTotal]), shopSchema())).toMatchObject(rows);
   });
 
   it('suggests a table when there is no summary', () => {
     expect(suggestVisual(bareDef(), shopSchema())).toMatchObject({ type: 'table', reason: 'no_summary' });
   });
 
-  it('suggests a table for several measures and no breakdown', () => {
+  it('suggests numbers side by side for several measures and no breakdown', () => {
     const two: BuilderMeasure[] = [count, { fn: 'sum', column: total, as: 's' }];
-    expect(suggestVisual(def(two, []), shopSchema())).toMatchObject({ type: 'table', reason: 'several_measures' });
+    expect(suggestVisual(def(two, []), shopSchema())).toEqual({ type: 'kpi', reason: 'several_measures', x: null, y: ['n', 's'], money: ['s'] });
   });
 
-  it('uses the first measure for the values and the first breakdown for x', () => {
+  it('suggests a table for several measures over one breakdown, which a drawing of the first would hide', () => {
     const measures: BuilderMeasure[] = [count, { fn: 'avg', column: total, as: 'avg_total' }];
-    expect(suggestVisual(def(measures, [byMonth]), shopSchema())).toMatchObject({ x: 'month', y: ['n'] });
+    expect(suggestVisual(def(measures, [byMonth]), shopSchema())).toEqual({ type: 'table', reason: 'several_by_date', x: null, y: [], money: ['avg_total'] });
+    expect(suggestVisual(def(measures, [byStatus]), shopSchema())).toMatchObject({ type: 'table', reason: 'several_by_category' });
   });
 });
 
