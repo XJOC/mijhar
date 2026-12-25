@@ -2,6 +2,7 @@ import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { DashboardView, Layout, Widget } from '../../api/types';
+import { ChartTypeIcon } from '../../components/ChartTypeIcon';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { isKpiLike } from '../dashboards/cardKind';
@@ -25,17 +26,15 @@ interface GhostCellProps {
   onPhone?: boolean;
 }
 
-/** A card that shares the row, drawn as a dim cell with its title and two faint bars. */
-export function GhostCell({ title, type = 'table', width, layout, height, onPhone = false }: GhostCellProps) {
+/** A card that shares the row: a dim cell with its title and the sign of what it draws, so it never reads as one still loading. */
+export function GhostCell({ title, type = 'heading', width, layout, height, onPhone = false }: GhostCellProps) {
   return (
     <div
       aria-hidden="true"
       className={`flex min-w-0 flex-col overflow-hidden bg-panel/60 ${onPhone ? '' : 'max-phone:hidden'} ${cellRoom(layout)} ${cellFrame(layout)} ${spanClass(width, type)} ${rowSpanClass(height)}`}
     >
-      {/* Whole in a low row, where the bars are what is cut. */}
       <span className="shrink-0 truncate text-title-card font-medium text-muted">{title}</span>
-      <span className="mt-3.5 block h-2.5 w-7/10 shrink-0 rounded-xs bg-skel opacity-70" />
-      <span className="mt-3.5 block h-2.5 w-9/20 shrink-0 rounded-xs bg-skel opacity-70" />
+      {type !== 'text' && type !== 'heading' && <ChartTypeIcon type={type} size={32} className="m-auto text-muted opacity-60" />}
     </div>
   );
 }

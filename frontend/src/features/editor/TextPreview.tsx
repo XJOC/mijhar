@@ -103,7 +103,7 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
             return item.widget === null ? (
               <TextCard key="edited" ref={cell} widget={{ ...preview, width: form.width }} layout={layout} editTo={undefined} />
             ) : (
-              <GhostCell key={item.widget.id} title={cardListTitle(item.widget)} width={item.width} height={form.height} layout={layout} />
+              <GhostCell key={item.widget.id} title={cardListTitle(item.widget)} type={item.widget.chart_type} width={item.width} height={form.height} layout={layout} />
             );
           })
         ) : (
