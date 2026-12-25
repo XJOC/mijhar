@@ -13,6 +13,7 @@
 3. **الأرقام العشرية في لغات غير العربية والإنجليزية.** يكتب مِجهَر `86871.32` بالألمانية `86.871.32`. والحد الذي يُكتب `1250,5` يُحفظ `12505`، و`1.250` يُحفظ 1.25.
 4. **رسالة «لا صلاحية» لمن له صلاحية، منذ 2.11.0.** بعد إنشاء أول رابط عام أو تقرير أو تنبيه، يُرفض «استيراد مسودة لوحة» و«مراجعة تعديل المساعد» دائمًا بـ403، حتى للمدير. السبب أن `Reviewer::deliver` يقارن رقم الصلاحية ومعه رقم الأقفال (`write_revision`) برقم الصلاحية وحده (`revision`)، وهما لا يتساويان بعد أول قفل. الإصلاح أن يأتي الرقمان من الاستعلام نفسه.
 5. **رقم التقرير يفقد خانات على الجوال.** تصطف بطاقتا رقم في السطر داخل الرسالة، والمبلغ مثل `955,158.06` لا ينكسر، فيتسع السطر عن الإطار ويُقص أوله. الإصلاح أن يأخذ الرقم الذي يزيد على سبع خانات سطرًا وحده.
+6. **الحد يخرج من بطاقته في محرر التنبيه على الجوال.** وجده مراجع التصميم. يقف الرقم والحد في سطر لا ينكسر، فإذا كان الرقم من سبع خانات خرج الحد، وصار عرض الصفحة 357 بكسل على شاشة 320. الإصلاح أن ينزل الحد تحت الرقم حين لا يتسعان.
 
 ## المبادئ
 
@@ -29,9 +30,9 @@
 - `crates/bi-server/src/reports/rows.rs` و`reports/email/html.rs`، و`crates/bi-server/src/alerts/value.rs` و`measure.rs` و`notify.rs`.
 - `crates/bi-server/src/routes/admin/edit_reviews.rs` واختباراته، واختبار `draft_import`، و`crates/bi-store/src/repos/sessions.rs` و`sessions/admin.rs`.
 - `frontend/src/features/export/pdf/bodies.ts` و`cards.ts` و`cardDocument.ts`.
-- `frontend/src/features/dashboards/charts/format.ts`، و`frontend/src/features/admin/alerts/alertDraft.ts` و`NumberNow.tsx`.
+- `frontend/src/features/dashboards/charts/format.ts`، و`frontend/src/features/admin/alerts/alertDraft.ts` و`alertView.ts` و`ConditionGroup.tsx` و`NumberNow.tsx` و`NumberPanel.tsx`.
 - اختبارات الملفات السابقة.
-- `PROJECT_PLAN.md`: جملة `table_columns` في القسم 8. و`docs/design/schedule.md` و`docs/design/alerts.md`: سطر الجدول في البريد.
+- `PROJECT_PLAN.md`: جملة `table_columns` في القسم 8. و`docs/design/schedule.md` و`docs/design/alerts.md`: الجدول في البريد، وحقل الحد ولوحة الرقم في محرر التنبيه.
 - الإصدار: `Cargo.toml` و`Cargo.lock` و`docs/releases/v2.12.3.md` و`README.md` و`README.ar.md` و`docs/progress.md` و`docs/try-store.md` و`docs/try-store.ar.md`. وبعد النشر `docs/releases/history.json` و`history.md`.
 - `docs/reports/try-store.md`: سطر «لم يُجرَّب Docker» صار خطأ بعد تشغيل GitHub رقم 51798489981.
 - `docs/tracks/fixes-2123.md` و`docs/reports/fixes-2123.md`.
