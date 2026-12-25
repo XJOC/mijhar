@@ -6,6 +6,7 @@ import {
   decimalPlaces,
   formatAxisValue,
   formatCell,
+  formatChange,
   formatFixed,
   formatMark,
   formatNumber,
@@ -221,6 +222,26 @@ test('an Arabic name that starts with the word for a number of something is an i
   expect(isIdColumn('رقم')).toBe(true);
   expect(isIdColumn('أرقام المبيعات')).toBe(false);
   expect(isIdColumn('متوسط رقم الطلب')).toBe(false);
+  // Before many things the word says how much, and a card may say so of any such name.
+  expect(isIdColumn('رقم المبيعات')).toBe(false);
+  expect(isIdColumn('رقم المبيعات الشهري')).toBe(false);
+  expect(isIdColumn('رقم الأعمال', ['رقم الأعمال'])).toBe(false);
+  expect(isIdColumn('order_id', ['order_id'])).toBe(true);
+});
+
+test('what is not zero never reads as zero', () => {
+  expect(formatNumber(0.0004)).toBe('0.0004');
+  expect(formatFixed(0.0042, 2)).toBe('0.0042');
+  expect(formatFixed(-0.0042, 2)).toBe('−0.0042');
+  expect(formatFixed(0, 2)).toBe('0.00');
+  expect(formatPercent(0.0003)).toBe('+0.03%');
+  expect(formatPercent(-0.0003)).toBe('−0.03%');
+  expect(formatChange(-0.0003)).toBe('0.03%');
+  expect(formatShare(0.0004)).toBe('0.04%');
+  expect(formatShare(0)).toBe('0.0%');
+  // What is left of 0.1 + 0.2 - 0.3 is no figure.
+  expect(formatFixed(0.1 + 0.2 - 0.3, 2)).toBe('0.00');
+  expect(formatNumber(0.1 + 0.2 - 0.3)).toBe('0');
 });
 
 test('a value on its mark takes the unit of the largest beside it, from a hundred thousand', () => {
@@ -229,4 +250,13 @@ test('a value on its mark takes the unit of the largest beside it, from a hundre
   expect(formatMark(1260000, 1260000)).toBe('1.26 مليون');
   expect(formatMark(413000, 1260000)).toBe('0.41 مليون');
   expect(formatMark(0, 1260000)).toBe('0');
+});
+
+test('a mark too small for the unit of the others takes its own', () => {
+  expect(formatMark(3000, 1260000)).toBe('3,000');
+  expect(formatMark(-3000, 1260000)).toBe('−3,000');
+  expect(formatMark(150000, 5e9)).toBe('150 ألف');
+  expect(formatMark(0.3, 5000)).toBe('0.3');
+  expect(formatMark(0.0042, 12.5)).toBe('0.0042');
+  expect(formatMark(0.1 + 0.2 - 0.3, 5000)).toBe('0');
 });

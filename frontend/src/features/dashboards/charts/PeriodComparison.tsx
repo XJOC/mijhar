@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Amount } from '../../../components/Riyal';
 import { DATE_LOCALE, language, NUMBER_LOCALE, t } from '../../../i18n';
 import { figureEm, splitFraction } from './figureWidth';
-import { formatFixed, readPlaces } from './format';
+import { formatFixed, formatPercent, readPlaces } from './format';
 import { COMPARE_TEXT, fitToCell, LEAD_FIGURE, Split, Triangle } from './kpiParts';
 import type { KpiPeriods } from './kpiPeriods';
 
@@ -40,6 +40,20 @@ const duration = new Intl.NumberFormat(language.code, {
 const percent = new Intl.NumberFormat(NUMBER_LOCALE, {
   style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero',
 });
+
+/** To a tenth of a percent, or from its first digit where that would say nothing changed. */
+function percentText(change: number): string {
+  return change !== 0 && Math.abs(change) < 0.0005 ? formatPercent(change) : percent.format(change).replace('-', '−');
+}
+
+/** The comparison's amounts with as many digits each: few to be read at a glance, and all of them where the sum is shown. */
+function amounts({ current, base, difference }: Compared, places: number) {
+  return {
+    current: formatFixed(current, places),
+    base: formatFixed(base, places),
+    difference: (difference > 0 ? '+' : '') + formatFixed(difference, places),
+  };
+}
 
 function FormattedValue({ text, money }: { text: ReactNode; money: boolean }) {
   return money ? <Amount><span className="whitespace-normal">{text}</span></Amount> : text;
@@ -175,22 +189,17 @@ export function PeriodComparison({ periods, money, decimals, caption = null }: {
   }
 
   const places = Math.min(decimals, readPlaces(Math.abs(periods.current)));
-  const current = formatFixed(periods.current, places);
-  const comparison = periods.status === 'missing_base' ? null : {
-    periods,
-    base: formatFixed(periods.base, places),
-    difference: (periods.difference > 0 ? '+' : '') + formatFixed(periods.difference, places),
-    ratio: periods.change === null ? null : percent.format(periods.change).replace('-', '−'),
-  };
+  const compared = periods.status === 'missing_base' ? null : periods;
+  const ratio = compared === null || compared.change === null ? null : percentText(compared.change);
   return (
     <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere text-body tabular-nums in-[.answer-stage]:gap-3">
-      <Total text={current} money={money} />
-      {comparison ? <Change {...comparison} money={money} /> : <p>{t('timeCard.missingBase')}</p>}
+      <Total text={formatFixed(periods.current, places)} money={money} />
+      {compared ? <Change periods={compared} {...amounts(compared, places)} ratio={ratio} money={money} /> : <p>{t('timeCard.missingBase')}</p>}
       {periods.status === 'zero_base' && <p>{t('timeCard.zeroBase')}</p>}
       <p className={`text-muted ${PERIOD_NOTE}`}>{t('timeCard.total').replace('{days}', duration.format(periods.days))}</p>
       {caption}
       <Bars periods={periods} />
-      {comparison && <Calculation current={current} {...comparison} />}
+      {compared && <Calculation {...amounts(compared, decimals)} ratio={ratio} />}
     </div>
   );
 }

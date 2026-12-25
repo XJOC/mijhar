@@ -22,11 +22,24 @@ const GROUP = groupSeparator(NUMBER_LOCALE);
 const MINUS = '\u2212';
 
 const numberFormat = new Intl.NumberFormat(NUMBER_LOCALE);
-const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, {
-  style: 'percent',
-  maximumFractionDigits: 1,
-  signDisplay: 'exceptZero',
-});
+const NUMBER_PLACES = numberFormat.resolvedOptions().maximumFractionDigits ?? 3;
+const smallNumber = new Intl.NumberFormat(NUMBER_LOCALE, { maximumSignificantDigits: 3 });
+const PERCENT = { style: 'percent', signDisplay: 'exceptZero' } as const;
+const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, { ...PERCENT, maximumFractionDigits: 1 });
+const smallPercent = new Intl.NumberFormat(NUMBER_LOCALE, { ...PERCENT, maximumSignificantDigits: 1 });
+
+// What doubles leave of a sum that comes to nothing, which is no figure.
+const RESIDUE = 1e-9;
+
+/** Whether so many digits after the point would write as zero a value that is not: `writeSmall` then writes it. */
+function vanishes(value: number, places: number): boolean {
+  return Math.abs(value) > RESIDUE && Number(value.toFixed(places)) === 0;
+}
+
+/** From its own first digit, however far after the point it starts ("0.0042"). */
+function writeSmall(value: number): string {
+  return smallNumber.format(value).replace('-', MINUS);
+}
 
 /**
  * Text the server sent for a number: every DECIMAL, and integers past 2^53.
@@ -62,7 +75,7 @@ export function toNumber(cell: Cell): number | null {
  */
 export function formatNumber(value: number | `${number}`): string {
   if (typeof value === 'number') {
-    return numberFormat.format(value).replace('-', MINUS);
+    return vanishes(value, NUMBER_PLACES) ? writeSmall(value) : numberFormat.format(value).replace('-', MINUS);
   }
   const match = DECIMAL_TEXT.exec(value);
   if (match === null) {
@@ -82,6 +95,9 @@ const fixedFormats = new Map<number, Intl.NumberFormat>();
 export function formatFixed(value: number, decimals: number | null): string {
   if (decimals === null) {
     return formatNumber(value);
+  }
+  if (vanishes(value, decimals)) {
+    return writeSmall(value);
   }
   let format = fixedFormats.get(decimals);
   if (format === undefined) {
@@ -124,34 +140,33 @@ export function columnDecimals(cells: readonly Cell[]): number | null {
   return Math.min(Math.max(...places), readPlaces(largest));
 }
 
-// "رقم" at the start of a column's name, as in "رقم الطلب": a word to recognize, never one to show.
-const ARABIC_ID = /^\u0631\u0642\u0645(\s|$)/;
+// "رقم" at the start of a column's name, as in "رقم الطلب": a word to recognize, never one to show. One thing has a
+// number; before many of them, as in "رقم المبيعات", the word says how much.
+const ARABIC_ID = /^\u0631\u0642\u0645(\s+(?!\S*\u0627\u062a(\s|$))|$)/;
 
 /**
  * Identifier columns read as stored: `id`, names ending in `_id`, and an Arabic
- * name of a number that names something. The explorer adds its primary and
- * foreign keys from the schema.
+ * name of a number that names something, unless the card marks it as an amount.
+ * The explorer adds its primary and foreign keys from the schema.
  */
-export function isIdColumn(name: string): boolean {
+export function isIdColumn(name: string, money: readonly string[] = []): boolean {
   const lower = name.trim().toLowerCase();
-  return lower === 'id' || lower.endsWith('_id') || ARABIC_ID.test(lower);
+  return lower === 'id' || lower.endsWith('_id') || (ARABIC_ID.test(lower) && !money.includes(name));
+}
+
+/** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). Under a tenth of a percent it keeps its first digit ("+0.03%"). */
+export function formatPercent(ratio: number): string {
+  return (vanishes(ratio * 100, 1) ? smallPercent : percentFormat).format(ratio).replace('-', MINUS);
+}
+
+/** The size of a change without its sign ("2.3%"), where words beside it say which way it went. */
+export function formatChange(ratio: number): string {
+  return formatPercent(Math.abs(ratio)).replace('+', '');
 }
 
 /** A ratio as an unsigned percentage with one decimal ("86.2%"): the share of a goal or of a funnel's first step. */
 export function formatShare(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
-}
-
-const changeFormat = new Intl.NumberFormat(NUMBER_LOCALE, { style: 'percent', maximumFractionDigits: 1 });
-
-/** The size of a change without its sign ("2.3%"), where words beside it say which way it went. */
-export function formatChange(ratio: number): string {
-  return changeFormat.format(Math.abs(ratio));
-}
-
-/** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). */
-export function formatPercent(ratio: number): string {
-  return percentFormat.format(ratio).replace('-', MINUS);
+  return vanishes(ratio * 100, 1) ? formatChange(ratio) : `${(ratio * 100).toFixed(1)}%`;
 }
 
 // Largest first; below 10,000 an axis keeps plain numbers (DESIGN.md, Chart axes).
@@ -187,6 +202,10 @@ export function formatMark(value: number, largest: number): string {
   const unit = largest < MARK_UNIT_FROM ? undefined : AXIS_UNITS.find((one) => largest >= one.from);
   const size = unit?.size ?? 1;
   const digits = largest / size >= 100 ? 0 : largest / size >= 10 ? 1 : 2;
+  // Too small to be seen in that unit, as a month that has only begun is beside the others: it takes its own.
+  if (Math.abs(value) > RESIDUE && Number((value / size).toFixed(digits)) === 0) {
+    return Math.abs(value) < 1 ? writeSmall(value) : formatMark(value, Math.abs(value));
+  }
   const text = formatNumber(Number((value / size).toFixed(digits)));
   return unit === undefined || value === 0 ? text : `${text} ${t(unit.key)}`;
 }

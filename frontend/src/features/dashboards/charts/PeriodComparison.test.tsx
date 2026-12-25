@@ -76,6 +76,19 @@ test('the change at a half-tenth boundary is rounded only when shown', () => {
   expect(html).toContain('+0.05 ÷ |100.00| × 100 ≈ +0.1%');
 });
 
+test('the amounts are short at a glance, and the sum that explains them has every digit', () => {
+  const html = render(single(10.0049, 5.0051), false, 4);
+  expect(html).toMatch(/>10<span[^>]*>\.00<\/span>|>10\.00</);
+  expect(html).toContain('10.0049 − 5.0051 = +4.9998');
+  expect(html).not.toContain('10.00 − 5.01');
+});
+
+test('a change too small for a tenth of a percent is still a change', () => {
+  const html = render(single(100030, 100000));
+  expect(html).toContain('+0.03%');
+  expect(html).not.toContain('0.0%');
+});
+
 test('a scale outside the formatter range cannot throw or display an approximate comparison', () => {
   const html = render(single(123, 456), false, 101);
   expect(html).toContain(t('timeCard.overflow'));
