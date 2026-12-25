@@ -76,7 +76,7 @@ export function LevelControl({ name, own, above, from, onChange }: LevelControlP
       aria-label={name}
       title={under && from !== null ? fill(t('roles.level.view_from'), { name: quoted(from) }) : undefined}
       onKeyDown={onKeyDown}
-      className={`grid w-max gap-0.5 @max-[360px]:w-full @max-[220px]:grid-cols-1 rounded-md border border-seam bg-bg p-0.5 ${under ? 'ms-12.5 grid-cols-[80px_80px] @max-[480px]:ms-0 @max-[480px]:grid-cols-[62px_66px] @max-[360px]:grid-cols-2' : 'grid-cols-[48px_80px_80px] @max-[480px]:grid-cols-[38px_62px_66px] @max-[360px]:grid-cols-3'}`}
+      className={`grid w-max gap-0.5 @max-[360px]:w-full @max-[220px]:grid-cols-1 rounded-md border border-seam bg-bg p-0.5 ${under ? 'ms-12.5 grid-cols-[80px_80px] @max-[480px]:ms-0 @max-[480px]:grid-cols-[62px_66px] @max-[360px]:grid-cols-2' : 'grid-cols-[48px_80px_80px] @max-[480px]:grid-cols-[44px_62px_66px] @max-[360px]:grid-cols-3'}`}
     >
       {options.map((option) => {
         const checked = option === value;

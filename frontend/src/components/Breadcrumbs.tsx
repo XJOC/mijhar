@@ -27,7 +27,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
           ) : (
             <Link
               to={item.to}
-              className="text-muted no-underline hover:text-ink max-phone:flex max-phone:min-h-11 max-phone:max-w-full max-phone:items-center max-phone:wrap-anywhere max-phone:text-ink max-phone:underline"
+              className="text-muted no-underline hover:text-ink max-phone:flex max-phone:min-h-11 max-phone:min-w-11 max-phone:max-w-full max-phone:items-center max-phone:wrap-anywhere max-phone:text-ink max-phone:underline"
             >
               {item.label}
             </Link>

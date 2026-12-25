@@ -57,7 +57,7 @@ export function RoleHeader({ name, error, inputRef, onName, note, ...actions }: 
             aria-invalid={error !== null}
             aria-describedby={error === null ? undefined : errorId}
             onChange={(event) => onName(event.target.value)}
-            className="h-10.5 min-w-0 flex-[0_1_380px] rounded-md border border-seam-strong bg-panel px-2.5 text-headline font-bold text-ellipsis text-ink outline-none placeholder:font-medium placeholder:text-muted hover:border-muted focus:border-accent aria-[invalid=true]:border-down max-phone:h-11 max-phone:flex-auto max-[320px]:w-full"
+            className="h-10.5 min-w-0 flex-[0_1_380px] rounded-md border border-seam-strong bg-panel px-2.5 text-headline font-bold text-ellipsis text-ink outline-none placeholder:font-medium placeholder:text-muted max-phone:placeholder:text-title hover:border-muted focus:border-accent aria-[invalid=true]:border-down max-phone:h-11 max-phone:flex-auto max-[320px]:w-full"
           />
           <span className="shrink-0 font-figure text-figure-small whitespace-nowrap text-muted">
             <bdi dir="ltr">{`${String(name.length)}/${String(MAX_ROLE_NAME)}`}</bdi>
