@@ -1,20 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 
-import { ApiError, apiSend } from '../../../api/client';
-import type { WrittenRole } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
-import { AssistantPolicy } from '../../assistant/Policy';
-import { adminKeys, useAdminMutation } from '../adminQueries';
-import { ConfirmDelete, HeldStrip } from './DeleteStrip';
 import { FailedBox } from './FailedBox';
 import { grantsOf } from './grants';
-import { ReadyRow, RoleListRow } from './RoleListRow';
-import { roleLabel } from './roleName';
+import { RoleListRow } from './RoleListRow';
 import { RowsLoading } from './RowsLoading';
 import { oneLine, quoted } from './sentence';
 import { useRoleData, type RoleData } from './useRoleData';
@@ -23,156 +16,97 @@ import { useRoleData, type RoleData } from './useRoleData';
 const MAX_ROLES = 500;
 const CREATE_SIZE = 'max-phone:h-auto max-phone:min-h-11 max-phone:max-w-full max-phone:whitespace-normal';
 
-function Group({ title, note, label, children }: { title: string; note: ReactNode; label: string; children: ReactNode }) {
+function NewRole({ words }: { words: string }) {
   return (
-    <section aria-label={label} className="mt-4 rounded-sheet bg-panel">
-      <div className="flex min-h-field flex-wrap items-center gap-x-2 rounded-t-sheet border-b border-seam bg-bg/50 px-5 text-label text-muted max-phone:px-4">
-        <b className="font-semibold text-ink">{title}</b>
-        <span className="ms-auto">{note}</span>
-      </div>
-      {children}
-    </section>
+    <Link to="/settings/people/roles/new" className={`${buttonClass('primary')} ${CREATE_SIZE} no-underline`}>
+      <Icon name="plus" />
+      {words}
+    </Link>
   );
 }
 
 function Empty() {
   return (
-    <div className="flex flex-col items-start gap-2 px-5 py-7 max-phone:px-4">
-      <h3 className="text-control font-semibold">{t('roles.empty_title')}</h3>
-      <p className="max-w-[56ch] text-control text-ink-2 text-pretty">{t('roles.empty_text')}</p>
-      <Link to="/settings/people/roles/new" className={`${buttonClass()} ${CREATE_SIZE} no-underline`}>
-        <Icon name="plus" />
-        {t('roles.first')}
-      </Link>
+    <div className="flex flex-col items-start gap-2 rounded-sheet bg-panel px-5 py-7 max-phone:px-4">
+      <h3 className="text-title font-semibold">{t('roles.empty_title')}</h3>
+      <p className="mb-1 max-w-[56ch] text-control text-ink-2 text-pretty">{t('roles.empty_text')}</p>
+      <NewRole words={t('roles.first')} />
     </div>
   );
 }
 
-/** Which row's delete strip is open, and the request behind it. */
-function useDeletion() {
-  const client = useQueryClient();
-  const [open, setOpen] = useState<number | null>(null);
-  const [deleted, setDeleted] = useState<string | null>(null);
-  // A role someone got after the strip opened answers 409; the refetch then shows who.
-  const remove = useAdminMutation((role: WrittenRole) => apiSend<never>('DELETE', `/admin/roles/${String(role.id)}`), [adminKeys.roles]);
-  return {
-    open,
-    deleted,
-    remove,
-    toggle: (id: number) => {
-      remove.reset();
-      setDeleted(null);
-      setOpen((current) => (current === id ? null : id));
-    },
-    close: (id: number) => {
-      setOpen(null);
-      document.querySelector<HTMLElement>(`[data-delete-role="${String(id)}"]`)?.focus();
-    },
-    run: (role: WrittenRole) =>
-      remove.mutate(role, {
-        onSuccess: () => {
-          setOpen(null);
-          setDeleted(role.name);
-        },
-        onError: (error) => {
-          if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
-            void client.invalidateQueries({ queryKey: adminKeys.users });
-            void client.invalidateQueries({ queryKey: adminKeys.roles });
-          }
-        },
-      }),
-  };
+/** What became of a role deleted on its own page. It takes the focus, which was on that page. */
+function Deleted({ name }: { name: string }) {
+  const news = useRef<HTMLParagraphElement>(null);
+  useEffect(() => news.current?.focus(), []);
+  return (
+    <p ref={news} tabIndex={-1} className="flex items-center gap-2 text-control text-up outline-none">
+      <Icon name="check" size={16} />
+      {fill(t('roles.deleted'), { name: quoted(name) })}
+    </p>
+  );
 }
 
-function Written({ data, deletion }: { data: RoleData; deletion: ReturnType<typeof useDeletion> }) {
+/** The roles, a line each: the written ones, then the admin role, which is ready-made. A press opens one. */
+function Roles({ data }: { data: RoleData }) {
   const written = data.roles.filter((role) => !role.is_admin);
-  if (written.length === 0) {
-    return <Empty />;
-  }
-  return written.map((role) => {
-    const holders = data.users.filter((user) => user.role_id === role.id);
-    const open = deletion.open === role.id;
-    return (
-      <div key={role.id} className="border-b border-grid last:border-b-0">
-        <RoleListRow sharing={<AssistantPolicy data={data} role={role} />} id={role.id} name={role.name} gives={oneLine(data.index, data.databases, grantsOf(role))} holders={holders} deleting={open} onDelete={() => deletion.toggle(role.id)} />
-        {open && holders.length > 0 && <HeldStrip role={role} holders={holders} onClose={() => deletion.close(role.id)} />}
-        {open && holders.length === 0 && (
-          <ConfirmDelete role={role} pending={deletion.remove.isPending} error={deletion.remove.error} onDelete={() => deletion.run(role)} onClose={() => deletion.close(role.id)} />
-        )}
-      </div>
-    );
-  });
-}
-
-function Lists({ data }: { data: RoleData }) {
-  const deletion = useDeletion();
-  const written = data.roles.filter((role) => !role.is_admin).length;
-  const admins = data.roles.filter((role) => role.is_admin);
   return (
     <>
-      {deletion.deleted !== null && (
-        <p role="status" className="mt-3 flex items-center gap-2 text-label text-up">
-          <Icon name="check" size={16} />
-          {fill(t('roles.deleted'), { name: quoted(deletion.deleted) })}
-        </p>
-      )}
-      <Group title={t('roles.mine')} label={t('roles.mine')} note={<span className="font-figure text-figure-small">{String(written)}</span>}>
-        <Written data={data} deletion={deletion} />
-      </Group>
-      <Group title={t('roles.ready_group')} label={t('roles.ready_group')} note={t('roles.ready_note')}>
-        {admins.map((role) => (
-          <ReadyRow key={role.id} sharing={<AssistantPolicy data={data} role={role} />} name={roleLabel(role)} gives={t('roles.ready.admin')} holders={data.users.filter((user) => user.role_id === role.id)} />
+      {written.length === 0 && <Empty />}
+      <ul aria-label={t('admin.roles')} className="divide-y divide-grid overflow-hidden rounded-sheet bg-panel">
+        {[...written, ...data.roles.filter((role) => role.is_admin)].map((role) => (
+          <RoleListRow
+            key={role.id}
+            role={role}
+            gives={role.is_admin ? t('roles.ready.admin') : oneLine(data.index, data.databases, grantsOf(role))}
+            holders={data.users.filter((user) => user.role_id === role.id)}
+          />
         ))}
-      </Group>
+      </ul>
     </>
   );
 }
 
-function Header({ count }: { count: number | null }) {
-  const full = count !== null && count >= MAX_ROLES;
+function Header({ data }: { data: RoleData | null }) {
+  const full = data !== null && data.roles.length >= MAX_ROLES;
+  // With none written, the way to write the first is under the words that say what one is for.
+  const some = data !== null && data.roles.some((role) => !role.is_admin);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
       <p className="max-w-[78ch] text-control text-muted text-pretty">{t('roles.lede')}</p>
-      {count !== null && (
+      {full && (
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/settings/databases" className="inline-flex min-h-11 items-center text-control font-medium text-accent-text">
-            {t('fieldNav.choose')}
-          </Link>
-          {full && (
-            <span id="roles-full" className="text-label text-muted">
-              {t('roles.full')}
-            </span>
-          )}
-          {full ? (
-            <Button className={CREATE_SIZE} disabled aria-describedby="roles-full">
-              <Icon name="plus" />
-              {t('roles.new')}
-            </Button>
-          ) : (
-            <Link to="/settings/people/roles/new" className={`${buttonClass('primary')} ${CREATE_SIZE} no-underline`}>
-              <Icon name="plus" />
-              {t('roles.new')}
-            </Link>
-          )}
+          <span id="roles-full" className="text-label text-muted">
+            {t('roles.full')}
+          </span>
+          <Button className={CREATE_SIZE} disabled aria-describedby="roles-full">
+            <Icon name="plus" />
+            {t('roles.new')}
+          </Button>
         </div>
       )}
+      {some && !full && <NewRole words={t('roles.new')} />}
     </div>
   );
 }
 
+/** What each role gives and who holds it: the second view of the people and permissions page. */
 export function RolesPage() {
   const loaded = useRoleData();
+  const navigate = useNavigate();
+  const [deleted] = useState((useLocation().state as { deleted?: string } | null)?.deleted);
+  useEffect(() => {
+    // The news is told once, so a reload of the page does not tell it again.
+    if (deleted !== undefined) void navigate('.', { replace: true });
+  }, [deleted, navigate]);
   return (
-    <div className="wrap-anywhere">
+    <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
       <h2 className="sr-only">{t('admin.roles')}</h2>
-      <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
-      {loaded.status === 'loading' && (
-        <div className="mt-4">
-          <RowsLoading label={t('roles.loading')} />
-        </div>
-      )}
+      <Header data={loaded.status === 'ready' ? loaded.data : null} />
+      {deleted !== undefined && <Deleted name={deleted} />}
+      {loaded.status === 'loading' && <RowsLoading label={t('roles.loading')} />}
       {loaded.status === 'error' && <FailedBox title={t('roles.failed_title')} error={loaded.error} onRetry={loaded.retry} />}
-      {loaded.status === 'ready' && <Lists data={loaded.data} />}
+      {loaded.status === 'ready' && <Roles data={loaded.data} />}
     </div>
   );
 }

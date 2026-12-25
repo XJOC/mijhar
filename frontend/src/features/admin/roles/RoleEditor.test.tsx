@@ -56,6 +56,12 @@ test('an unavailable source keeps its saved grant visible and locked', () => {
   expect(html).not.toContain('<button');
 });
 
+test('the way to limit a source by field is offered while one can still be limited', () => {
+  expect(show(source, NO_GRANTS)).toContain('href="/settings/databases"');
+  expect(show(adminView, NO_GRANTS)).not.toContain('href="/settings/databases"');
+  expect(show({ ...source, kind: 'postgres' }, NO_GRANTS)).not.toContain('href="/settings/databases"');
+});
+
 test('a role scope alone locks the row while ordinary databases keep their controls', () => {
   expect(show(source, grant('selected', true))).not.toContain('<button');
   const html = show(source, NO_GRANTS);
@@ -99,7 +105,7 @@ test.each(['تقارير المبيعات', 'QuarterlySalesReports'])('narrow ro
 
 test('narrow save actions stack after the content without a sticky overlay', () => {
   const html = editor('Orders');
-  const footer = html.slice(html.lastIndexOf('<footer'));
+  const footer = html.slice(html.lastIndexOf('<footer'), html.lastIndexOf('</footer>'));
   expect(footer).toContain('max-[320px]:grid-cols-1');
   expect(footer).not.toMatch(/sticky|fixed|absolute/);
   expect(footer.match(/min-h-11/g)).toHaveLength(2);

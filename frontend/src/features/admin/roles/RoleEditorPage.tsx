@@ -1,15 +1,16 @@
 import { useParams } from 'react-router';
 
+import type { WrittenRole } from '../../../api/types';
 import { NotFound } from '../../../components/ErrorState';
-import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
+import { SettingSheet } from '../SettingLine';
 import { FailedBox } from './FailedBox';
 import { RoleEditor } from './RoleEditor';
+import { AssistantLine } from './RoleLines';
 import { roleLabel } from './roleName';
 import { RoleTrail } from './RoleTrail';
-import { useRoleData } from './useRoleData';
-
+import { useRoleData, type RoleData } from './useRoleData';
 
 function Loading() {
   return (
@@ -42,18 +43,19 @@ function Loading() {
   );
 }
 
-/** The admin role holds every permission, so there is nothing to write: it is read, locked. */
-function AdminRole({ name }: { name: string }) {
+/** The admin role holds every permission, so there is nothing to write: what it gives is said, and what is set beside it stands under that. */
+function AdminRole({ data, role }: { data: RoleData; role: WrittenRole }) {
+  const name = roleLabel(role);
   return (
-    <div className="max-w-290">
-      <RoleTrail name={name} />
-      <div className="mt-4 flex flex-col gap-2 rounded-sheet bg-panel px-5 py-7">
-        <h1 className="flex items-center gap-2 text-title font-semibold">
-          <Icon name="lock" className="text-muted" />
-          {t('roles.admin_title')}
-        </h1>
-        <p className="max-w-[60ch] text-control text-ink-2 text-pretty">{t('roles.admin_text')}</p>
+    <div className="flex max-w-5xl flex-col gap-4">
+      <div>
+        <RoleTrail name={name} />
+        <h1 className="page-title mt-1">{name}</h1>
+        <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('roles.admin_text')}</p>
       </div>
+      <SettingSheet>
+        <AssistantLine data={data} role={role} />
+      </SettingSheet>
     </div>
   );
 }
@@ -78,7 +80,7 @@ export function RoleEditorPage() {
     return <NotFound message={t('state.not_found')} />;
   }
   if (role?.is_admin === true) {
-    return <AdminRole name={roleLabel(role)} />;
+    return <AdminRole data={loaded.data} role={role} />;
   }
   // Keyed, so another role starts from its own draft.
   return <RoleEditor key={role?.id ?? 'new'} data={loaded.data} role={role} />;

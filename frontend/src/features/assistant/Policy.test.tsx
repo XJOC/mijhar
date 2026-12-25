@@ -41,7 +41,7 @@ it('opens sharing from the chosen role without a second role selector or an init
   const role: WrittenRole = { id: 2, name: 'Finance', is_admin: false, users: 0, databases: [], folders: [] };
   const data = { roles: [role], index: INDEX, databases: DATABASES, users: [] };
   const html = renderToStaticMarkup(<AssistantPolicy data={data} role={role} />);
-  expect(html).toContain(`${t('assistant.policy')} · Finance`);
+  expect(html).toContain(`>${t('assistant.set_policy')}</button>`);
   expect(html).toContain('aria-haspopup="dialog"');
   expect(html).not.toContain('<select');
 });

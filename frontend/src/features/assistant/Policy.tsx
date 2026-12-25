@@ -147,11 +147,7 @@ export function AssistantPolicy({ data, role }: Omit<Props, 'close'>) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" aria-haspopup="dialog" aria-label={`${t('assistant.policy')} · ${roleLabel(role)}`}
-        className="relative z-1 mt-1 rounded-sm text-start text-label font-medium text-accent hover:underline max-phone:min-h-control"
-        onClick={() => setOpen(true)}>
-        {t('assistant.policy')}
-      </button>
+      <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('assistant.set_policy')}</Button>
       {open && <LoadPolicy role={role} data={data} close={() => setOpen(false)} />}
     </>
   );

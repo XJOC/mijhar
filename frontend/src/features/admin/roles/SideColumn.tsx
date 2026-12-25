@@ -82,6 +82,12 @@ function Databases({ databases, grants, blind, onChange }: DatabasesProps) {
           <span>{t('roles.db_warning')}</span>
         </p>
       )}
+      {/* A source that is already limited by field has its own way there, on its line. */}
+      {databases.some((database) => database.kind === 'mysql' && !isProtected(database, grants)) && (
+        <Link to="/settings/databases" className="mt-1.5 inline-flex min-h-control items-center text-label font-medium text-accent-text hover:underline">
+          {t('fieldNav.choose')}
+        </Link>
+      )}
     </Section>
   );
 }

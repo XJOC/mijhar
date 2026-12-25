@@ -13,6 +13,7 @@ import { LeaveDialog } from './LeaveDialog';
 import { lossesOf, lossSentence } from './losses';
 import { isProtected } from './ProtectedDatabase';
 import { RoleHeader, SaveButtons } from './RoleHeader';
+import { RoleLines } from './RoleLines';
 import { RoleTrail } from './RoleTrail';
 import { nameError } from './roleName';
 import { SentenceStrip } from './SentenceStrip';
@@ -136,7 +137,7 @@ function useRoleSave(data: RoleData, role: WrittenRole | undefined) {
 
   // What was said about the last save is about the draft as it was then.
   const stillSent = save.isError && JSON.stringify(save.variables) === JSON.stringify(roleInput(data.index, draft.name, draft.tree.grants));
-  return { draft, save, error, dirty, stale, blocker: guard.blocker, nameInput, notice: dirty ? null : notice, failure: stillSent ? save.error : null, onSave, onCancel };
+  return { draft, save, error, dirty, stale, guard, nameInput, notice: dirty ? null : notice, failure: stillSent ? save.error : null, onSave, onCancel };
 }
 
 function saveNote({ saving, name, dirty, holders }: { saving: boolean; name: string; dirty: boolean; holders: number }): string {
@@ -154,7 +155,7 @@ function saveNote({ saving, name, dirty, holders }: { saving: boolean; name: str
 
 export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole | undefined }) {
   const { index, databases } = data;
-  const { draft, save, error, dirty, stale, blocker, nameInput, notice, failure, onSave, onCancel } = useRoleSave(data, role);
+  const { draft, save, error, dirty, stale, guard: { blocker, allow }, nameInput, notice, failure, onSave, onCancel } = useRoleSave(data, role);
   const { grants } = draft.tree;
   const holders = useMemo(() => (role === undefined ? [] : data.users.filter((user) => user.role_id === role.id)), [data.users, role]);
   const lost = useMemo(() => lossSentence(holders.length, lossesOf(index, databases, draft.saved.grants, grants)), [index, databases, holders.length, draft.saved.grants, grants]);
@@ -196,6 +197,11 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
         </span>
         <SaveButtons {...saving} className="min-h-11" />
       </footer>
+      {role !== undefined && (
+        <div className="mt-4">
+          <RoleLines data={data} role={role} holders={holders} allowLeave={allow} />
+        </div>
+      )}
       {blocker.state === 'blocked' && <LeaveDialog onLeave={blocker.proceed} onStay={blocker.reset} />}
     </div>
   );
