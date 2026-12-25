@@ -8,10 +8,8 @@ import { RequestError } from '../../../components/form';
 import { t } from '../../../i18n';
 import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
 import { adminKeys, useAdminMutation } from '../adminQueries';
-import { SettingLine } from '../SettingLine';
+import { LineNote, SettingLine, SettingSheet } from '../SettingLine';
 import { keptFields } from './projectInput';
-
-const EFFECT = 'basis-full text-label text-muted text-pretty';
 
 function StateLine({ project }: { project: Project }) {
   // Disabling a database changes the sidebar.
@@ -30,7 +28,7 @@ function StateLine({ project }: { project: Project }) {
         {t(project.is_active ? 'projects.disable' : 'projects.enable')}
       </Button>
       <RequestError error={turn.error} />
-      <p className={EFFECT}>{t('projects.disable_effect')}</p>
+      <LineNote>{t('projects.disable_effect')}</LineNote>
     </SettingLine>
   );
 }
@@ -52,7 +50,7 @@ function DeleteLine({ project }: { project: Project }) {
         error={remove.error}
         onConfirm={() => remove.mutate(undefined)}
       />
-      <p className={EFFECT}>{t('projects.delete_hint')}</p>
+      <LineNote>{t('projects.delete_hint')}</LineNote>
     </SettingLine>
   );
 }
@@ -60,7 +58,7 @@ function DeleteLine({ project }: { project: Project }) {
 /** What is set about a database beside its connection, each saved the moment it is pressed. */
 export function ProjectLines({ project }: { project: Project }) {
   return (
-    <dl className="rounded-sheet bg-panel px-5 py-1.5 wrap-anywhere max-phone:px-4 max-phone:[&_button]:h-auto max-phone:[&_button]:min-h-11 max-phone:[&_button]:whitespace-normal">
+    <SettingSheet>
       {project.kind === 'mysql' && (
         <SettingLine label={t('fieldNav.title')}>
           <span>{t('projects.fields_hint')}</span>
@@ -71,6 +69,6 @@ export function ProjectLines({ project }: { project: Project }) {
       )}
       <StateLine project={project} />
       <DeleteLine project={project} />
-    </dl>
+    </SettingSheet>
   );
 }

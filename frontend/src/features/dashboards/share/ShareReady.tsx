@@ -1,36 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-
 import type { CreatedPublicLink } from '../../../api/types';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { buttonClass } from '../../../components/Button';
+import { useCopy } from '../../../components/useCopy';
 import { FilterChips } from '../../public/FilterChips';
 import type { FrozenFilter } from '../../public/frozenFilters';
 import { publicLinkUrl } from '../../public/linkUrl';
 import { ShareIcon } from '../../public/shareIcons';
-
-const COPIED_MS = 3000;
-
-type CopyState = 'idle' | 'copied' | 'failed';
-
-/** Copies `text`, and says so for three seconds: on the button, and in a line a screen reader announces. */
-function useCopy(text: string) {
-  const [state, setState] = useState<CopyState>('idle');
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-    } catch {
-      // Insecure origins and denied permissions refuse; the field is still there to select by hand.
-      setState('failed');
-    }
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState('idle'), COPIED_MS);
-  }
-  return { state, copy };
-}
 
 interface ShareReadyProps {
   link: CreatedPublicLink;
