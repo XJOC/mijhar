@@ -2,7 +2,7 @@ import { COLUMNS } from '../../dashboards/units';
 import type { ChartTheme } from '../../dashboards/charts/chartConfig';
 import { isQueryCard } from '../../dashboards/cardKind';
 import { tableBody, TABLE_ROW, type Paint } from './bodies';
-import { printsTable, type PdfCard } from './cards';
+import { printedColumns, printsTable, type PdfCard } from './cards';
 import { compactHeader, fullHeader, type PdfMeta } from './chrome';
 import { buildDocument, type BuiltDocument, type PdfInput } from './document';
 import { BODY_HEIGHT, BODY_WIDTH, HEADER_COMPACT, HEADER_FULL } from './geometry';
@@ -38,7 +38,7 @@ function tableDocument(card: PdfCard, meta: PdfMeta, paint: Paint): BuiltDocumen
   const pages = sizes.map((size, index) => {
     const rows = result.rows.slice(from, from + size);
     from += size;
-    return tablePage(meta, index === 0, card.widget.title, tableBody(result.columns, rows, paint.colors), paint, index === sizes.length - 1);
+    return tablePage(meta, index === 0, card.widget.title, tableBody(result.columns, rows, paint.colors, printedColumns(card.widget)), paint, index === sizes.length - 1);
   });
   const wrapper = raw(`<div style="display:flex;flex-direction:column;width:100%;direction:${language.dir}">${pages.join('')}</div>`);
   return { html: wrapper, pages: pages.length };

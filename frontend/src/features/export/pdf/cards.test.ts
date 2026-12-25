@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 
-import type { Widget } from '../../../api/types';
+import type { TableColumn, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
-import { cardInside, printsTable, type CardContext } from './cards';
+import { buildCardDocument } from './cardDocument';
+import { cardInside, printsTable, type CardContext, type PdfCard } from './cards';
 
 test('single-card PDFs paginate the same source tables that dashboard PDFs preview', () => {
   for (const type of ['table', 'pivot', 'map', 'waterfall', 'sankey'] as const) {
@@ -45,4 +46,31 @@ test.each(['bar', 'hbar'] as const)('PDF %s labels preserve large decimal cells'
   const html = cardInside({ widget: { ...widget, chart_type }, run: { status: 'ok', result, ranAt: 0 } }, ctx);
   expect(html).toContain('9,007,199,254,740,993.20');
   expect(html).toContain('−9,007,199,254,740,992.10');
+});
+
+test('a table is printed as its card shows it: its order, its names, and no hidden column', () => {
+  const columns = ['id', 'phone', 'status', 'total'];
+  const rows = [[7, '0501234567', 1, '955158.06'], [8, '0507654321', 2, '12.50']];
+  const table_columns: TableColumn[] = [
+    { name: 'total', hidden: false, label: 'المبلغ' },
+    { name: 'status', hidden: false, values: { 1: 'مدفوع' } },
+    { name: 'phone', hidden: true },
+  ];
+  const print = (chart_type: 'table' | 'pivot'): PdfCard => ({
+    widget: { ...widget, chart_type, visual_config: { ...widget.visual_config, table_columns } },
+    run: { status: 'ok', result: { columns, rows, truncated: false }, ranAt: 0 },
+  });
+  const meta = { title: '', filters: [], exportedAt: new Date(0), by: '' };
+  const onBoard = cardInside(print('table'), ctx);
+  const alone = buildCardDocument(print('table'), meta, ctx.paint, ctx.theme).html;
+  for (const html of [onBoard, alone]) {
+    expect(html).not.toContain('phone');
+    expect(html).not.toContain('0501234567');
+    const words = ['المبلغ', 'status', 'id', '955,158.06', 'مدفوع', '7', '12.50', '2', '8'];
+    const places = words.map((word) => html.indexOf(`>${word}<`));
+    expect(places, html).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  }
+  // A pivot keeps names for its levels under the same key; its source prints whole.
+  expect(cardInside(print('pivot'), ctx)).toContain('0501234567');
 });

@@ -1,4 +1,4 @@
-import type { ChartType, QueryResult, Widget } from '../../../api/types';
+import type { ChartType, QueryResult, TableColumn, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { isQueryCard, type QueryWidget } from '../../dashboards/cardKind';
 import { drawsBarList } from '../../dashboards/charts/barLayout';
@@ -56,8 +56,13 @@ function header(card: PdfCard, ctx: CardContext): Html {
   ]);
 }
 
+/** The column settings a printed table follows. Only a table card has them for its columns; a pivot keeps names for its levels there. */
+export function printedColumns({ chart_type, visual_config }: Pick<Widget, 'chart_type' | 'visual_config'>): readonly TableColumn[] | undefined {
+  return chart_type === 'table' ? visual_config.table_columns : undefined;
+}
+
 /** The table as far as the card's height lets it go, with a line under it when rows are left out. */
-function tableCard(result: QueryResult, box: Box, paint: Paint): Html {
+function tableCard(widget: QueryWidget, result: QueryResult, box: Box, paint: Paint): Html {
   const fit = Math.max(Math.floor((box.height - NOTE - TABLE_ROW) / TABLE_ROW), 1);
   const shown = result.rows.slice(0, fit);
   const left = result.rows.length - shown.length;
@@ -65,7 +70,7 @@ function tableCard(result: QueryResult, box: Box, paint: Paint): Html {
     left > 0
       ? div(`font-size:11px;color:${paint.colors.muted};padding-top:4px`, txt(t('pdf.table_note').replace('{shown}', formatNumber(shown.length)).replace('{total}', formatNumber(result.rows.length))))
       : null;
-  return div('display:flex;flex-direction:column', [tableBody(result.columns, shown, paint.colors), note]);
+  return div('display:flex;flex-direction:column', [tableBody(result.columns, shown, paint.colors, printedColumns(widget)), note]);
 }
 
 type TableType = 'table' | 'pivot' | 'sankey' | 'map' | 'waterfall';
@@ -81,7 +86,7 @@ function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: Card
   if (result.rows.length === 0) {
     return sentence(t(result.truncated ? 'result.first_row_too_large' : 'result.empty'), ctx.paint.colors.muted);
   }
-  if (printsTable(type)) return tableCard(result, box, ctx.paint);
+  if (printsTable(type)) return tableCard(widget, result, box, ctx.paint);
   switch (type) {
     case 'kpi':
       return visual.kpi_mode === 'series' ? kpiSeriesBody(result, visual, ctx.paint) : kpiBody(result, visual, ctx.paint);

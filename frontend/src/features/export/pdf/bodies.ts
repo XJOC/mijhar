@@ -1,4 +1,5 @@
-import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import type { Cell, QueryResult, TableColumn, VisualConfig } from '../../../api/types';
+import { displayedCell, tableColumns } from '../../../components/tableColumns';
 import { t } from '../../../i18n';
 import { formatCell, formatDateTime, formatFixed, formatPercent, formatShare, isDateTimeCell, isNumericCell } from '../../dashboards/charts/format';
 import { changeTone, computeKpi, type ChangeTone } from '../../dashboards/charts/kpi';
@@ -217,21 +218,30 @@ function cellText(cell: Cell): string {
   return isDateTimeCell(cell) && typeof cell === 'string' ? formatDateTime(cell) : formatCell(cell);
 }
 
-function tableCell(cell: Cell, colors: PdfColors, head: boolean): Html {
-  const numeric = !head && isNumericCell(cell);
+/** `words` is what the card writes in the cell's place: a column's title, or the name the card gives a value. */
+function tableCell(cell: Cell, words: string | undefined, colors: PdfColors, head: boolean): Html {
+  const numeric = words === undefined && isNumericCell(cell);
+  const text = words ?? cellText(cell);
   const font = numeric ? `${MONO};font-size:11px;justify-content:flex-end` : 'font-size:11.5px';
-  return div(`display:flex;flex:1;min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;${font};${head ? 'font-weight:600;' : ''}color:${head ? colors.ink2 : colors.ink}`, numeric ? isolate(txt(cellText(cell))) : smart(cellText(cell)));
+  return div(`display:flex;flex:1;min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;${font};${head ? 'font-weight:600;' : ''}color:${head ? colors.ink2 : colors.ink}`, numeric ? isolate(txt(text)) : smart(text));
 }
 
-function tableRow(cells: readonly Cell[], colors: PdfColors, head: boolean): Html {
+function tableRow(cells: readonly Html[], colors: PdfColors, head: boolean): Html {
   const border = `border-bottom:1px solid ${colors.seam}`;
-  return div(`display:flex;align-items:center;height:${String(TABLE_ROW)}px;${border};${head ? `background:${colors.panel2}` : ''}`, cells.map((cell) => tableCell(cell, colors, head)));
+  return div(`display:flex;align-items:center;height:${String(TABLE_ROW)}px;${border};${head ? `background:${colors.panel2}` : ''}`, cells);
 }
 
 /** The table's row height in pixels, shared with the pagination that counts how many fit. */
 export const TABLE_ROW = 26;
 
-/** Header row, then the given rows. */
-export function tableBody(columns: readonly string[], rows: readonly Cell[][], colors: PdfColors): Html {
-  return div('display:flex;flex-direction:column;width:100%', [tableRow(columns, colors, true), ...rows.map((row) => tableRow(row, colors, false))]);
+/** Header row, then the given rows, in the columns the card shows on screen: a hidden one stays off the paper too. */
+export function tableBody(columns: string[], rows: readonly Cell[][], colors: PdfColors, settings?: readonly TableColumn[]): Html {
+  const shown = tableColumns(columns, settings);
+  const head = shown.map(({ name, pref }) => tableCell(name, pref?.label ?? name, colors, true));
+  const line = (row: readonly Cell[]) =>
+    shown.map(({ index, pref }) => {
+      const cell = row[index] ?? null;
+      return tableCell(cell, displayedCell(pref, cell), colors, false);
+    });
+  return div('display:flex;flex-direction:column;width:100%', [tableRow(head, colors, true), ...rows.map((row) => tableRow(line(row), colors, false))]);
 }
