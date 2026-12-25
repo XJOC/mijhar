@@ -91,7 +91,10 @@ interface FormProps {
 export function Form({ onSubmit, submitLabel, pending, error, actions, primary = true, children }: FormProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     onSubmit();
+    // A save that was not sent marks its fields in the render that follows; the person goes on from the first of them.
+    requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid=true]')?.focus());
   }
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
