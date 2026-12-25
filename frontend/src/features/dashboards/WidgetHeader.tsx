@@ -145,7 +145,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
   const under = 'max-phone:@max-[200px]:order-2';
   return (
     // On the brand's field the words are the field's own ink; the menus that open from the tools are not on it.
-    <header className={`flex min-h-tool items-center gap-2 max-phone:@min-[201px]:items-start @max-[200px]:min-h-14 @max-[200px]:flex-wrap @max-[200px]:content-start @max-[200px]:items-start @max-[200px]:pt-1 max-phone:@max-[200px]:pt-0 ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
+    <header className={`flex min-h-tool items-center gap-2 max-phone:@min-[201px]:items-start @max-[200px]:min-h-15 max-phone:@max-[200px]:min-h-14 @max-[200px]:flex-wrap @max-[200px]:content-start @max-[200px]:items-start @max-[200px]:pt-1 max-phone:@max-[200px]:pt-0 ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
       <div className={WORDS}>
         <h2
           id={headingId}
