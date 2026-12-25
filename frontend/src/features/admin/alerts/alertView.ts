@@ -39,7 +39,7 @@ export function sentenceOf(alert: Alert): Part[] {
     column,
     pick,
     op: alert.op,
-    limit: alert.limit ?? '',
+    limit: shownNumber(alert.limit ?? ''),
     people: alert.recipients.filter((recipient) => !recipient.left).length,
     filters: savedFilterWords(alert.filter_labels, alert.filters),
     frequency: alert.frequency,

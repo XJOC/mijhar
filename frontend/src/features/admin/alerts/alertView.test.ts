@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import type { Alert } from '../../../api/types';
 import { blankDraft } from './alertDraft';
@@ -40,6 +40,22 @@ test('the sentence of a draft writes its limit as it was read, whether or not th
   expect(text('1250000.5')).toBe(text('1,250,000.5'));
   expect(text('1250,5')).toContain('على 1,250.5.');
   expect(text('12abc')).toContain('على 12abc.');
+});
+
+afterEach(() => {
+  vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+  vi.resetModules();
+});
+
+test('the sentence of a saved alert writes its limit with the signs of the page', async () => {
+  const limitOf = (parts: { text: string }[]) => parts.map((part) => part.text);
+  expect(limitOf(sentenceOf({ ...ALERT, limit: '1250000.500' }))).toContain('1,250,000.500');
+  vi.stubGlobal('navigator', { languages: ['de'], language: 'de' });
+  vi.resetModules();
+  const german = await import('./alertView');
+  // The server's "10.500" is ten and a half, never ten thousand five hundred.
+  expect(limitOf(german.sentenceOf({ ...ALERT, limit: '10.500' }))).toContain('10,500');
+  expect(limitOf(german.sentenceOf({ ...ALERT, limit: '1250000.5' }))).toContain('1.250.000,5');
 });
 
 test('the sentence names the set filters with the labels the alert carries', () => {
