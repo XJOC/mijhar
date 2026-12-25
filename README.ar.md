@@ -7,7 +7,7 @@
 **استكشف ما وراء الأرقام.**
 
 حوّل بياناتك إلى لوحات تفاعلية على خادمك. اتصل بقواعدك بصلاحية القراءة فقط، وانتقل من الرسم إلى الصفوف التي تفسّر الرقم.<br />
-[نزّل آخر إصدار مستقر من مِجهَر لنظام Linux](https://github.com/XJOC/mijhar/releases/latest).
+[جرّب اللوحة في المتصفح](https://mijascope.pages.dev/?lang=ar#demo) · [أنشئ لوحة من ملف SQLite](docs/try-store.ar.md) · [نزّل مِجهَر لنظام Linux](https://github.com/XJOC/mijhar/releases/latest)
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
