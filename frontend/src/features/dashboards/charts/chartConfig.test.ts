@@ -2,7 +2,7 @@ import type { Scale } from 'chart.js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ChartData } from './chartData';
-import { chartConfig, chartRoom, fitLabel, pieNames, withAlpha, xLabel, type ChartTheme } from './chartConfig';
+import { axisWord, chartConfig, chartRoom, fitLabel, pieNames, withAlpha, xLabel, type ChartTheme } from './chartConfig';
 
 const theme: ChartTheme = {
   accent: '#111111',
@@ -201,8 +201,15 @@ test('every label on the value axis takes the unit of the largest one', () => {
   for (const type of ['line', 'area', 'bar'] as const) {
     const callback = chartConfig(points(10), type, theme, noTip, rows).options?.scales?.y?.ticks?.callback;
     const labels = ticks.map((tick, index) => callback?.call(scale, tick.value, index, ticks));
-    expect(labels, type).toEqual(['0', '200', '400', '600', '800', '1,000']);
+    expect(labels, type).toEqual(['0', '200', '400', '600', '800', '1,000'].map(axisWord));
   }
+});
+
+test('a word on an axis reads in its own direction, and a figure keeps its sign at its left', () => {
+  // The plot runs left to right: without the isolate the ellipsis of a cut Arabic name stands before it.
+  expect(axisWord('منطقة ا…')).toBe('\u2068منطقة ا…\u2069');
+  expect(axisWord('600 ألف')).toBe('\u2068600 ألف\u2069');
+  expect(axisWord('\u2212150 ألف')).toBe('\u2068\u2066\u2212150\u2069 ألف\u2069');
 });
 
 // Ten pixels a character, so widths are easy to read.

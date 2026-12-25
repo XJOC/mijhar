@@ -1,10 +1,10 @@
-import type { ChartConfiguration, ChartDataset, Plugin } from 'chart.js';
+import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 
 import type { ChartData } from './chartData';
-import { barDataset, chartRoom, footOf, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
+import { barDataset, chartRoom, footOf, lineDataset, valueLabel, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
 import { drillOptions, type ChartDrill } from './chartDrill';
 import { axisBounds, type Combo } from './combo';
-import { formatAxisValue, NUMBER_LOCALE } from './format';
+import { NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
 import { WORD_LINE } from './plotFace';
 import { crosshair, DIMMED_ALPHA, dimOthers } from './plotMarks';
@@ -48,6 +48,19 @@ function halo(color: string): Plugin<AxisType> {
   };
 }
 
+// Chart.js's tick mark and the padding on both sides of a label.
+const LABEL_ROOM = 14;
+
+/** Chart.js gives each of two axes a quarter of the plot at most, which cuts the figures of a narrow card. */
+function wholeLabels(scale: Scale, font: string) {
+  const { ctx } = scale;
+  ctx.save();
+  ctx.font = font;
+  const widest = Math.max(0, ...scale.ticks.map(({ label }) => ctx.measureText(String(label ?? '')).width));
+  ctx.restore();
+  scale.width = Math.max(scale.width, Math.ceil(widest) + LABEL_ROOM);
+}
+
 function valueScale(position: 'left' | 'right', values: readonly number[], steps: number, theme: ChartTheme, labels: number) {
   const bounds = axisBounds(values, steps);
   return {
@@ -59,8 +72,9 @@ function valueScale(position: 'left' | 'right', values: readonly number[], steps
       font: { family: theme.font, size: theme.fontSize },
       maxTicksLimit: labels,
       ...(bounds === null ? {} : { stepSize: bounds.step }),
-      callback: (value: number | string, _index: number, ticks: { value: number }[]) => formatAxisValue(Number(value), ticks.map((tick) => tick.value)),
+      callback: valueLabel,
     },
+    afterFit: (scale: Scale) => wholeLabels(scale, `${String(theme.fontSize)}px ${theme.font}`),
     grid: { color: theme.grid, drawOnChartArea: position === 'left' },
     border: { display: false },
   } as const;

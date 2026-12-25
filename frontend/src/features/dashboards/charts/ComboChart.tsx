@@ -32,7 +32,7 @@ function Swatch({ kind, color }: { kind: SeriesKind; color: string | undefined }
   return <span aria-hidden="true" className={`rounded-hair ${kind === 'bar' ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: color }} />;
 }
 
-/** Above the plot at inline-start; a line on the second axis says which side its scale is on. */
+/** Above the plot at inline-start. A line on the second axis says which side its scale is on; a narrow card leaves that to the marks above the axes. */
 function Legend({ combo, colors }: { combo: Combo; colors: readonly string[] }) {
   return (
     <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label text-ink-2">
@@ -42,7 +42,7 @@ function Legend({ combo, colors }: { combo: Combo; colors: readonly string[] }) 
           <li key={series.name} className="flex items-center gap-1.5">
             <Swatch kind={kind} color={colors[index]} />
             {seriesLabel(series)}
-            {combo.secondAxis && kind === 'line' && <span className="text-muted">{t('combo.right_axis')}</span>}
+            {combo.secondAxis && kind === 'line' && <span className="text-muted @max-[300px]:hidden">{t('combo.right_axis')}</span>}
           </li>
         );
       })}

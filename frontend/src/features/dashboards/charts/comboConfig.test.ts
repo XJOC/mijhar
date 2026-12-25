@@ -1,3 +1,4 @@
+import type { Scale } from 'chart.js';
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
@@ -81,4 +82,17 @@ test('periods are named by the plot, with room kept under it, and names of thing
   const cities = build([['Tabuk', 37900, 2.5], ['Abha', 49000, 3.1]], visual).options;
   expect(cities?.scales?.x?.ticks?.display).toBe(true);
   expect(cities?.layout?.padding).toEqual({ bottom: 0 });
+});
+
+test('an axis is as wide as its widest label, so a narrow card cuts no figure', () => {
+  const scales = build(rows, visual).options?.scales;
+  const pen = { save: () => undefined, restore: () => undefined, measureText: (text: string) => ({ width: text.length * 10 }) };
+  for (const axis of [scales?.y, scales?.y1] as ({ afterFit?: (scale: Scale) => void } | undefined)[]) {
+    const scale = { width: 48, ticks: [{ value: 0, label: '0' }, { value: 1, label: '12345' }], ctx: pen } as unknown as Scale;
+    axis?.afterFit?.(scale);
+    expect(scale.width).toBe(64);
+    scale.width = 90;
+    axis?.afterFit?.(scale);
+    expect(scale.width).toBe(90);
+  }
 });

@@ -129,6 +129,20 @@ export function xLabel(label: string, width: number, count: number, measure: Mea
 }
 
 /**
+ * A word for Chart.js to draw on an axis, in its own direction. The plot runs left to right, which would put the
+ * ellipsis of a cut Arabic name before it, and an Arabic unit on the wrong side of its figure.
+ */
+export function axisWord(text: string): string {
+  // A sign stands at the left of its figure whatever the word's direction.
+  return `\u2068${text.replace(/^\u2212[\d.,]+/, (figure) => `\u2066${figure}\u2069`)}\u2069`;
+}
+
+/** The labels of a value axis. Chart.js passes every tick, so all of them share the unit of the largest. */
+export function valueLabel(value: number | string, _index: number, ticks: readonly { value: number }[]): string {
+  return axisWord(formatAxisValue(Number(value), ticks.map((tick) => tick.value)));
+}
+
+/**
  * Flat x labels in every axis chart: Chart.js skips the ones that would
  * overlap, evenly, and long category names are cut. The tooltip, drawn by the
  * card from the data, shows them whole.
@@ -152,7 +166,7 @@ export function xTicks(theme: ChartTheme, data: ChartData) {
       const label = xLabel(data.labels[index] ?? '', this.width, count, (text) => ctx.measureText(text).width);
       ctx.restore();
       // A date is never cut, so it is drawn as written in Arabic.
-      return isTime(label) ? (data.shown[index] ?? label) : label;
+      return axisWord(isTime(label) ? (data.shown[index] ?? label) : label);
     },
   };
 }
@@ -297,8 +311,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
             color: theme.text,
             font,
             maxTicksLimit: room.valueLabels,
-            // Chart.js passes every tick, so all labels share the unit of the largest.
-            callback: (value, _index, ticks) => formatAxisValue(Number(value), ticks.map((tick) => tick.value)),
+            callback: valueLabel,
           },
           grid: { color: theme.grid },
           border: { display: false },
