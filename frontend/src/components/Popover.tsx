@@ -97,7 +97,7 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', cla
       >
         {trigger}
       </button>
-      {open && sheet && <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 z-30 hidden bg-scrim max-phone:block" />}
+      {open && <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 z-30 hidden bg-scrim max-phone:block" />}
       {open && (
         <div
           ref={panel}

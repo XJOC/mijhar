@@ -27,7 +27,7 @@ type Creation = CreateKind | 'draft';
 const TRIGGER = `${buttonClass()} max-phone:size-11 max-phone:border-0 max-phone:p-0 max-phone:text-ink-2`;
 
 // A menu under the button, and a sheet from the bottom of a phone. `!` beats the place the script gives it.
-const PANEL = `fixed inset-auto m-0 w-75 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain max-w-[calc(100vw-16px)] ${MENU} max-phone:inset-x-0! max-phone:top-auto! max-phone:bottom-0! max-phone:w-auto max-phone:max-w-none max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3 max-phone:backdrop:backdrop-brightness-50`;
+const PANEL = `fixed inset-auto m-0 w-75 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain max-w-[calc(100vw-16px)] ${MENU} max-phone:inset-x-0! max-phone:top-auto! max-phone:bottom-0! max-phone:w-auto max-phone:max-w-none max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:border-b-0 max-phone:pb-3`;
 
 const ITEM = 'focus-visible:outline-none aria-disabled:cursor-default aria-disabled:text-muted max-phone:min-h-12';
 

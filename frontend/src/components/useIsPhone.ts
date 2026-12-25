@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const PHONE = '(max-width: 760px)';
+export const PHONE = '(max-width: 760px)';
 
 function subscribe(notify: () => void): () => void {
   const query = window.matchMedia(PHONE);

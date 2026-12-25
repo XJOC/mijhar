@@ -480,6 +480,13 @@
     color: var(--color-ink);
   }
 
+  /* On a phone every menu stands over a dimmed page, as a sheet does. */
+  [popover='auto']::backdrop {
+    @variant max-phone {
+      background-color: var(--color-scrim);
+    }
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
