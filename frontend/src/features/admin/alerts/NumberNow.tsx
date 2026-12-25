@@ -8,7 +8,7 @@ import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { whenAt } from '../../mail/alertTime';
-import type { AlertDraft } from './alertDraft';
+import { sentLimit, type AlertDraft } from './alertDraft';
 import { distanceWords } from './alertView';
 import { NumberPanel } from './NumberPanel';
 
@@ -28,7 +28,7 @@ export function holdsNow(draft: Pick<AlertDraft, 'op' | 'limit'>, value: string)
   if (draft.op === 'rows') {
     return Number(value) > 0;
   }
-  return distanceWords({ op: draft.op, limit: draft.limit, last_value: value })?.holds ?? false;
+  return distanceWords({ op: draft.op, limit: sentLimit(draft), last_value: value })?.holds ?? false;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -80,7 +80,7 @@ export function NumberNow({ query, idle, draft, firstCheck, now, offset }: Numbe
         surface="panel"
         value={query.data.value}
         op={draft.op}
-        limit={draft.op === 'rows' ? null : draft.limit}
+        limit={sentLimit(draft)}
         note={holds ? fill(t('alert.now_holds'), { when: whenAt(firstCheck, now, offset) }) : t('alert.now_not')}
       />
     </Shell>

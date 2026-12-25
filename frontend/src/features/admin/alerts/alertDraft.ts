@@ -2,6 +2,8 @@ import type { AlertBody } from '../../../api/alerts';
 import type { Alert, AlertPick, ChartType, DashboardFilter, FilterValues, VisualConfig } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { isKpiLike } from '../../dashboards/cardKind';
+import { POINT } from '../../dashboards/charts/format';
+import { shownNumber } from '../../mail/alertText';
 
 /** The card an alert watches, as far as the editor needs to know it. */
 export interface CardRef {
@@ -23,7 +25,7 @@ export interface AlertDraft {
   column: string;
   pick: AlertPick;
   op: Op;
-  /** As typed; `normalizeLimit` cleans it when the field loses focus and when it is sent. */
+  /** As the field shows it, separators and all; `sentLimit` is what it is worth. */
   limit: string;
   filters: FilterValues;
   frequency: Alert['frequency'];
@@ -35,6 +37,8 @@ export interface AlertDraft {
 
 const DEFAULT_HOUR = 8;
 const ARABIC_INDIC_ZERO = 0x0660;
+// U+2212, which the screens write before a negative number and a keyboard does not have.
+const TRUE_MINUS = '\u2212';
 
 /** The conditions a card can have: "rows appear" is for tables, which have rows to appear. */
 export function opsFor(type: ChartType): Op[] {
@@ -57,12 +61,29 @@ export function columnSuggestions(card: CardRef): string[] {
   return [...new Set(names.filter((name) => name !== ''))];
 }
 
+/**
+ * Where the decimals of a typed number start, or -1 when it has none. A sign that stands twice separates thousands.
+ * One that stands once means what it means in the page's language, except where no thousands follow it: "1250,5" and
+ * "0,500" have decimals on an English page too.
+ */
+function pointOf(typed: string): number {
+  const at = Math.max(typed.lastIndexOf('.'), typed.lastIndexOf(','));
+  const sign = typed.charAt(at);
+  const thousands = sign !== POINT && typed.length - at === 4 && !/^-?0?[.,]/.test(typed);
+  return at < 0 || typed.indexOf(sign) !== at || thousands ? -1 : at;
+}
+
 /** The limit as the server reads it: Latin digits, "." for the decimal point, no separators or spaces. */
 export function normalizeLimit(text: string): string {
-  return text
+  const typed = text
     .replace(/[\u0660-\u0669]/g, (digit) => String((digit.codePointAt(0) ?? ARABIC_INDIC_ZERO) - ARABIC_INDIC_ZERO))
-    .replace(/\u066b/g, '.')
-    .replace(/[,\u066c\s]/g, '');
+    .replace(/\u066b/g, POINT)
+    .replace(/[\u066c\s]/g, '')
+    .replace(TRUE_MINUS, '-');
+  const at = pointOf(typed);
+  const point = at < 0 ? POINT : typed.charAt(at);
+  const whole = (at < 0 ? typed : typed.slice(0, at)).replaceAll(point === '.' ? ',' : '.', '');
+  return at < 0 ? whole : `${whole}.${typed.slice(at + 1)}`;
 }
 
 export function isLimit(text: string): boolean {
@@ -97,6 +118,11 @@ export function emptyDraft(card: CardRef, filters: FilterValues, meId: number): 
   };
 }
 
+/** A limit from the server as its field shows it: the page's separators, and a minus sign that can be typed. */
+function fieldLimit(limit: string): string {
+  return shownNumber(limit).replace(TRUE_MINUS, '-');
+}
+
 export function draftFromAlert(alert: Alert): AlertDraft {
   return {
     name: alert.name,
@@ -104,7 +130,7 @@ export function draftFromAlert(alert: Alert): AlertDraft {
     column: 'column' in alert.value ? alert.value.column : '',
     pick: 'pick' in alert.value ? alert.value.pick : 'last',
     op: alert.op,
-    limit: alert.limit ?? '',
+    limit: fieldLimit(alert.limit ?? ''),
     filters: alert.filters,
     frequency: alert.frequency,
     hour: alert.hour ?? DEFAULT_HOUR,
@@ -114,6 +140,11 @@ export function draftFromAlert(alert: Alert): AlertDraft {
   };
 }
 
+/** The limit a number is held against, as the server reads it; "rows appear" has none. */
+export function sentLimit(draft: Pick<AlertDraft, 'op' | 'limit'>): string | null {
+  return draft.op === 'rows' ? null : normalizeLimit(draft.limit);
+}
+
 /** The request body. A field the card or the condition does not use is left out, which the server requires. */
 export function toBody(draft: AlertDraft, card: CardRef): AlertBody {
   return {
@@ -121,7 +152,7 @@ export function toBody(draft: AlertDraft, card: CardRef): AlertBody {
     name: draft.name.trim(),
     value: isNumberCard(card.chart_type) || draft.op === 'rows' ? {} : { column: draft.column.trim(), pick: draft.pick },
     op: draft.op,
-    limit: draft.op === 'rows' ? null : normalizeLimit(draft.limit),
+    limit: sentLimit(draft),
     filters: draft.filters,
     frequency: draft.frequency,
     hour: draft.frequency === 'daily' ? draft.hour : null,
@@ -187,12 +218,7 @@ export function bodyFromAlert(alert: Alert, change: Partial<Pick<AlertBody, 'pau
 
 /** The limit with its thousands separators, as the field shows it once it loses focus: "1250000.5" reads "1,250,000.5". */
 export function groupLimit(text: string): string {
-  const clean = normalizeLimit(text);
-  const match = /^(-?)(\d+)(\.\d+)?$/.exec(clean);
-  if (match === null) {
-    return text;
-  }
-  return `${match[1] ?? ''}${(match[2] ?? '').replace(/\B(?=(\d{3})+$)/g, ',')}${match[3] ?? ''}`;
+  return isLimit(text) ? fieldLimit(normalizeLimit(text)) : text;
 }
 
 /**
