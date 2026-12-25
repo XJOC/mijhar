@@ -97,14 +97,16 @@ fn settings_fit(chart_type: ChartType, config: &VisualConfig) -> bool {
 }
 
 fn chart_axes_fit(kind: ChartType, config: &VisualConfig) -> bool {
-    use ChartType::{Map, Pivot, Sankey, Waterfall};
-    if (kind != Pivot && (config.col_col.is_some() || config.totals.is_some()))
+    use ChartType::{Area, Bar, Line, Map, Pivot, Sankey, Waterfall};
+    let two_dimensions = matches!(kind, Pivot | Bar | Line | Area);
+    if (!two_dimensions && config.col_col.is_some())
+        || (kind != Pivot && config.totals.is_some())
         || (kind != Sankey && config.target.is_some())
         || (kind != Waterfall && (config.first_is_total.is_some() || config.end_total.is_some()))
     {
         return false;
     }
-    if !matches!(kind, Pivot | Sankey | Map | Waterfall) {
+    if !matches!(kind, Pivot | Sankey | Map | Waterfall) && config.col_col.is_none() {
         return true;
     }
     let (Some(x), [value]) = (&config.x, config.y.as_slice()) else {
@@ -117,7 +119,7 @@ fn chart_axes_fit(kind: ChartType, config: &VisualConfig) -> bool {
     match kind {
         Pivot => config.col_col.as_ref().is_some_and(distinct),
         Sankey => config.target.as_ref().is_some_and(distinct),
-        _ => true,
+        _ => config.col_col.as_ref().is_none_or(distinct),
     }
 }
 
@@ -142,7 +144,8 @@ fn goal_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
     }
 }
 
-/// Stacking needs two columns to pile up; the lines of a combo do not count.
+/// Stacking needs two series to pile up: two columns, where the lines of a
+/// combo do not count, or the values of a second dimension.
 fn stack_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
     use ChartType::{Area, Bar, Combo};
     if config.stack.is_none() {
@@ -150,7 +153,7 @@ fn stack_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
     }
     let lines = config.lines.as_deref().unwrap_or_default();
     let piled: HashSet<&String> = config.y.iter().filter(|y| !lines.contains(y)).collect();
-    matches!(chart_type, Bar | Area | Combo) && piled.len() >= 2
+    matches!(chart_type, Bar | Area | Combo) && (piled.len() >= 2 || config.col_col.is_some())
 }
 
 fn goal_is_valid(goal: &Goal) -> bool {

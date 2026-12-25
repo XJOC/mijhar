@@ -1,7 +1,9 @@
 //! The rules a card must meet before it is saved, which the admin routes and
 //! the Metabase import both apply through `bi_store::widget_rules`.
 
-use bi_store::json_fields::{Better, Click, Goal, KpiMode, Range, Stack, VisualConfig};
+use bi_store::json_fields::{
+    Better, Click, Goal, KpiMode, PivotTotals, Range, Stack, VisualConfig,
+};
 use bi_store::models::ChartType;
 use bi_store::repos::widgets::WidgetInput;
 use bi_store::widget_rules::{content_fits, visual_config_fits};
@@ -418,6 +420,69 @@ fn stacks(columns: &[&str], lines: &[&str], stack: Stack, allowed: &[ChartType])
         allowed.contains(&ChartType::Combo),
         "combo {columns:?}"
     );
+}
+
+/// `day` against one column, with a series for each value of `status`.
+fn split() -> VisualConfig {
+    VisualConfig {
+        x: Some("day".to_owned()),
+        y: strings(&["total"]),
+        col_col: Some("status".to_owned()),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_bar_line_or_area_splits_one_column_by_a_second_dimension() {
+    use ChartType::{Area, Bar, Line, Pivot};
+    only_in(
+        |c| {
+            c.y.truncate(1);
+            c.col_col = Some("status".to_owned());
+        },
+        &[Bar, Line, Area, Pivot],
+    );
+    for chart_type in [Bar, Line, Area] {
+        let refused = |what: &str, change: fn(&mut VisualConfig)| {
+            let mut config = split();
+            change(&mut config);
+            assert!(
+                !visual_config_fits(chart_type, &config),
+                "{chart_type:?} with {what}"
+            );
+        };
+        refused("two values", |c| c.y = strings(&["total", "rate"]));
+        refused("no value", |c| c.y.clear());
+        refused("no axis", |c| c.x = None);
+        refused("a blank axis", |c| c.x = Some(" ".to_owned()));
+        refused("a blank split", |c| c.col_col = Some(String::new()));
+        refused("the axis twice", |c| c.col_col = Some("day".to_owned()));
+        refused("the value twice", |c| c.col_col = Some("total".to_owned()));
+        refused("totals", |c| {
+            c.totals = Some(PivotTotals {
+                rows: true,
+                cols: true,
+            })
+        });
+    }
+}
+
+#[test]
+fn the_series_of_a_second_dimension_stack_and_take_a_goal_line() {
+    use ChartType::{Area, Bar, Line};
+    for (chart_type, stacks) in [(Bar, true), (Area, true), (Line, false)] {
+        for stack in [Stack::Stacked, Stack::Percent] {
+            let mut config = split();
+            config.stack = Some(stack);
+            let fits = visual_config_fits(chart_type, &config);
+            assert_eq!(fits, stacks, "{chart_type:?} {stack:?}");
+        }
+        let mut config = split();
+        config.goal = Some(Goal::Value {
+            value: "10".to_owned(),
+        });
+        assert!(visual_config_fits(chart_type, &config), "{chart_type:?}");
+    }
 }
 
 #[test]

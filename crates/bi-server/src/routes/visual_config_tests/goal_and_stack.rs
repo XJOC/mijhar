@@ -1,9 +1,10 @@
-//! The goal line of a chart and the stacking of its series.
+//! The goal line of a chart, the second dimension that splits it into series,
+//! and the stacking of its series.
 
 use axum::http::StatusCode;
 use serde_json::json;
 
-use super::{card, only_in, seed, status};
+use super::{CHARTS, card, only_in, seed, status};
 use crate::test_support;
 
 #[tokio::test]
@@ -46,6 +47,40 @@ async fn stacking_is_for_two_columns_of_a_bar_area_or_combo() {
         }
     }
     let body = card(dashboard, "bar", json!({ "stack": "normalized" }));
+    assert_eq!(status(&state, &cookie, body).await, refused);
+}
+
+#[tokio::test]
+async fn a_second_dimension_splits_one_column_of_a_bar_line_or_area() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (cookie, dashboard) = seed(&state).await;
+    let refused = StatusCode::UNPROCESSABLE_ENTITY;
+    let split = json!({ "y": ["total"], "col_col": "status" });
+    for chart_type in CHARTS {
+        let expected = match chart_type {
+            "bar" | "line" | "area" => StatusCode::CREATED,
+            _ => refused,
+        };
+        let body = card(dashboard, chart_type, split.clone());
+        assert_eq!(
+            status(&state, &cookie, body).await,
+            expected,
+            "{chart_type}"
+        );
+    }
+    for (chart_type, stack, expected) in [
+        ("bar", "stacked", StatusCode::CREATED),
+        ("area", "percent", StatusCode::CREATED),
+        ("line", "stacked", refused),
+    ] {
+        let mut stacked = split.clone();
+        stacked["stack"] = json!(stack);
+        let body = card(dashboard, chart_type, stacked);
+        let got = status(&state, &cookie, body).await;
+        assert_eq!(got, expected, "{chart_type} {stack}");
+    }
+    let two = json!({ "col_col": "status" });
+    let body = card(dashboard, "bar", two);
     assert_eq!(status(&state, &cookie, body).await, refused);
 }
 

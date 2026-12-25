@@ -96,7 +96,9 @@ pub struct VisualConfig {
     /// Every type but `text` and `heading`. Absent means `Auto`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub click: Option<Click>,
-    /// Pivot row labels come from x. Column labels use a distinct dimension.
+    /// A second dimension, beside `x` and one `y`. Required in `pivot`, whose
+    /// column labels are its values. In `bar`, `line` and `area` each of its
+    /// values is a series.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub col_col: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
