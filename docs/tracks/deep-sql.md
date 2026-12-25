@@ -67,7 +67,7 @@
 
 **الملفات المسموحة**
 
-- `crates/bi-engine/src/guard.rs`، وفي مجلده `attribute.rs` و`lexical.rs` و`nesting.rs` و`schema.rs` و`words.rs`، واختباراتها `boundary_tests.rs` و`nesting_tests.rs` و`reading_tests.rs` و`sqlite_tests.rs` و`words_tests.rs`
+- `crates/bi-engine/src/guard.rs`، وفي مجلده `attribute.rs` و`lexical.rs` و`nesting.rs` و`schema.rs` و`words.rs`، واختباراتها `boundary_tests.rs` و`lexical_tests.rs` و`nesting_tests.rs` و`reading_tests.rs` و`sqlite_tests.rs` و`words_tests.rs`
 - `crates/bi-engine/src/mysql/dialect.rs`: دوال التسلسل في MariaDB (`NEXTVAL` و`LASTVAL` و`SETVAL`)
 - `crates/bi-engine/src/postgres/dialect.rs`: دوال الخادم التي تسمّي شيئًا من مخطط آخر
 - `crates/bi-engine/src/template.rs` و`crates/bi-engine/src/template/lex.rs`: إتاحة `is_identifier_byte` للحارس وحدها
@@ -84,6 +84,7 @@
 - `just test-stack` على ARM64 وAMD64.
 - قياس ما يأخذه مستوى واحد من المكدس، لكل كلمتين متداخلتين ولكل دورة في شيفرة المحلل.
 - قياس المكدس كله عند أطول نص مقبول، لكل كلمة وعامل في كل موضع.
+- قياس زمن الحارس على نصوص بأقصى طول تكرر كلمة أو كلمتين أو علامة، ومقارنته بحارس `v2.12.0`. نص يُقرأ من جديد عند كل علامة فيه يوقف خيط عمل دقيقة.
 - **سؤال القواعد نفسها عن كل نص يقبله الحارس:** ملايين النصوص المولّدة من كلمات كل قاعدة، ثم تجيب خوادم MySQL 5.7 و8.4 و9 وMariaDB 11.4، وقارئ PostgreSQL من 13 و14 و17 و18، وSQLite المضمّنة: هل وصل واحد منها إلى قاعدة أخرى؟ ومعها حارس `v2.12.0` للتأكد من أن المقياس يرى الثغرات.
 - **سؤال خوادم PostgreSQL 13 و16 و18 و19 عن دوالها:** هل نودي بدالة ممنوعة من نص يقبله الحارس، بأي صيغة تُكتب؟
 - كسر كل جزء من الإصلاح عمدًا، والتأكد من أن اختبارًا يلاحظه.

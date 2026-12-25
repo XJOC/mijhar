@@ -31,11 +31,10 @@ pub(super) fn check(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
             end
         } else {
             check_code(rest)?;
-            // The second sign of `@@` starts no name of its own.
-            i + match rest.chars().next() {
-                Some('@') if rest.starts_with("@@") => 2,
-                first => first.map_or(1, char::len_utf8),
-            }
+            // Nothing starts inside a word, nor with the second sign of `@@`. A
+            // step for every byte would read a long word again for each `$` in it.
+            let signs = if rest.starts_with("@@") { 2 } else { 1 };
+            i + split_word(rest).0.len().max(signs)
         };
     }
     Ok(())
@@ -115,7 +114,8 @@ fn cut_end(sql: &str, at: usize, kind: SourceKind) -> Option<usize> {
     // No bracket is doubled in SQLite: `[a]]b]` is `[a]` and more. The template
     // keeps its own `[[` apart, so its lexer knows no such name.
     if kind == SourceKind::Sqlite && sql.as_bytes().get(at) == Some(&b'[') {
-        return sql.get(at..)?.find(']').map(|length| at + length + 1);
+        let length = sql.get(at..)?.find(']');
+        return Some(length.map_or(sql.len(), |length| at + length + 1));
     }
     quoted_end(sql, at, kind).or_else(|| comment_end(sql, at, kind))
 }
@@ -143,8 +143,9 @@ fn check_postgres_code(rest: &str) -> Result<(), EngineError> {
     }
 }
 
-/// `@a.` is the name of one variable to MySQL. `sqlparser` ends it before the
-/// period, and what follows a period is a name to it, `FROM` too.
+/// `@@a` is a variable of the server, and `@a.` one of the session: its name
+/// goes on over the period to MySQL. `sqlparser` ends it there, and what
+/// follows a period is a name to it, `FROM` too.
 fn check_mysql_code(rest: &str) -> Result<(), EngineError> {
     match rest.strip_prefix("@@") {
         Some(variable) => check_variable(variable),
@@ -191,3 +192,7 @@ fn split_word(text: &str) -> (&str, &str) {
     let end = text.bytes().position(|byte| !is_identifier_byte(byte));
     text.split_at(end.unwrap_or(text.len()))
 }
+
+#[cfg(test)]
+#[path = "lexical_tests.rs"]
+mod tests;
