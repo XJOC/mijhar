@@ -16,7 +16,7 @@ import { BoardHost } from './arrange/BoardHost';
 import { createLookStore } from './arrange/store';
 import { useArrangeEntry, type ArrangeTarget } from './arrange/useArrangeEntry';
 import { BoardBar } from './BoardBar';
-import { BoardCrumbs, DashboardHeader } from './DashboardHeader';
+import { BoardCrumbs, BoardDescription, DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
@@ -116,8 +116,10 @@ function HeadUntilChecked({ dashboard }: { dashboard: DashboardView }) {
   return (
     <>
       <BoardCrumbs dashboardId={dashboard.id} />
-      <h1 className="page-title wrap-anywhere">{dashboard.title}</h1>
-      <SkeletonBar className="mt-2.5 mb-1 w-48" />
+      <div className="phone:min-h-10">
+        <h1 className="page-title wrap-anywhere">{dashboard.title}</h1>
+        <BoardDescription dashboard={dashboard} />
+      </div>
       <SkeletonBar className="mt-3 h-12 phone:hidden" />
     </>
   );

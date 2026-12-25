@@ -31,7 +31,7 @@ interface WidgetHeaderProps {
 
 /**
  * When a result arrived, as hh:mm:ss: on a page of one answer. A board says it once for all of its cards
- * (`BoardFreshness`) and each card's menu says its own.
+ * (`BoardRefresh`) and each card's menu says its own.
  */
 export function Freshness({ run }: { run: UseQueryResult<QueryResult> }) {
   if (!run.isSuccess) {

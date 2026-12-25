@@ -19,8 +19,8 @@ import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { isPrivateCard } from './AnalyticCard';
 import { isQueryCard } from './cardKind';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
-import { BoardFreshness } from './BoardFreshness';
-import { NAMED_ACTION } from './cardTools';
+import { BoardRefresh } from './BoardRefresh';
+import { NAMED_ACTION, NAMED_ACTIONS, nameRoom } from './cardTools';
 import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
@@ -135,7 +135,6 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard }: 
 /** Keep actions on the current board ahead of export and public sharing. */
 function HeaderActions(props: ActionsProps) {
   const { dashboard, admin, tab, running, applied, saved, onArrange, exporter, shareOpen, onShareOpen, privateBoard } = props;
-  const queryClient = useQueryClient();
   const copy = useCopyLink(tab);
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-2 max-phone:w-full">
@@ -143,7 +142,7 @@ function HeaderActions(props: ActionsProps) {
         {saved ? t('arrange.saved') : ''}
       </span>
       {copy.notice}
-      <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col max-phone:items-stretch">
+      <div role="group" aria-label={t('dashboard.actions')} className={NAMED_ACTIONS}>
         {dashboard.can_build && <EditActions dashboard={dashboard} tab={tab} />}
         {dashboard.can_build && dashboard.lock === null && (
           <button type="button" aria-label={t('arrange.menu')} title={t('arrange.menu')} onClick={() => onArrange('board')} className={NAMED_ACTION}>
@@ -159,20 +158,7 @@ function HeaderActions(props: ActionsProps) {
         )}
         {!privateBoard && <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />}
         {admin && !privateBoard && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
-        {running.length > 0 && (
-          // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
-          // are marked old and run again when their tab is next opened.
-          <button
-            type="button"
-            aria-label={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
-            title={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
-            onClick={() => void queryClient.invalidateQueries({ queryKey: ['widgets'] })}
-            className={NAMED_ACTION}
-          >
-            <Icon name="refresh" />
-            {t('widget.refresh')}
-          </button>
-        )}
+        {running.length > 0 && <BoardRefresh widgets={running} tabbed={tab !== null} />}
         {dashboard.can_build && <MoreMenu {...props} copy={copy} />}
       </div>
     </div>
@@ -190,6 +176,10 @@ export function BoardCrumbs({ dashboardId }: { dashboardId: number }) {
   );
 }
 
+export function BoardDescription({ dashboard }: { dashboard: DashboardView }) {
+  return dashboard.description === '' ? null : <p className="mt-1 text-label text-pretty text-muted">{dashboard.description}</p>;
+}
+
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader(props: HeaderProps) {
   const privateBoard = props.dashboard.widgets.some(isPrivateCard);
@@ -198,14 +188,14 @@ export function DashboardHeader(props: HeaderProps) {
 }
 
 function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
-  const { dashboard, admin, tab, applied, running, privateBoard } = props;
+  const { dashboard, admin, tab, applied, privateBoard } = props;
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
   return (
     <>
       <BoardCrumbs dashboardId={dashboard.id} />
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        <div className="min-w-0">
+        <div className={nameRoom(dashboard.title)}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* A name on two lines keeps its star beside it. */}
             <div className="flex min-w-0 items-center gap-x-3">
@@ -214,10 +204,7 @@ function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
             </div>
             {admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
-          <p className="mt-1 flex flex-wrap gap-x-4 text-label text-muted empty:hidden">
-            {dashboard.description !== '' && <span className="text-pretty">{dashboard.description}</span>}
-            <BoardFreshness widgets={running} />
-          </p>
+          <BoardDescription dashboard={dashboard} />
         </div>
         <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
       </div>

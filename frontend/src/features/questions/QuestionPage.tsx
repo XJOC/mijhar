@@ -15,7 +15,9 @@ import { answerForms } from '../dashboards/charts/forms';
 import { FilterBar } from '../dashboards/FilterBar';
 import { readFilterValues, writeFilterValues } from '../dashboards/filters';
 import { FormSwitch } from '../dashboards/FormSwitch';
+import { LINE_ACTION } from '../dashboards/cardTools';
 import { headerPeriod } from '../dashboards/headerPeriod';
+import { RefreshAction } from '../dashboards/RefreshAction';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { filesOf } from '../results/resultFile';
 import { useResultTools } from '../results/useResultTools';
@@ -36,14 +38,17 @@ function Loading() {
   const shape = useBoardLayout();
   return (
     <div data-shape={shape} className={FIRST_SCREEN}>
-      <div className="flex flex-col gap-2">
-        <SkeletonBar className="h-4 w-44" />
-        <SkeletonBar className="h-9 w-72 max-w-full" />
-        <SkeletonBar className="h-4 w-32" />
+      <SkeletonBar className="mt-1 mb-2.25 h-4 w-44 max-phone:mt-4 max-phone:mb-4.5" />
+      <div className="flex min-h-10 items-center">
+        <SkeletonBar className="h-8 w-72 max-w-full" />
+      </div>
+      <SkeletonBar className="mt-3 h-12 phone:hidden" />
+      <div className="my-3 flex min-h-control items-center max-phone:min-h-11">
+        <SkeletonBar className="h-4 w-20" />
       </div>
       <div
         data-shape={shape}
-        className="answer-stage mt-3 flex-1 bg-panel p-4 data-[shape=seamed]:-mx-6 data-[shape=seamed]:border-y data-[shape=seamed]:border-seam max-phone:min-h-80 max-phone:data-[shape=seamed]:-mx-3.5"
+        className="answer-stage flex-1 bg-panel p-4 data-[shape=seamed]:-mx-6 data-[shape=seamed]:border-y data-[shape=seamed]:border-seam max-phone:min-h-80 max-phone:data-[shape=seamed]:-mx-3.5"
       >
         <Skeleton lines={6} />
       </div>
@@ -95,9 +100,9 @@ function Loaded({ question }: { question: Question }) {
   return (
     <>
       <div data-shape={shape} className={isLoneFigure(question) && numbersShown(question, run.data) === 0 ? FIGURE_SCREEN : FIRST_SCREEN}>
-        <QuestionHeader question={question} result={tools.buttons} facts={<AnswerFacts run={run} period={period} counted={!isKpiLike(view.form)} />} />
+        <QuestionHeader question={question} result={tools.buttons} />
         {tools.notice}
-        <div className="my-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:mt-0 [&>form]:m-0 [&>form]:flex-1">
+        <div className="my-3 flex min-h-control flex-wrap items-center gap-x-3 gap-y-2 [&>form]:m-0">
           {question.filters.length > 0 && (
             // Keyed by the applied values, so going back or forward restarts the draft from them.
             <FilterBar
@@ -108,7 +113,18 @@ function Loaded({ question }: { question: Question }) {
               onApply={(values) => setParams(writeFilterValues(question.filters, values, params))}
             />
           )}
-          {view.forms.length > 0 && <FormSwitch form={view.form} forms={view.forms} visual={question.visual_config} result={run.data} onChange={view.change} />}
+          {view.forms.length > 0 && <FormSwitch form={view.form} forms={view.forms} visual={question.visual_config} result={run.data} onChange={view.change} className="phone:order-1" />}
+          {/* On a phone these two are the line over the answer; above it they stand at the ends of the filters' line. */}
+          <div className="contents max-phone:flex max-phone:w-full max-phone:items-center">
+            <AnswerFacts run={run} period={period} counted={!isKpiLike(view.form)} />
+            <RefreshAction
+              at={run.isSuccess ? run.dataUpdatedAt : null}
+              covers={t('widget.refresh')}
+              busy={run.isFetching}
+              onRefresh={() => void run.refetch()}
+              className={`${LINE_ACTION} phone:order-2 max-phone:-me-2.75 max-phone:ms-auto ${view.forms.length > 0 ? '' : 'ms-auto'}`}
+            />
+          </div>
         </div>
         <QuestionResult question={question} run={run} form={view.form} shape={shape} onClearFilters={clear} />
       </div>

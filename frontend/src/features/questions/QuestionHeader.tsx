@@ -11,7 +11,7 @@ import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
 import { modelSetupPath } from '../catalog/catalogRoute';
-import { NAMED_ACTION } from '../dashboards/cardTools';
+import { NAMED_ACTION, NAMED_ACTIONS, nameRoom } from '../dashboards/cardTools';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { LockButton, LockLine } from '../dashboards/Lock';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -82,8 +82,6 @@ interface HeaderProps {
   question: Question;
   /** Copying and downloading the result. */
   result: ReactNode;
-  /** What the answer holds and when it arrived. */
-  facts: ReactNode;
 }
 
 interface ActionsProps extends Pick<HeaderProps, 'question' | 'result'> {
@@ -123,11 +121,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
 function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
-    <div
-      role="group"
-      aria-label={t('question.actions')}
-      className="flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col max-phone:items-stretch"
-    >
+    <div role="group" aria-label={t('question.actions')} className={NAMED_ACTIONS}>
       {question.can_build && <EditAction question={question} />}
       {mayAdd && (
         <button type="button" aria-label={t('question.add_to_board')} onClick={onAdd} className={NAMED_ACTION}>
@@ -146,7 +140,7 @@ function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) 
 }
 
 /** Where the question is, its name, and what can be done with it. */
-export function QuestionHeader({ question, result, facts }: HeaderProps) {
+export function QuestionHeader({ question, result }: HeaderProps) {
   const crumbs = useCrumbs(question);
   const [active, setActive] = useState<'add' | 'review' | null>(null);
   const dismiss = () => setActive(null);
@@ -157,11 +151,7 @@ export function QuestionHeader({ question, result, facts }: HeaderProps) {
         <Breadcrumbs items={crumbs} />
       </div>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        {/* A long title takes a second line and the actions keep their place, until too little is left beside them. */}
-        <div className="min-w-0 grow basis-80">
-          <h1 className="page-title wrap-anywhere">{question.title}</h1>
-          {facts}
-        </div>
+        <h1 className={`page-title wrap-anywhere ${nameRoom(question.title)}`}>{question.title}</h1>
         <Actions question={question} result={result} onAdd={() => setActive('add')} onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
       </div>
       {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}

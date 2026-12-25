@@ -2,9 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import type { ChartType, Layout, Question, QueryResult } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
-import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
-import { UpdatedAt } from '../dashboards/BoardFreshness';
 import { CardBody } from '../dashboards/CardBody';
 import { numbersShown } from '../dashboards/cardKind';
 import { formatNumber } from '../dashboards/charts/format';
@@ -18,15 +16,11 @@ interface AnswerFactsProps {
   counted: boolean;
 }
 
-/**
- * Under the title, what the answer holds: its period, how many rows and whether the server cut them; then when it
- * arrived, beside the way to ask again. The line keeps its height while the answer is on its way, so what is under it
- * stays still.
- */
+/** Over the answer, what it holds: its period, how many rows and whether the server cut them. */
 export function AnswerFacts({ run, period, counted }: AnswerFactsProps) {
   const rows = run.data?.rows.length ?? 0;
   return (
-    <div className="flex min-h-7 flex-wrap items-center gap-x-4 text-label text-muted">
+    <div className="flex flex-wrap items-center gap-x-4 text-label text-muted empty:hidden">
       {period !== null && <span>{period}</span>}
       {counted && rows > 0 && <span>{plural('table.rows', rows, formatNumber(rows))}</span>}
       {run.data?.truncated === true && (
@@ -34,18 +28,6 @@ export function AnswerFacts({ run, period, counted }: AnswerFactsProps) {
           {t('widget.truncated')}
         </span>
       )}
-      <div className="flex items-center gap-x-1">
-        {run.isSuccess && <UpdatedAt at={run.dataUpdatedAt} />}
-        <button
-          type="button"
-          disabled={run.isFetching}
-          onClick={() => void run.refetch()}
-          className="inline-flex h-7 items-center gap-1.5 rounded-xs px-2 font-medium text-ink-2 hover:bg-nav-hover hover:text-ink disabled:cursor-not-allowed max-phone:h-11"
-        >
-          <Icon name="refresh" size={16} className={run.isFetching ? 'animate-spin' : ''} />
-          {t('widget.refresh')}
-        </button>
-      </div>
     </div>
   );
 }

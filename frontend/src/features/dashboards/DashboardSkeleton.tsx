@@ -19,19 +19,23 @@ export function DashboardSkeleton() {
   const { columnShown } = useShell();
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className={pageBox(layout)}>
-      <SkeletonBar className={`mb-3 w-40 ${columnShown ? 'hidden max-phone:block' : ''}`} />
-      <SkeletonBar className="h-8 w-1/3" />
-      <SkeletonBar className="mt-2.5 w-1/4" />
-      <div className="mt-3.5 flex gap-2">
-        <SkeletonBar className="h-field w-36" />
-        <SkeletonBar className="h-field w-36" />
+      <SkeletonBar className={`mb-3 w-40 max-phone:my-5 ${columnShown ? 'hidden max-phone:block' : ''}`} />
+      <div className="flex min-h-10 items-center">
+        <SkeletonBar className="h-8 w-1/3" />
       </div>
-      <div className="mt-2 flex h-10 items-center gap-6 border-b border-seam">
-        {TAB_NAMES.map((width) => (
-          <SkeletonBar key={width} className={width} />
-        ))}
+      <SkeletonBar className="mt-3 h-12 phone:hidden" />
+      <div className="mt-3 mb-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <div className="flex gap-2 max-phone:w-full max-phone:*:flex-1">
+          <SkeletonBar className="h-field w-36" />
+          <SkeletonBar className="h-field w-36" />
+        </div>
+        <div className="flex h-10 items-center gap-6 border-b border-seam">
+          {TAB_NAMES.map((width) => (
+            <SkeletonBar key={width} className={width} />
+          ))}
+        </div>
       </div>
-      <div className={`mt-3.5 ${boardClass(layout)}`}>
+      <div className={boardClass(layout)}>
         {CELLS.map((span, index) => (
           <div key={index} className={`flex flex-col gap-3 bg-panel ${cellRoom(layout)} ${cellFrame(layout)} ${span}`}>
             <SkeletonBar className="w-2/5" />
