@@ -59,6 +59,8 @@ interface CardCellProps {
 
 // How large a figure may grow in a cell of one, two or three rows (`--figure-max`); one row is the drawing's own default.
 const FIGURE_ROOM = ['', '', 'phone:[--figure-max:176px]', 'phone:[--figure-max:200px]'] as const;
+// A small number that a phone gives the whole row is written as large as those that share one, so it does not outrank them.
+const ALONE_FIGURE = 'max-phone:[--figure-max:9cqi]';
 
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
 export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place, lead = false, alone = false }: CardCellProps) {
@@ -74,7 +76,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       data-card={widget.id}
       data-lead={lead ? '' : undefined}
       style={placed.style}
-      className={`group/card ${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${FIGURE_ROOM[widget.height] ?? ''} ${cellRoom(layout)} ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type, widget.visual_config, alone)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`group/card ${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${FIGURE_ROOM[widget.height] ?? ''} ${alone && !lead ? ALONE_FIGURE : ''} ${cellRoom(layout)} ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type, widget.visual_config, alone)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
