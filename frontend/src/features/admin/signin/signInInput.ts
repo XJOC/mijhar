@@ -1,3 +1,4 @@
+import { apiSend } from '../../../api/client';
 import type { SignInSettings, SignInUpdate } from '../../../api/types';
 import type { MessageKey } from '../../../i18n';
 
@@ -7,14 +8,9 @@ const MAX_DOMAINS = 50;
 const MAX_NAME_LENGTH = 253;
 const MAX_LABEL_LENGTH = 63;
 
-export interface SignInDraft {
-  /** The textarea: one domain on each line. */
-  text: string;
-  autoCreate: boolean;
-}
-
-export function draftOf(settings: SignInSettings): SignInDraft {
-  return { text: settings.domains.join('\n'), autoCreate: settings.auto_create };
+/** Both settings go together; the one that is not being changed goes as it was saved. */
+export function saveSignIn(body: SignInUpdate) {
+  return apiSend<SignInSettings>('PUT', '/admin/sign-in', body);
 }
 
 /** One per line, and commas, spaces and semicolons split too. Lowercase, no leading @, each once, in the order typed. */
@@ -36,51 +32,9 @@ export function isDomainName(name: string): boolean {
   return name.length <= MAX_NAME_LENGTH && labels.length >= 2 && labels.every(isLabel);
 }
 
-export interface SignInErrors {
-  domains?: MessageKey;
-  autoCreate?: MessageKey;
-}
-
-/** The domains the save would leave in force: the server file's when it sets them, else the ones typed. */
-function listed(draft: SignInDraft, settings: SignInSettings): string[] {
-  return settings.domains_from_env ? settings.domains : parseDomains(draft.text);
-}
-
-export function validateSignIn(draft: SignInDraft, settings: SignInSettings): SignInErrors {
-  const errors: SignInErrors = {};
-  const domains = listed(draft, settings);
-  if (!settings.domains_from_env) {
-    if (domains.length > MAX_DOMAINS) {
-      errors.domains = 'signin.domains_many';
-    } else if (!domains.every(isDomainName)) {
-      errors.domains = 'signin.domain_invalid';
-    }
-  }
-  // Never "any domain": the server refuses this pair too, and checks it again at each sign-in.
-  if (draft.autoCreate && domains.length === 0) {
-    errors.autoCreate = 'signin.needs_domains';
-  }
-  return errors;
-}
-
-/** The request body, or null while something is wrong. */
-export function toUpdate(draft: SignInDraft, settings: SignInSettings): SignInUpdate | null {
-  const errors = validateSignIn(draft, settings);
-  if (errors.domains !== undefined || errors.autoCreate !== undefined) {
-    return null;
-  }
-  return { auto_create: draft.autoCreate, domains: listed(draft, settings) };
-}
-
-/** Whether saving would change anything: the lists are compared as lists, not as the text typed. */
-export function isChanged(draft: SignInDraft, settings: SignInSettings): boolean {
-  if (draft.autoCreate !== settings.auto_create) {
-    return true;
-  }
-  if (settings.domains_from_env) {
-    return false;
-  }
-  const typed = [...parseDomains(draft.text)].sort();
-  const saved = [...settings.domains].sort();
-  return typed.length !== saved.length || typed.some((domain, index) => domain !== saved[index]);
+/** What is wrong with the domains typed. An empty list means no restriction, but never accounts for just anyone. */
+export function domainsError(domains: readonly string[], autoCreate: boolean): MessageKey | undefined {
+  if (domains.length > MAX_DOMAINS) return 'signin.domains_many';
+  if (!domains.every(isDomainName)) return 'signin.domain_invalid';
+  return autoCreate && domains.length === 0 ? 'signin.domains_needed' : undefined;
 }
