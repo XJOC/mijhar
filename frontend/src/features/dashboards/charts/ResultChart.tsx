@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
-import { t } from '../../../i18n';
-import { fill } from '../drill';
 import { addsUp } from './addsUp';
 import { BarList } from './BarList';
 import { drawsBarList } from './barLayout';
@@ -11,7 +9,6 @@ import { CanvasMarks } from './CanvasMarks';
 import { ChartCanvas } from './ChartCanvas';
 import { usePlotMarks, type PlotMarks } from './chartMarks';
 import { figureText } from './figure';
-import { formatNumber } from './format';
 import { chartConfig, chartRoom, pieNames } from './chartConfig';
 import { drawnAs, seriesLabel, toChartData, type ChartData, type PlotType } from './chartData';
 import { ChartLegend } from './ChartLegend';
@@ -23,6 +20,7 @@ import { plotFace, wordWidth } from './plotFace';
 import { PieNames } from './PieNames';
 import { PieTotal } from './PieTotal';
 import { pieShares, pieSum } from './pieSum';
+import { leftOut } from './splitData';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
 import { useSize } from './useSize';
@@ -37,11 +35,6 @@ interface ResultChartProps {
   cols: number;
   /** The card's height in board rows: one row leaves no room for the legend. */
   rows: number;
-}
-
-/** How many values a split chart draws of all it has, when it cannot add up the rest. */
-function leftOut({ split, series }: ChartData): string | null {
-  return split === undefined || split.left === 0 ? null : fill(t('chart.split_left'), { shown: formatNumber(series.length), count: formatNumber(series.length + split.left) });
 }
 
 interface CanvasPlotProps extends Omit<ResultChartProps, 'result' | 'visual'> {

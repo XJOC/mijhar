@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type { ChartType, Layout, Question, QueryResult } from '../../api/types';
-import { DataTable } from '../../components/DataTable';
+import { SortedTable } from '../../components/SortedTable';
 import { plural, t } from '../../i18n';
 import { CardBody } from '../dashboards/CardBody';
 import { numbersShown } from '../dashboards/cardKind';
@@ -48,7 +48,7 @@ function Drawing({ question, run, form, onClearFilters }: DrawingProps) {
   // The rows already on the screen, so switching runs nothing. Marks do nothing on this page.
   if (form === 'table' && drawn) {
     const columns = question.chart_type === 'table' ? question.visual_config.table_columns : undefined;
-    return <DataTable result={run.data} columns={columns} money={question.visual_config.money} variant="card" footer={false} />;
+    return <SortedTable result={run.data} columns={columns} money={question.visual_config.money} variant="card" footer={false} />;
   }
   const editTo = question.can_build && question.lock === null ? `/questions/${String(question.id)}/edit` : undefined;
   const face = { id: question.id, title: question.title, chart_type: form, visual_config: question.visual_config, ...STAGE_SIZE };

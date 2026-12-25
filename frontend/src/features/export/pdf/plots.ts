@@ -7,6 +7,7 @@ import { comboConfig } from '../../dashboards/charts/comboConfig';
 import { plotColors } from '../../dashboards/charts/palette';
 import { plotFace, wordWidth } from '../../dashboards/charts/plotFace';
 import { Chart } from '../../dashboards/charts/register';
+import { leftOut } from '../../dashboards/charts/splitData';
 import { problemBody, type Box, type Paint } from './bodies';
 import type { CardContext } from './cards';
 import { div, img, smart, span, txt, type Html } from './html';
@@ -51,14 +52,14 @@ interface LegendItem {
   note?: string;
 }
 
-/** The series' names, and the unit a combo's amounts are in. */
-function legendRow(items: readonly LegendItem[], unit: boolean, paint: Paint): Html {
+/** The series' names, and at the row's end what is said of all of them. */
+function legendRow(items: readonly LegendItem[], end: string | null, paint: Paint): Html {
   return div(`display:flex;align-items:center;justify-content:space-between;height:${String(LEGEND_HEIGHT)}px;font-size:11px;color:${paint.colors.ink2}`, [
     div(
       'display:flex;gap:12px',
       items.map((item) => div('display:flex;align-items:center;gap:5px', [swatch(item.color, item.line === true), span('', smart(item.name)), item.note ? span(`color:${paint.colors.muted}`, txt(item.note)) : null])),
     ),
-    unit ? span(`color:${paint.colors.muted}`, txt(t('chart.in_riyals'))) : null,
+    end === null ? null : span(`color:${paint.colors.muted}`, txt(end)),
   ]);
 }
 
@@ -75,7 +76,7 @@ function axisPlot(data: ChartData, type: PlotType, box: Box, rows: number, paint
   const colors = plotColors(theme, data, type);
   const series = data.series.map((one, index) => ({ name: seriesLabel(one), color: colors[index] ?? theme.accent }));
   // The unit is in the card's header, as on screen.
-  const legend = named ? legendRow(series, false, paint) : null;
+  const legend = named ? legendRow(series, leftOut(data), paint) : null;
   return div('display:flex;flex-direction:column;gap:4px', [legend, img(drawChart(config, size), size.width, size.height)]);
 }
 
@@ -103,7 +104,7 @@ function comboLegend(combo: Combo, theme: ChartTheme, paint: Paint): Html {
     const notes = [line ? t('combo.right_axis') : '', series.money ? t('chart.in_riyals') : ''].filter((note) => note !== '');
     return { name: seriesLabel(series), color: colors[index] ?? theme.accent, line, note: combo.secondAxis ? notes.join(' · ') : '' };
   });
-  return legendRow(items, money, paint);
+  return legendRow(items, money ? t('chart.in_riyals') : null, paint);
 }
 
 export function comboBody(result: QueryResult, visual: VisualConfig, box: Box, rows: number, paint: Paint, theme: ChartTheme): Html {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { DashboardFilter } from '../../api/types';
-import { clickedLabel, filtersInForce, rowsFooter } from './rowsText';
+import { clickedLabel, filtersInForce, markText, rowsFooter } from './rowsText';
 import { boardPath, readRowsClick, readRowsState, rowsPath } from './rowsLink';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
@@ -72,6 +72,11 @@ describe('the rows page text', () => {
     expect(rowsFooter(1000, true)).toContain('1,000');
     expect(rowsFooter(1000, true)).toContain('CSV');
     expect(rowsFooter(812, true)).toContain('812');
+  });
+
+  it('writes a date a mark stands for as the table under it does', () => {
+    expect(markText({ value: '2026-09', split: { value: 'نقدي' } })).toBe('سبتمبر 2026، نقدي');
+    expect(markText({ value: '1234' })).toBe('1234');
   });
 
   it('lists only the filters that hold a value, and names the clicked field by its filter', () => {

@@ -2,11 +2,12 @@ import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
 import { displayedCell } from '../../../components/tableColumns';
 import { comparing } from '../../../components/tableSort';
 import { t } from '../../../i18n';
+import { fill } from '../drill';
 import { addsUp } from './addsUp';
 import { isTime } from './barLayout';
 import type { ChartData, Series } from './chartData';
 import { formatDateLabels } from './dates';
-import { columnDecimals, isNumericCell, toNumber } from './format';
+import { columnDecimals, formatNumber, isNumericCell, toNumber } from './format';
 import { PALETTE_SLOTS } from './palette';
 import type { ChartProblem } from './problem';
 
@@ -17,6 +18,11 @@ export interface Split {
   cells: Cell[];
   /** How many values the chart leaves out because adding them up would say nothing. */
   left: number;
+}
+
+/** How many values a split chart draws of all it has, when it cannot add up the rest: said wherever the chart is, on paper too. */
+export function leftOut({ split, series }: Pick<ChartData, 'split' | 'series'>): string | null {
+  return split === undefined || split.left === 0 ? null : fill(t('chart.split_left'), { shown: formatNumber(series.length), count: formatNumber(series.length + split.left) });
 }
 
 type SplitData = Omit<ChartData, 'shown'>;

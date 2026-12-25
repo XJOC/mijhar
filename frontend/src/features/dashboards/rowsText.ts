@@ -1,5 +1,6 @@
 import type { DashboardFilter, FilterValues, RowsBy } from '../../api/types';
 import { plural, t } from '../../i18n';
+import { writtenDate } from './charts/dates';
 import { formatNumber } from './charts/format';
 import { fill } from './drill';
 
@@ -13,9 +14,10 @@ export function rowsFooter(rows: number, truncated: boolean): string {
   return truncated ? fill(t('rows.cut'), { count }) : plural('table.rows', rows, count);
 }
 
-/** The value a mark stands for, or both of them on a split chart. */
+/** The value a mark stands for, or both of them on a split chart, a date as the tables write it. */
 export function markText({ value, split }: { value: string; split?: Pick<RowsBy, 'value'> }): string {
-  return split === undefined ? value : `${value}${t('list.comma')} ${split.value}`;
+  const values = split === undefined ? [value] : [value, split.value];
+  return values.map((one) => writtenDate(one) ?? one).join(`${t('list.comma')} `);
 }
 
 /** One read-only condition of the rows page: a field name and what it is set to. */
