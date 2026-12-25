@@ -50,6 +50,11 @@ impl Guard<'_> {
         root: &Expr,
         chain: &[AccessExpr],
     ) -> ControlFlow<EngineError> {
+        // MySQL has none of these. It reads names alone around a period, and one
+        // of them was a value to the parser: `0x.t.a` is of the database `0x`.
+        if self.kind == SourceKind::MySql {
+            return ControlFlow::Break(EngineError::SqlUnsupported);
+        }
         let mut after_a_value = !matches!(root, Expr::Identifier(_));
         for access in chain {
             match access {
@@ -61,8 +66,7 @@ impl Guard<'_> {
                 }
                 AccessExpr::Dot(Expr::Identifier(_)) => {}
                 // Only a name follows a period, and the parser took a part of
-                // one for a value: `0x.f(1)` is `f` of the database `0x` to
-                // MariaDB, and `s.N'x'` is of the type `s.nchar` to PostgreSQL.
+                // one for a value: `s.N'x'` is of the type `s.nchar`.
                 AccessExpr::Dot(_) => {
                     return ControlFlow::Break(EngineError::SqlUnsupported);
                 }
@@ -126,6 +130,32 @@ mod tests {
             "SELECT s.ts_stat FROM ROWS FROM (unnest(ARRAY['x'])) AS s",
         ] {
             assert!(check(sql).is_err(), "{sql}");
+        }
+    }
+
+    /// `0x` is a name to the server, and it refuses the rest of these.
+    #[test]
+    fn mysql_reads_names_alone_around_a_period() {
+        for sql in [
+            "SELECT 0x.orders.id FROM orders",
+            "SELECT 0x .id FROM orders",
+            "SELECT 0x.f(1)",
+            "SELECT id FROM orders WHERE 0x.orders.id = 1",
+            "SELECT id FROM orders ORDER BY 0x.orders.id",
+            "SELECT 'x'.orders.id FROM orders",
+            "SELECT TRUE.id FROM orders",
+            "SELECT (orders).id FROM orders",
+            "SELECT (SELECT id).other_db.users.id FROM orders",
+            "SELECT tags[1] FROM orders",
+        ] {
+            let checked = check_for(sql, "db_x", SourceKind::MySql);
+            assert_eq!(checked, Err(EngineError::SqlUnsupported), "{sql}");
+        }
+        for sql in [
+            "SELECT o.id, db_x.orders.id, `o` . `id` FROM orders AS o, orders",
+            "SELECT 2024_orders.id, date.id, 0x1F, x'1F', 1.5 FROM 2024_orders, date",
+        ] {
+            assert_eq!(check_for(sql, "db_x", SourceKind::MySql), Ok(()), "{sql}");
         }
     }
 
