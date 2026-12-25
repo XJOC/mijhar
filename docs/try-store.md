@@ -1,4 +1,4 @@
-# Why do three orders come from two buyers?
+# Three orders. How many buyers?
 
 [العربية](try-store.ar.md) · [Back to MijaScope](../README.md)
 
@@ -6,12 +6,14 @@ Build a sales dashboard on your computer. Four sample orders are enough to see w
 
 ## Start a sample store
 
-Use a macOS or Linux terminal with Python 3, Docker running locally and port `18080` free. In a writable directory, paste this block once. It creates `mijascope-trial/orders.db` and gives the container read-only access to that one file. The app stores your account and dashboard separately. The v2.12.2 app and image still use the name **Mijhar**.
+Use a macOS or Linux terminal with Python 3, Docker running locally and port `18080` free. Start in a writable directory. The name `mijascope-trial` must be available for both the folder and the container. The v2.12.2 app and image still use the name **Mijhar**.
+
+Paste the block once. It creates `mijascope-trial/orders.db` and mounts only that file [read-only](https://docs.docker.com/engine/storage/bind-mounts/#use-a-read-only-bind-mount). Your account and dashboard live in a separate Docker volume.
 
 ```sh
 (
   set -e
-python3 - <<'PY'
+  python3 - <<'PY'
 from pathlib import Path
 import sqlite3
 
@@ -33,16 +35,34 @@ with db:
 db.close()
 store.chmod(0o444)
 PY
-docker run -d --name mijascope-trial \
-  -p 127.0.0.1:18080:8080 \
-  -e PUBLIC_URL=http://localhost:18080 \
-  --mount "type=bind,src=$PWD/mijascope-trial/orders.db,dst=/orders.db,readonly" \
-  -e SALES_DB_FILE=sqlite:///orders.db \
-  ghcr.io/xjoc/mijhar:v2.12.2
+  docker run -d --name mijascope-trial \
+    -p 127.0.0.1:18080:8080 \
+    -e PUBLIC_URL=http://localhost:18080 \
+    --mount "type=bind,src=$PWD/mijascope-trial/orders.db,dst=/orders.db,readonly" \
+    -e SALES_DB_FILE=sqlite:///orders.db \
+    ghcr.io/xjoc/mijhar:v2.12.2
 )
 ```
 
 If `mijascope-trial` already exists, the block stops before writing any data. To resume an existing trial, see [Return to your dashboard](#return-to-your-dashboard). If Docker was off when the file was created, start Docker and run only the `docker run` lines from the same directory.
+
+<details>
+<summary>Already have the Linux executable? Run the trial without Docker</summary>
+
+Start in the folder with the [extracted executable](deploy/install.md#4-install-the-binary-with-systemd). Run only the lines from `python3` through the line containing just `PY` above. Then run this block in the same folder.
+
+```sh
+(
+  cd mijascope-trial || exit 1
+  BIND_ADDR=127.0.0.1:18080 PUBLIC_URL=http://localhost:18080 \
+    DATABASE_PATH="$PWD/mijhar.db" SALES_DB_FILE="sqlite://$PWD/orders.db" \
+    ../mijhar
+)
+```
+
+Leave the terminal open. To stop the server, press Ctrl+C. To resume, repeat only this last block. Keep the trial directory private. It holds the app database and key alongside the sample. Skip the Docker stop and removal commands below.
+
+</details>
 
 ## Connect the sample
 
@@ -53,8 +73,8 @@ If `mijascope-trial` already exists, the block stops before writing any data. To
 
 ## Build your first dashboard
 
-1. On **Home**, choose **New project** and name it **Shop**. In **Shop**, choose **New → New dashboard** and name it **Sales**.
-2. From **Shop**, choose **New → SQL query**. Name the question **West sales**, select **Store** and paste this query.
+1. On **Home**, choose **New project**, enter **Shop** and select **Create**. In **Shop**, choose **New → New dashboard**. Enter **Sales** and select **Create**.
+2. From the empty dashboard, choose **New → SQL query**. Name it **West sales**, select **Store** and choose **Table** as the display type. Paste this query to focus on the western region.
 
 ```sql
 SELECT COUNT(*) AS orders,
@@ -70,11 +90,11 @@ WHERE region = 'West'
 | ---: | ---: | ---: |
 | 3 | 2 | 350 |
 
-4. Select **Save question**. On the saved question, choose **Add to a dashboard**, pick **Sales** and confirm with **Add to dashboard**. Open **Sales** to see the saved result.
+4. Select **Save question**. On the saved question, choose **Add to a dashboard**, pick **Sales** and confirm with **Add to dashboard**. The dashboard opens on your new card. On a phone, swipe horizontally inside the table to see `sales_sar`.
 
-## Where did the third order come from?
+## Who bought twice?
 
-Open another SQL query on **Store** and run this without changing your saved question.
+Choose **New → SQL query** again. Select **Store** and **Table**, then run this query. You can leave it unsaved.
 
 ```sql
 SELECT buyer, channel, gross
@@ -87,8 +107,10 @@ Buyer `B1` spent 100 SAR online and 150 SAR in the shop. Buyer `B3` spent 100 SA
 
 ## Return to your dashboard
 
-Stop the trial with `docker stop mijascope-trial`. Keep the sample file in place. Run `docker start mijascope-trial`, reopen [Home](http://localhost:18080/) and go to **Shop → Sales**. You should see the same three numbers.
+If you used Docker, stop the trial with `docker stop mijascope-trial`. Keep the sample file in place. Run `docker start mijascope-trial`, reopen [Home](http://localhost:18080/) and go to **Shop → Sales**. You should see the same three numbers.
 
-When you are finished and no longer need the trial account or dashboard, stop the trial and run `docker rm -v mijascope-trial`. This deletes the trial container and its anonymous data volume. The sample file stays on your computer.
+**Trying this for us?** Tell us if you could reopen **Sales**, how long it took to get there and which step first slowed you down. A short reply is enough. Keep credentials, files and logs private.
+
+When you are finished and no longer need the trial account or dashboard, stop the trial and run `docker rm -v mijascope-trial`. This [deletes the trial container and its anonymous data volume](https://docs.docker.com/reference/cli/docker/container/rm/#volumes). The sample file stays on your computer.
 
 For your own data, follow the [installation guide](deploy/install.md). The [six analytics exercises](analytics.md) use the same four orders with MySQL or MariaDB and include the visual builder.
