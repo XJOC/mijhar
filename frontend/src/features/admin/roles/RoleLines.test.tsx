@@ -9,6 +9,7 @@ import { fill } from '../../dashboards/drill';
 import { indexFolders } from './folderIndex';
 import { RoleLines } from './RoleLines';
 import { quoted } from './sentence';
+import { HolderList } from './SideColumn';
 
 const role: WrittenRole = { id: 9, name: 'Sales', is_admin: false, folders: [], databases: [], users: 0 };
 const holder: User = {
@@ -33,6 +34,15 @@ test('a role someone holds says why it cannot be deleted in the place of the but
   const html = show([holder]);
   expect(html).toContain(fill(plural('roles.refuse', 1, '1'), { name: quoted('Sales') }));
   expect(html).not.toContain(t('roles.confirm_yes'));
+});
+
+test('the first six holders are named, and a button stands for the rest', () => {
+  const people = Array.from({ length: 9 }, (_, index): User => ({ ...holder, id: index + 1, name: `P${String(index + 1)}` }));
+  const names = (count: number) => renderToStaticMarkup(<MemoryRouter><HolderList holders={people.slice(0, count)} /></MemoryRouter>);
+  expect(names(9)).toMatch(new RegExp(`<button[^>]*>${plural('roles.holders_more', 3, '3')}<`));
+  expect(names(9)).toContain('>P6</a>');
+  expect(names(9)).not.toContain('>P7</a>');
+  expect(names(6)).not.toContain('<button');
 });
 
 test('sharing with the assistant is set on the role it belongs to', () => {

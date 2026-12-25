@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { User, WorkspaceDatabase } from '../../../api/types';
@@ -12,7 +12,7 @@ import { PersonMark } from './PersonMark';
 import { isProtected, ProtectedDatabase } from './ProtectedDatabase';
 import type { RoleDatabaseView } from './useRoleData';
 
-/** The people named beside the tree; the rest are counted, and the People page has them all. */
+/** The people named at first; the rest are counted, and named once asked for. */
 const HOLDERS_SHOWN = 6;
 
 function Section({ title, count, children }: { title: string; count?: string; children: ReactNode }) {
@@ -93,23 +93,34 @@ function Databases({ databases, grants, blind, onChange }: DatabasesProps) {
   );
 }
 
-/** Who holds a role, each a way to their line on the People page. */
+/** Who holds a role, each a way to their line on the People page. No other page lists them by their role. */
 export function HolderList({ holders }: { holders: readonly User[] }) {
+  const [all, setAll] = useState(false);
+  const rest = useRef<HTMLAnchorElement>(null);
+  // The button that was pressed gives way to the names it stood for.
+  useEffect(() => {
+    if (all) rest.current?.focus();
+  }, [all]);
   const more = holders.length - HOLDERS_SHOWN;
   return (
     <div className="min-w-0">
       <ul className="flex flex-col gap-2">
-        {holders.slice(0, HOLDERS_SHOWN).map((user) => (
+        {holders.slice(0, all ? undefined : HOLDERS_SHOWN).map((user, index) => (
           <li key={user.id} className="flex items-center gap-2 text-control">
             <PersonMark name={user.name} email={user.email} />
-            <Link to={`/settings/people?focus=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2.5">
+            <Link ref={index === HOLDERS_SHOWN ? rest : undefined} to={`/settings/people?focus=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2.5">
               {user.name === '' ? user.email : user.name}
             </Link>
             {!user.is_active && <span className="ms-auto rounded-xs border border-seam-strong px-1.5 text-label-small text-muted">{t('users.inactive')}</span>}
           </li>
         ))}
       </ul>
-      {more > 0 && <p className="mt-2 text-label text-muted">{plural('roles.holders_more', more, String(more))}</p>}
+      {more > 0 && !all && (
+        <button type="button" onClick={() => setAll(true)} className="mt-1 inline-flex min-h-control items-center gap-1 text-label font-medium text-accent-text hover:underline">
+          {plural('roles.holders_more', more, String(more))}
+          <Icon name="chevronDown" size={16} />
+        </button>
+      )}
     </div>
   );
 }
