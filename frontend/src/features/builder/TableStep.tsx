@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
+import type { JoinKind } from '../../api/builder';
 import { Icon } from '../../components/icons';
-import { plural, t } from '../../i18n';
+import { plural, t, type MessageKey } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { BuilderIcon } from './builderIcons';
@@ -40,6 +41,9 @@ function TableActions({ onOpen }: Pick<StepProps, 'onOpen'>) {
   );
 }
 
+// One that keeps every row says nothing. The others leave rows out, which nobody would guess from the answer.
+const KEPT: Record<JoinKind, MessageKey | null> = { left: null, inner: 'builder.join_hits', right_outer: 'builder.keep_right' };
+
 const isGone = (missing: readonly Missing[], kind: 'table' | 'column') => missing.some((item) => item.source.kind === kind);
 
 /** What the question reads: its table and which of its columns, the tables tied to it, and the columns written for it. */
@@ -59,7 +63,9 @@ export function TableStep({ openKey, onOpen, missing }: StepProps) {
         {!hasSummary(def) && pill('columns', { kind: 'columns' }, columns, isGone(missing, 'column'), null)}
         {def.joins.map((join, index) => {
           const bad = missing.some(({ source }) => source.kind === 'join' && source.index === index);
-          return pill(`join:${String(index)}`, { kind: 'join-edit', index }, <Face icon={<Icon name="link" />}><TableName table={join.table} struck={bad} /></Face>, bad);
+          const kept = KEPT[join.kind];
+          const face = <Face icon={<Icon name="link" />}><TableName table={join.table} struck={bad} />{kept && `: ${t(kept)}`}</Face>;
+          return pill(`join:${String(index)}`, { kind: 'join-edit', index }, face, bad);
         })}
         {def.computed.map((column, index) => {
           const key = `computed:${String(index)}`;

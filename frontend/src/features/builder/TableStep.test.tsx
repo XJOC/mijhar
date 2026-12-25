@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
-import type { BuilderDef } from '../../api/builder';
+import type { BuilderDef, JoinKind } from '../../api/builder';
 import type { Schema } from '../../api/types';
 import { t } from '../../i18n';
 import type { BuilderEnv } from './BuilderContext';
@@ -36,6 +36,13 @@ test('a question that calculates shows no choice of columns, but each table tied
   expect(html).toContain('<bdi>net</bdi>');
   // Only the table that may repeat a row warns.
   expect(html.split(t('builder.join_repeat'))).toHaveLength(2);
+});
+
+test('a joined table says when rows are left out, and nothing when every row is kept', () => {
+  const joined = (kind: JoinKind) => step({ ...bareDef(), joins: [{ table: 'customers', kind, from: 'orders', column: 'customer_id', ref_column: 'id' }] });
+  expect(joined('inner')).toContain(`: ${t('builder.join_hits')}`);
+  expect(joined('right_outer')).toContain(`: ${t('builder.keep_right')}`);
+  for (const words of [t('builder.join_hits'), t('builder.keep_right')]) expect(joined('left')).not.toContain(words);
 });
 
 test('a person who may not write expressions reads a computed column and cannot open it or add one', () => {
