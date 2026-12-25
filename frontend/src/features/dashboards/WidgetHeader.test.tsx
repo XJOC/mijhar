@@ -90,15 +90,15 @@ test.each([0, 2])('the bell stands before the two buttons only when the card has
   }
 });
 
-test('a two-up phone cell keeps "…" alone on the title\'s row, and its menu opens the card large', () => {
+test('a narrow tile keeps "…" alone beside its title, on a phone or not, and its menu opens the card large', () => {
   const html = toolsHeader([REFRESH], () => undefined);
-  expect(html).toMatch(/data-card-enlarge=""[^>]*max-phone:@max-\[200px\]:hidden/);
-  expect(html).toMatch(/data-card-tool="enlarge"[^>]*max-phone:@max-\[200px\]:flex/);
+  expect(html).toMatch(/data-card-enlarge=""[^>]* @max-\[200px\]:hidden/);
+  expect(html).toMatch(/data-card-tool="enlarge"[^>]* @max-\[200px\]:flex/);
   expect(html.indexOf('data-card-tool="enlarge"')).toBeLessThan(html.indexOf('data-card-tool="refresh"'));
 });
 
 test('a card with no menu keeps its enlarge button at every width', () => {
   const html = toolsHeader([], () => undefined);
   expect(html).toContain('data-card-enlarge');
-  expect(html).not.toContain('max-phone:@max-[200px]:hidden');
+  expect(html).not.toContain('@max-[200px]:hidden');
 });

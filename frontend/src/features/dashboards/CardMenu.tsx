@@ -112,7 +112,7 @@ interface CardMenuProps {
   tools: CardTool[];
   /** When the card's result arrived, said at the menu's foot. */
   ranAt?: number | undefined;
-  /** Opens the card large: the first row of a two-up phone cell's menu, which has no button for it. */
+  /** Opens the card large: the first row of a narrow tile's menu, which has no button for it. */
   onEnlarge?: (() => void) | undefined;
 }
 
@@ -161,7 +161,7 @@ export function CardMenu({ tools, ranAt, onEnlarge }: CardMenuProps) {
         className={`fixed inset-auto m-0 min-w-48 ${MENU}`}
       >
         {onEnlarge !== undefined && (
-          <button type="button" data-card-tool="enlarge" onClick={() => choose(onEnlarge)} className={`${MENU_ROW} hidden max-phone:@max-[200px]:flex`}>
+          <button type="button" data-card-tool="enlarge" onClick={() => choose(onEnlarge)} className={`${MENU_ROW} hidden @max-[200px]:flex`}>
             <Icon name="enlarge" />
             <span>{t('board.enlarge')}</span>
           </button>

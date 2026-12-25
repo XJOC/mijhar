@@ -59,9 +59,9 @@ interface ToolsProps {
 }
 
 /**
- * The two buttons every card shows, after the bell of a card that has alerts. A two-up phone cell has room for "…" alone
- * on the title's row, so "enlarge" is in its menu there. A pinned bell has no room beside it: those tools stand at the
- * card's foot, so nothing comes between the title and its figure.
+ * The two buttons every card shows, after the bell of a card that has alerts. A narrow tile, such as one of two on a
+ * phone, has room for "…" alone beside its title, so "enlarge" is in its menu there. On a phone a pinned bell has no
+ * room beside it either: those tools stand at the card's foot, so nothing comes between the title and its figure.
  */
 function Tools({ tools, inert, onEnlarge, title, ranAt }: ToolsProps) {
   // A public card has nothing to act on.
@@ -75,10 +75,10 @@ function Tools({ tools, inert, onEnlarge, title, ranAt }: ToolsProps) {
   const folds = tools.length > 0 && onEnlarge !== undefined;
   const place = pinned ? 'max-phone:@max-[200px]:order-last max-phone:@max-[200px]:mt-auto max-phone:@max-[200px]:-mb-3' : 'max-phone:@max-[200px]:order-1';
   return (
-    <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`ms-auto flex shrink-0 items-center gap-px max-phone:-my-2 max-phone:-me-3 max-phone:gap-0 max-phone:@max-[200px]:my-0 max-phone:@max-[200px]:-mt-2.5 ${place} ${inert ? 'opacity-60' : ''}`}>
+    <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`-me-2.5 ms-auto flex shrink-0 items-center gap-px @max-[200px]:-mt-1 max-phone:-my-2 max-phone:-me-3 max-phone:gap-0 max-phone:@max-[200px]:my-0 max-phone:@max-[200px]:-mt-2.5 ${place} ${inert ? 'opacity-60' : ''}`}>
       {pinned && <AlertBell tool={bell} />}
       {/* Every card has one, so its name says which card; the tooltip stays the one word. */}
-      <button type="button" aria-label={t('board.enlarge_named').replace('{name}', title)} title={t('board.enlarge')} data-card-enlarge="" data-tool="" onClick={onEnlarge} className={`${CARD_TOOL} ${folds ? 'max-phone:@max-[200px]:hidden' : ''}`}>
+      <button type="button" aria-label={t('board.enlarge_named').replace('{name}', title)} title={t('board.enlarge')} data-card-enlarge="" data-tool="" onClick={onEnlarge} className={`${CARD_TOOL} ${folds ? '@max-[200px]:hidden' : ''}`}>
         <Icon name="enlarge" size={18} />
       </button>
       <CardMenu tools={pinned ? tools.filter((tool) => tool.id !== 'alert') : tools} ranAt={ranAt} onEnlarge={folds ? onEnlarge : undefined} />
@@ -135,12 +135,12 @@ function DatabaseTag({ name, className }: { name: string; className: string }) {
 
 /** The title, how complete the result is, and the card's actions. The title is quiet: what is under it is the answer. */
 export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, onEnlarge, databaseName = null, period = null, saved = false, lead = false, ranAt }: CardHeaderProps) {
-  // A two-up figure card on a phone: its title and "…" share the first row, and every other mark goes under them.
-  // Its header is two title lines tall whatever the title, so the figures of neighbours share one line.
+  // A narrow tile's header is two title lines tall whatever the title, so the figures of neighbours share one line.
+  // Two up on a phone, the title and "…" share the first row, and every other mark goes under them.
   const under = 'max-phone:@max-[200px]:order-2';
   return (
     // On the brand's field the words are the field's own ink; the menus that open from the tools are not on it.
-    <header className={`flex min-h-tool items-center gap-2 @max-[200px]:flex-wrap max-phone:@max-[200px]:min-h-14 max-phone:@max-[200px]:content-start max-phone:@max-[200px]:items-start ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
+    <header className={`flex min-h-tool items-center gap-2 @max-[200px]:min-h-14 @max-[200px]:flex-wrap @max-[200px]:content-start @max-[200px]:items-start @max-[200px]:pt-1 max-phone:@max-[200px]:pt-0 ${lead ? '*:not-data-card-tools:on-field **:data-tool:on-field' : ''}`}>
       <h2
         id={headingId}
         title={title}
