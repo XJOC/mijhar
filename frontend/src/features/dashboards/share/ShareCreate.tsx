@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { ApiError } from '../../../api/client';
 import { codeMessage } from '../../../api/errors';
-import { Button, buttonClass } from '../../../components/Button';
+import { Button, buttonClass, WAITING } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { ShareIcon } from '../../public/shareIcons';
@@ -101,7 +101,7 @@ export function ShareCreate({ found, pending, error, onCreate, onCancel }: Share
       </label>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 max-phone:flex-col-reverse max-phone:items-stretch">
-          <button type="button" disabled={!ticked || pending} onClick={onCreate} className={buttonClass('primary')}>
+          <button type="button" disabled={!ticked} aria-disabled={pending} onClick={() => { if (!pending) onCreate(); }} className={`${buttonClass('primary')} ${WAITING}`}>
             {pending ? t('share.creating') : t('share.create')}
           </button>
           <button type="button" onClick={onCancel} className={buttonClass()}>

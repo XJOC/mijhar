@@ -26,9 +26,12 @@ const KINDS: Record<LeaveKind, { name: typeof fetchLeaveName; leave: typeof leav
   schedules: { name: fetchReportLeaveName, leave: leaveReport, words: { ask_text: 'report.leave.ask_text', done_text: 'report.leave.done_text', not_found: 'report.leave.not_found' } },
 };
 
-function HomeLink({ label }: { label: string }) {
+const focus = (link: HTMLAnchorElement | null) => link?.focus();
+
+/** `next`: it takes the place of the button that was just pressed, so it takes its focus. */
+function HomeLink({ label, next = false }: { label: string; next?: boolean }) {
   return (
-    <Link to="/" className={`${buttonClass()} no-underline`}>
+    <Link ref={next ? focus : undefined} to="/" className={`${buttonClass()} no-underline`}>
       {label}
     </Link>
   );
@@ -62,7 +65,7 @@ export function LeavePage({ kind }: { kind: LeaveKind }) {
     );
   } else if (leave.isSuccess && named.isSuccess) {
     content = (
-      <StateNote title={fill(t('leave.done'), { name: named.data.name })} glyph={<Icon name="check" className="text-up" />} actions={<HomeLink label={t('action.home')} />}>
+      <StateNote title={fill(t('leave.done'), { name: named.data.name })} glyph={<Icon name="check" className="text-up" />} actions={<HomeLink next label={t('action.home')} />}>
         <p>{t(words.done_text)}</p>
       </StateNote>
     );
