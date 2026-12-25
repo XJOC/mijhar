@@ -13,9 +13,8 @@ import { foldName, matchScore, searchWords } from '../find/matching';
 import { formatNumber } from '../dashboards/charts/format';
 import { useGridShape } from '../workspace/data/grids';
 import { CHART_TYPE_LABEL } from '../editor/chartTypes';
+import { LIST_COLUMNS } from './spans';
 import { agoWords } from './when';
-
-const COLUMNS = 'grid-cols-3 max-[1060px]:grid-cols-2 max-phone:grid-cols-1';
 
 /** The folder's questions, asked for only when it says it has some. */
 export function useFolderQuestions(folder: WorkspaceFolder) {
@@ -59,7 +58,7 @@ function Rows({ count }: { count: number }) {
   const { grid, cell } = useGridShape();
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true">
-      <ul className={`${grid} ${COLUMNS}`}>
+      <ul className={`${grid} ${LIST_COLUMNS}`}>
         {Array.from({ length: Math.min(count, 6) }, (_, index) => (
           <li key={index} className={`${cell} flex flex-col gap-2.5 p-3`}>
             <SkeletonBar className="w-3/5" />
@@ -96,7 +95,7 @@ export function FolderQuestions({ count, query, filter }: FolderQuestionsProps) 
       {/* The folder's count can be older than the list. */}
       {query.data?.length === 0 && <p className="text-control text-muted">{t('question.none_in_folder')}</p>}
       {shown !== undefined && shown.length > 0 && (
-        <ul className={`${grid} ${COLUMNS}`}>
+        <ul className={`${grid} ${LIST_COLUMNS}`}>
           {shown.map((question) => (
             <Row key={question.id} question={question} cell={cell} />
           ))}

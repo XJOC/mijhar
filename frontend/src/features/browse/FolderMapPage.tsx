@@ -11,6 +11,7 @@ import { openingChange } from './editing';
 import { FolderBody } from './FolderBody';
 import { FolderHead } from './FolderHead';
 import { TileSkeletons } from './MapParts';
+import { LIST_COLUMNS } from './spans';
 
 function Loaded({ folderId }: { folderId: number }) {
   const tree = useWorkspaceTree();
@@ -44,7 +45,7 @@ export function FolderMapPage() {
         <>
           <SkeletonBar className="h-option w-48" />
           <div className="mt-4.5">
-            <TileSkeletons count={4} />
+            <TileSkeletons count={3} className={LIST_COLUMNS} />
           </div>
         </>
       )}

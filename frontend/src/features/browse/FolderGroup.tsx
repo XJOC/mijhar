@@ -14,7 +14,7 @@ import { useEditing } from './editing';
 import { useFolderMenu, type FolderPlace } from './folderMenu';
 import { RenameFolder } from './RenameFolder';
 import { RowMenu } from './RowMenu';
-import { folderColumns, folderSpan, MAP_COLUMNS } from './spans';
+import { folderColumns, folderSpan, LIST_COLUMNS } from './spans';
 import { NewDashboardStrip, NewFolderStrip } from './Strips';
 
 const ONLY: FolderPlace = { first: true, last: true };
@@ -163,7 +163,7 @@ export function FolderGroup({ folder, withHead, place = ONLY, managed = false, f
       {shown.length === 0 && !hasInner && (folder.question_count ?? 0) === 0 && <EmptyFolder folder={folder} />}
       {withHead && folder.dashboards.length === 0 && !hasInner && (folder.question_count ?? 0) > 0 && <OnlyQuestions folder={folder} />}
       {shown.length > 0 && (
-        <ul className={`${grid} ${withHead ? folderColumns(shown.length, busy) : MAP_COLUMNS}`}>
+        <ul className={`${grid} ${withHead ? folderColumns(shown.length, busy) : LIST_COLUMNS}`}>
           {shown.map((dashboard) => (
             <DashboardTile key={dashboard.id} dashboard={dashboard} builds={folder.can_build === true} />
           ))}
