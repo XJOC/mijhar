@@ -45,7 +45,7 @@ pub struct Placing {
     height: i64,
 }
 
-async fn authorized_question(
+pub(in crate::routes::admin) async fn authorized_question(
     state: &AppState,
     user: &BuildUser,
     id: i64,

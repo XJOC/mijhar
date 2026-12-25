@@ -5,7 +5,7 @@
 pub(super) mod analytics;
 mod body;
 pub(super) mod build;
-mod place;
+pub(super) mod place;
 mod save;
 
 use axum::Json;

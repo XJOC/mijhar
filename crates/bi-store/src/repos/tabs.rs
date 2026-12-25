@@ -3,7 +3,7 @@
 //! decision can go stale before the change commits.
 //! The schema enforces name length and uniqueness within a dashboard.
 
-use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
+use sqlx::{Sqlite, SqliteConnection, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::models::Tab;
@@ -26,7 +26,10 @@ impl From<sqlx::Error> for TabError {
 }
 
 /// The tabs of one dashboard in display order.
-pub async fn list(pool: &SqlitePool, dashboard_id: i64) -> Result<Vec<Tab>, StoreError> {
+pub async fn list<'e>(
+    pool: impl SqliteExecutor<'e>,
+    dashboard_id: i64,
+) -> Result<Vec<Tab>, StoreError> {
     let tabs =
         sqlx::query_as("SELECT * FROM dashboard_tabs WHERE dashboard_id = ? ORDER BY position, id")
             .bind(dashboard_id)

@@ -8,6 +8,7 @@ use super::{checked_model, metric_in};
 use crate::StoreError;
 use crate::json_fields::{self, KpiMode};
 use crate::models::{ChartType, Widget};
+use crate::repos::arrangement::Spot;
 use crate::repos::catalog::{
     MAX_ENTRIES, Meaning, Metric, MetricBindings, MetricUse, Model, encode_definition,
 };
@@ -149,6 +150,20 @@ pub async fn place_metric_in(
     model_revision: i64,
     bindings: &MetricBindings,
 ) -> Result<Widget, TabError> {
+    let approved = (metric, model_revision);
+    place_metric(conn, dashboard_id, input, None, approved, bindings).await
+}
+
+/// `place_metric_in` of a card that keeps the place it had on another board,
+/// when `spot` says so, instead of arriving at the end of its tab.
+pub(crate) async fn place_metric(
+    conn: &mut SqliteConnection,
+    dashboard_id: i64,
+    input: &WidgetInput,
+    spot: Option<Spot>,
+    (metric, model_revision): (&Metric, i64),
+    bindings: &MetricBindings,
+) -> Result<Widget, TabError> {
     if !private_kpi(input) {
         return Err(StoreError::InvalidInput.into());
     }
@@ -163,7 +178,10 @@ pub async fn place_metric_in(
         Ok(_) | Err(StoreError::NotFound) => return Err(StoreError::Conflict.into()),
         Err(err) => return Err(err.into()),
     }
-    let widget = widgets::create_in(&mut tx, dashboard_id, input).await?;
+    let widget = match spot {
+        Some(spot) => widgets::insert(&mut tx, dashboard_id, input, spot).await?,
+        None => widgets::create_in(&mut tx, dashboard_id, input).await?,
+    };
     let saved = sqlx::query(
         "INSERT INTO metric_uses (widget_id, metric_id, bindings_json)
          SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM metric_uses WHERE metric_id = ?2) < ?4",
