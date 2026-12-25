@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { Missing } from './missing';
 import type { OpenPanel } from './panelState';
 import { StepPair, Steps } from './Step';
@@ -12,10 +14,10 @@ export interface StepProps {
 }
 
 /** "الجدول", "احسب", "قسّم حسب", "احصر في", "رتّب". */
-export function QuestionSteps(props: StepProps) {
+export function QuestionSteps({ database, ...props }: StepProps & { database?: ReactNode }) {
   return (
     <Steps>
-      <TableStep {...props} />
+      <TableStep {...props} database={database} />
       <StepPair>
         <MeasureStep {...props} />
         <BreakdownStep {...props} />

@@ -92,6 +92,13 @@ test('a new question is asked on a page of its steps, and has no answer beside t
   }
 });
 
+test('the database of a new question stands in the step of its table', () => {
+  const html = desk({ def: bareDef(), isNew: true });
+  const table = html.slice(html.indexOf('data-zone="table"'), html.indexOf('data-zone="measure"'));
+  expect(table).toContain('database-slot');
+  expect(html.split('database-slot')).toHaveLength(2);
+});
+
 test('an empty step of a new question offers ready choices, and the steps beside an answer do not', () => {
   const asked = text(desk({ def: bareDef(), isNew: true }));
   const ready = [`${t('builder.fn.sum')} total`, t('desk.bucket.month'), t('builder.preset.this_month')];

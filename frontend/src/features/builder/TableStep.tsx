@@ -48,7 +48,7 @@ const KEPT: Record<JoinKind, MessageKey | null> = { left: null, inner: 'builder.
 const isGone = (missing: readonly Missing[], kind: 'table' | 'column') => missing.some((item) => item.source.kind === kind);
 
 /** What the question reads: its table and which of its columns, the tables tied to it, and the columns written for it. */
-export function TableStep({ openKey, onOpen, missing }: StepProps) {
+export function TableStep({ openKey, onOpen, missing, database }: StepProps & { database?: ReactNode }) {
   const { def, limited } = useBuilderEnv();
   // Which columns show is a matter of the answer, like its order.
   const asking = useStepsFace();
@@ -59,6 +59,7 @@ export function TableStep({ openKey, onOpen, missing }: StepProps) {
   return (
     <Step name="table" foot={<TableActions onOpen={onOpen} />}>
       <Pills>
+        {database}
         {/* A later stage reads the answer of the one before it, which is no table to change. */}
         {def.source
           ? <StillPill>{t('builder.stage_source')}</StillPill>

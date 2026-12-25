@@ -126,21 +126,20 @@ interface AskingProps extends Pick<DeskLayoutProps, 'missing' | 'shape' | 'head'
 /** A new question: its steps, large and one under another, and the one button that leads to the answer. */
 function Asking({ missing, shape, head, database, drawer, ready, panel, onShow, ref }: AskingProps) {
   return (
-    <StepsPage ref={ref} shape={shape} head={head} database={database}>
+    <StepsPage ref={ref} shape={shape} head={head}>
       {drawer}
       {ready ? (
         <>
-          <QuestionSteps openKey={panel.openKey} onOpen={panel.onOpen} missing={missing} />
+          <QuestionSteps openKey={panel.openKey} onOpen={panel.onOpen} missing={missing} database={database} />
           <Button variant="primary" onClick={onShow} className="min-h-13 min-w-64 self-start text-title! font-bold! max-phone:w-full">{t('desk.show_answer')}</Button>
         </>
-      ) : <StepsLoading />}
+      ) : <StepsLoading database={database} />}
     </StepsPage>
   );
 }
 
-/** Whether a question is still being asked. Its button leaves with that page, so focus goes on to the answer's first tool. */
-function useAsking(starts: boolean, root: RefObject<HTMLDivElement | null>) {
-  const [asking, setAsking] = useState(starts);
+/** The button that asked for the answer leaves with its page, so focus goes on to the answer's first tool. */
+function useAnswerFocus(asking: boolean, root: RefObject<HTMLDivElement | null>) {
   const was = useRef(asking);
   useEffect(() => {
     if (was.current === asking) return;
@@ -150,7 +149,6 @@ function useAsking(starts: boolean, root: RefObject<HTMLDivElement | null>) {
     answer?.scrollIntoView({ block: 'start' });
     answer?.querySelector('button')?.focus({ preventScroll: true });
   }, [asking, root]);
-  return [asking, () => setAsking(false)] as const;
 }
 
 interface UnreadProps extends Pick<DeskLayoutProps, 'schema' | 'shape' | 'head' | 'database'> {
@@ -184,13 +182,20 @@ interface OpenColumn {
   onLabels: () => void;
 }
 
+interface DeskStage {
+  /** The question came from the start page. */
+  fromStart: boolean;
+  /** Its steps have the page, and the answer was not asked for yet. */
+  asking: boolean;
+  onAsked: () => void;
+}
+
 /** The question's name, under it its steps in one column, and beside them its answer. The open editor sits above them all. */
-function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean }) {
+function Desk({ fromStart, asking, onAsked, ...props }: DeskLayoutProps & DeskStage) {
   const { def, shape, missing, onDef } = props;
   const root = useRef<HTMLDivElement>(null);
   const panel = useOpenPanel(def, root);
-  // One that came with its calculation, from a ready question or a model, is asked already.
-  const [asking, showAnswer] = useAsking(props.isNew && !hasSummary(def), root);
+  useAnswerFocus(asking, root);
   const [column, setColumn] = useState<OpenColumn | null>(null);
   const suggestions = useValueSuggestions(props.projectId, props.admin);
   const settings = useDisplaySettings(props.display, root);
@@ -207,7 +212,7 @@ function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean })
   if (!ready && props.schema.isError) return <Unread {...props} again={retried} onRetry={retry} />;
   const show = () => {
     panel.setOpen(null);
-    showAnswer();
+    onAsked();
     props.onShow();
   };
   return (
@@ -234,9 +239,13 @@ function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean })
 export default function DeskLayout(props: DeskLayoutProps) {
   const chosen = hasTable(props.def);
   const [fromStart] = useState(!chosen);
+  // Settled as the table is chosen, and held here so that another database does not ask for the answer by itself. One
+  // that came with its calculation, from a ready question or a model, is asked already.
+  const [asking, setAsking] = useState<boolean | null>(null);
+  if (chosen === (asking === null)) setAsking(chosen ? props.isNew && !hasSummary(props.def) : null);
   return (
     <BuilderEnvProvider value={builderOf(props)}>
-      {chosen ? <Desk key={props.projectId} fromStart={fromStart} {...props} /> : <Start {...props} />}
+      {chosen ? <Desk key={props.projectId} fromStart={fromStart} asking={asking === true} onAsked={() => setAsking(false)} {...props} /> : <Start {...props} />}
     </BuilderEnvProvider>
   );
 }

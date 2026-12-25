@@ -74,7 +74,7 @@ export function BuilderDesk(props: BuilderDeskProps) {
   if (def === null) return null;
   const answer = (desk: DeskControls) => <DeskAnswer draft={draft} runPrimary={runPrimary} frame={frame} desk={desk} slot={slot} notice={tools.notice} />;
   // While the builder's chunk loads, what the editor already has stands where the desk will have it.
-  const steps = draft.isNew && !hasSummary(def) ? <StepsPage shape={shape} head={head} database={database}><StepsLoading /></StepsPage> : null;
+  const steps = draft.isNew && !hasSummary(def) ? <StepsPage shape={shape} head={head}><StepsLoading database={database} /></StepsPage> : null;
   const loading = def.table === '' ? (
     <StartFrame head={head}>
       <StartLine database={database}><SearchLoading /></StartLine>

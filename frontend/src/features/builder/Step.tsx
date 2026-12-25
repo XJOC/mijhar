@@ -55,8 +55,10 @@ function WideStep({ name, children, foot }: StepProps) {
   return (
     <section aria-label={t(STEP_TITLE[name])} data-zone={name} className={`flex min-w-0 gap-2 ${place} ${LOOK[name]}`}>
       <h2 className="flex min-h-8 shrink-0 items-center text-title font-bold text-(--step)">{t(by ? 'desk.by' : STEP_TITLE[name])}</h2>
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 rounded-md bg-(--step)/8 p-4 max-phone:p-3">{children}</div>
-      {foot}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-md bg-(--step)/8 p-4 max-phone:p-3">
+        <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-2">{children}</div>
+        {foot}
+      </div>
     </section>
   );
 }
@@ -87,12 +89,12 @@ export function Pills({ children }: { children: ReactNode }) {
 }
 
 /** The steps while the tables are being read: skeleton bars, and the pickers stay closed. */
-export function StepsLoading() {
+export function StepsLoading({ database }: { database?: ReactNode }) {
   const wide = useStepsFace();
-  const bar = (name: StepName) => <Step name={name}><Skeleton lines={1} /></Step>;
+  const bar = (name: StepName, lead?: ReactNode) => <Step name={name}>{lead ?? <Skeleton lines={1} />}</Step>;
   return (
     <div aria-busy="true" aria-label={t('builder.loading_schema')} className={wide ? 'contents' : STEPS}>
-      {bar('table')}
+      {bar('table', database)}
       <StepPair>{bar('measure')}{bar('breakdown')}</StepPair>
       {bar('condition')}
       {!wide && bar('sort')}
