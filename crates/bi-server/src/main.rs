@@ -198,7 +198,7 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
         }
     });
     // Given the router itself, axum copies all the routes for every connection:
-    // 200 kB each, for as long as it stays open.
+    // 250 KiB each, for as long as it stays open.
     let routes = routes::router(state).into_make_service();
     let server = axum::serve(listener, routes).with_graceful_shutdown(shutdown);
     tracing::info!(%addr, "listening");

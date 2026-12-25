@@ -11,8 +11,8 @@ use std::process::{Child, Command, Stdio};
 type R<T> = Result<T, Box<dyn Error>>;
 
 const CONNECTIONS: u64 = 100;
-/// The buffers of a connection take about 30 KiB. A copy of the routes would
-/// add 200.
+/// The buffers of a connection take about 20 KiB. A copy of the routes would
+/// add 250.
 const LIMIT_KIB: u64 = 100;
 
 struct Server(Child);
