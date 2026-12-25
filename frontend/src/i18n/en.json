@@ -3581,6 +3581,7 @@
   "assistant.active": "Permission valid · Time left",
   "assistant.waiting": "Connection unconfirmed. After saving both files, restart the client and ask your assistant to use mijhar_catalog.",
   "assistant.used": "A catalog request succeeded with this permission. This does not confirm a live connection now.",
+  "assistant.shares": "Your assistant sees:",
   "assistant.expired": "Permission expired. You can create a new one.",
   "assistant.unsupported": "Open Mijhar over HTTPS or on localhost to grant permission.",
   "assistant.config": "This file is for the connector only. Keep it out of chats and client settings. Once hidden or closed, it cannot be shown again.",
@@ -3590,6 +3591,8 @@
   "assistant.issue": "Allow for up to 30 minutes",
   "assistant.linked": "A new permission revokes the current one and its unpublished proposals.",
   "assistant.closed": "Linking is unavailable for your role. Contact an administrator to enable sharing.",
+  "assistant.closed_own": "Sharing with the assistant is off for your role. Turn it on from the role’s page, then come back here.",
+  "assistant.failed": "The link could not be checked",
   "assistant.selection": "Choose at least one metric. Your assistant sees only selected labels and operations. Its provider may retain them. No rows or results are shared.",
   "assistant.allow": "I approve sharing these items with the assistant provider.",
   "assistant.revoke": "Revoke link",
@@ -3603,5 +3606,5 @@
   "assistant.confirm": "I reviewed the queries and folder and approve publishing to the audience verified by the server.",
   "assistant.publish": "Approve and publish",
   "assistant.published": "Published without running queries. They run when the dashboard is opened from its folder.",
-  "assistant.private": "Publishing requires every viewer to have access to each protected source. No queries have run. Review lasts up to ten minutes while the link, permissions and audience stay unchanged."
+  "assistant.private": "Publishing requires every viewer to have access to each protected database. No queries have run. Review lasts up to ten minutes while the link, permissions and audience stay unchanged."
 }

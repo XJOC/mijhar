@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { expect, it } from 'vitest';
 
+import type { Me } from '../../api/types';
 import { t } from '../../i18n';
+import { ME_QUERY_KEY } from '../auth/useMe';
 import { AssistantPage } from './AssistantPage';
 import type { Grant, Options } from './api';
 
@@ -11,10 +14,11 @@ const available: Options = {
 };
 const active: Grant = { remaining_seconds: 1799, catalog_used: true, fields: [0], generation: 'generation-id' };
 
-function render(status?: Options | null) {
+function render(status?: Options | null, me?: Partial<Me>) {
   const client = new QueryClient();
   if (status !== undefined) client.setQueryData(['assistant-link'], status);
-  const html = renderToStaticMarkup(<QueryClientProvider client={client}><AssistantPage /></QueryClientProvider>);
+  if (me) client.setQueryData(ME_QUERY_KEY, { id: 1, name: '', email: '', ...me });
+  const html = renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><AssistantPage /></MemoryRouter></QueryClientProvider>);
   client.clear();
   return html;
 }
@@ -25,6 +29,18 @@ it('waits for the role policy and offers a retry when sharing is disabled', () =
   expect(disabled).toContain(t('assistant.closed'));
   expect(disabled).toContain(t('action.retry'));
   expect(disabled).not.toContain(t('assistant.issue'));
+});
+
+it('leads an admin to where sharing is turned on, and nobody else', () => {
+  const own = render(null, { role: 'admin', role_id: 4 });
+  expect(own).toContain(t('assistant.closed_own'));
+  expect(own).toMatch(new RegExp(`<a[^>]*href="/settings/people/roles/4"[^>]*>${t('assistant.set_policy')}</a>`));
+  expect(own).not.toContain(t('assistant.closed'));
+  // A link given before sharing was turned off can still be cut.
+  expect(own).toContain(t('assistant.revoke'));
+  const other = render(null, { role: 'viewer', role_id: 4 });
+  expect(other).toContain(t('assistant.closed'));
+  expect(other).not.toContain('/settings/people/roles');
 });
 
 it('separates client setup from permission and requires fresh approval', () => {

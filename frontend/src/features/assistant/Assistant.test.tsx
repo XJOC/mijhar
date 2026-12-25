@@ -116,13 +116,13 @@ it.each([
   cache.clear();
 });
 
-it('limits consent to the verified audience and explains protected sources in both languages', async () => {
+it('limits consent to the verified audience and explains protected databases in both languages', async () => {
   const ar = (await import('../../i18n/ar.json')).default;
   const en = (await import('../../i18n/en.json')).default;
   expect(ar['assistant.confirm']).toContain('تحقق');
   expect(en['assistant.confirm']).toContain('verified');
-  expect(ar['assistant.private']).toContain('مصدر محمي');
-  expect(en['assistant.private']).toContain('protected source');
+  expect(ar['assistant.private']).toContain('قاعدة محمية');
+  expect(en['assistant.private']).toContain('protected database');
 });
 
 it('only restores lost focus after a user request removes its trigger', () => {

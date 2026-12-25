@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import { isForbidden } from '../../api/errors';
-import { Button } from '../../components/Button';
+import { errorMessage, isForbidden } from '../../api/errors';
+import { Button, buttonClass } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Checkbox, RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { useMe } from '../auth/useMe';
 import { issue, metric, options, revoke, type Grant, type Options } from './api';
 import { PrivateFile } from './PrivateFile';
 import { Review } from './Review';
@@ -133,7 +135,7 @@ function useLink() {
   };
 }
 
-type Link = ReturnType<typeof useLink>;
+type LinkState = ReturnType<typeof useLink>;
 
 function Countdown({ seconds, updated }: { seconds: number; updated: number }) {
   const [left, setLeft] = useState(seconds);
@@ -147,7 +149,7 @@ function Countdown({ seconds, updated }: { seconds: number; updated: number }) {
   return <span role="timer" dir="ltr" className="font-figure tabular-nums">{clock}</span>;
 }
 
-function Status({ link, grant, review }: { link: Link; grant: Grant; review: () => void }) {
+function Status({ link, grant, review }: { link: LinkState; grant: Grant; review: () => void }) {
   const { resultRef } = link;
   return (
     <div className="grid min-w-0 gap-2 text-body">
@@ -157,12 +159,15 @@ function Status({ link, grant, review }: { link: Link; grant: Grant; review: () 
         <Countdown key={link.query.dataUpdatedAt} seconds={grant.remaining_seconds} updated={link.query.dataUpdatedAt} />
       </div>
       <p ref={resultRef} tabIndex={-1} role="status" className="text-ink-2">{t(grant.catalog_used ? 'assistant.used' : 'assistant.waiting')}</p>
-      <ul className="flex flex-wrap gap-2 text-body text-ink-2">
-        {grant.fields.map(i => {
-          const field = link.query.data?.fields[i];
-          return field && <li key={i}><bdi>{field.label}</bdi> · {t(`assistant.${field.operation}`)}</li>;
-        })}
-      </ul>
+      <div className="flex flex-wrap gap-x-5 gap-y-1 text-ink-2">
+        <span id="assistant-shares" className="text-muted">{t('assistant.shares')}</span>
+        <ul aria-labelledby="assistant-shares" className="contents">
+          {grant.fields.map(i => {
+            const field = link.query.data?.fields[i];
+            return field && <li key={i}><bdi className="font-medium text-ink">{field.label}</bdi> · {t(`assistant.${field.operation}`)}</li>;
+          })}
+        </ul>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button className={actionClass} variant="primary" disabled={link.busy} onClick={review}>{t('assistant.paste')}</Button>
         <Button className={actionClass} disabled={link.busy} aria-disabled={link.query.isFetching} onClick={link.refresh}>
@@ -177,7 +182,7 @@ function Status({ link, grant, review }: { link: Link; grant: Grant; review: () 
   );
 }
 
-function Selection({ link, data }: { link: Link; data: Options }) {
+function Selection({ link, data }: { link: LinkState; data: Options }) {
   const [selected, select] = useState<number[]>([]);
   const [approved, approve] = useState(false);
   const ready = approved && data.fields.some((field, i) => selected.includes(i) && metric(field));
@@ -205,28 +210,47 @@ function Selection({ link, data }: { link: Link; data: Options }) {
   );
 }
 
-function Content({ link, setup, review }: { link: Link; setup?: ReactNode; review: () => void }) {
+/** No list of what may be shared: it could not be read, or sharing is off for the person's role. A link given before can still be cut. */
+function Unavailable({ link, onLeave }: { link: LinkState; onLeave?: () => void }) {
+  const { query, resultRef } = link;
+  const me = useMe().data;
+  const failed = query.isError && !isForbidden(query.error);
+  // Nobody else can turn sharing on, so an admin is not told to ask one.
+  const own = !failed && me?.role === 'admin' ? me.role_id : undefined;
+  return (
+    <div className="grid min-w-0 justify-items-start gap-3 text-body [overflow-wrap:anywhere]">
+      {failed && <h2 className="flex items-center gap-2 text-title font-semibold"><Icon name="warn" className="text-down" />{t('assistant.failed')}</h2>}
+      <p ref={link.remove.isSuccess ? undefined : resultRef} tabIndex={-1} role={failed ? undefined : 'status'}>
+        {failed ? <span role="alert" className="text-ink-2">{errorMessage(query.error)}</span> : t(own === undefined ? 'assistant.closed' : 'assistant.closed_own')}
+      </p>
+      {link.remove.isSuccess && <p ref={resultRef} tabIndex={-1} role="status">{t('assistant.revoked')}</p>}
+      <div className="flex flex-wrap gap-2">
+        {own !== undefined && (
+          <Link to={`/settings/people/roles/${String(own)}`} className={`${buttonClass('primary')} ${actionClass} no-underline`} onClick={onLeave}>{t('assistant.set_policy')}</Link>
+        )}
+        <Button className={actionClass} aria-disabled={query.isFetching} onClick={link.refresh}>{t('action.retry')}</Button>
+        {!link.remove.isSuccess && (
+          <Button className={actionClass} aria-disabled={link.busy} variant="danger-row" onClick={link.cancel}>{t('assistant.revoke')}</Button>
+        )}
+      </div>
+      <RequestError error={link.remove.error} />
+    </div>
+  );
+}
+
+interface ContentProps {
+  link: LinkState;
+  setup?: ReactNode;
+  review: () => void;
+  /** Closes the dialog this stands in, once a link leads out of it. */
+  onLeave?: () => void;
+}
+
+function Content({ link, setup, review, onLeave }: ContentProps) {
   const { query, active, resultRef } = link;
   const data = query.data;
   if (query.isPending) return <Skeleton lines={6} />;
-  if (!data || query.isError) {
-    const failed = query.isError && !isForbidden(query.error);
-    return (
-      <div className="grid min-w-0 justify-items-start gap-3 text-body [overflow-wrap:anywhere]">
-        <p ref={link.remove.isSuccess ? undefined : resultRef} tabIndex={-1} role={failed ? undefined : 'status'}>
-          {failed ? <RequestError error={query.error} /> : t('assistant.closed')}
-        </p>
-        {link.remove.isSuccess && <p ref={resultRef} tabIndex={-1} role="status">{t('assistant.revoked')}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button className={actionClass} aria-disabled={query.isFetching} onClick={link.refresh}>{t('action.retry')}</Button>
-          {!link.remove.isSuccess && (
-            <Button className={actionClass} aria-disabled={link.busy} variant="danger" onClick={link.cancel}>{t('assistant.revoke')}</Button>
-          )}
-        </div>
-        <RequestError error={link.remove.error} />
-      </div>
-    );
-  }
+  if (!data || query.isError) return <Unavailable link={link} onLeave={onLeave} />;
   const supported = typeof window === 'undefined' || supportedOrigin(window.location);
   const selection = <Selection key={data.revision + (active?.generation ?? '')} link={link} data={data} />;
   return (
@@ -243,7 +267,7 @@ function Content({ link, setup, review }: { link: Link; setup?: ReactNode; revie
             <summary className="min-h-11 cursor-pointer py-2.5 text-body font-medium">{t('assistant.replace')}</summary>
             {selection}
           </details>
-        ) : selection}
+        ) : <div>{selection}</div>}
     </div>
   );
 }
@@ -269,7 +293,7 @@ export function Assistant(props: Navigation | { children: ReactNode }) {
         <Button className={actionClass} disabled={link.busy} onClick={back}>{t('builder.back')}</Button>
         <Button className={actionClass} disabled={link.busy} onClick={close}>{t('action.close')}</Button>
       </>}>
-      <Content link={link} review={open} />
+      <Content link={link} review={open} onLeave={close} />
     </Dialog>
   );
 }
