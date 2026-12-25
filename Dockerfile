@@ -21,6 +21,10 @@ RUN npm run build
 # --- Server -----------------------------------------------------------------
 FROM rust:1.100.1-slim-trixie AS server
 WORKDIR /build
+# On ARM alone LLVM looks through the finished machine code of the program for
+# repeats. It finds none that it may take out, and to look it keeps all of that
+# code in memory: 5.0 GB in the last step instead of 2.5, for the same file.
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C llvm-args=-enable-machine-outliner=never"
 # Compile the dependencies against stub crates first: this layer only changes
 # with a manifest or Cargo.lock, so editing the code does not rebuild them.
 COPY Cargo.toml Cargo.lock ./

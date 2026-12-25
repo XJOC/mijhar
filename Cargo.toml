@@ -83,7 +83,7 @@ incremental = false
 [profile.release]
 strip = "symbols"
 # The whole program as one unit: 9% smaller than with "thin", at the same speed.
-# Only the last build step pays, with more time and about 2.3 GB of memory.
+# Only the last build step pays, with more time and about 2.5 GB of memory.
 lto = "fat"
 codegen-units = 1
 # `panic` stays "unwind" on purpose: "abort" barely changes resident memory,
