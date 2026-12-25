@@ -5,7 +5,6 @@ import type { Question } from '../../api/types';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
 import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
-import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
@@ -14,6 +13,7 @@ import { ActionWords } from '../dashboards/ActionWords';
 import { LEADING_ACTION, MORE_ACTION, NAME_ROOM, NAMED_ACTION, NAMED_ACTIONS } from '../dashboards/cardTools';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { LockButton, LockLine } from '../dashboards/Lock';
+import { copyPageLink } from '../dashboards/pageLink';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { buildsSomewhere, findFolder } from '../workspace/treeModel';
 import { usesDatabase } from './access';
@@ -53,16 +53,6 @@ function EditAction({ question }: { question: Question }) {
       <ActionWords full={t('question.edit')} short={t('question.short_edit')} />
     </Link>
   );
-}
-
-// The address already holds the applied filters and the view, so it is the link to what is on the screen.
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href);
-    showToast({ text: t('dashboard.link_copied') });
-  } catch {
-    showToast({ text: t('share.copy_failed') });
-  }
 }
 
 interface HeaderProps {
@@ -116,7 +106,7 @@ function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) 
         </button>
       )}
       {result}
-      <button type="button" aria-label={t('question.copy_link')} onClick={() => void copyLink()} className={NAMED_ACTION}>
+      <button type="button" aria-label={t('question.copy_link')} onClick={() => void copyPageLink()} className={NAMED_ACTION}>
         <Icon name="link" />
         <ActionWords full={t('question.copy_link')} short={t('question.short_link')} />
       </button>

@@ -1,3 +1,4 @@
+import { WAITING } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { formatClock } from './runTime';
@@ -16,7 +17,7 @@ interface RefreshActionProps {
 export function RefreshAction({ at, covers, busy = false, onRefresh, className }: RefreshActionProps) {
   const label = at === null ? covers : `${covers}. ${t('board.updated')} ${formatClock(at)}`;
   return (
-    <button type="button" aria-label={label} title={label} disabled={busy} onClick={onRefresh} className={className}>
+    <button type="button" aria-label={label} title={label} aria-disabled={busy} onClick={busy ? undefined : onRefresh} className={`${className} ${WAITING}`}>
       <Icon name="refresh" className={busy ? 'animate-spin' : ''} />
       <span>
         {t('widget.refresh')}

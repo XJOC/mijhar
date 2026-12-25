@@ -1356,6 +1356,7 @@
   "rows.source": "Desde la tarjeta «{card}».",
   "rows.source_figure": "Desde la tarjeta «{card}». Su valor en el panel es {figure}.",
   "rows.back": "Volver al panel",
+  "rows.short_back": "Volver",
   "rows.refresh": "Actualizar las filas",
   "rows.csv": "Descargar CSV",
   "rows.csv_started": "Se inició la descarga del archivo: todas las filas hasta el límite de la base de datos",

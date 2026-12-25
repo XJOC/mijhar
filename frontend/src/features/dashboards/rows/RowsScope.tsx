@@ -28,8 +28,8 @@ interface RowsScopeProps {
  */
 export function RowsScope({ clicked, filters }: RowsScopeProps) {
   return (
-    <div className="mt-3.5 mb-3.5 flex flex-wrap items-center gap-2 max-phone:flex-col max-phone:items-stretch">
-      <ul aria-label={t('rows.scope')} className="m-0 flex list-none flex-wrap gap-2 p-0 max-phone:flex-col">
+    <div className="my-3.5 flex flex-wrap items-center gap-2">
+      <ul aria-label={t('rows.scope')} className="m-0 flex list-none flex-wrap gap-2 p-0">
         <Chip condition={clicked} clicked />
         {filters.map((condition) => (
           <Chip key={condition.label} condition={condition} />

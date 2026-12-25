@@ -2086,6 +2086,7 @@
   "rows.source": "من بطاقة «{card}».",
   "rows.source_figure": "من بطاقة «{card}». قيمتها في اللوحة {figure}.",
   "rows.back": "رجوع إلى اللوحة",
+  "rows.short_back": "رجوع",
   "rows.refresh": "تحديث الصفوف",
   "rows.csv": "تنزيل CSV",
   "rows.csv_started": "بدأ تنزيل الملف: كل الصفوف حتى حد القاعدة",

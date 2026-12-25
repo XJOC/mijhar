@@ -1330,6 +1330,7 @@
   "rows.source": "Aus der Karte „{card}“.",
   "rows.source_figure": "Aus der Karte „{card}“. Ihr Wert auf dem Dashboard ist {figure}.",
   "rows.back": "Zurück zum Dashboard",
+  "rows.short_back": "Zurück",
   "rows.refresh": "Zeilen aktualisieren",
   "rows.csv": "CSV herunterladen",
   "rows.csv_started": "Download der Datei gestartet: alle Zeilen bis zum Limit der Datenbank",

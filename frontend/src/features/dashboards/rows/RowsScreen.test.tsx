@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../../api/client';
 import { accessKey } from '../../../api/session';
 import type { DashboardView, Me, QueryResult, Widget } from '../../../api/types';
+import { t } from '../../../i18n';
 import { ME_QUERY_KEY } from '../../auth/useMe';
 import { readFilterValues } from '../filters';
 import { rowsPath } from '../rowsLink';
@@ -176,5 +177,25 @@ describe('the rows page', () => {
     const html = render(5, { data: result(3, false) });
     expect(html).not.toContain('aria-sort');
     expect(html).not.toContain('type="search"');
+  });
+});
+
+describe('the row of actions and the cells of the rows page', () => {
+  it('names its four actions, the way back first, in the quiet row of a board', () => {
+    const html = render(5, { data: result(3, false) });
+    const row = html.slice(html.indexOf('role="group"'), html.indexOf('شروط الصفوف'));
+    const names = [t('rows.back'), t('dashboard.copy_link'), t('rows.refresh')].map((name) => row.indexOf(`aria-label="${name}"`));
+    expect(Math.min(...names)).toBeGreaterThan(0);
+    expect(names).toEqual([...names].sort((a, b) => a - b));
+    expect(row).toContain(t('rows.short_back'));
+    expect(row).toContain(t('rows.csv'));
+    expect(row).not.toContain('border-seam-strong');
+  });
+
+  it('writes a column of months as months, also in the muted column that was clicked', () => {
+    const months: QueryResult = { columns: ['city', 'month'], rows: [['الرياض', '2026-11-01'], ['الرياض', '2026-12-01']], truncated: false };
+    const html = render(5, { data: months });
+    expect(html).toContain('>نوفمبر 2026<');
+    expect(html).not.toContain('1 نوفمبر 2026');
   });
 });

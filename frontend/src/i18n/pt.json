@@ -1356,6 +1356,7 @@
   "rows.source": "Do cartão “{card}”.",
   "rows.source_figure": "Do cartão “{card}”. Seu valor no painel é {figure}.",
   "rows.back": "Voltar ao painel",
+  "rows.short_back": "Voltar",
   "rows.refresh": "Atualizar as linhas",
   "rows.csv": "Baixar CSV",
   "rows.csv_started": "O download do arquivo foi iniciado: todas as linhas até o limite do banco de dados",

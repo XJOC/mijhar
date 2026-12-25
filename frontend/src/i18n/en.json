@@ -1970,6 +1970,7 @@
   "rows.source": "From the card \"{card}\".",
   "rows.source_figure": "From the card \"{card}\". Its value on the dashboard is {figure}.",
   "rows.back": "Back to the dashboard",
+  "rows.short_back": "Back",
   "rows.refresh": "Refresh the rows",
   "rows.csv": "Download CSV",
   "rows.csv_started": "The file started downloading: all the rows up to the database's limit",

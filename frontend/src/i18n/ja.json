@@ -1304,6 +1304,7 @@
   "rows.source": "カード「{card}」より。",
   "rows.source_figure": "カード「{card}」より。ダッシュボード上の値は{figure}です。",
   "rows.back": "ダッシュボードに戻る",
+  "rows.short_back": "戻る",
   "rows.refresh": "行を更新",
   "rows.csv": "CSVをダウンロード",
   "rows.csv_started": "ダウンロードを開始しました：データベースの上限までのすべての行",

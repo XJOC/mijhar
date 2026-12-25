@@ -1356,6 +1356,7 @@
   "rows.source": "Depuis la carte « {card} ».",
   "rows.source_figure": "Depuis la carte « {card} ». Sa valeur sur le tableau de bord est {figure}.",
   "rows.back": "Retour au tableau de bord",
+  "rows.short_back": "Retour",
   "rows.refresh": "Actualiser les lignes",
   "rows.csv": "Télécharger le CSV",
   "rows.csv_started": "Le téléchargement du fichier a commencé : toutes les lignes jusqu'à la limite de la base de données",

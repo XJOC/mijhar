@@ -1,20 +1,21 @@
 import { useMutation } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import type { DashboardView, FilterValues, RowsBy, Widget } from '../../../api/types';
 import { Breadcrumbs } from '../../../components/Breadcrumbs';
-import { buttonClass, IconButton } from '../../../components/Button';
+import { WAITING } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { useDashboardCrumbs } from '../../workspace/useDashboardCrumbs';
+import { ActionWords } from '../ActionWords';
+import { NAME_ROOM, NAMED_ACTION, NAMED_ACTIONS } from '../cardTools';
 import { fill } from '../drill';
 import { exportRowsCsv } from '../exportCsv';
 import { ExportNotice } from '../ExportNotice';
+import { copyPageLink } from '../pageLink';
+import { RefreshAction } from '../RefreshAction';
 import { boardPath, type RowsState } from '../rowsLink';
-
-// How long "copied" stays on the button.
-const COPIED_MS = 2000;
 
 /** Back goes to the previous page when that was the board, so the mark's place and focus return; else to the board by address. */
 function BackLink({ to, fromBoard }: { to: string; fromBoard: boolean }) {
@@ -22,31 +23,18 @@ function BackLink({ to, fromBoard }: { to: string; fromBoard: boolean }) {
   return (
     <Link
       to={to}
+      aria-label={t('rows.back')}
       onClick={(event) => {
         if (fromBoard) {
           event.preventDefault();
           void navigate(-1);
         }
       }}
-      className={`${buttonClass()} no-underline`}
+      className={NAMED_ACTION}
     >
-      {t('rows.back')}
+      <Icon name="chevronForward" className="ltr:-scale-x-100" />
+      <ActionWords full={t('rows.back')} short={t('rows.short_back')} />
     </Link>
-  );
-}
-
-function CopyLink() {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    await navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), COPIED_MS);
-  }
-  return (
-    <button type="button" onClick={() => void copy()} className={buttonClass()}>
-      <Icon name="link" />
-      <span aria-live="polite">{copied ? t('dashboard.link_copied') : t('dashboard.copy_link')}</span>
-    </button>
   );
 }
 
@@ -77,6 +65,7 @@ export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refres
     },
   });
   function startCsv() {
+    if (csv.isPending) return;
     download.current?.abort();
     download.current = new AbortController();
     csv.mutate();
@@ -86,20 +75,19 @@ export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refres
   return (
     <>
       <Breadcrumbs items={[...crumbs, { label: dashboard.title, to: board }, { label: t('rows.crumb') }]} />
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="page-title">
-            {fill(t('rows.title'), { value: by.value })}
-          </h1>
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+        <div className={NAME_ROOM}>
+          <h1 className="page-title wrap-anywhere">{fill(t('rows.title'), { value: by.value })}</h1>
           {source !== '' && <p className="mt-0.5 text-control text-muted text-pretty">{source}</p>}
         </div>
-        <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
+        <div role="group" aria-label={t('dashboard.actions')} data-many="" className={NAMED_ACTIONS}>
           <BackLink to={board} fromBoard={jump !== null} />
-          <CopyLink />
-          <IconButton label={t('rows.refresh')} onClick={onRefresh} disabled={refreshing}>
-            <Icon name="refresh" />
-          </IconButton>
-          <button type="button" onClick={startCsv} disabled={!hasRows || csv.isPending} className={buttonClass()}>
+          <button type="button" aria-label={t('dashboard.copy_link')} title={t('dashboard.copy_link')} onClick={() => void copyPageLink()} className={NAMED_ACTION}>
+            <Icon name="link" />
+            <ActionWords full={t('question.copy_link')} short={t('question.short_link')} />
+          </button>
+          <RefreshAction at={null} covers={t('rows.refresh')} busy={refreshing} onRefresh={onRefresh} className={NAMED_ACTION} />
+          <button type="button" onClick={startCsv} disabled={!hasRows} aria-disabled={csv.isPending} className={`${NAMED_ACTION} ${WAITING}`}>
             <Icon name="download" />
             {t('rows.csv')}
           </button>

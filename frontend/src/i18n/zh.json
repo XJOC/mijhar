@@ -1304,6 +1304,7 @@
   "rows.source": "来自卡片“{card}”。",
   "rows.source_figure": "来自卡片“{card}”。其在仪表板上的值为 {figure}。",
   "rows.back": "返回仪表板",
+  "rows.short_back": "返回",
   "rows.refresh": "刷新数据行",
   "rows.csv": "下载 CSV",
   "rows.csv_started": "已开始下载：包含所有行，最多到数据库的上限",

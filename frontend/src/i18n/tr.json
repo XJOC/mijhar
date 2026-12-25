@@ -1330,6 +1330,7 @@
   "rows.source": "\"{card}\" kartından.",
   "rows.source_figure": "\"{card}\" kartından. Panodaki değeri: {figure}.",
   "rows.back": "Panoya geri dön",
+  "rows.short_back": "Geri",
   "rows.refresh": "Satırları yenile",
   "rows.csv": "CSV indir",
   "rows.csv_started": "Dosya indirilmeye başlandı: veritabanı sınırına kadar olan tüm satırlar",
