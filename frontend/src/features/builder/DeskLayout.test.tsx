@@ -122,13 +122,19 @@ test('a pill says the admin name alone, and the original where there is none', (
   expect(plain).not.toContain('الحالة');
 });
 
-test('while the tables are read each step is a skeleton, and a failure has its message and a retry', () => {
+test('while the tables are read each step is a skeleton', () => {
   const loading = render(bareDef(), 'loading');
   expect(loading).toContain('aria-busy="true"');
   expect(loading).not.toContain(t('builder.measure_add'));
+});
+
+test('tables that could not be read leave their reason alone on the sheet, with a retry and the way to another database', () => {
   const failed = render(bareDef(), 'failed');
   expect(failed).toContain('role="alert"');
-  expect(failed).toContain(t('action.retry'));
+  expect(failed).toContain(`>${t('builder.retry')}</button>`);
+  for (const kept of ['head-slot', 'database-slot']) expect(failed).toContain(kept);
+  // Neither the empty steps nor an answer that asks for a run nobody can press.
+  for (const gone of ['<aside', 'answer-slot']) expect(failed).not.toContain(gone);
 });
 
 test('one number alone has no order, and plain rows and groups have one', () => {

@@ -27,7 +27,7 @@ interface DeskFrameProps {
   shape: Layout;
   /** The name and what is done to the whole of what is edited. */
   head: ReactNode;
-  /** An `aside`, or nothing. */
+  /** An `aside`, or nothing, and what is under the name has its whole width. */
   side: ReactNode;
   /** What is edited is a card, shown in its board's row. */
   onBoard: boolean;
@@ -47,7 +47,7 @@ export function DeskFrame({ shape, head, side, onBoard, children, ref }: DeskFra
       <div className={`grid min-h-0 flex-1 grid-cols-[368px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] max-sheet:grid-cols-[320px_minmax(0,1fr)] max-phone:flex max-phone:flex-col ${style.columns}`}>
         {side}
         {/* What is in it folds by its own width, not the window's. */}
-        <div className={`@container col-start-2 flex min-h-0 min-w-0 flex-col overflow-auto max-phone:flex-1 ${onBoard && shape === 'spaced' ? BOARD : style.body}`}>
+        <div className={`@container ${side === null ? 'col-span-full' : 'col-start-2'} flex min-h-0 min-w-0 flex-col overflow-auto max-phone:flex-1 ${onBoard && shape === 'spaced' ? BOARD : style.body}`}>
           {children}
         </div>
       </div>

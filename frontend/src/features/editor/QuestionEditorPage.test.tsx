@@ -36,11 +36,14 @@ const TREE: WorkspaceTree = {
   databases: DATABASES,
 };
 
-function render(path: string, role: Me['role'] = 'admin', projects: WorkspaceTree['projects'] = TREE.projects): string {
+function render(path: string, role: Me['role'] = 'admin', projects: WorkspaceTree['projects'] = TREE.projects, named = true): string {
   const client = new QueryClient();
   client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'a@example.com', name: '', role } satisfies Me);
   client.setQueryData(WORKSPACE_TREE_KEY, { ...TREE, projects });
   client.setQueryData(schemaQueryKey(3), { tables: [{ name: 'order items', columns: [], approx_rows: null, relations: [] }] });
+  if (named) {
+    client.setQueryData(['projects', 3, 'labels'], { tables: [] });
+  }
   if (role === 'admin') {
     client.setQueryData(adminKeys.projects, PROJECTS);
   }
@@ -144,6 +147,8 @@ describe('NewQuestionPage SQL entry', () => {
     // Its own words are its name until one is written, so nothing asks for one before the save.
     expect(ready).not.toContain(t('question.note_blank_title'));
     expect(ready).toContain('placeholder="order items"');
+    // A table is not called by its name in the database while the one people know it by may be on its way.
+    expect(render(address + '3', 'admin', TREE.projects, false)).toContain(`placeholder="${t('question.name')}"`);
     expect(ready).not.toContain(t('question.builder_note_blank'));
     expect(render(address + '999')).toContain(t('shelf.start_title'));
     for (const suffix of ['999', '3&sql=1', '4']) {

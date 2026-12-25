@@ -3,15 +3,15 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 
 import type { BuilderDef, ColumnRef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, Layout, Schema } from '../../api/types';
-import { QueryView } from '../../components/QueryView';
 import { t } from '../../i18n';
+import { RunFailure } from '../editor/RunFailure';
 import { BuilderEnvProvider, type BuilderEnv } from './BuilderContext';
 import type { Zone } from './columnActions';
 import { ColumnMenu } from './ColumnMenu';
 import { hasTable } from './defOps';
 import { DeskFrame } from './DeskFrame';
 import { DeskMore, StageLine, type MoreEntry } from './DeskMore';
-import { DeskSide, useDisplaySettings, type DisplaySettings } from './DeskSide';
+import { DeskSide, SIDE_DATABASE, useDisplaySettings, type DisplaySettings } from './DeskSide';
 import type { LabelIndex } from './labels';
 import type { Missing } from './missing';
 import { PanelRouter, type OpenState } from './Panels';
@@ -95,9 +95,8 @@ function Start({ schema, shape, head, database, onSql }: DeskLayoutProps) {
   );
 }
 
-/** The steps, and what stands in their place while the tables are read or when they could not be. */
-function Side({ props, ready, panel }: { props: DeskLayoutProps; ready: boolean; panel: ReturnType<typeof useOpenPanel> }) {
-  const { schema, missing } = props;
+/** The steps, and what stands in their place while the tables are read. */
+function Side({ missing, ready, panel }: Pick<DeskLayoutProps, 'missing'> & { ready: boolean; panel: ReturnType<typeof useOpenPanel> }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto max-phone:overflow-visible">
       {ready ? (
@@ -105,20 +104,34 @@ function Side({ props, ready, panel }: { props: DeskLayoutProps; ready: boolean;
           <StageLine />
           <QuestionSteps openKey={panel.openKey} onOpen={panel.onOpen} missing={missing} />
         </>
-      ) : (
-        <div className={schema.isError ? 'px-5 py-4 max-sheet:px-4' : ''}><QueryView query={schema} loading={<StepsLoading />}>{() => null}</QueryView></div>
-      )}
+      ) : <StepsLoading />}
     </div>
   );
 }
 
-/** The start page is gone with the button that was pressed, so focus goes on to the first step it opened. */
-function useFocusSteps(fromStart: boolean, root: RefObject<HTMLDivElement | null>) {
+interface UnreadProps extends Pick<DeskLayoutProps, 'schema' | 'shape' | 'head' | 'database'> {
+  /** It was tried again already, and failed again. */
+  again: boolean;
+  onRetry: () => void;
+}
+
+/** The tables could not be read, so there is neither a step nor an answer: the reason has the sheet, under the way to another database. */
+function Unread({ schema, shape, head, database, again, onRetry }: UnreadProps) {
+  return (
+    <DeskFrame shape={shape} onBoard={false} head={head} side={null}>
+      <div className={SIDE_DATABASE}>{database}</div>
+      <RunFailure error={schema.error} leads again={again} onRerun={onRetry} />
+    </DeskFrame>
+  );
+}
+
+/** What was pressed to come here is gone, the start page's row or a retry, so focus goes on to the first step. */
+function useFocusSteps(arrived: boolean, root: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (fromStart && document.activeElement === document.body) {
+    if (arrived && document.activeElement === document.body) {
       root.current?.querySelector<HTMLElement>('[data-zone="measure"] [data-add]')?.focus();
     }
-  }, [fromStart, root]);
+  }, [arrived, root]);
 }
 
 interface OpenColumn {
@@ -135,16 +148,22 @@ function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean })
   const [column, setColumn] = useState<OpenColumn | null>(null);
   const suggestions = useValueSuggestions(props.projectId, props.admin);
   const settings = useDisplaySettings(props.display, root);
-  useFocusSteps(fromStart, root);
+  const [retried, setRetried] = useState(false);
   const ready = props.schema.data !== undefined;
+  useFocusSteps((fromStart || retried) && ready, root);
   const more = ready ? <DeskMore entries={props.entries} blocked={missing.length > 0 && !def.source} /> : null;
   // A second press on the head whose menu is open closes it.
   const onColumn: DeskControls['onColumn'] = (ref, anchor, onLabels) => setColumn((current) => (current?.anchor === anchor ? null : { column: ref, anchor, onLabels }));
+  const retry = () => {
+    setRetried(true);
+    void props.schema.refetch();
+  };
+  if (!ready && props.schema.isError) return <Unread {...props} again={retried} onRetry={retry} />;
   return (
     <>
       <DeskFrame ref={root} shape={shape} onBoard={props.onBoard} head={props.head} side={
         <DeskSide settings={settings} database={props.database} display={props.display} back={t('desk.back_steps')}>
-          <Side props={props} ready={ready} panel={panel} />
+          <Side missing={missing} ready={ready} panel={panel} />
         </DeskSide>
       }>
         {props.drawer}

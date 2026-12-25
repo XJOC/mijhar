@@ -307,8 +307,8 @@ export function useBuilderCard(input: BuilderCardInput) {
     fresh: useFreshLines(lines.map((line) => line.text).join('\n')),
     /** The question has no table, or names something that is gone. */
     broken: def !== null && (!hasTable(def) || question.missing.length > 0),
-    /** The name the question's own words make; empty before a table is chosen. */
-    name: def === null ? '' : suggestedName(def, { labels, schema: schema.data }),
+    /** The name the question's own words make; empty before a table is chosen, and until its tables go by their known names. */
+    name: def === null || !settled ? '' : suggestedName(def, { labels, schema: schema.data }),
     /** The form with what was read after it was written: the table's names, then the answer. Null when nothing is new. */
     opening: late && physical.data !== undefined
       ? lateStart(def, physical.data, untouched, (next) => type.written(form, null, next, namesOf(next), suggestion))
