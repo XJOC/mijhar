@@ -31,12 +31,12 @@ describe('pickGroups', () => {
     expect(computed?.columns.map((c) => c.name)).toEqual(['net']);
   });
 
-  it('offers a sum only numbers, a minimum numbers and dates, and a distinct count any kind', () => {
+  it('offers a sum only amounts, a minimum amounts and dates, and a distinct count any kind, the keys with it', () => {
     const names = (fn: 'sum' | 'min' | 'distinct') =>
       pickGroups(bareDef(), shopSchema(), 'measure', fn).find((g) => g.role === 'base')?.columns.map((c) => c.name);
-    expect(names('sum')).toEqual(['id', 'customer_id', 'coupon_id', 'total', 'weight']);
-    expect(names('min')).toEqual(['id', 'customer_id', 'coupon_id', 'total', 'weight', 'created_at']);
-    expect(names('distinct')).toContain('status');
+    expect(names('sum')).toEqual(['total', 'weight']);
+    expect(names('min')).toEqual(['total', 'weight', 'created_at']);
+    expect(names('distinct')).toEqual(expect.arrayContaining(['id', 'customer_id', 'status']));
   });
 
   it('keeps JSON columns out of a breakdown but not out of a condition', () => {

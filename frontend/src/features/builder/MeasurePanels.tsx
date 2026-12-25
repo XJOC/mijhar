@@ -1,6 +1,7 @@
 import type { BuilderMeasure, ColumnMeasure, ColumnRef } from '../../api/builder';
 import { t } from '../../i18n';
 import { useBuilderEnv, type BuilderEnv } from './BuilderContext';
+import { columnInfo } from './columnInfo';
 import { keysLast, pickGroups } from './columnPicker';
 import { defaultMeasureName } from './defaultNames';
 import { takenResultNames } from './defOps';
@@ -60,8 +61,13 @@ export function keptColumn(options: readonly ColumnRef[], current: ColumnRef | u
   return options.find((ref) => current !== undefined && sameRef(ref, current)) ?? options[0] ?? current;
 }
 
-function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; current: ColumnRef; onPick: (ref: ColumnRef) => void }) {
-  const { def, labels } = useBuilderEnv();
+function MeasureColumn({ fn, current, onPick }: { fn: ColumnMeasure['fn']; current: ColumnRef; onPick: (ref: ColumnRef) => void }) {
+  const env = useBuilderEnv();
+  const { def, schema, labels } = env;
+  const offered = columnOptions(env, fn);
+  // The one it reads stays in the list, though it may be a key that nobody would be offered to add up.
+  const stays = !offered.some((ref) => sameRef(ref, current)) && columnInfo(def, schema, current) !== null;
+  const options = stays ? [current, ...offered] : offered;
   const at = options.findIndex((ref) => sameRef(ref, current));
   return (
     <Field label={t('builder.measure_column')}>
@@ -121,7 +127,7 @@ export function MeasurePanel({ anchor, index, measure, onChange, onRemove, onClo
             </select>
           )}
         </Field>
-        {measure.fn !== 'count' && <MeasureColumn options={columnOptions(env, measure.fn)} current={measure.column} onPick={(column) => pick({ ...measure, column })} />}
+        {measure.fn !== 'count' && <MeasureColumn fn={measure.fn} current={measure.column} onPick={(column) => pick({ ...measure, column })} />}
         {name.field}
       </PanelBody>
       <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!name.ready} />
