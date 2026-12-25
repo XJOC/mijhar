@@ -13,6 +13,9 @@ const VARIANT_CLASS: Record<Variant, string> = {
     'border-dashed border-down-line text-down hover:border-solid hover:bg-down-wash',
 };
 
+/** With `aria-disabled` while a request is out: dimmed, and still in the tab order, so the focus is not lost with the press. */
+export const WAITING = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
+
 export function buttonClass(variant: Variant = 'secondary'): string {
   return `${BASE} ${VARIANT_CLASS[variant]}`;
 }

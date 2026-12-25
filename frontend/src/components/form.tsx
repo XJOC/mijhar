@@ -1,8 +1,8 @@
-import { useId, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 
 import { errorMessage } from '../api/errors';
 import { t, type MessageKey } from '../i18n';
-import { Button } from './Button';
+import { Button, WAITING } from './Button';
 
 // DESIGN.md's field: the card's colour inside a line that reads, tall enough for a finger.
 export const inputClass =
@@ -87,20 +87,34 @@ interface FormProps {
   children: ReactNode;
 }
 
+/** The person goes on from the first field that was marked wrong. */
+function toWrongField(form: HTMLFormElement | null) {
+  form?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+}
+
 /** Every admin form: fields, then the submit button and the server's answer side by side. */
 export function Form({ onSubmit, submitLabel, pending, error, actions, primary = true, children }: FormProps) {
+  const form = useRef<HTMLFormElement>(null);
+  // The server's answer can mark a field as well, such as an email that is taken.
+  useEffect(() => {
+    if (!pending) {
+      toWrongField(form.current);
+    }
+  }, [pending]);
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
+    if (pending) {
+      return;
+    }
     onSubmit();
-    // A save that was not sent marks its fields in the render that follows; the person goes on from the first of them.
-    requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid=true]')?.focus());
+    // A save that was not sent marks its fields in the render that follows.
+    requestAnimationFrame(() => toWrongField(form.current));
   }
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
+    <form ref={form} onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
       {children}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={primary ? 'primary' : 'secondary'} disabled={pending}>
+        <Button type="submit" variant={primary ? 'primary' : 'secondary'} aria-disabled={pending} className={WAITING}>
           {pending ? t('form.saving') : submitLabel}
         </Button>
         {actions}

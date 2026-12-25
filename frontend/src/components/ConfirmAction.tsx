@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { t } from '../i18n';
-import { Button } from './Button';
+import { Button, WAITING } from './Button';
 import { RequestError } from './form';
 
 interface ConfirmActionProps {
@@ -26,11 +26,13 @@ export function ConfirmAction({
   onConfirm,
 }: ConfirmActionProps) {
   const [asking, setAsking] = useState(false);
+  /** The question was left: the button is there again, and the focus goes back to it. */
+  const [left, setLeft] = useState(false);
 
   if (!asking) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="danger" onClick={() => setAsking(true)}>
+        <Button variant="danger" autoFocus={left} onClick={() => setAsking(true)}>
           {label}
         </Button>
         <RequestError error={error} />
@@ -40,10 +42,18 @@ export function ConfirmAction({
   return (
     <div role="group" className="flex flex-wrap items-center gap-2 rounded-md border border-down-line p-2">
       <span className="text-control text-ink">{question}</span>
-      <Button variant="danger" disabled={pending} onClick={onConfirm}>
+      <Button variant="danger" aria-disabled={pending} className={WAITING} onClick={() => !pending && onConfirm()}>
         {confirmLabel}
       </Button>
-      <Button disabled={pending} onClick={() => setAsking(false)}>
+      {/* The question takes the place of the button that was pressed, so the focus moves to its safe answer. */}
+      <Button
+        autoFocus
+        disabled={pending}
+        onClick={() => {
+          setLeft(true);
+          setAsking(false);
+        }}
+      >
         {t('action.cancel')}
       </Button>
       <RequestError error={error} />

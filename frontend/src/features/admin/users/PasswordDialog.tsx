@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { ApiError, apiSend } from '../../../api/client';
 import type { User } from '../../../api/types';
 import { t } from '../../../i18n';
-import { Button } from '../../../components/Button';
+import { Button, WAITING } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { AlertBlock, COPY_PATH, PasswordField, PathIcon } from '../../auth/authUi';
 import { generatePassword, passwordProblem } from '../../auth/passwordRules';
@@ -73,9 +73,6 @@ interface ButtonsProps {
   saveRef: RefObject<HTMLButtonElement | null>;
   onCancel: () => void;
 }
-
-// Both keep their focus while the password is sent, so they are dimmed instead of disabled.
-const WAITING = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
 
 function DialogButtons({ pending, failed, saveRef, onCancel }: ButtonsProps) {
   return (
@@ -174,7 +171,7 @@ export function PasswordDialog({ user, isSelf, onClose, onSaved }: PasswordDialo
             {t('pwdialog.title')}
           </h2>
           <p className="text-label text-muted">
-            {user.name} <span dir="ltr" className="font-mono text-mono-small">{user.email}</span>
+            {user.name} <bdi dir="ltr">{user.email}</bdi>
           </p>
         </div>
         <PasswordField
