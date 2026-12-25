@@ -7,7 +7,7 @@
 **استكشف ما وراء الأرقام.**
 
 حوّل بياناتك إلى لوحات تفاعلية على خادمك. اتصل بقواعدك بصلاحية القراءة فقط، وانتقل من الرسم إلى الصفوف التي تفسّر الرقم.<br />
-[نزّل آخر إصدار مستقر من مِجهَر لنظام Linux](https://github.com/XJOC/mijhar/releases/latest).
+[جرّب اللوحة في المتصفح](https://mijascope.pages.dev/?lang=ar#demo) · [أنشئ لوحة من ملف SQLite](docs/try-store.ar.md) · [نزّل مِجهَر لنظام Linux](https://github.com/XJOC/mijhar/releases/latest)
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -72,7 +72,7 @@ docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v m
 
 ## حجم التنزيل والذاكرة على Linux
 
-حجم حزمة Linux المضغوطة في [الإصدار ٢٫١٢٫١](https://github.com/XJOC/mijhar/releases/tag/v2.12.1) هو **14.58 MB** لمعمارية arm64 و**15.38 MB** لمعمارية amd64. بلغت الذاكرة المقيمة لعملية الخادم **13.96 MiB** على جهاز Linux بمعمارية arm64 في GitHub Actions قبل تشغيل أي استعلام للّوحات. هذا وسيط خمس تشغيلات جديدة، قسنا الذاكرة في كل منها بعد ثانية من أول فحص صحة ناجح.
+حجم حزمة Linux المضغوطة في [الإصدار ٢٫١٢٫٢](https://github.com/XJOC/mijhar/releases/tag/v2.12.2) هو **13.63 MB** لمعمارية arm64 و**14.33 MB** لمعمارية amd64. بلغت الذاكرة المقيمة لعملية الخادم **14.02 MiB** على جهاز Linux بمعمارية arm64 في GitHub Actions قبل تشغيل أي استعلام للّوحات. هذا وسيط خمس تشغيلات جديدة، قسنا الذاكرة في كل منها بعد ثانية من أول فحص صحة ناجح.
 
 [القياسات حسب الإصدار](docs/releases/history.md) · [اختبار حمل سابق على MySQL](docs/reports/readme-281.md) · [مقارنة سابقة مع Metabase في Docker](docs/reports/readme-launch.md)
 

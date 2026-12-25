@@ -1,8 +1,8 @@
 # جرد ميزات Metabase وموقف مجهر منها
 
-٢٤ ديسمبر ٢٠٢٦، توثيق Metabase «latest» (يعلن الإصدار 65، وآخر منشور 66.3)، 130 صفًا: مكتملة 28، مكتملة ضمن نطاق محدد 27، جزئية 21، غير منفذة 47، غير مستهدفة 7.
+٢٤ ديسمبر ٢٠٢٦، توثيق Metabase «latest» (يعلن الإصدار 65، وآخر منشور 66.3)، 130 صفًا: مكتملة 27، مكتملة ضمن نطاق محدد 27، جزئية 22، غير منفذة 47، غير مستهدفة 7.
 
-**كيف تقرأ الجرد.** عمود الدفع: «مجانية» تعني أن صفحة الأسعار أو التوثيق تضعها في الإصدار المفتوح. «مجانية*» استنتاج: صفحة الميزة لا تسمها مدفوعة وصفحة الأسعار لا تذكرها ضمن المدفوع. «مدفوعة» تعني Pro أو Enterprise. صفحة الأسعار: https://www.metabase.com/pricing/ . حكم مجهر من قراءة شيفرة الإصدار 2.12.0 ووثائقه، دون تشغيل التطبيق أو الاختبارات. ما وُسم «غير منفذة» استند إلى بحث نصي ذُكرت كلماته. صفحات Metabase قُرئت بأداة تلخّص المحتوى، فما فيها ملخص لا نص حرفي. الأعداد تصف هذا الجرد وحده وليست نسبة تغطية لكل Metabase.
+**كيف تقرأ الجرد.** عمود الدفع: «مجانية» تعني أن صفحة الأسعار أو التوثيق تضعها في الإصدار المفتوح. «مجانية*» استنتاج: صفحة الميزة لا تسمها مدفوعة وصفحة الأسعار لا تذكرها ضمن المدفوع. «مدفوعة» تعني Pro أو Enterprise. صفحة الأسعار: https://www.metabase.com/pricing/ . حكم مجهر من قراءة شيفرة الإصدار 2.12.0 ووثائقه، دون تشغيل التطبيق أو الاختبارات. ما وُسم «غير منفذة» استند إلى بحث نصي ذُكرت كلماته. صفحات Metabase قُرئت بأداة تلخّص المحتوى، فما فيها ملخص لا نص حرفي. الأعداد تصف هذا الجرد وحده وليست نسبة تغطية لكل Metabase. صُحّح في ٢٥ ديسمبر ٢٠٢٦ صف الخطوط والأعمدة من «مكتملة» إلى «جزئية».
 
 لم يشمل الجرد: خدمات Metabase Cloud، وواجهته البرمجية، ودليل المطورين.
 
@@ -42,7 +42,7 @@
 | تنسيق الأرقام والتواريخ والعملة (Formatting) | مجانية* | جزئية | `frontend/src/features/dashboards/charts/format.ts` | https://www.metabase.com/docs/latest/questions/visualizations/numbers.md | فاصل آلاف ورمز ريال فقط؛ لا خانات عشرية مختارة ولا نسبة ولا بادئة ولا إعداد على مستوى المؤسسة |
 | الاتجاه والمقارنة بالفترة السابقة (Trend) | مجانية | مكتملة ضمن نطاق محدد | `frontend/src/features/dashboards/charts/PeriodComparison.tsx` | https://www.metabase.com/docs/latest/questions/visualizations/trend.md | مقارنة واحدة لمجموع يومي على DATE في MySQL وMariaDB؛ Metabase يقبل حتى ثلاث |
 | العدّاد والألوان الشرطية للرقم (Gauge, Conditional colors) | مجانية | جزئية | `frontend/src/features/dashboards/charts/GaugeCard.tsx` | https://www.metabase.com/docs/latest/questions/visualizations/visualizing-results.md | الألوان النطاقية في العدّاد فقط؛ لا ألوان شرطية لبطاقة الرقم |
-| خطوط وأعمدة ومساحة وأعمدة أفقية (Line, Bar, Area, Row) | مجانية | مكتملة | `frontend/src/features/dashboards/charts/chartConfig.ts` | https://www.metabase.com/docs/latest/questions/visualizations/line-bar-and-area-charts.md | لا شيء |
+| خطوط وأعمدة ومساحة وأعمدة أفقية (Line, Bar, Area, Row) | مجانية | جزئية | `frontend/src/features/dashboards/charts/chartData.ts` (سلسلة لكل عمود رقم) | https://www.metabase.com/docs/latest/questions/visualizations/line-bar-and-area-charts.md | لا سلسلة لكل قيمة في عمود ثانٍ، مثل المبيعات حسب اليوم لكل حالة؛ البديل اليوم جدول محوري |
 | رسم مركّب ومحور ثانٍ (Combo, split y-axis) | مجانية* | مكتملة ضمن نطاق محدد | `frontend/src/features/dashboards/charts/ComboChart.tsx` | https://www.metabase.com/docs/latest/questions/visualizations/line-bar-and-area-charts.md | حتى خمس سلاسل؛ لا لوحات منفصلة لكل سلسلة |
 | التكديس و100% (Stacking) | مجانية* | غير منفذة | `frontend/src/features/dashboards/charts/chartConfig.ts` (بحثت عن stacked ولم أجد تكديسًا للرسم) | https://www.metabase.com/docs/latest/questions/visualizations/line-bar-and-area-charts.md | أعمدة ومساحات مكدسة ونسب |
 | خط الهدف (Goal line) | مجانية* | غير منفذة | بحثت عن goal line وgoalLine في `frontend/src` و`crates` ولم أجده | https://www.metabase.com/docs/latest/questions/visualizations/line-bar-and-area-charts.md | خط مرجعي على الرسم. الهدف موجود لبطاقة التقدم فقط |

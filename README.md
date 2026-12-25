@@ -7,7 +7,7 @@
 **See deeper into your data.**
 
 Build interactive dashboards on your own server. Connect to your databases with read-only access and explore the rows behind a chart.<br />
-[Download the latest stable release for Linux](https://github.com/XJOC/mijhar/releases/latest).
+[Try the live demo](https://mijascope.pages.dev/#demo) · [Build a SQLite dashboard](docs/try-store.md) · [Download for Linux](https://github.com/XJOC/mijhar/releases/latest)
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -72,7 +72,7 @@ Only this computer can reach MijaScope with these settings. The `mijhar-data` vo
 
 ## Linux downloads and memory
 
-The [v2.12.1 release](https://github.com/XJOC/mijhar/releases/tag/v2.12.1) includes compressed Linux archives of **14.58 MB** for arm64 and **15.38 MB** for amd64. On a Linux arm64 GitHub Actions runner, the server used **13.96 MiB** of resident memory before any dashboard queries. This is the median of five fresh starts, measured one second after the first successful health check.
+The [v2.12.2 release](https://github.com/XJOC/mijhar/releases/tag/v2.12.2) includes compressed Linux archives of **13.63 MB** for arm64 and **14.33 MB** for amd64. On a Linux arm64 GitHub Actions runner, the server used **14.02 MiB** of resident memory before any dashboard queries. This is the median of five fresh starts, measured one second after the first successful health check.
 
 [Measurements by release](docs/releases/history.md) · [Earlier MySQL load test](docs/reports/readme-281.md) · [Historical Docker comparison with Metabase](docs/reports/readme-launch.md)
 

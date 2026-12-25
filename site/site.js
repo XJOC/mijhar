@@ -6,13 +6,24 @@ const arabic = new URLSearchParams(location.search).get("lang") === "ar";
 const t = (en, ar) => arabic ? ar : en;
 const assets = "../docs/assets/";
 const orders = [
-  { day: 1, region: "west", city: t("Jeddah", "جدة"), channel: "web", buyer: "B1", gross: 100 },
-  { day: 2, region: "east", city: t("Khobar", "الخبر"), channel: "shop", buyer: "B2", gross: 100 },
-  { day: 3, region: "west", city: t("Jeddah", "جدة"), channel: "shop", buyer: "B1", gross: 150 },
-  { day: 4, region: "west", city: t("Taif", "الطائف"), channel: "web", buyer: "B3", gross: 100 },
+  { day: 1, region: "west", city: t("Jeddah", "جدة"), channel: "web", buyer: "B1", gross: 100, refund: 10, discount: 5 },
+  { day: 2, region: "east", city: t("Khobar", "الخبر"), channel: "shop", buyer: "B2", gross: 100, refund: 0, discount: 5 },
+  { day: 3, region: "west", city: t("Jeddah", "جدة"), channel: "shop", buyer: "B1", gross: 150, refund: 20, discount: 10 },
+  { day: 4, region: "west", city: t("Taif", "الطائف"), channel: "web", buyer: "B3", gross: 100, refund: 0, discount: 0 },
 ];
 const channelNames = { web: t("Web", "الموقع"), shop: t("Shop", "المتجر") };
 const phone = matchMedia("(max-width: 520px)");
+
+let selected = orders[2];
+let net = false;
+
+function amount(row) {
+  return net ? row.gross - row.refund - row.discount : row.gross;
+}
+
+function money(value) {
+  return value + t(" SAR", " ريال");
+}
 
 function translate() {
   if (arabic) {
@@ -24,6 +35,9 @@ function translate() {
     for (const node of document.querySelectorAll("[data-doc]")) {
       node.href = "https://github.com/XJOC/mijhar/blob/main/" + node.dataset.doc;
     }
+    $("#measure").setAttribute("aria-label", "مقياس المبيعات");
+    $("#menu").setAttribute("aria-label", "القائمة");
+    $("#points").setAttribute("aria-label", "الطلبات التجريبية");
     $("#preview").alt = "افتح لوحة المبيعات اليومية حسب المدينة بحجمها الكامل";
     const link = $("#language");
     link.lang = link.hreflang = "en";
@@ -51,56 +65,7 @@ function theme(mode) {
   $("#theme").title = label;
   $("#theme").setAttribute("aria-label", label);
   preview();
-  drawTerrain();
-}
-
-function drawTerrain() {
-  const canvas = $("#terrain");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const palette = getComputedStyle(root);
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  ctx.clearRect(0, 0, 720, 480);
-  ctx.fillStyle = palette.getPropertyValue("--dot");
-  ctx.strokeStyle = ctx.fillStyle;
-  const peak = (x, z) => Math.exp(-x * x - z * z);
-  function elevation(x, z) {
-    return 182 * peak((x - 440) / 125, (z - 120) / 83)
-      + 87 * peak((x - 185) / 102, (z - 40) / 80)
-      + 79 * peak((x - 630) / 114, (z - 180) / 58)
-      + 15 * Math.sin(x / 48 - z / 41);
-  }
-  const y = (x, z) => 173 + z * .91 - elevation(x, z);
-  for (let z = 0; z <= 304; z += 5) {
-    for (let x = 0; x < 720; x += 6) {
-      const px = x + (z % 10) * .6;
-      const py = y(px, z);
-      const fade = Math.min(1, x / 110, (720 - x) / 90, (310 - z) / 85, (z + 15) / 60);
-      const gain = Math.max(0, elevation(px, z) / 200);
-      ctx.globalAlpha = fade * (.32 + gain * .65);
-      ctx.beginPath();
-      ctx.arc(px, py, 1.1 + gain * .7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  const cx = 432, cy = y(cx, 145);
-  ctx.translate(cx, cy);
-  ctx.globalAlpha = .64;
-  ctx.beginPath();
-  ctx.arc(0, 0, 112, 0, 2 * Math.PI);
-  ctx.stroke();
-  ctx.beginPath();
-  for (let i = 0; i < 60; i++) {
-    ctx.moveTo(116, 0);
-    ctx.lineTo(i % 15 === 0 ? 134 : i % 5 === 0 ? 125 : 119, 0);
-    ctx.rotate(Math.PI / 30);
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = palette.getPropertyValue("--point");
-  ctx.beginPath();
-  ctx.arc(0, 0, 5, 0, 2 * Math.PI);
-  ctx.fill();
+  root.dispatchEvent(new Event("palette"));
 }
 
 function node(tag, value) {
@@ -109,15 +74,55 @@ function node(tag, value) {
   return el;
 }
 
+function dayLabel(day) {
+  return t("Apr " + day, day + " أبريل");
+}
+
+function selectOrder(row) {
+  selected = row;
+  for (const button of $("#points").children) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.day) === row?.day));
+  }
+  $("#reading").hidden = !row;
+  if (row) {
+    const place = row.city + " · " + dayLabel(row.day);
+    const price = (net ? t("Net ", "الصافي ") : "") + money(amount(row));
+    $("#place").textContent = place;
+    $("#price").textContent = price;
+    $("#reading").setAttribute("aria-label", t("View order, ", "عرض الطلب، ") + place + t(", ", "، ") + price);
+    $("tr[aria-current]")?.removeAttribute("aria-current");
+    $('tbody tr[data-day="' + row.day + '"]').setAttribute("aria-current", "true");
+    $("#columns .selected")?.classList.remove("selected");
+    $("#columns").children[row.day - 1].classList.add("selected");
+    $("#dates [aria-current]")?.removeAttribute("aria-current");
+    $("#dates").children[row.day - 1].setAttribute("aria-current", "true");
+  }
+  root.dispatchEvent(new CustomEvent("focus-order", { detail: row?.day }));
+}
+
+function points(rows) {
+  $("#points").replaceChildren();
+  $("#gesture").hidden = rows.length < 2;
+  for (const row of rows) {
+    const point = document.createElement("button");
+    point.dataset.day = row.day;
+    point.title = [row.city, dayLabel(row.day), money(amount(row))].join(" · ");
+    point.setAttribute("aria-label", point.title);
+    point.onclick = () => selectOrder(row);
+    $("#points").append(point);
+  }
+  selectOrder(rows.includes(selected) ? selected : rows[0]);
+}
+
 function salesChart(rows) {
-  const days = orders.map(order => rows.find(row => row.day === order.day)?.gross ?? 0);
+  const days = orders.map(order => rows.includes(order) ? amount(order) : 0);
   const max = Math.max(...days);
   $("#columns").replaceChildren();
   $("#dates").replaceChildren();
   days.forEach((amount, i) => {
     const bar = document.createElement("div");
     bar.style.height = (amount / max * 100) + "%";
-    const date = t("Apr " + (i + 1), (i + 1) + " أبريل");
+    const date = dayLabel(i + 1);
     const label = date + " · " + amount + t(" SAR", " ريال");
     bar.title = label;
     const tick = node("li", date);
@@ -142,10 +147,18 @@ function buyerChart(rows, total) {
   }
 }
 
+function calculation(rows, sum) {
+  const total = key => rows.reduce((value, row) => value + row[key], 0);
+  return t(
+    "Gross sales " + total("gross") + " − refunds " + total("refund") + " − discounts " + total("discount") + " = " + money(sum) + " net.",
+    "الإجمالي " + total("gross") + " ناقص " + total("refund") + " للمرتجعات و" + total("discount") + " للخصومات. الصافي " + money(sum) + "."
+  );
+}
+
 function render(rows) {
   const total = new Set(rows.map(row => row.buyer)).size;
-  const sum = rows.reduce((acc, row) => acc + row.gross, 0);
-  $("#gross").textContent = sum;
+  const sum = rows.reduce((acc, row) => acc + amount(row), 0);
+  $("#sales").textContent = sum;
   $("#count").textContent = rows.length;
   $("#buyers").textContent = total;
   salesChart(rows);
@@ -154,23 +167,27 @@ function render(rows) {
   body.replaceChildren();
   for (const row of rows) {
     const tr = body.insertRow();
-    for (const field of [row.day, row.buyer, row.city, channelNames[row.channel], row.gross]) {
+    tr.dataset.day = row.day;
+    for (const field of [row.day, row.buyer, row.city, channelNames[row.channel], amount(row)]) {
       tr.insertCell().textContent = field;
     }
   }
-  const message = total < rows.length
+  const message = net ? calculation(rows, sum) : total < rows.length
     ? t("Buyer B1 shopped online and in store. Both orders count toward sales, but B1 counts as one buyer.",
       "اشترى B1 عبر الموقع وفي المتجر. يدخل الطلبان في إجمالي المبيعات ويُحسب المشتري مرة واحدة.")
     : t("Each order here has a different buyer. Select West and all channels to find a repeat buyer.",
       "لكل طلب هنا مشترٍ مختلف. اختر المنطقة الغربية وكل القنوات لتجد مشتريًا تكرّر في الطلبات.");
-  $("#explanation").textContent = t(
+  const summary = node("span", t(
     rows.length + (rows.length === 1 ? " order · " : " orders · ")
       + total + (total === 1 ? " unique buyer · " : " unique buyers · ") + sum + " SAR. ",
     "الطلبات " + rows.length + "، المشترون " + total + "، المبيعات " + sum + " ريال. "
-  ) + message;
+  ));
+  summary.className = "summary";
+  $("#explanation").replaceChildren(summary, message);
 }
 
 function show(state) {
+  if (state !== "results") points([]);
   for (const id of ["loading", "results", "empty", "error"]) {
     $("#" + id).hidden = state !== id;
   }
@@ -183,6 +200,7 @@ function update() {
   if (!rows.length) return show("empty");
   try {
     render(rows);
+    points(rows);
     show("results");
   } catch {
     show("error");
@@ -212,7 +230,38 @@ async function copyCommand() {
   }
 }
 
+function menu(open) {
+  $("#menu").setAttribute("aria-expanded", String(open));
+}
+
 translate();
+for (const [index, button] of Array.from($("#measure").children).entries()) {
+  button.onclick = () => {
+    if (net === (index === 1)) return;
+    net = index === 1;
+    for (const item of $("#measure").children) item.setAttribute("aria-pressed", String(item === button));
+    $("#sales-title").textContent = net ? t("Net sales", "صافي المبيعات") : t("Gross sales", "إجمالي المبيعات");
+    $("#unit").textContent = net ? t("Net (SAR)", "الصافي بالريال") : t("SAR", "ريال");
+    update();
+  };
+}
+$("#menu").onclick = () => menu($("#menu").getAttribute("aria-expanded") !== "true");
+$("#navigation").onclick = () => menu(false);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("#menu").getAttribute("aria-expanded") === "true") {
+    menu(false);
+    $("#menu").focus();
+  }
+});
+$("#reading").onclick = () => {
+  if ($("#records").hidden) toggleRecords();
+  const records = $("#records");
+  const board = $("#demo");
+  records.focus({ preventScroll: true });
+  const destination = board.offsetHeight <= innerHeight ? board : records;
+  destination.scrollIntoView({ block: "center" });
+};
+root.classList.remove("no-script");
 $("#theme").onclick = () => {
   const mode = root.dataset.theme === "dark" ? "light" : "dark";
   theme(mode);
