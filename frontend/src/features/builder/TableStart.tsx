@@ -10,6 +10,7 @@ import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { CatalogWay } from './CatalogWay';
 import { columnLabel, nameSearch, rowsHeld, tableLabel, type LabelIndex } from './labels';
+import { leadCount, leadOrder, useRestOfTables, type KnownTable } from './leadTables';
 import { NoMatches, SearchField } from './Options';
 import { suggestedName } from './outputNames';
 import { SearchLoading, StartFrame, StartLine, TablesLoading, useStartList } from './StartFrame';
@@ -19,7 +20,6 @@ import { Id } from './ui';
 
 // More than its line has room for, so a long table's names always end in the sign that there are others.
 const MOST_COLUMNS = 12;
-const FIRST_ROWS = 8;
 
 const WAY =
   'inline-flex min-h-field items-center gap-2.5 rounded-sm border border-seam-strong bg-panel px-3.5 text-start text-control font-medium transition-colors duration-150 ease-standard hover:border-ink';
@@ -28,9 +28,7 @@ const WAY =
 const ROW =
   'grid min-h-15 w-full grid-cols-[auto_minmax(0,15rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-2.5 text-start transition-colors duration-150 ease-standard hover:bg-nav-hover focus-visible:-outline-offset-2 max-phone:grid-cols-[auto_minmax(0,1fr)_auto] max-phone:gap-x-3';
 
-export interface StartRow {
-  table: SchemaTable;
-  named: boolean;
+export interface StartRow extends KnownTable {
   /** The search found it by its own name alone, which is then said beside the one it goes by. */
   raw: boolean;
   /** Its columns, those the search found first. */
@@ -53,19 +51,7 @@ export function startRows(tables: readonly SchemaTable[], labels: LabelIndex, te
     const ordered = [...names.filter(hit), ...names.filter((name) => !hit(name))];
     rows.push({ table, named: label !== null, raw: searching && label !== null && found(table.name) && !found(label), columns: ordered.slice(0, MOST_COLUMNS).map(words) });
   }
-  // A view has no count: it comes after the tables known to hold rows, and before those known to hold none.
-  const size = (row: StartRow) => row.table.approx_rows ?? 0.5;
-  return rows.sort((a, b) => Number(b.named) - Number(a.named) || size(b) - size(a));
-}
-
-/**
- * How many of the rows show before "كل الجداول": every named table, then others that hold something. Empty ones nobody
- * named are the logs and leftovers of a system, so they wait for the button unless there is nothing else.
- */
-export function leadCount(rows: readonly StartRow[]): number {
-  const named = rows.filter((row) => row.named).length;
-  const filled = rows.filter((row) => !row.named && row.table.approx_rows !== 0).length;
-  return named + Math.min(filled, Math.max(0, FIRST_ROWS - named)) || Math.min(FIRST_ROWS, rows.length);
+  return rows.sort(leadOrder);
 }
 
 /** One table, read across. */
@@ -96,21 +82,16 @@ function TableRow({ row: { table, raw, columns }, onPick }: { row: StartRow; onP
 /** The tables worth a first look, and a named button for the rest. */
 function TableRows({ rows, onPick, searching }: { rows: StartRow[]; onPick: (table: string) => void; searching: boolean }) {
   const look = useStartList();
-  const [opened, open] = useState<number | null>(null);
-  const list = useRef<HTMLDivElement>(null);
+  const { list, open, show } = useRestOfTables();
   const first = leadCount(rows);
   // The search always reads every table.
-  const cut = !searching && opened === null && rows.length > first;
-  // The button leaves with the press, so focus goes to the first row it brought.
-  useEffect(() => {
-    if (opened !== null) list.current?.querySelectorAll('button')[opened]?.focus();
-  }, [opened]);
+  const cut = !searching && !open && rows.length > first;
   return (
     <div ref={list} role="group" aria-label={t('builder.pick_table')} className={look}>
       {rows.length === 0 && <NoMatches />}
       {(cut ? rows.slice(0, first) : rows).map((row) => <TableRow key={row.table.name} row={row} onPick={onPick} />)}
       {cut && (
-        <button type="button" onClick={() => open(first)} className={`${ROW} text-control text-ink-2`}>
+        <button type="button" onClick={() => show(first)} className={`${ROW} text-control text-ink-2`}>
           <Icon name="chevronDown" className="text-muted" />
           <span className="col-span-2 max-phone:col-span-1">{t('shelf.all_tables').replace('{count}', formatNumber(rows.length))}</span>
         </button>

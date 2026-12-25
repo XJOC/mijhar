@@ -8,7 +8,8 @@ import { t } from '../../i18n';
 import { SETTINGS_KEY } from '../dashboards/useBoardLayout';
 import { emptyDef } from './defOps';
 import { buildLabelIndex } from './labels';
-import { leadCount, startRows, TableStart } from './TableStart';
+import { leadCount } from './leadTables';
+import { startRows, TableStart } from './TableStart';
 import { shopSchema } from './testSchema';
 import { inBuilder, schemaQuery, shopLabels } from './testShelf';
 
