@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
-import { drawnAs, toChartData, type PlotType } from './chartData';
+import { drawnAs, seriesLabel, toChartData, type PlotType } from './chartData';
 
 function result(columns: string[], rows: Cell[][]): QueryResult {
   return { columns, rows, truncated: false };
@@ -36,6 +36,11 @@ test('several series in the order of y, numbers sent as text converted', () => {
       other: false,
     },
   });
+});
+
+test('a series goes by the name a person gave its column, and by the column where nobody did', () => {
+  const drawn = toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [], table_columns: [{ name: 'revenue', label: 'المبيعات', hidden: false }] }, 'line');
+  expect(drawn.ok && drawn.data.series.map(seriesLabel)).toEqual(['orders', 'المبيعات']);
 });
 
 test('NULL values leave gaps and a NULL label is marked', () => {

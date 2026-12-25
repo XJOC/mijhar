@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { Cell, QueryResult } from '../../api/types';
 import { emptyDef, withTable } from '../builder/defOps';
 import type { VisualSuggestion } from '../builder/suggestVisual';
-import { forAnswer, pivotTotals } from './matrixSuggestion';
+import { forAnswer, pivotTotals, sharesScale } from './matrixSuggestion';
 
 const crossed: VisualSuggestion = { type: 'pivot', reason: 'two_breakdowns', x: 'city', col_col: 'channel', y: ['sales'], money: ['sales'] };
 const asRows = { type: 'table', reason: 'two_breakdowns', x: null, y: [], money: ['sales'] };
@@ -36,6 +36,17 @@ test('before its answer is in, a question keeps the drawing it has', () => {
   expect(forAnswer(crossed, null, 'bar')).toEqual(crossed);
   const line: VisualSuggestion = { type: 'line', reason: 'date_breakdown', x: 'day', y: ['sales'], money: [] };
   expect(forAnswer(line, null, 'table')).toBe(line);
+});
+
+test('values share an axis while the largest of each is within ten times of the others, and never before their answer', () => {
+  const result: QueryResult = { columns: ['day', 'sales', 'refunds', 'average'], rows: [['a', 900, '-400', 9], ['b', '1000', 120, 99]], truncated: false };
+  expect(sharesScale(result, ['sales', 'refunds'])).toBe(true);
+  expect(sharesScale(result, ['sales', 'average'])).toBe(false);
+  expect(sharesScale({ ...result, rows: [['a', 1000, 100, 0]] }, ['sales', 'refunds'])).toBe(true);
+  // Nothing but zeros is no height to share.
+  expect(sharesScale({ ...result, rows: [['a', 1000, 100, 0]] }, ['sales', 'average'])).toBe(false);
+  expect(sharesScale(result, ['sales', 'gone'])).toBe(false);
+  expect(sharesScale(null, ['sales'])).toBe(false);
 });
 
 test('only sums and counts are totalled', () => {
