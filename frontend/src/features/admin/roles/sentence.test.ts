@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { oneLine, sentenceOf } from './sentence';
 import { DATABASES, grants, INDEX } from './testTree';
@@ -30,6 +30,18 @@ describe('the role sentence', () => {
 });
 
 describe('the sentence as one line', () => {
+  afterEach(() => {
+    vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+    vi.resetModules();
+  });
+
+  test('has one capital, at its start', async () => {
+    vi.stubGlobal('navigator', { languages: ['en'], language: 'en' });
+    vi.resetModules();
+    const english = await import('./sentence');
+    expect(english.oneLine(INDEX, DATABASES, grants({ 1: 'view', 11: 'build' }, [1]))).toBe('Views the project “Shop” and everything under it, builds in “Sales” and what is under it, uses “Production”');
+  });
+
   test('joins its parts', () => {
     expect(line({ 1: 'view', 11: 'build' }, [1])).toBe('يشاهد مشروع «Shop» وكل ما تحته، ويبني في «Sales» وما تحته، ويستخدم قاعدة «Production»');
   });
@@ -49,7 +61,13 @@ test('selected fields allow browsing and export even when the administrator sees
   const role = { ...grants({}, [1]), builderOnly: new Set([1]), scopes: new Map([[1, 'selected' as const]]) };
   expect(oneLine(INDEX, databases, role)).toBe('يتصفّح الحقول المحددة ويصدّرها فقط في «Production»');
   expect(sentenceOf(INDEX, databases, { ...role, databases: new Set([1, 2]), builderOnly: new Set([1, 2]) }).browses)
-    .toBe('يستخدم قاعدة «Archive»، ودون كتابة SQL على «Archive»، ويتصفّح الحقول المحددة ويصدّرها فقط في «Production»');
+    .toBe('يستخدم قاعدة «Archive» دون كتابة SQL، ويتصفّح الحقول المحددة ويصدّرها فقط في «Production»');
+});
+
+test('a hold on SQL names its databases only when others are used freely', () => {
+  const held = (...ids: number[]) => sentenceOf(INDEX, DATABASES, { ...grants({}, [1, 2]), builderOnly: new Set(ids) }).browses;
+  expect(held(1, 2)).toBe('يستخدم قاعدتي «Production» و«Archive» دون كتابة SQL');
+  expect(held(1)).toBe('يستخدم قاعدتي «Production» و«Archive»، دون كتابة SQL على «Production»');
 });
 
 test('a suspended grant is not counted as usable', () => {

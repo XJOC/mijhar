@@ -282,6 +282,7 @@
   "roles.use_builder": "Construtor",
   "roles.use_browse": "Explorar",
   "roles.lose_sql": "a capacidade de escrever SQL em {names}",
+  "roles.no_sql": "sem SQL manual",
   "roles.no_sql_on": "sem SQL manual em {names}",
   "users.access_builder": "Explorar tabelas e usar o construtor sem escrever SQL",
   "roles.use_it": "Com SQL",

@@ -268,6 +268,7 @@
   "roles.use_builder": "Builder",
   "roles.use_browse": "Durchsuchen",
   "roles.lose_sql": "die Berechtigung, SQL auf {names} zu schreiben",
+  "roles.no_sql": "ohne handgeschriebenes SQL",
   "roles.no_sql_on": "ohne handgeschriebenes SQL auf {names}",
   "users.access_builder": "Tabellen durchsuchen und den Builder ohne SQL verwenden",
   "roles.use_it": "Mit SQL",

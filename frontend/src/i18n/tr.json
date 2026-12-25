@@ -268,6 +268,7 @@
   "roles.use_builder": "Oluşturucu",
   "roles.use_browse": "Göz atma",
   "roles.lose_sql": "{names} üzerinde SQL yazma yetkisi",
+  "roles.no_sql": "(elle SQL yazmadan)",
   "roles.no_sql_on": "{names} üzerinde elle SQL yazmadan",
   "users.access_builder": "SQL yazmadan tablolara göz atma ve oluşturucuyu kullanma",
   "roles.use_it": "SQL ile",

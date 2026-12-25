@@ -254,6 +254,7 @@
   "roles.use_builder": "ビルダー",
   "roles.use_browse": "閲覧",
   "roles.lose_sql": "{names}での手書きSQLの使用",
+  "roles.no_sql": "（手書きSQLなし）",
   "roles.no_sql_on": "{names}では手書きSQLなし",
   "users.access_builder": "SQLを書かずにテーブルを閲覧し、ビルダーを使用する",
   "roles.use_it": "SQLあり",

@@ -282,6 +282,7 @@
   "roles.use_builder": "Générateur",
   "roles.use_browse": "Exploration",
   "roles.lose_sql": "la possibilité d'écrire du SQL sur {names}",
+  "roles.no_sql": "sans SQL manuel",
   "roles.no_sql_on": "sans SQL manuel sur {names}",
   "users.access_builder": "Explorer les tables et utiliser le générateur sans écrire de SQL",
   "roles.use_it": "Avec SQL",

@@ -858,6 +858,7 @@
   "fieldLabels.suspendedOn": "الوصول إلى {names} غير متاح حاليًا",
   "fieldLabels.suspended": "الوصول غير متاح حاليًا",
   "fieldLabels.admin": "يدير النظام ويبني في كل المجلدات ويستخدم القواعد النشطة المتاحة.",
+  "roles.no_sql": "دون كتابة SQL",
   "roles.no_sql_on": "دون كتابة SQL على {names}",
   "users.access_builder": "تصفّح الجداول والمنشئ دون كتابة SQL",
   "roles.use_it": "مع SQL",

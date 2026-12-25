@@ -1,4 +1,4 @@
-import { plural, t } from '../../../i18n';
+import { language, plural, t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import { fill } from '../../dashboards/drill';
 import type { FolderIndex, FolderNode } from './folderIndex';
@@ -64,6 +64,15 @@ function browsePart(databases: readonly RoleDatabaseView[]): string {
   return fill(t(key), { names: quotedList(databases.map((database) => database.name)) });
 }
 
+/** The databases used, with what is held back there: said of them all, or of some, which are then named again. */
+function usesPart(databases: readonly RoleDatabaseView[], limited: readonly string[]): string {
+  const uses = browsePart(databases);
+  if (limited.length === 0) return uses;
+  if (limited.length === databases.length) return `${uses} ${t('roles.no_sql')}`;
+  const names = limited.length > 2 ? String(limited.length) : quotedList(limited);
+  return `${uses}${t('list.comma')} ${fill(t('roles.no_sql_on'), { names })}`;
+}
+
 function databasePart(databases: readonly RoleDatabaseView[], grants: Grants): string {
   const regular: RoleDatabaseView[] = [];
   const limited: string[] = [];
@@ -78,8 +87,7 @@ function databasePart(databases: readonly RoleDatabaseView[], grants: Grants): s
       if (grants.builderOnly.has(db.id)) limited.push(db.name);
     }
   }
-  const parts = [browsePart(regular)];
-  if (limited.length) parts.push(fill(t('roles.no_sql_on'), { names: limited.length > 2 ? String(limited.length) : quotedList(limited) }));
+  const parts = [usesPart(regular, limited)];
   if (selected.length) parts.push(fill(t('fieldLabels.selectedOn'), { names: quotedList(selected) }));
   if (suspended.length) parts.push(fill(t('fieldLabels.suspendedOn'), { names: quotedList(suspended) }));
   return parts.filter(Boolean).join(t('roles.say.joiner'));
@@ -97,6 +105,9 @@ export function sentenceOf(index: FolderIndex, databases: readonly RoleDatabaseV
   };
 }
 
+/** A part that stands alone starts with a capital, which has no place in the middle of a sentence. */
+const inside = (part: string) => part.charAt(0).toLocaleLowerCase(language.code) + part.slice(1);
+
 /** The sentence as one line, for a list row and under a role select: a folder both viewed and built is named once. */
 export function oneLine(index: FolderIndex, databases: readonly RoleDatabaseView[], grants: Grants): string {
   const kept = normalized(index, grants);
@@ -108,5 +119,5 @@ export function oneLine(index: FolderIndex, databases: readonly RoleDatabaseView
       ? [sentence.views, sentence.builds, sentence.browses]
       : [fill(t(both.under > 0 ? 'roles.say.both_all' : 'roles.say.both'), { place: placeName(both) }), sentence.browses];
   const said = parts.filter((part) => part !== '');
-  return said.length === 0 ? t('roles.say.nothing') : said.join(t('roles.say.joiner'));
+  return said.length === 0 ? t('roles.say.nothing') : said.map((part, index) => (index === 0 ? part : inside(part))).join(t('roles.say.joiner'));
 }

@@ -802,6 +802,7 @@
   "fieldLabels.suspendedOn": "access to {names} is currently unavailable",
   "fieldLabels.suspended": "Access currently unavailable",
   "fieldLabels.admin": "Manages the system, builds in every folder and uses available active databases.",
+  "roles.no_sql": "without handwritten SQL",
   "roles.no_sql_on": "without handwritten SQL on {names}",
   "users.access_builder": "Browse tables and use the builder without writing SQL",
   "roles.use_it": "With SQL",

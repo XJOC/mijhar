@@ -296,6 +296,7 @@
   "roles.use_builder": "Конструктор",
   "roles.use_browse": "Обзор",
   "roles.lose_sql": "возможность писать SQL: {names}",
+  "roles.no_sql": "без написания SQL вручную",
   "roles.no_sql_on": "без написания SQL вручную в {names}",
   "users.access_builder": "Просматривать таблицы и использовать конструктор без написания SQL",
   "roles.use_it": "С SQL",

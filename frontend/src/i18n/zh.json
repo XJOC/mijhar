@@ -254,6 +254,7 @@
   "roles.use_builder": "构建器",
   "roles.use_browse": "浏览",
   "roles.lose_sql": "在 {names} 上编写 SQL 的权限",
+  "roles.no_sql": "（不含手写 SQL）",
   "roles.no_sql_on": "在 {names} 上不含手写 SQL",
   "users.access_builder": "浏览数据表并使用构建器，无需编写 SQL",
   "roles.use_it": "含 SQL",
