@@ -77,7 +77,7 @@ function CanvasPlot({ data, type, label, cols, rows, plot }: CanvasPlotProps) {
         <div ref={ref} className={`flex min-w-0 flex-1 flex-col ${legend ? 'min-h-30' : 'min-h-0'} ${pie !== null ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
           <div className="relative min-h-0 flex-1">
             <ChartCanvas key={`${look.key}-${type}-${face}`} config={config} label={label} activeIndex={pie !== null ? reading ?? active : marks.active ? active : undefined} />
-            {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} series={plot.series} figure={plot.figure} onActive={(at, series) => { setActive(at); setActiveSeries(series); }} />}
+            {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} series={plot.series} piled={data.stack !== undefined} figure={plot.figure} onActive={(at, series) => { setActive(at); setActiveSeries(series); }} />}
             {pie !== null && pie.total !== null && <PieTotal total={pie.total} money={first?.money === true} decimals={first?.decimals ?? null} />}
             {tip !== null && reading === null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie !== null} shares={pie?.shares ?? []} dir={look.theme.dir} current={activeSeries} hint={plot.hintAt(tip.points[0]?.index ?? -1)} />}
           </div>

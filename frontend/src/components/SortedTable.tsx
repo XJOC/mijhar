@@ -10,7 +10,7 @@ import { nextSort, sortRows, type ColumnSort } from './tableSort';
  * column's settings instead.
  */
 export function SortedTable(props: Omit<ComponentProps<typeof DataTable>, 'sort' | 'onSort' | 'cut'>) {
-  const { result, columns } = props;
+  const { result, columns, footer = true } = props;
   const editing = useContext(TableEditing) !== null;
   const [sort, setSort] = useState<ColumnSort | null>(null);
   const sorted = useMemo(() => sortRows(result, sort, columns), [result, sort, columns]);
@@ -23,6 +23,8 @@ export function SortedTable(props: Omit<ComponentProps<typeof DataTable>, 'sort'
       result={sorted}
       sort={sort}
       onSort={(column) => setSort(nextSort(sort, column))}
+      // A screen with its own count cannot say that the order covers only these rows.
+      footer={footer || (sorted !== result && result.truncated)}
       cut={sorted === result ? 'table.truncated' : 'table.sorted_truncated'}
     />
   );

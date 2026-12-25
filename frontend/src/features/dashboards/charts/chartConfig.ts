@@ -8,7 +8,7 @@ import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
 import { pieConfig } from './pieConfig';
 import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_LINE, type PlotFace, type PlotWords } from './plotFace';
-import { aimAt, goalLine } from './goalLine';
+import { aimAt, goalLine, goalRoom } from './goalLine';
 import { crosshair, DIMMED_ALPHA, dimOthers, litPoint } from './plotMarks';
 import { columnWords, footWords, pointWords, standOn, writeOn } from './plotWords';
 import { piled, shareLabel } from './stack';
@@ -303,7 +303,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
       // Chart.js keeps half a line's width free around the plot, which would frame a body that runs to the card's edges.
-      layout: { autoPadding: !written, padding: wordRoom(type, face, words, foot) },
+      layout: { autoPadding: !written, padding: goalRoom(wordRoom(type, face, words, foot), data.goal) },
       // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
       interaction: { mode: 'index', intersect: false },
       ...drillOptions(drill, false),

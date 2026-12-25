@@ -14,7 +14,7 @@ import { fill } from '../drill';
 import { readFilterValues } from '../filters';
 import { linkedPair } from '../linkedFilters';
 import { boardPath, readRowsClick, readRowsState, type RowsState as Jump } from '../rowsLink';
-import { clickedLabel, filtersInForce, markText } from '../rowsText';
+import { clickedLabel, filtersInForce, markText, valueText } from '../rowsText';
 import { lostProof } from '../useLinkedBatch';
 import { useRows } from '../useRows';
 import { LinkedRowsGate, type RowsProof } from './LinkedRowsGate';
@@ -145,7 +145,7 @@ function RowsContent({ dashboard, board, card, jump, mark, applied, proof }: Row
         onRefresh={() => void rows.refetch()}
       />
       <RowsScope
-        clicked={clicked.map(({ column, value }) => ({ label: clickedLabel(column, dashboard.filters), text: value }))}
+        clicked={clicked.map(({ column, value }) => ({ label: clickedLabel(column, dashboard.filters), text: valueText(value) }))}
         filters={filtersInForce(dashboard.filters, proof?.labels ?? applied)}
       />
       {hasRows ? (

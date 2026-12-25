@@ -51,12 +51,14 @@ export function computeCombo(result: QueryResult, visual: VisualConfig): ComboRe
   if (!chart.ok) {
     return chart;
   }
-  const { data } = chart;
   const lines = visual.lines ?? [];
-  const kinds = data.series.map((series): SeriesKind => (lines.includes(series.name) ? 'line' : 'bar'));
+  const kinds = chart.data.series.map((series): SeriesKind => (lines.includes(series.name) ? 'line' : 'bar'));
   if (!kinds.includes('line') || !kinds.includes('bar')) {
     return { ok: false, problem: { kind: 'combo_kinds' } };
   }
+  // One column has nothing to stand on: it keeps its own values.
+  const { stack, ...flat } = chart.data;
+  const data: ChartData = stack === undefined || kinds.filter((kind) => kind === 'bar').length < 2 ? flat : chart.data;
   return { ok: true, combo: { data, kinds, secondAxis: data.stack === 'percent' || (visual.second_axis ?? autoSecondAxis(data, kinds)) } };
 }
 

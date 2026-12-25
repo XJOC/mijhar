@@ -86,7 +86,7 @@ function SortButton({ name, header, numeric, sort, onSort }: { name: string; hea
     <button
       type="button"
       onClick={() => onSort(name)}
-      className={`-my-px flex min-h-field w-full items-center gap-1 font-medium text-ink-2 hover:text-ink ${columnAlign(numeric).flex}`}
+      className={`-my-px flex min-h-field w-full focus-visible:-outline-offset-2 items-center gap-1 font-medium text-ink-2 hover:text-ink ${columnAlign(numeric).flex}`}
     >
       <span className="truncate">{header}</span>
       {order !== 'none' && (
