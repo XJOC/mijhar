@@ -50,7 +50,7 @@ export function TableStep({ openKey, onOpen, missing }: StepProps) {
   );
   const columns = def.columns.length === 0 ? t('shelf.all_columns') : plural('desk.columns', def.columns.length, formatNumber(def.columns.length));
   return (
-    <Step name="table">
+    <Step name="table" foot={<TableActions onOpen={onOpen} />}>
       <Pills>
         {/* A later stage reads the answer of the one before it, which is no table to change. */}
         {def.source
@@ -68,7 +68,6 @@ export function TableStep({ openKey, onOpen, missing }: StepProps) {
           return limited ? <StillPill key={key}>{face}</StillPill> : pill(key, { kind: 'computed', index }, face, false, null);
         })}
       </Pills>
-      <TableActions onOpen={onOpen} />
       {def.joins.map((join, index) => <RepeatWarning key={join.table} index={index} />)}
       <MissingNotes missing={missing} kinds={['table', 'join', 'column']} />
     </Step>

@@ -19,7 +19,7 @@ export interface EditorStatus {
   saveDisabled: boolean;
   /** The status note beside Cancel and Save. */
   note: MessageKey;
-  /** The note turns warn while running is the next step. */
+  /** The note warns of what a save would keep. That a run is the next step is said once, over the answer, beside the run. */
   noteWarn: boolean;
 }
 
@@ -49,7 +49,7 @@ export function editorStatus(state: EditorState): EditorStatus {
   } else if (state.dirty && !blank) {
     primary = 'save';
   }
-  return { primary, saveDisabled: blank, note, noteWarn: runFirst };
+  return { primary, saveDisabled: blank, note, noteWarn: !blank && state.lastRunFailed };
 }
 
 /** What the builder adds to the editor's facts (docs/design/builder.md, "Card editor (update)"). */
@@ -91,5 +91,5 @@ export function builderStatus(state: EditorState, facts: BuilderFacts): EditorSt
   } else if (state.dirty && !saveDisabled && !runFirst) {
     primary = 'save';
   }
-  return { primary, saveDisabled, note, noteWarn: runFirst || facts.broken || facts.needsDashboard };
+  return { primary, saveDisabled, note, noteWarn: facts.broken || facts.needsDashboard || (!blank && state.lastRunFailed) };
 }

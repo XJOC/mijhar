@@ -198,7 +198,7 @@ describe('actions with wrapping labels', () => {
     expect(actions).toHaveLength(2);
     actions.forEach(expectTouchTarget);
     // The name is written large, so its field is taller than the target it has to be.
-    expect(title).toMatch(/class="min-h-12 min-w-11 /);
+    expect(title).toMatch(/class="[^"]*\bmin-h-12 min-w-11 /);
     expect(html).toContain(t('editor.note_failed'));
     expect(html).toContain(t('errors.query_timeout'));
     expect(html).toContain(t('widgets.save'));

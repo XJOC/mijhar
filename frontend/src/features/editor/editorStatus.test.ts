@@ -21,7 +21,7 @@ const cases: [string, Partial<EditorState>, ReturnType<typeof editorStatus>][] =
   [
     'blank SQL on a new card that never ran',
     { dirty: true, sqlBlank: true, titleBlank: true, ran: false },
-    { primary: 'run', saveDisabled: true, note: 'editor.note_blank', noteWarn: true },
+    { primary: 'run', saveDisabled: true, note: 'editor.note_blank', noteWarn: false },
   ],
   [
     'the last run failed: save stays open',
@@ -31,12 +31,12 @@ const cases: [string, Partial<EditorState>, ReturnType<typeof editorStatus>][] =
   [
     'the SQL is newer than the last run',
     { dirty: true, sqlNewerThanRun: true },
-    { primary: 'run', saveDisabled: false, note: 'editor.note_stale', noteWarn: true },
+    { primary: 'run', saveDisabled: false, note: 'editor.note_stale', noteWarn: false },
   ],
   [
     'nothing ran yet',
     { dirty: true, ran: false },
-    { primary: 'run', saveDisabled: false, note: 'editor.note_not_run', noteWarn: true },
+    { primary: 'run', saveDisabled: false, note: 'editor.note_not_run', noteWarn: false },
   ],
   [
     'unsaved changes with a current preview',
@@ -64,8 +64,8 @@ describe('builderStatus', () => {
     ['nothing ran yet but it will, by itself', { dirty: true, ran: false }, {}, { primary: 'save', saveDisabled: false, note: 'editor.note_dirty', noteWarn: false }],
     ['the SQL differs from the last run, which is not stale for a builder', { dirty: true, sqlNewerThanRun: true }, {}, { primary: 'save', saveDisabled: false, note: 'editor.note_dirty', noteWarn: false }],
     ['the last run failed: run is primary and save stays open', { dirty: true, lastRunFailed: true }, {}, { primary: 'run', saveDisabled: false, note: 'editor.note_failed', noteWarn: true }],
-    ['a big table: run is primary until it ran', { dirty: true, ran: false }, { auto: false }, { primary: 'run', saveDisabled: false, note: 'editor.note_not_run', noteWarn: true }],
-    ['a big table, changed after the run', { dirty: true, sqlNewerThanRun: true }, { auto: false }, { primary: 'run', saveDisabled: false, note: 'editor.note_stale', noteWarn: true }],
+    ['a big table: run is primary until it ran', { dirty: true, ran: false }, { auto: false }, { primary: 'run', saveDisabled: false, note: 'editor.note_not_run', noteWarn: false }],
+    ['a big table, changed after the run', { dirty: true, sqlNewerThanRun: true }, { auto: false }, { primary: 'run', saveDisabled: false, note: 'editor.note_stale', noteWarn: false }],
     ['a big table, ran and current', { dirty: true }, { auto: false }, { primary: 'save', saveDisabled: false, note: 'editor.note_dirty', noteWarn: false }],
     ['a gone column holds the run and the save', { dirty: true }, { broken: true }, { primary: null, saveDisabled: true, note: 'builder.note_broken', noteWarn: true }],
     ['no table yet', { dirty: true, sqlBlank: true }, { broken: true }, { primary: null, saveDisabled: true, note: 'builder.note_blank', noteWarn: true }],

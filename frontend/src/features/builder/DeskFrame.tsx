@@ -7,14 +7,14 @@ import type { Layout } from '../../api/types';
 const SHAPES: Record<Layout, { frame: string; head: string; columns: string; body: string }> = {
   seamed: {
     frame: 'on-sheet bg-panel',
-    head: 'border-b border-seam',
+    head: 'border-b border-seam pb-3',
     columns: 'phone:[&>aside]:border-e max-phone:[&>aside]:border-b [&>aside]:border-seam',
     body: '',
   },
   spaced: {
     frame: '',
     head: '',
-    columns: 'gap-x-5 px-6 pt-2 pb-6 max-phone:gap-y-4 max-phone:px-4 max-phone:pb-4 [&>aside]:rounded-sheet [&>aside]:bg-panel',
+    columns: 'gap-x-5 px-6 pt-3 pb-6 max-phone:gap-y-4 max-phone:px-4 max-phone:pb-4 [&>aside]:rounded-sheet [&>aside]:bg-panel',
     body: 'rounded-sheet bg-panel max-phone:overflow-clip',
   },
 };
