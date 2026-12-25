@@ -28,14 +28,21 @@ export function questionsMatching(questions: readonly QuestionSummary[], text: s
   return words.length === 0 ? questions : questions.filter((question) => matchScore(foldName(question.title), words) !== null);
 }
 
-/** "On 2 dashboards · updated yesterday", in the question's own gender. A narrow tile breaks it between the two and not inside them. */
+/** "On 2 dashboards · updated yesterday", in the question's own gender. */
 function Meta({ question }: { question: QuestionSummary }) {
   const count = question.dashboard_count;
+  const facts = [
+    count === 0 ? t('question.on_no_board') : plural('question.on_boards', count, formatNumber(count)),
+    t('question.updated').replace('{when}', agoWords(question.updated_at)),
+  ];
   return (
-    <small className="text-label text-muted">
-      <span className="inline-block">{count === 0 ? t('question.on_no_board') : plural('question.on_boards', count, formatNumber(count))}</span>
-      {' · '}
-      <span className="inline-block">{t('question.updated').replace('{when}', agoWords(question.updated_at))}</span>
+    // Each fact has the dot before it, which is cut off where a line starts, so a narrow tile breaks between the two and no dot hangs.
+    <small className="overflow-x-clip text-label text-muted">
+      <span className="-ms-3.5 flex flex-wrap">
+        {facts.map((fact) => (
+          <span key={fact} className="relative ps-3.5 before:absolute before:start-0 before:w-3.5 before:text-center before:content-['·']">{fact}</span>
+        ))}
+      </span>
     </small>
   );
 }
