@@ -1,4 +1,4 @@
-use super::{StatusCode, World, fixtures, roles, users};
+use super::{StatusCode, World, fixtures, locks, roles, users};
 
 #[tokio::test]
 async fn hidden_placement_with_a_second_protected_source_blocks_both_steps() {
@@ -52,4 +52,18 @@ async fn protected_edit_binds_revision_and_rechecks_private_folder_viewers() {
         StatusCode::FORBIDDEN
     );
     assert_eq!(w.values().await.0, "Orders");
+}
+
+#[tokio::test]
+async fn a_link_a_report_and_an_alert_on_another_board_leave_the_review_open() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let board = fixtures::dashboard(pool, 2, "Shared").await.id;
+    let card = fixtures::widget(pool, board, 1, "Total", 0).await.id;
+    locks::public_link(pool, board, w.admin).await;
+    locks::schedule_on(pool, board, w.admin).await;
+    locks::alert_on(pool, card, w.admin).await;
+    let approval = w.approval().await;
+    assert_eq!(w.apply(&approval).await, StatusCode::NO_CONTENT);
+    assert_eq!(w.values().await.0, "Sales");
 }

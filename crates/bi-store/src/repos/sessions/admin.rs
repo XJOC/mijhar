@@ -1,6 +1,6 @@
 use sqlx::SqliteConnection;
 
-use super::{SessionAccess, find_active_access_in};
+use super::{SessionAccess, find_active_access};
 use crate::StoreError;
 use crate::models::Role;
 
@@ -28,7 +28,7 @@ impl SessionAccess {
 impl AdminStamp {
     /// Call after acquiring the SQLite writer, before changing the channel.
     pub async fn require(&self, conn: &mut SqliteConnection) -> Result<(), StoreError> {
-        let current = find_active_access_in(conn, &self.session_id)
+        let current = find_active_access(conn, &self.session_id)
             .await?
             .ok_or(StoreError::Conflict)?;
         let user = current.session.user;

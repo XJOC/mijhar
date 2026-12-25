@@ -1,3 +1,5 @@
+import { POINT } from './format';
+
 // How far each character of the figures' face moves the line, in em, at its heaviest weight: the digits are all one
 // width, so a figure's room is known before it is drawn.
 const DIGIT = 0.559;
@@ -18,11 +20,12 @@ export function figureEm(whole: string, fraction: string, money: boolean): numbe
   return advance(whole) + FRACTION * advance(fraction) + (money ? SYMBOL : 0);
 }
 
-// From three digits before the point, what follows it is detail.
-const DETAIL = /^(\D?[\d,]*\d{3})(\.\d+)$/;
-
-/** A large figure's fraction apart from it, to be written small; a small figure ("4.7", "12.5%") stays whole. */
+/**
+ * A large figure's fraction apart from it, to be written small: from three digits before the point, what follows it
+ * is detail. A small figure ("4.7", "12.5%") stays whole.
+ */
 export function splitFraction(text: string): [whole: string, fraction: string] {
-  const match = DETAIL.exec(text);
-  return match === null ? [text, ''] : [match[1] ?? text, match[2] ?? ''];
+  const at = text.lastIndexOf(POINT);
+  const detail = at > 0 && /\d{3}$/.test(text.slice(0, at)) && /^\d+$/.test(text.slice(at + POINT.length));
+  return detail ? [text.slice(0, at), text.slice(at)] : [text, ''];
 }

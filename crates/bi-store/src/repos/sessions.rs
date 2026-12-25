@@ -34,14 +34,7 @@ pub struct SessionAccess {
 }
 
 /// Read the role and revision in one SQLite snapshot.
-pub async fn find_active_access(
-    pool: &SqlitePool,
-    id: &str,
-) -> Result<Option<SessionAccess>, StoreError> {
-    find_active_access_in(pool, id).await
-}
-
-async fn find_active_access_in<'e>(
+pub async fn find_active_access<'e>(
     executor: impl SqliteExecutor<'e>,
     id: &str,
 ) -> Result<Option<SessionAccess>, StoreError> {

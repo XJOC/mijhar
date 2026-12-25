@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { figureEm, splitFraction } from './figureWidth';
 
@@ -11,6 +11,19 @@ test('a small or whole figure stays as one', () => {
   for (const text of ['4.7', '12.5%', '1,234', '54.25']) {
     expect(splitFraction(text)).toEqual([text, '']);
   }
+});
+
+afterEach(() => {
+  vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+  vi.resetModules();
+});
+
+test('a page whose decimals start with a comma splits at the comma', async () => {
+  vi.stubGlobal('navigator', { languages: ['de'], language: 'de' });
+  vi.resetModules();
+  const german = await import('./figureWidth');
+  expect(german.splitFraction('1.234,50')).toEqual(['1.234', ',50']);
+  expect(german.splitFraction('1.234')).toEqual(['1.234', '']);
 });
 
 test('a figure takes less room for its small fraction, and more for the riyal symbol', () => {

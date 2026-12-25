@@ -35,7 +35,7 @@ function tableDocument(card: PdfCard, meta: PdfMeta, paint: Paint): BuiltDocumen
   const perFirst = Math.floor((BODY_HEIGHT - HEADER_FULL) / TABLE_ROW) - 1;
   const perNext = Math.floor((BODY_HEIGHT - HEADER_COMPACT) / TABLE_ROW) - 1;
   const sizes = chunkRows(result.rows.length, perFirst, perNext);
-  const columns = tableColumnsOf(result, card.widget.visual_config.money);
+  const columns = tableColumnsOf(result, card.widget);
   const updatedAt = oldestAnswer([card]);
   let from = 0;
   const pages = sizes.map((size, index) => {

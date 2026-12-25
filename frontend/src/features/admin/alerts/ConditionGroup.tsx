@@ -1,8 +1,10 @@
+import type { ComponentProps } from 'react';
+import { flushSync } from 'react-dom';
+
 import { Field, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
-import { shownNumber } from '../../mail/alertText';
-import { columnSuggestions, groupLimit, isNumberCard, opsFor, picksFor, type AlertDraft, type CardRef } from './alertDraft';
+import { columnSuggestions, groupLimit, isNumberCard, opsFor, picksFor, plainLimit, typedLimit, type AlertDraft, type CardRef } from './alertDraft';
 import { Group, Hint, SegmentedField } from './GroupShell';
 import type { AlertPick } from '../../../api/types';
 
@@ -10,11 +12,47 @@ const OP_LABEL: Record<AlertDraft['op'], MessageKey> = { gt: 'alert.op_gt', lt: 
 const PICK_LABEL: Record<AlertPick, MessageKey> = { last: 'alert.pick_last', sum: 'alert.pick_sum', max: 'alert.pick_max', min: 'alert.pick_min' };
 
 function opHint(draft: AlertDraft): string {
-  const limit = draft.limit.trim() === '' ? t('alert.limit') : shownNumber(draft.limit.trim());
+  const limit = draft.limit.trim() === '' ? t('alert.limit') : groupLimit(draft.limit.trim());
   if (draft.op === 'rows') {
     return t('alert.hint_rows');
   }
   return fill(t(draft.op === 'gt' ? 'alert.hint_gt' : 'alert.hint_lt'), { limit });
+}
+
+/**
+ * The limit, with its separators until someone types in it. They leave as the mouse goes down, before the browser
+ * places the caret. Tab selects the number first and a new text undoes that, so it is selected again: typing
+ * replaces the old limit and never adds to it.
+ */
+function LimitInput({ limit, onLimit, ...props }: ComponentProps<'input'> & { limit: string; onLimit: (limit: string) => void }) {
+  const plain = plainLimit(limit);
+  const startTyping = () => flushSync(() => onLimit(plain));
+  return (
+    <input
+      {...props}
+      dir="ltr"
+      inputMode="decimal"
+      autoComplete="off"
+      value={limit}
+      onChange={({ currentTarget: input }) => {
+        const typed = typedLimit(input.value, input.selectionStart ?? input.value.length);
+        flushSync(() => onLimit(typed.limit));
+        // React leaves the caret at the end of a text that it writes itself.
+        if (input.selectionStart !== typed.caret) {
+          input.setSelectionRange(typed.caret, typed.caret);
+        }
+      }}
+      onMouseDown={startTyping}
+      onFocus={(event) => {
+        if (plain !== limit) {
+          startTyping();
+          event.currentTarget.select();
+        }
+      }}
+      onBlur={() => onLimit(groupLimit(limit))}
+      className={`${inputClass} text-end font-figure text-figure`}
+    />
+  );
 }
 
 interface ConditionGroupProps {
@@ -73,18 +111,7 @@ export function ConditionGroup({ card, draft, onChange }: ConditionGroupProps) {
       <SegmentedField label={t('alert.group_condition')} value={draft.op} options={opsFor(card.chart_type)} optionLabel={(op) => t(OP_LABEL[op])} onChange={(op) => onChange({ op })} />
       {draft.op !== 'rows' && (
         <Field label={t('alert.limit')}>
-          {(props) => (
-            <input
-              {...props}
-              dir="ltr"
-              inputMode="decimal"
-              autoComplete="off"
-              value={draft.limit}
-              onChange={(event) => onChange({ limit: event.target.value })}
-              onBlur={() => onChange({ limit: groupLimit(draft.limit) })}
-              className={`${inputClass} text-end font-figure text-figure`}
-            />
-          )}
+          {(props) => <LimitInput {...props} limit={draft.limit} onLimit={(limit) => onChange({ limit })} />}
         </Field>
       )}
       <Hint>{opHint(draft)}</Hint>

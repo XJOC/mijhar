@@ -67,7 +67,7 @@ function header(card: PdfCard, ctx: CardContext): Html | null {
 }
 
 /** The table as far as the card's height lets it go, with a line under it when rows are left out. */
-function tableCard(result: QueryResult, money: readonly string[], box: Box, paint: Paint): Html {
+function tableCard(widget: QueryWidget, result: QueryResult, box: Box, paint: Paint): Html {
   const fit = Math.max(Math.floor((box.height - NOTE - TABLE_ROW) / TABLE_ROW), 1);
   const shown = result.rows.slice(0, fit);
   const left = result.rows.length - shown.length;
@@ -75,7 +75,7 @@ function tableCard(result: QueryResult, money: readonly string[], box: Box, pain
     left > 0
       ? div(`font-size:11px;color:${paint.colors.muted};padding-top:4px`, txt(t('pdf.table_note').replace('{shown}', formatNumber(shown.length)).replace('{total}', formatNumber(result.rows.length))))
       : null;
-  return div('display:flex;flex-direction:column', [tableBody(tableColumnsOf(result, money), shown, paint.colors), note]);
+  return div('display:flex;flex-direction:column', [tableBody(tableColumnsOf(result, widget), shown, paint.colors), note]);
 }
 
 type TableType = 'table' | 'pivot' | 'sankey' | 'map' | 'waterfall';
@@ -96,7 +96,7 @@ function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: Card
   if (result.rows.length === 0) {
     return sentence(t(result.truncated ? 'result.first_row_too_large' : 'result.empty'), ctx.paint.colors.muted);
   }
-  if (printsTable(type)) return tableCard(result, visual.money, box, ctx.paint);
+  if (printsTable(type)) return tableCard(widget, result, box, ctx.paint);
   switch (type) {
     case 'kpi': {
       const draw = visual.kpi_mode === 'series' ? kpiSeriesBody : kpiBody;

@@ -23,7 +23,7 @@ interface NumberPanelProps {
 
 function Figure({ value, op }: Pick<NumberPanelProps, 'value' | 'op'>) {
   return (
-    <span dir="ltr" className={`font-figure text-figure-kpi font-bold ${value === null ? 'text-muted' : ''}`}>
+    <span dir="ltr" className={`min-w-0 font-figure text-figure-kpi font-bold wrap-anywhere ${value === null ? 'text-muted' : ''}`}>
       {value === null ? t('alert.no_number') : op === 'rows' ? plural('alert.ev.rows', Number(value), shownNumber(value)) : shownNumber(value)}
     </span>
   );
@@ -42,7 +42,7 @@ export function NumberPanel({ value, op, limit, note, result = null, surface = '
     <section aria-label={t('alert.number_panel')} className={surface === 'bg' ? 'rounded-md bg-bg px-3.5 pt-3 pb-3.5' : undefined}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
         <Figure value={value} op={op} />
-        <span className="text-label whitespace-nowrap text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>
+        <span className="text-label text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>
       </div>
       {numeric && limit !== null && (
         <div className="mt-2.5">

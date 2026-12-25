@@ -28,7 +28,7 @@ What the email shows instead is enough for the job "know this week's numbers wit
 - a KPI's figure, its change, and the previous value
 - a bar or pie card's top five and "أخرى", as bars drawn with table cells (they render in Gmail, Outlook, and Apple Mail)
 - a line or area card's last seven points, drawn the same way
-- a table's first five rows and four columns
+- a table's first five rows and four columns, in the order and with the names the card shows them; a hidden column stays out
 
 Every card links to the dashboard, which opens at the report's dates and shows the full chart.
 
@@ -162,7 +162,7 @@ A workbench like the card editor: no tree above 760px, a breadcrumb back to the 
   - the period line ("آخر 7 أيام حتى أمس: 29 نوفمبر – 5 ديسمبر")
   - the comparison and filter line ("مقابل 22 – 28 نوفمبر، المدينة: كل المدن")
   - the one primary button, "افتح اللوحة بهذه الأرقام"
-- **KPIs:** seamed cells two per row (an odd last cell spans both), each with:
+- **KPIs:** seamed cells, two per row while each figure has at most seven characters. A longer one takes the whole row, because it cannot wrap and half a phone would lose its digits; an odd cell spans both. Each has:
   - the title in ink-2 at 500
   - the 22px mono figure and its unit
   - the delta, then "مقابل" and the previous value

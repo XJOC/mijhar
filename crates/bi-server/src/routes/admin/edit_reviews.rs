@@ -67,8 +67,12 @@ impl Reviewer {
         state: &AppState,
         body: impl Serialize,
     ) -> Result<Response, AppError> {
-        // The import itself may advance the content revision.
-        let revision = review::revision(&mut self.tx).await?;
+        // The import itself may advance the access revision, so it is read after its writes. Locks have a number of
+        // their own: a public link, a report or an alert stops pending edits, never an answer.
+        let revision = sessions::find_active_access(&mut *self.tx, &self.session_id)
+            .await?
+            .ok_or(AppError::Unauthenticated)?
+            .revision;
         let response = ([(header::CACHE_CONTROL, "private, no-store")], Json(body)).into_response();
         self.tx.commit().await.map_err(StoreError::from)?;
         let current = sessions::find_active_access(&state.pool, &self.session_id)

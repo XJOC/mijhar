@@ -1,6 +1,8 @@
 //! The HTML of the report message: tables and inline styles only, which every
 //! mail client draws, written into a buffer with a cap.
 
+use bi_store::decimal::Decimal;
+
 use super::{Facts, ReportMail, change_words, unit_of};
 use crate::mail::format::{clip, escape, grouped};
 use crate::mail::frame::{ACCENT, CORAL, INK_2, MAX_CELL_CHARS, MUTED, PANEL_2, Page, SEAM};
@@ -10,6 +12,9 @@ use crate::reports::blocks::{Bars, Body, Number, Pair, Section, Table};
 /// it: a section is at most about 10 KB.
 const SECTION_ROOM: usize = 15 * 1024;
 const MONO: &str = "font-family:Menlo,Consolas,monospace;";
+/// The characters of a figure that fit half the narrowest phone. A longer one
+/// cannot wrap, so it would push the row past the card and lose its digits.
+const HALF_ROW: usize = 7;
 
 /// The page, and how many sections it holds; later ones did not fit under
 /// the cap.
@@ -61,7 +66,8 @@ fn head(page: &mut Page, mail: &ReportMail, facts: &Facts) {
     ));
 }
 
-/// Adds the sections that fit; consecutive numbers share a row two by two.
+/// Adds the sections that fit; consecutive short numbers share a row two by
+/// two, and a long one takes a row of its own.
 fn sections(page: &mut Page, mail: &ReportMail) -> usize {
     let mut cells: Vec<String> = Vec::new();
     for (at, section) in mail.sections.iter().enumerate() {
@@ -76,8 +82,15 @@ fn sections(page: &mut Page, mail: &ReportMail) -> usize {
                 body: Body::Number(number),
                 ..
             } => {
+                let long = number
+                    .value
+                    .as_deref()
+                    .is_some_and(|value| grouped(value).chars().count() > HALF_ROW);
+                if long {
+                    flush(page, &mut cells);
+                }
                 cells.push(number_cell(title, unit_of(*money), number));
-                if cells.len() == 2 {
+                if long || cells.len() == 2 {
                     flush(page, &mut cells);
                 }
             }
@@ -273,7 +286,8 @@ fn table_block(page: &mut Page, table: &Table) {
     for row in &table.rows {
         page.push("<tr>");
         for (cell, money) in row.iter().zip(&table.money) {
-            let text = if *money {
+            // A missing amount, or one the card names, is no number to put a unit beside.
+            let text = if *money && Decimal::parse(cell).is_some() {
                 format!("{}{}", grouped(cell), unit_of(true))
             } else {
                 cell.clone()
