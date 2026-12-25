@@ -1,13 +1,13 @@
 //! Who may copy what. Each refusal leaves nothing behind.
 
-use bi_store::builder::{BuilderDef, generate_sql};
+use bi_store::builder::{BuilderDef, generate_pivot_sql, generate_sql};
 use bi_store::repos::roles::{RoleDatabase, RoleFolder, RoleGrants, RoleInput, create};
 
 use super::*;
 
 /// A role that builds in `from` and `to` and holds `databases`, each as
 /// `(id, sql)`. Returns the holder's cookie.
-async fn builder(world: &World, databases: &[(i64, bool)]) -> String {
+pub(super) async fn builder(world: &World, databases: &[(i64, bool)]) -> String {
     let folders = [(world.from, true), (world.to, true)];
     holding(world, &folders, databases).await
 }
@@ -98,6 +98,50 @@ async fn a_builder_card_takes_authoring_and_only_the_sql_the_server_writes() {
         let world = built(def, stored, rows).await;
         let cookie = builder(&world, &[(world.project, false)]).await;
         assert_refused(&world, &cookie, stored).await;
+    }
+}
+
+/// Whether a pivot with levels may add up depends on the columns of its source,
+/// so the server asks the source before it says whose SQL the card holds.
+#[tokio::test]
+async fn a_pivot_with_levels_is_held_to_what_its_source_makes_of_it() {
+    let visual: VisualConfig = serde_json::from_value(json!({
+        "click": "off", "x": "region", "col_col": "channel", "y": ["buyers"],
+        "pivot_levels": {"children": ["city"], "measures": [{"as": "buyers", "fn": "distinct"}]}
+    }))
+    .unwrap();
+    let column = |name: &str| json!({ "table": "receipts", "name": name });
+    let mut def = serde_json::to_value(definition(json!([]))).unwrap();
+    def["breakdowns"] = ["region", "city", "channel"]
+        .map(|name| json!({ "column": column(name), "as": name }))
+        .into();
+    def["measures"] = json!([{ "fn": "distinct", "column": column("buyer"), "as": "buyers" }]);
+    let def: BuilderDef = serde_json::from_value(def).unwrap();
+    for writes_sql in [false, true] {
+        let sql = generate_pivot_sql(&def, &visual).unwrap();
+        let world = built(&def, &sql, None).await;
+        let card = world.cards(world.board).await.remove(0);
+        let id = card.id;
+        let input = widgets::WidgetInput {
+            chart_type: ChartType::Pivot,
+            visual_config: visual.clone(),
+            ..fixtures::input_of(card)
+        };
+        widgets::update(world.pool(), id, &input).await.unwrap();
+        let cookie = builder(&world, &[(world.project, writes_sql)]).await;
+        if writes_sql {
+            assert_copied(&world, &cookie, "with SQL").await;
+            continue;
+        }
+        let before = world.rows().await;
+        let sent = world.copy_as(&cookie).await;
+        // The source of the test has no address, which the answer names.
+        let expected = json!({ "code": "source_not_configured" });
+        assert_eq!(
+            (sent.status, sent.body),
+            (StatusCode::SERVICE_UNAVAILABLE, expected)
+        );
+        assert_eq!(world.rows().await, before);
     }
 }
 

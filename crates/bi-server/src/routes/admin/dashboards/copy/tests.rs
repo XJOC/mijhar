@@ -1,8 +1,8 @@
 mod rights;
 
 use axum::http::{Method, StatusCode};
-use bi_store::json_fields::DashboardFilter;
-use bi_store::models::{Role, Widget};
+use bi_store::json_fields::{BoardLink, DashboardFilter, VisualConfig};
+use bi_store::models::{ChartType, Role, Widget};
 use bi_store::repos::arrangement::{self, Placement};
 use bi_store::repos::questions;
 use bi_store::repos::{dashboards, favorites, locks, tabs, widgets};
@@ -230,6 +230,41 @@ async fn a_copy_holds_the_filters_tabs_and_cards_of_the_board() {
         .await
         .unwrap();
     assert_eq!(held, 1);
+}
+
+/// A link is judged for each reader when the board is read, so the copy keeps
+/// it even where the person copying does not see the board it opens.
+#[tokio::test]
+async fn a_link_to_another_board_is_copied_as_it_is() {
+    let world = World::empty().await;
+    let pool = world.pool();
+    let hidden = fixtures::folder(pool, "Hidden", 2).await.id;
+    let delivery = vec![fixtures::text_filter("delivery")];
+    let target = fixtures::dashboard_with_filters(pool, hidden, delivery).await;
+    let card = fixtures::sql_widget(pool, world.board, world.project, "SELECT 1").await;
+    let id = card.id;
+    let input = widgets::WidgetInput {
+        chart_type: ChartType::Bar,
+        visual_config: VisualConfig {
+            x: Some("city".into()),
+            y: vec!["total".into()],
+            board_link: Some(BoardLink {
+                dashboard_id: target.id,
+                column: "city".into(),
+                target: "delivery".into(),
+                filters: vec![],
+            }),
+            ..VisualConfig::default()
+        },
+        ..fixtures::input_of(card)
+    };
+    let original = widgets::update(pool, id, &input).await.unwrap();
+    assert!(original.visual_config.board_link.is_some());
+    let cookie = rights::builder(&world, &[(world.project, true)]).await;
+    let sent = world.copy_as(&cookie).await;
+    assert_eq!(sent.status, StatusCode::CREATED, "{}", sent.body);
+    let made = world.cards(sent.body["id"].as_i64().unwrap()).await;
+    assert_eq!(made[0].visual_config, original.visual_config);
 }
 
 /// What an admin set on a board locks it against its builders; a copy is a new

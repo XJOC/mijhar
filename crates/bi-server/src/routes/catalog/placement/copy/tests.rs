@@ -1,4 +1,6 @@
-use bi_store::models::User;
+use axum::extract::FromRequestParts;
+use axum::http::Method;
+use bi_store::models::{Role, User};
 use bi_store::repos::arrangement::{self, Placement};
 use bi_store::repos::catalog;
 use bi_store::repos::dashboards::BoardContent;
@@ -7,7 +9,7 @@ use bi_store::repos::widgets;
 use super::super::tests::{Sales, author};
 use super::*;
 use crate::routes::admin::dashboards::{Checked, write};
-use crate::test_support::{self, fixtures};
+use crate::test_support::{self, api_request, fixtures, signed_in};
 
 /// A board with one metric card, and whoever placed it, read again since the
 /// placement moved the revision on.
@@ -124,6 +126,37 @@ async fn a_metric_card_takes_what_placing_the_metric_takes() {
     let found = check_copy(&state, &browser, &builder, &[], elsewhere, &used).await;
     let code = found.map(|_| ()).map_err(|e| e.code());
     assert_eq!(code, Err("not_found"));
+}
+
+/// An admin passes every grant, so the hold on a suspended source is asked for
+/// on its own.
+#[tokio::test]
+async fn an_admin_is_held_by_a_suspended_source_of_the_metric() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (sales, ..) = placed(&state).await;
+    let used = checked(&state, &sales).await.content.metric_uses[0].clone();
+    sqlx::query(
+        "INSERT INTO field_sources (project_id, source_revision, suspended) VALUES (?, 1, 1)",
+    )
+    .bind(sales.published.model.project_id)
+    .execute(pool)
+    .await
+    .unwrap();
+    let (admin, cookie) = signed_in(pool, "root@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let mut parts = api_request(Method::POST, "/", Some(&cookie), None)
+        .into_parts()
+        .0;
+    let browser = BrowserAccess::from_request_parts(&mut parts, &state)
+        .await
+        .unwrap();
+    let builder = load(&state, admin).await;
+    let folder = sales.board.folder_id;
+    let found = check_copy(&state, &browser, &builder, &[], folder, &used).await;
+    let code = found.map(|_| ()).map_err(|e| e.code());
+    assert_eq!(code, Err("forbidden"));
 }
 
 /// The copy's content does not hold what the metric reads, so the write asks
