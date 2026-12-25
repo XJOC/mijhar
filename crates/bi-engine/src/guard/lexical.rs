@@ -20,20 +20,22 @@ pub(super) fn check(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
     let check_code: fn(&str) -> Result<(), EngineError> = match kind {
         SourceKind::MySql => check_mysql_code,
         SourceKind::Postgres => check_postgres_code,
-        SourceKind::Sqlite => return Ok(()),
+        SourceKind::Sqlite => check_sqlite_code,
     };
     let mut i = 0;
     while let Some(rest) = sql.get(i..).filter(|rest| !rest.is_empty()) {
-        i = if let Some(end) = quoted_end(sql, i, kind) {
-            end
-        } else if let Some(end) = comment_end(sql, i, kind) {
+        i = if let Some(end) = cut_end(sql, i, kind) {
             if kind == SourceKind::MySql {
                 check_comment(sql.get(i..end).unwrap_or_default())?;
             }
             end
         } else {
             check_code(rest)?;
-            i + rest.chars().next().map_or(1, char::len_utf8)
+            // The second sign of `@@` starts no name of its own.
+            i + match rest.chars().next() {
+                Some('@') if rest.starts_with("@@") => 2,
+                first => first.map_or(1, char::len_utf8),
+            }
         };
     }
     Ok(())
@@ -80,11 +82,7 @@ fn is_cut_alike(sql: &str, start: usize, end: usize, token: &Token, kind: Source
         }
         _ => match quoted {
             Some((_, quoted_end)) => quoted_end == end,
-            None => {
-                is_one_word(token, kind)
-                    && !splits_a_word(sql.as_bytes(), start)
-                    && !(kind == SourceKind::MySql && splits_a_variable(sql, start, end))
-            }
+            None => is_one_word(token, kind) && !splits_a_word(sql.as_bytes(), start),
         },
     }
 }
@@ -109,13 +107,6 @@ fn is_one_word(token: &Token, kind: SourceKind) -> bool {
 fn splits_a_word(bytes: &[u8], at: usize) -> bool {
     let is_in_word = |at| bytes.get(at).copied().is_some_and(is_identifier_byte);
     is_in_word(at) && at.checked_sub(1).is_some_and(is_in_word)
-}
-
-/// `@a.` is the name of one variable to MySQL. `sqlparser` ends it before the
-/// period, and what follows a period is a name to it, `FROM` too.
-fn splits_a_variable(sql: &str, start: usize, end: usize) -> bool {
-    let is_variable = |name: &str| name.starts_with('@') && !name.starts_with("@@");
-    sql.get(start..end).is_some_and(is_variable) && sql.as_bytes().get(end) == Some(&b'.')
 }
 
 /// The index just past the text, the quoted name or the comment that the server
@@ -152,10 +143,28 @@ fn check_postgres_code(rest: &str) -> Result<(), EngineError> {
     }
 }
 
+/// `@a.` is the name of one variable to MySQL. `sqlparser` ends it before the
+/// period, and what follows a period is a name to it, `FROM` too.
 fn check_mysql_code(rest: &str) -> Result<(), EngineError> {
     match rest.strip_prefix("@@") {
         Some(variable) => check_variable(variable),
-        None => Ok(()),
+        None => check_name(rest.strip_prefix('@'), '.'),
+    }
+}
+
+/// `@a(')` is one variable to SQLite. `sqlparser` sees a text begin in it, and
+/// would miss all that comes before the next quote.
+fn check_sqlite_code(rest: &str) -> Result<(), EngineError> {
+    check_name(rest.strip_prefix(['@', '$', ':', '#']), '(')
+}
+
+/// Refuses the name of a variable that goes on, for the server alone, with
+/// `more`. Read from the text, since `sqlparser` takes `<@` for one operator
+/// and sees no variable after it.
+fn check_name(variable: Option<&str>, more: char) -> Result<(), EngineError> {
+    match variable {
+        Some(name) if split_word(name).1.starts_with(more) => Err(EngineError::SqlUnsupported),
+        _ => Ok(()),
     }
 }
 
@@ -179,7 +188,6 @@ fn check_variable(text: &str) -> Result<(), EngineError> {
 }
 
 fn split_word(text: &str) -> (&str, &str) {
-    let in_word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
-    let end = text.find(|c| !in_word(c)).unwrap_or(text.len());
-    text.split_at(end)
+    let end = text.bytes().position(|byte| !is_identifier_byte(byte));
+    text.split_at(end.unwrap_or(text.len()))
 }

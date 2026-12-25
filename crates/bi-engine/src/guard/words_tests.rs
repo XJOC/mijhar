@@ -138,3 +138,18 @@ fn an_end_is_a_name_until_a_case_comes() {
     let sql = "SELECT CASE WHEN x1 > 1 THEN 1 END AS x1, MAX(day) end FROM t1";
     assert_eq!(check_for(sql, "db_x", MySql), Err(SqlUnsupported));
 }
+
+/// `COLLATE` is a label to PostgreSQL there, and `FOR` starts a lock. The parser
+/// took them for an operator and the name after it.
+#[test]
+fn a_lock_is_not_taken_for_a_name() {
+    let sql = "SELECT x1 COLLATE FOR UPDATE";
+    assert_eq!(check_for(sql, "db_x", Postgres), Err(SqlUnsupported));
+    for kind in [MySql, Postgres] {
+        let sql = "SELECT t1.for, SUBSTRING(name FROM 1 FOR 2) FROM t1";
+        assert_eq!(check_for(sql, "db_x", kind), Ok(()), "{kind:?} {sql}");
+    }
+    // SQLite locks no rows, so the word may be a name.
+    let sql = "SELECT for, t1.for, x1 AS for FROM t1 JOIN for ON for = 1";
+    assert_eq!(check_for(sql, "db_x", Sqlite), Ok(()));
+}

@@ -57,10 +57,10 @@ impl Guard<'_> {
                     self.seen.forbidden_name = true;
                 }
                 AccessExpr::Dot(Expr::Identifier(_)) => {}
-                // No database calls a function on a value. The parser took a
-                // part of its name for one: `0x.f(1)` is `f` of the database
-                // `0x` to MariaDB.
-                AccessExpr::Dot(Expr::Function(_)) => {
+                // Only a name follows a period, and the parser took a part of
+                // one for a value: `0x.f(1)` is `f` of the database `0x` to
+                // MariaDB, and `s.N'x'` is of the type `s.nchar` to PostgreSQL.
+                AccessExpr::Dot(_) => {
                     return ControlFlow::Break(EngineError::SqlUnsupported);
                 }
                 _ => after_a_value = true,

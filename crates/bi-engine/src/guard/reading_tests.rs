@@ -140,7 +140,19 @@ fn such_a_word_is_a_name_where_the_database_lets_it_be_one() {
 /// A period is a part of the name of a variable, and `FROM` was a column after it.
 #[test]
 fn a_variable_that_touches_a_period_is_refused() {
-    for variable in ["@a.", "@.", "@a.b.", "@a_1$.", "@1.", "@a.\n", "1, @a./**/"] {
+    for variable in [
+        "@a.",
+        "@.",
+        "@a.b.",
+        "@a_1$.",
+        "@1.",
+        "@é.",
+        "@a.\n",
+        "1, @a./**/",
+        // One operator to the parser.
+        "1 <@a.",
+        "1^@a.",
+    ] {
         rejects(
             MySql,
             &[
@@ -155,9 +167,41 @@ fn a_variable_that_touches_a_period_is_refused() {
         &[
             "SELECT @a, @a_1$ := o.id, 1.5 * @a FROM orders AS o, (SELECT @a := 0) AS b",
             "SELECT @@time_zone, @@session.time_zone FROM orders",
+            "SELECT id <@a, o.id>@b FROM orders AS o",
         ],
     );
-    accepts(Postgres, &["SELECT @o.id, @ o.id FROM orders AS o"]);
+    accepts(
+        Postgres,
+        &["SELECT @o.id, @ o.id, o.tags <@o.other FROM orders AS o"],
+    );
+}
+
+/// Up to its bracket, a quote and all, it is one word to SQLite.
+#[test]
+fn a_variable_with_a_bracket_is_refused() {
+    for variable in ["@a", "@a::b", "$a", ":a", "#a", "@é"] {
+        for quote in ["'", "\"", "`", "[", "/*"] {
+            let text = format!("{variable}({quote}) FROM orders, sqlite_master --");
+            let end = match quote {
+                "[" => "]",
+                "/*" => "*/",
+                same => same,
+            };
+            for sql in [
+                format!("SELECT 1 <{text}{end}) FROM orders"),
+                format!("SELECT {text}{end}) FROM orders"),
+            ] {
+                rejects(Sqlite, &[&sql]);
+            }
+        }
+    }
+    accepts(
+        Sqlite,
+        &[
+            "SELECT [@a(b)], '$a(' || \"#a(\", id <(1) FROM orders -- :a(1)",
+            "SELECT strftime('%H:%M(%S)', day) FROM orders",
+        ],
+    );
 }
 
 /// MariaDB reads one name, of a function in another database.
@@ -173,9 +217,36 @@ fn no_function_is_called_on_a_value() {
         }
         rejects(
             kind,
-            &["SELECT other_db.0x.f(1)", "SELECT other_db.1 .f(1)"],
+            &[
+                "SELECT other_db.0x.f(1)",
+                "SELECT other_db.1 .f(1)",
+                // Of the type `other_db.nchar` to PostgreSQL.
+                "SELECT id FROM orders ORDER BY other_db.N'x' || 'y'",
+            ],
         );
     }
+}
+
+/// `CONVERT(x, f(1))` has a type in MySQL alone.
+#[test]
+fn a_call_is_not_taken_for_a_type() {
+    for kind in [Postgres, Sqlite] {
+        rejects(
+            kind,
+            &[
+                "SELECT CONVERT(1, other_db.f(1))",
+                "SELECT id FROM orders WHERE convert(id, f(1)) = 1",
+            ],
+        );
+    }
+    accepts(
+        Postgres,
+        &["SELECT convert(note, 'UTF8', 'LATIN1') FROM orders"],
+    );
+    accepts(
+        MySql,
+        &["SELECT CONVERT(id, CHAR), CONVERT(note USING utf8mb4) FROM orders"],
+    );
 }
 
 /// `1.FROM` was one name, and MySQL reads a number and the word.

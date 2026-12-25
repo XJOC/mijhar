@@ -210,6 +210,10 @@ impl Visitor for Guard<'_> {
             // `current_user` and its like need no parentheses.
             Expr::Identifier(name) => self.check_keyword(name),
             Expr::Cast { data_type, .. } => self.check_type(data_type),
+            // Only MySQL has a type in `CONVERT(x, f(1))`, and the others a call.
+            Expr::Convert { .. } if self.kind != SourceKind::MySql => {
+                ControlFlow::Break(EngineError::SqlUnsupported)
+            }
             Expr::TypedString(typed) => self.check_type(&typed.data_type),
             Expr::Collate { collation, .. } => self.check_schema_of(collation),
             Expr::BinaryOp { op, .. } => self.check_operator(op),

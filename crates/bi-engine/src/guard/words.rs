@@ -11,9 +11,10 @@ use crate::source::SourceKind;
 
 /// These give a query its shape, and none is a name unless it is in quotes or
 /// comes right after a period. Only MySQL knows `STRAIGHT_JOIN`, and the others
-/// lose no name that anyone gives.
-const SHAPE: [Keyword; 15] = [
+/// lose no name that anyone gives. `FOR` starts a lock.
+const SHAPE: [Keyword; 16] = [
     Keyword::AS,
+    Keyword::FOR,
     Keyword::FROM,
     Keyword::GROUP,
     Keyword::HAVING,
@@ -92,8 +93,10 @@ fn settle_word(token: &mut Token, kind: SourceKind) {
         (SourceKind::Sqlite, Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP) => {
             word.keyword = Keyword::LIKE;
         }
-        // Not a word of its own there, so a column may have it for a name.
-        (SourceKind::Sqlite, Keyword::INTERVAL) => word.keyword = Keyword::NoKeyword,
+        // No words of their own there, so a column may have them for a name.
+        (SourceKind::Sqlite, Keyword::FOR | Keyword::INTERVAL) => {
+            word.keyword = Keyword::NoKeyword;
+        }
         // The parser goes by the keyword, so a word loses its text without
         // harm, and a name that has none was never one.
         (_, keyword) if SHAPE.contains(&keyword) => word.value.clear(),

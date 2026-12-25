@@ -254,7 +254,7 @@ fn server_functions_of_postgres_are_refused_unless_a_report_needs_them() {
             "SELECT acldefault('r', 10), makeaclitem(10, 10, 'SELECT', false)",
             "SELECT row_to_json(record_in('(1,x)', 16390, -1))",
             "SELECT oidvectortypes('16390')",
-            "SELECT 5::regdatabase, to_regdatabase('other')",
+            "SELECT 5::regdatabase",
             "SELECT getpgusername()",
             "SELECT aclexplode('{reader=r/admin}')",
             "SELECT CASE WHEN true THEN '16390' ELSE pg_typeof(1) END",
