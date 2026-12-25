@@ -1,4 +1,4 @@
-import type { Plugin } from 'chart.js';
+import type { ChartData as ChartJsData, Plugin } from 'chart.js';
 
 import { t } from '../../../i18n';
 import type { AxisType, ChartTheme } from './chartConfig';
@@ -7,7 +7,17 @@ import { formatMark } from './format';
 import { wordFont } from './plotFace';
 
 const DASH = [6, 4];
+// A drawn chart keeps its plugins, so a goal typed over it travels with the data.
+const goals = new WeakMap<object, number>();
 const PADDING = 4;
+
+/** The data with the goal its plot is measured against, for `goalLine`. */
+export function aimAt(data: ChartJsData<AxisType>, goal: number | undefined): ChartJsData<AxisType> {
+  if (goal !== undefined) {
+    goals.set(data, goal);
+  }
+  return data;
+}
 
 /** The goal's name and value, in the unit its size is read in. */
 export function goalText(goal: number): string {
@@ -18,15 +28,16 @@ export function goalText(goal: number): string {
  * A dashed line across the plot at the goal, under the lines and over the columns, with its name and value where the
  * plot starts. Dashes tell it from a series without its colour.
  */
-export function goalLine(theme: ChartTheme, goal: number): Plugin<AxisType> {
-  const text = goalText(goal);
+export function goalLine(theme: ChartTheme): Plugin<AxisType> {
   return {
     id: 'goalLine',
     afterDatasetsDraw(chart) {
       const { ctx, chartArea, scales: { y: axis } } = chart;
-      if (axis === undefined) {
+      const goal = goals.get(chart.data);
+      if (axis === undefined || goal === undefined) {
         return;
       }
+      const text = goalText(goal);
       const y = axis.getPixelForValue(goal);
       ctx.save();
       ctx.strokeStyle = theme.text;

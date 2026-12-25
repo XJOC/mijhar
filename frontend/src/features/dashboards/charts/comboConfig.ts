@@ -7,7 +7,7 @@ import { axisBounds, type Combo } from './combo';
 import { NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
 import { WORD_LINE } from './plotFace';
-import { goalLine } from './goalLine';
+import { aimAt, goalLine } from './goalLine';
 import { crosshair, DIMMED_ALPHA, dimOthers } from './plotMarks';
 import { footWords, standOn } from './plotWords';
 import { piled, pileTotal, shareLabel } from './stack';
@@ -122,7 +122,7 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
   const plot = { labels: data.labels, datasets };
   return {
     type: 'bar',
-    data: foot === null ? plot : standOn(plot, foot),
+    data: aimAt(foot === null ? plot : standOn(plot, foot), data.goal),
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -137,6 +137,6 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
         ...(secondAxis ? { y1: valueScale('right', valuesOf(data, combo, 'line'), steps, theme, valueLabels) } : {}),
       },
     },
-    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme), crosshair(theme.baseline), ...(data.goal === undefined ? [] : [goalLine(theme, data.goal)])],
+    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), footWords(theme), crosshair(theme.baseline), goalLine(theme)],
   };
 }

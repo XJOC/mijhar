@@ -8,7 +8,7 @@ import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
 import { pieConfig } from './pieConfig';
 import { COLUMN_SHARE, plotWords, THICKEST_COLUMN, WORD_LINE, type PlotFace, type PlotWords } from './plotFace';
-import { goalLine } from './goalLine';
+import { aimAt, goalLine } from './goalLine';
 import { crosshair, DIMMED_ALPHA, dimOthers, litPoint } from './plotMarks';
 import { columnWords, footWords, pointWords, standOn, writeOn } from './plotWords';
 import { piled, shareLabel } from './stack';
@@ -297,7 +297,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
   const plot = { labels: data.labels, datasets: datasetsFor(data, type, theme, face, words) };
   return {
     type: type === 'bar' ? 'bar' : 'line',
-    data: foot === null ? plot : standOn(plot, foot),
+    data: aimAt(foot === null ? plot : standOn(plot, foot), data.goal),
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -332,7 +332,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         },
       },
     },
-    plugins: [...(data.goal === undefined ? [] : [goalLine(theme, data.goal)]), ...axisPlugins(type, theme, face, drill)],
+    plugins: [goalLine(theme), ...axisPlugins(type, theme, face, drill)],
   };
 }
 
