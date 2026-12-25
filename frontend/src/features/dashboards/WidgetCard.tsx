@@ -36,6 +36,8 @@ interface WidgetCardProps {
   place?: Cell | undefined;
   /** The number that leads the board, on the brand's colour. */
   lead?: boolean;
+  /** Nothing stands beside it on a phone, so it takes the row. */
+  alone?: boolean;
 }
 
 interface CardCellProps {
@@ -52,13 +54,14 @@ interface CardCellProps {
   /** The card's saved cell on an arranged tab; without one it flows. */
   place?: Cell | undefined;
   lead?: boolean;
+  alone?: boolean;
 }
 
 // How large a figure may grow in a cell of one, two or three rows (`--figure-max`); one row is the drawing's own default.
 const FIGURE_ROOM = ['', '', 'phone:[--figure-max:176px]', 'phone:[--figure-max:200px]'] as const;
 
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
-export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place, lead = false }: CardCellProps) {
+export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place, lead = false, alone = false }: CardCellProps) {
   const headingId = useId();
   const { result } = cardState(widget, run);
   const compact = isCompactCard(widget.chart_type, widget.visual_config, result);
@@ -71,7 +74,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       data-card={widget.id}
       data-lead={lead ? '' : undefined}
       style={placed.style}
-      className={`group/card ${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${FIGURE_ROOM[widget.height] ?? ''} ${cellRoom(layout)} ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type, widget.visual_config)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`group/card ${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} @container relative flex min-h-0 min-w-0 flex-col overflow-hidden ${lead ? 'bg-field' : 'bg-panel'} ${FIGURE_ROOM[widget.height] ?? ''} ${cellRoom(layout)} ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type, widget.visual_config, alone)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
@@ -133,7 +136,7 @@ function useCard({ widget, filters, actions, alertsAllowed }: Pick<WidgetCardPro
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, alertsAllowed = false, databaseName, place, lead = false }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions, alertsAllowed = false, databaseName, place, lead = false, alone = false }: WidgetCardProps) {
   const { run, restricted, hideSource, tools, receipt, saving, setSaving } = useCard({ widget, filters, actions, alertsAllowed });
   const off = restricted || widget.visual_config.pivot_levels !== undefined || widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
@@ -151,6 +154,7 @@ export function WidgetCard({ widget, layout, filters, actions, alertsAllowed = f
       info={info}
       place={place}
       lead={lead}
+      alone={alone}
       header={(headingId, compact) => (
         <WidgetHeader
           lead={lead}

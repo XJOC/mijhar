@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChartType, Widget } from '../../api/types';
-import { boardClass, boardPlaces, growsOnPhone, orderWidgets, placedProps, rowSpanClass, spanClass } from './grid';
+import { aloneOnPhone, boardClass, boardPlaces, growsOnPhone, orderWidgets, placedProps, rowSpanClass, spanClass } from './grid';
 
 const TYPES: readonly ChartType[] = ['kpi', 'progress', 'gauge', 'line', 'area', 'bar', 'pie', 'table', 'hbar', 'combo', 'funnel'];
 
@@ -76,6 +76,28 @@ describe('spanClass', () => {
         expect(spanClass(width, type), `${type} ${String(width)}`).toContain(half ? 'max-phone:col-span-1' : 'max-phone:col-span-2');
       }
     }
+  });
+});
+
+describe('aloneOnPhone', () => {
+  const card = (id: number, chart_type: Widget['chart_type'], width = 6, height = 1): Widget => ({ ...widget(id, id), chart_type, width, height });
+  const alone = (cards: Widget[]) => [...aloneOnPhone(cards)];
+
+  it('names the last of an odd number of half cards that stand together', () => {
+    expect(alone([card(1, 'kpi'), card(2, 'kpi'), card(3, 'kpi'), card(4, 'bar', 12)])).toEqual([3]);
+    expect(alone([card(1, 'line', 24), card(2, 'kpi'), card(3, 'heading', 24), card(4, 'gauge')])).toEqual([2, 4]);
+  });
+
+  it('names none where they come in pairs', () => {
+    expect(alone([card(1, 'kpi'), card(2, 'kpi'), card(3, 'bar', 12), card(4, 'kpi'), card(5, 'progress')])).toEqual([]);
+  });
+
+  it('leaves cards of different heights as they are, which may fill the gap between them', () => {
+    expect(alone([card(1, 'kpi', 6, 2), card(2, 'kpi'), card(3, 'kpi')])).toEqual([]);
+  });
+
+  it('gives the one it names the whole row of a phone, and leaves a wider board as it was', () => {
+    expect(spanClass(6, 'kpi', undefined, true)).toBe('col-span-6 max-phone:col-span-2 phone:@max-[720px]/board:col-span-12');
   });
 });
 

@@ -1,6 +1,6 @@
 import type { Layout, PublicWidget } from '../../api/types';
 import { cardOf, leadCard } from '../dashboards/cardKind';
-import { boardClass, boardPlaces, growsOnPhone } from '../dashboards/grid';
+import { aloneOnPhone, boardClass, boardPlaces, growsOnPhone } from '../dashboards/grid';
 import { boardSegments } from '../dashboards/tabs';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { PublicCard } from './PublicCard';
@@ -16,6 +16,7 @@ interface PublicBoardProps {
 export function PublicBoard({ token, widgets, layout }: PublicBoardProps) {
   const places = boardPlaces(widgets);
   const lead = leadCard(widgets);
+  const alone = aloneOnPhone(widgets);
   return (
     <>
       {boardSegments(widgets).map((segment) =>
@@ -28,7 +29,7 @@ export function PublicBoard({ token, widgets, layout }: PublicBoardProps) {
               return card.kind === 'text' ? (
                 <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={undefined} place={places.get(widget.id)} />
               ) : (
-                <PublicCard key={widget.id} token={token} widget={card.widget} layout={layout} place={places.get(widget.id)} lead={widget.id === lead} />
+                <PublicCard key={widget.id} token={token} widget={card.widget} layout={layout} place={places.get(widget.id)} lead={widget.id === lead} alone={alone.has(widget.id)} />
               );
             })}
           </div>

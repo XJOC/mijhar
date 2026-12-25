@@ -86,9 +86,30 @@ export function halfOnPhone(width: number, kind: Widget['chart_type'], visual?: 
   return isKpiLike(kind) && clampWidth(width) <= THIRD && visual?.period === undefined;
 }
 
-/** The column span of a widget: its width on 24 columns, and one or both of the two a phone has (`halfOnPhone`). */
-export function spanClass(width: number, kind: Widget['chart_type'], visual?: Pick<VisualConfig, 'period'>): string {
-  const phone = halfOnPhone(width, kind, visual) ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
+/**
+ * The half cards a phone would leave beside an empty half, the last of an odd number together: each takes its whole row.
+ * Cards of different heights fit into one another, so where they are mixed none is widened. `widgets` come in board order.
+ */
+export function aloneOnPhone(widgets: readonly Pick<Widget, 'id' | 'width' | 'height' | 'chart_type' | 'visual_config'>[]): ReadonlySet<number> {
+  const alone = new Set<number>();
+  const half = (widget: (typeof widgets)[number] | undefined) => widget !== undefined && halfOnPhone(widget.width, widget.chart_type, widget.visual_config);
+  let first = 0;
+  widgets.forEach((widget, index) => {
+    if (!half(widget)) {
+      first = index + 1;
+    } else if (!half(widgets[index + 1])) {
+      const together = widgets.slice(first, index + 1);
+      if (together.length % 2 === 1 && together.every(({ height }) => height === widget.height)) {
+        alone.add(widget.id);
+      }
+    }
+  });
+  return alone;
+}
+
+/** The column span of a widget: its width on 24 columns, and one or both of the two a phone has (`halfOnPhone`, `aloneOnPhone`). */
+export function spanClass(width: number, kind: Widget['chart_type'], visual?: Pick<VisualConfig, 'period'>, alone = false): string {
+  const phone = halfOnPhone(width, kind, visual) && !alone ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
   const narrow = halfOnPhone(width, kind) ? 'phone:@max-[720px]/board:col-span-12' : 'phone:@max-[720px]/board:col-span-24';
   return `${columnSpan(width)} ${phone} ${narrow}`;
 }

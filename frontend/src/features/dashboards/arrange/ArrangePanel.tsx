@@ -11,6 +11,7 @@ import { t } from '../../../i18n';
 import { cardGlyph, cardListTitle, cardTypeLabel } from '../../editor/cardLabels';
 import { widthLabel } from '../../../i18n/list';
 import { isKpiLike } from '../cardKind';
+import { aloneOnPhone, halfOnPhone } from '../grid';
 import { COLUMNS } from '../units';
 import { BoardMap, type MapActions } from './BoardMap';
 import { KEYS_ID } from './boardLook';
@@ -44,6 +45,8 @@ function Selected({ widgets, session, onSize, onMatch }: Pick<PanelProps, 'widge
       </section>
     );
   }
+  const cards = order.flatMap(({ id, width, height }) => widgets.filter((item) => item.id === id).map((item) => ({ ...item, width, height })));
+  const half = halfOnPhone(box.width, widget.chart_type, widget.visual_config) && !aloneOnPhone(cards).has(box.id);
   return (
     <section aria-label={t('arrange.selected')} className={`${GROUP} max-phone:scroll-mt-[40dvh] max-phone:px-0 max-phone:gap-1.5`}>
       <div>
@@ -61,7 +64,7 @@ function Selected({ widgets, session, onSize, onMatch }: Pick<PanelProps, 'widge
       <SizeControls box={box} onSize={(patch) => onSize(box.id, patch)} />
       {!box.heading && box.width === COLUMNS && <p className="text-label text-muted">{t('arrange.wide_note')}</p>}
       {session.held?.how === 'keys' && <p className="text-label text-accent-text">{t('arrange.held_note')}</p>}
-      <p className="text-label text-muted">{phoneLine(widget, box, index, order.length)}</p>
+      <p className="text-label text-muted">{phoneLine(half, index, order.length)}</p>
     </section>
   );
 }

@@ -9,7 +9,7 @@ import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';
 import { cardOf, leadCard } from './cardKind';
 import { cardEditorPath } from './cardTools';
-import { boardClass, boardPlaces, growsOnPhone } from './grid';
+import { aloneOnPhone, boardClass, boardPlaces, growsOnPhone } from './grid';
 import { linkedPair } from './linkedFilters';
 import { boardSegments } from './tabs';
 import { HeadingCard, TextCard } from './TextCards';
@@ -53,11 +53,13 @@ interface BoardCardProps {
   databaseName: string | null;
   place: Cell | undefined;
   lead: boolean;
+  /** Nothing stands beside it on a phone, so it takes the row. */
+  alone: boolean;
 }
 
 /** One card. Memoized, so a card moved in arrange mode is not drawn again: only its frame is. */
 const BoardCard = memo(function BoardCard(props: BoardCardProps) {
-  const { widget, width, height, layout, filters, onClearFilters, editTo, locked, questionTo, savable, databaseName, place, lead } = props;
+  const { widget, width, height, layout, filters, onClearFilters, editTo, locked, questionTo, savable, databaseName, place, lead, alone } = props;
   const sized = useMemo(
     () => (widget.width === width && widget.height === height ? widget : { ...widget, width, height }),
     [widget, width, height],
@@ -66,7 +68,7 @@ const BoardCard = memo(function BoardCard(props: BoardCardProps) {
   return card.kind === 'text' ? (
     <TextCard widget={card.widget} layout={layout} editTo={editTo} place={place} />
   ) : (
-    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} alertsAllowed={props.alertsAllowed} databaseName={databaseName} place={place} lead={lead} />
+    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} alertsAllowed={props.alertsAllowed} databaseName={databaseName} place={place} lead={lead} alone={alone} />
   );
 });
 
@@ -109,6 +111,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, edit
   const alertsAllowed = admin && board.isSuccess && !board.data.widgets.some(isPrivateCard) && linkedPair(board.data.filters) === undefined;
   const places = boardPlaces(widgets);
   const lead = leadCard(widgets);
+  const alone = aloneOnPhone(widgets);
   const draw = (widget: Widget) => (
     <CardFrame key={widget.id} store={store} id={widget.id}>
       {(look) => (
@@ -129,6 +132,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, edit
           databaseName={admin && !widget.shared_metric ? databaseName(widget.project_id) : null}
           place={places.get(widget.id)}
           lead={widget.id === lead}
+          alone={alone.has(widget.id)}
         />
       )}
     </CardFrame>

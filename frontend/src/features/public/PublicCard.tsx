@@ -22,9 +22,11 @@ interface PublicCardProps {
   place?: Cell | undefined;
   /** The number that leads the board, on the brand's colour. */
   lead: boolean;
+  /** Nothing stands beside it on a phone, so it takes the row. */
+  alone?: boolean;
 }
 
-export function PublicCard({ token, widget, layout, place, lead }: PublicCardProps) {
+export function PublicCard({ token, widget, layout, place, lead, alone }: PublicCardProps) {
   const run = usePublicRun(token, widget.id);
   // `off` turns every mark into plain drawing: no filter, no rows menu, no pointer.
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: false, off: true }), [widget.id, widget.title]);
@@ -38,6 +40,7 @@ export function PublicCard({ token, widget, layout, place, lead }: PublicCardPro
       info={info}
       place={place}
       lead={lead}
+      alone={alone}
       header={(headingId, compact) => (
         <CardHeader
           title={widget.title}
