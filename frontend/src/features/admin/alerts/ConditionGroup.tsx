@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { Field, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
-import { columnSuggestions, groupLimit, isNumberCard, opsFor, picksFor, plainLimit, type AlertDraft, type CardRef } from './alertDraft';
+import { columnSuggestions, groupLimit, isNumberCard, opsFor, picksFor, plainLimit, typedLimit, type AlertDraft, type CardRef } from './alertDraft';
 import { Group, Hint, SegmentedField } from './GroupShell';
 import type { AlertPick } from '../../../api/types';
 
@@ -34,7 +34,14 @@ function LimitInput({ limit, onLimit, ...props }: ComponentProps<'input'> & { li
       inputMode="decimal"
       autoComplete="off"
       value={limit}
-      onChange={(event) => onLimit(event.target.value)}
+      onChange={({ currentTarget: input }) => {
+        const typed = typedLimit(input.value, input.selectionStart ?? input.value.length);
+        flushSync(() => onLimit(typed.limit));
+        // React leaves the caret at the end of a text that it writes itself.
+        if (input.selectionStart !== typed.caret) {
+          input.setSelectionRange(typed.caret, typed.caret);
+        }
+      }}
       onMouseDown={startTyping}
       onFocus={(event) => {
         if (plain !== limit) {

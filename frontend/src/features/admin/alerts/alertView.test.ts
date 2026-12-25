@@ -56,6 +56,19 @@ test('on a German page the sentence reads "1.250" in the field as the thousand i
   expect(text('1250,5')).toContain('1.250,5');
 });
 
+test('the sentence of a saved alert writes its limit with the signs of the page', async () => {
+  const limitOf = (parts: { text: string }[]) => parts.map((part) => part.text);
+  expect(limitOf(sentenceOf({ ...ALERT, limit: '1250000.500' }))).toContain('1,250,000.500');
+  vi.stubGlobal('navigator', { languages: ['de'], language: 'de' });
+  vi.resetModules();
+  const german = await import('./alertView');
+  // The server's "10.500" is ten and a half, never ten thousand five hundred.
+  expect(limitOf(german.sentenceOf({ ...ALERT, limit: '10.500' }))).toContain('10,500');
+  expect(limitOf(german.sentenceOf({ ...ALERT, limit: '1250000.5' }))).toContain('1.250.000,5');
+  // Written once: read again, its "1.250" would be one and a quarter.
+  expect(limitOf(german.sentenceOf({ ...ALERT, limit: '1250' }))).toContain('1.250');
+});
+
 test('the sentence names the set filters with the labels the alert carries', () => {
   const parts = sentenceOf({ ...ALERT, filters: { day: ['@day:0'] }, filter_labels: { day: 'اليوم' } });
   expect(parts.map((part) => part.text).join('')).toContain('على 50، بالفلاتر اليوم اليوم.');

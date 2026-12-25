@@ -227,6 +227,18 @@ export function plainLimit(text: string): string {
 }
 
 /**
+ * The field's text and caret after a change. Separators typed or pasted by hand leave once the number reads as one with
+ * thousands, for the same reason: a zero taken from "10,000" would leave "10,00", which reads as ten.
+ */
+export function typedLimit(text: string, caret: number): { limit: string; caret: number } {
+  if (!isLimit(text) || normalizeLimit(text).includes('.')) {
+    return { limit: text, caret };
+  }
+  const digits = (part: string) => part.replace(/[.,\u066c\s]/g, '');
+  return { limit: digits(text), caret: digits(text.slice(0, caret)).length };
+}
+
+/**
  * "تحت" with "اليوم": today's number starts at zero and only grows, so a "below" condition holds every morning.
  * The editor warns, and saving stays possible (docs/design/alerts.md, Editor).
  */

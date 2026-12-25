@@ -116,7 +116,7 @@ A workbench like the scheduled report editor: no tree above 760px, a breadcrumb 
   2. *الشرط:*
      - For a card that is not a KPI-like one: "العمود" and "الرقم من" ("آخر صف", "المجموع", "الأكبر", "الأصغر"; bars offer the last three only).
      - A segmented control: "فوق حد", "تحت حد", and "تظهر صفوف" (tables only).
-     - "الحد": a 36px mono field, LTR, end-aligned, with the unit after it (the riyal symbol, "%", "يوم"). The thousands separators leave the field while someone types in it and come back when it loses focus, so a digit added to "1,000" makes ten thousand. The limit is written with them, as it was read, everywhere it is said: the hint, the sentence, the list and the inspector.
+     - "الحد": a 36px mono field, LTR, end-aligned, with the unit after it (the riyal symbol, "%", "يوم"). The thousands separators leave the field while someone types in it and come back when it loses focus, so a digit added to "1,000" makes ten thousand. Separators typed or pasted by hand leave as soon as the number reads as one with thousands. The limit is written with them, as it was read, everywhere it is said: the hint, the sentence, the list and the inspector.
      - A hint that fixes the edge case: "يتحقق الشرط حين يزيد الرقم على 50. الرقم 50 نفسه لا يكفي."
   3. *قيم الفلاتر:*
      - **Period:** the period chip from `find.md` with "اليوم" added to its three presets, and **no custom dates**: two fixed dates never change, so no alert can watch them. The popover has no comparison line.
