@@ -91,7 +91,7 @@ Choose **Cancel preview** to keep the original or **Publish changes to all cards
 ## Sharing and revocation
 
 - Use dashboards without public links, alerts or scheduled reports for linked filters, period comparisons and shared metrics. Paused alerts and reports still count. Comparison and metric cards require sign-in and exclude downloads and detail rows. A dashboard holding one of these cards has no whole-dashboard Excel or YAML download. Download its other cards one by one. Multi-level pivots show grouped cells only and exclude alerts and scheduled reports.
-- A link or metric grants no SQL or source access. Non-admin viewers need folder access and **All fields** on every protected source used by the dashboard. [Selected-column browsing](deploy/fields-en.md) is insufficient. Removing a role’s destination access blocks that jump for its members even from an old link.
+- A link or metric grants no SQL or source access. Non-admin viewers need folder access and **all tables and columns** of every protected database used by the dashboard. [Browsing chosen columns](deploy/fields-en.md) is not enough. Removing a role’s destination access blocks that jump for its members even from an old link.
 - If a field disappears, affected calculations stop. An administrator must map a replacement with the same meaning and unit, open the sample and approve the new link.
 - To test withdrawal on the example model, choose **Review model → Withdraw model → Confirm withdrawal**. Dependent questions and metrics stop for everyone. Restoring model approval alone does not republish withdrawn metrics.
 - Changing a database connection, including its password alone, or deactivating it withdraws all of its models. Afterwards, approve each model again, then republish its metrics.

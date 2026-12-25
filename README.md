@@ -30,7 +30,7 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 [Try six tasks with four sample orders](docs/analytics.md). Link region and city filters, open another dashboard from a bar, compare complete days and count buyers across pivot levels. Then approve a data model and review how a discount changes a shared sales metric.
 
-**Check access first.** Links grant no access. Non-admins need folder access and **All fields** on every protected source a dashboard uses. Browsing selected columns still exposes **all rows**. [Field permissions and safe schema changes](docs/deploy/fields-en.md)
+**Check access first.** Links grant no access. Non-admins need folder access and **all tables and columns** of every protected database a dashboard uses. Browsing chosen columns still exposes **all rows**. [Table and column permissions, and safe schema changes](docs/deploy/fields-en.md)
 
 ## Quick start
 
@@ -84,7 +84,7 @@ The [v2.12.1 release](https://github.com/XJOC/mijhar/releases/tag/v2.12.1) inclu
 
 The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in MijaScope before publishing. Upgrade both ends together and retire any password-based connector settings. Use Node.js 22.13 or later.
 
-Open **Connect an AI assistant** from your account menu. Set up the local client, then separately approve the names to share. Keep the one-time private file out of chat and client configuration. Linking requires a role sharing policy, folder Build permission, SQL access and all fields on a protected source. Losing eligibility revokes the link. Publishing checks every viewer’s access to protected sources again, even when the audience size stays the same.
+Open **Connect an AI assistant** from your account menu. Set up the local client, then separately approve the names to share. Keep the one-time private file out of chat and client configuration. Linking requires a role sharing policy, folder Build permission, SQL access and all tables and columns of a protected database. Losing eligibility revokes the link. Publishing checks every viewer’s access to protected sources again, even when the audience size stays the same.
 
 For separate manual drafting, the [authoring guide](frontend/public/llms.txt) includes a synthetic example. Only disclose information approved for the assistant provider. Keep credentials, private rows, results and connection details out of chat.
 

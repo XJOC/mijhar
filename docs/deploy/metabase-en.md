@@ -13,7 +13,7 @@ Both workflows are available in **v2.8.1**. The expanded [repeat-import report](
 
 Neither upgrading nor mapping a Metabase database enables protection. For MySQL or MariaDB, an administrator must [review every role and confirm protection on the connection](fields-en.md). Metabase field filters are query inputs and grant no access.
 
-Check the mapped connections for reused questions, detail queries and filter values. A viewer needs folder access and all fields on every protected source. A single filter on a second source can hide the whole dashboard from someone who can browse selected columns. Public links, alerts and scheduled reports are unavailable for protected dashboards. Layout matching also checks access at preview and application. A suspended source can block a match even for an administrator.
+Check the mapped connections for reused questions, detail queries and filter values. A viewer needs folder access and all tables and columns of every protected database. A single filter on a second database can hide the whole dashboard from someone who only browses chosen columns. Public links, alerts and scheduled reports are unavailable for protected dashboards. Layout matching also checks access at preview and application. A suspended source can block a match even for an administrator.
 
 ## 1. Preview a content import
 
