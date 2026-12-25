@@ -75,8 +75,8 @@ docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v m
 ```
 
 1. Open <http://localhost:8080> using that exact address. Create the admin account with your name, email and a password of 10 to 128 characters.
-2. In [Database connections](http://localhost:8080/settings/databases), enter a display name and an identifier such as `shop-1` using lowercase English letters, digits and hyphens. Choose the database type, fill in the connection fields and select **Add database**. For MySQL or MariaDB on this computer, use `host.docker.internal` as the host. For SQLite or PostgreSQL, enter the environment variable’s name.
-3. Open the database by name under **All databases**. Select **Test connection** and wait for **Connection succeeded**.
+2. In [Database connections](http://localhost:8080/settings/databases), select **Add database**. Enter a display name, choose the database type and fill in the connection fields, then select **Add database**. For MySQL or MariaDB on this computer, use `host.docker.internal` as the host. For SQLite or PostgreSQL, enter the environment variable’s name.
+3. The database’s page opens and tests the connection. Wait for **Database added, and the connection works**. If it fails, correct the fields and save: every save tests again.
 4. On **Home**, select **New project** and give it a name. In the project, choose **New → New dashboard**. On mobile, **+** opens the New menu.
 5. Choose **New → SQL query**. Name your question, select the database and enter a read-only query. Choose **Run**, then **Save question**. With MySQL or MariaDB, **New → Question** also offers a visual builder.
 6. On the saved question page, select **Add to a dashboard**, choose the dashboard and confirm with **Add to dashboard**.

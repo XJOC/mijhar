@@ -15,11 +15,13 @@ docker run -d --name mijhar --restart unless-stopped \
 
 1. Open <http://localhost:8080>. Type the address exactly like this: Mijhar accepts changes only from the address it was started with, which is `http://localhost:8080` unless `PUBLIC_URL` says otherwise. `127.0.0.1` is another address to the browser.
 2. The setup page asks for your email, your name and a password (10 to 128 characters). It creates the admin and signs you in (section 6).
-3. Open [Database connections](http://localhost:8080/settings/databases). Enter a display name and an identifier such as `shop-1` using lowercase English letters, digits and hyphens. Select the database type.
+3. Open [Database connections](http://localhost:8080/settings/databases) and select **Add database**. Enter a display name and select the database type.
    - For MySQL or MariaDB, enter the host, port, user, password and database name. On Docker Desktop, use `host.docker.internal` to reach a database on this computer.
    - For PostgreSQL, enter the environment variable name (for example `SALES_DB_URL`) and schema name (for example `public`).
    - For SQLite, enter the environment variable name (for example `SALES_DB_FILE`).
-4. Select **Add database**. Under **All databases**, open the database by name and select **Test connection**. Once you see **Connection succeeded**, [create your first dashboard](#your-first-dashboard).
+4. Select **Add database**. The database's page opens and tests the connection. Once you see **Database added, and the connection works**, [create your first dashboard](#your-first-dashboard). If it fails, correct the fields and save: every save tests again.
+
+The identifier and the limits of a result (rows, size and time) are on the line **Identifier and limits**. The identifier is filled in from the database name.
 
 Inside the container, `localhost` refers to Mijhar itself. On Linux without Docker Desktop, add `--add-host=host.docker.internal:host-gateway` to the command and let the database listen on an address the container can reach.
 
@@ -318,8 +320,8 @@ A project can read a SQLite file. Mijhar opens it **read-only** and never create
 
 1. Put the file's address in the server's environment, like any other database URL (section 3). It starts with `sqlite://` and an **absolute** path, so there are three slashes: `SALES_DB_FILE=sqlite:///data/sales.db`. The path is taken exactly as written: a space is a space, `%20` is not decoded, and a `?` with options is refused (`sqlite:///data/sales.db?mode=rwc` is an error, not a way to open the file for writing).
 2. Make sure the user running Mijhar can read the file. For Docker, mount it using the command below when starting the container.
-3. In **Settings → Database connections**, enter a display name and an identifier such as `sales` using lowercase English letters, digits and hyphens. Select **SQLite**, enter the variable name (`SALES_DB_FILE`) and select **Add database**. Mijhar supplies the database name `main`.
-4. Under **All databases**, open the database by name and select **Test connection**. Wait for **Connection succeeded**, then [create your first dashboard](#your-first-dashboard).
+3. In **Settings → Database connections**, select **Add database**. Enter a display name, select **SQLite**, enter the variable name (`SALES_DB_FILE`) and select **Add database**. Mijhar supplies the database name `main`.
+4. The database's page opens and tests the connection. Wait for **Database added, and the connection works**, then [create your first dashboard](#your-first-dashboard).
 
 Do not point a project at Mijhar's own database (`mijhar.db`): it holds every person's password hash and every query that was run, and whoever may run SQL on that project could read them.
 
