@@ -13,6 +13,7 @@ enum SettingKey {
     PrimaryColor,
     SecondColor,
     ChartMode,
+    Currency,
     SignInGoogle,
     SignInDomains,
     SignInAutoCreate,
@@ -26,6 +27,7 @@ impl SettingKey {
             Self::PrimaryColor => "primary_color",
             Self::SecondColor => "second_color",
             Self::ChartMode => "chart_mode",
+            Self::Currency => "currency",
             Self::SignInGoogle => "signin_google",
             Self::SignInDomains => "signin_domains",
             Self::SignInAutoCreate => "signin_auto_create",
@@ -62,18 +64,22 @@ pub struct IdentitySettings {
     pub primary_color: Option<String>,
     pub second_color: Option<String>,
     pub chart_mode: ChartMode,
+    /// An ISO 4217 code: what every amount is in.
+    pub currency: Option<String>,
 }
 
-/// The four keys in one query.
+/// The five keys in one query.
 pub async fn identity(pool: &SqlitePool) -> Result<IdentitySettings, StoreError> {
     type Row = (
         Option<String>,
         Option<String>,
         Option<String>,
         Option<ChartMode>,
+        Option<String>,
     );
-    let (product_name, primary_color, second_color, chart_mode): Row = sqlx::query_as(
+    let (product_name, primary_color, second_color, chart_mode, currency): Row = sqlx::query_as(
         "SELECT (SELECT value FROM app_settings WHERE key = ?), \
+                (SELECT value FROM app_settings WHERE key = ?), \
                 (SELECT value FROM app_settings WHERE key = ?), \
                 (SELECT value FROM app_settings WHERE key = ?), \
                 (SELECT value FROM app_settings WHERE key = ?)",
@@ -82,6 +88,7 @@ pub async fn identity(pool: &SqlitePool) -> Result<IdentitySettings, StoreError>
     .bind(SettingKey::PrimaryColor.as_str())
     .bind(SettingKey::SecondColor.as_str())
     .bind(SettingKey::ChartMode.as_str())
+    .bind(SettingKey::Currency.as_str())
     .fetch_one(pool)
     .await?;
     Ok(IdentitySettings {
@@ -89,10 +96,11 @@ pub async fn identity(pool: &SqlitePool) -> Result<IdentitySettings, StoreError>
         primary_color,
         second_color,
         chart_mode: chart_mode.unwrap_or_default(),
+        currency,
     })
 }
 
-/// Writes all four together; a `None` removes its row.
+/// Writes all five together; a `None` removes its row.
 pub async fn set_identity(
     pool: &SqlitePool,
     identity: &IdentitySettings,
@@ -101,6 +109,7 @@ pub async fn set_identity(
         (SettingKey::ProductName, &identity.product_name),
         (SettingKey::PrimaryColor, &identity.primary_color),
         (SettingKey::SecondColor, &identity.second_color),
+        (SettingKey::Currency, &identity.currency),
     ];
     let mut tx = pool.begin().await?;
     for (key, value) in texts {
@@ -117,6 +126,15 @@ pub async fn set_identity(
         .await?;
     tx.commit().await?;
     Ok(())
+}
+
+/// The currency alone, for a message; `None` is a missing row.
+pub async fn currency(pool: &SqlitePool) -> Result<Option<String>, StoreError> {
+    let value = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+        .bind(SettingKey::Currency.as_str())
+        .fetch_optional(pool)
+        .await?;
+    Ok(value)
 }
 
 /// The one value of `signin_auto_create` that means on; the row is deleted

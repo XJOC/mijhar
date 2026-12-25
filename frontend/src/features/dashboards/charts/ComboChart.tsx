@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { useMarks } from '../drillContext';
-import { RiyalSymbol } from '../../../components/Riyal';
+import { CurrencySign } from '../../../components/Amount';
 import { t } from '../../../i18n';
 import { resolveAxes } from './axes';
 import { CanvasMarks } from './CanvasMarks';
@@ -50,22 +50,22 @@ function Legend({ combo, colors }: { combo: Combo; colors: readonly string[] }) 
   );
 }
 
-/** One axis's mark: the swatch of its series and the riyal symbol when it counts money. */
+/** One axis's mark: the swatch of its series and the currency's sign when it counts money. */
 function AxisMark({ combo, kind, colors }: { combo: Combo; kind: SeriesKind; colors: readonly string[] }) {
   const index = combo.kinds.indexOf(kind);
   const series = combo.data.series[index];
   return (
     <span className="flex items-center gap-1.5 text-label text-muted">
       <Swatch kind={kind} color={colors[index]} />
-      {series?.money === true && !(kind === 'bar' && combo.data.stack === 'percent') && <RiyalSymbol />}
+      {series?.money === true && !(kind === 'bar' && combo.data.stack === 'percent') && <CurrencySign />}
     </span>
   );
 }
 
 /**
  * Two scales are named above their axes, in a one-row card too where the
- * legend is hidden, so they are never confused. One shared scale in riyals
- * needs only the symbol.
+ * legend is hidden, so they are never confused. One shared scale of
+ * amounts needs only the sign.
  */
 function AxisMarks({ combo, colors }: { combo: Combo; colors: readonly string[] }) {
   if (combo.secondAxis) {
@@ -78,7 +78,7 @@ function AxisMarks({ combo, colors }: { combo: Combo; colors: readonly string[] 
   }
   return combo.data.series.every((series) => series.money) ? (
     <span className="ms-auto text-label text-muted">
-      <RiyalSymbol />
+      <CurrencySign />
     </span>
   ) : null;
 }

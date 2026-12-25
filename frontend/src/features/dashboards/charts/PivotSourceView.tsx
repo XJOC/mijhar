@@ -1,6 +1,7 @@
 import { useContext, useId, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { currencyName } from '../../../components/currency';
 import { t, type MessageKey } from '../../../i18n';
 import { CardContext } from '../drillContext';
 import { PivotLevelsGrid } from './PivotLevelsGrid';
@@ -25,7 +26,7 @@ function Measure({ source, select, onReady }: MeasureProps) {
       <div className="min-w-0 flex-1 basis-60 wrap-anywhere" aria-live="polite" aria-atomic="true">
         <h3 ref={onReady} tabIndex={-1} className="max-phone:scroll-mt-16 max-[320px]:scroll-mt-28 text-control font-semibold text-ink">
           <bdi>{measure.as}</bdi> {t('pivotScreen.by')} <bdi>{column}</bdi>
-          {money && <span className="font-normal text-ink-2"> · {t('money.riyal')}</span>}
+          {money && <span className="font-normal text-ink-2"> · {currencyName()}</span>}
         </h3>
         <p id={description} className="text-label text-muted">{t(`pivotScreen.${measure.fn}`)}</p>
       </div>

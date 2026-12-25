@@ -3,6 +3,7 @@
 
 use axum::http::{Method, StatusCode};
 use bi_store::models::Role;
+use bi_store::repos::settings;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -30,7 +31,7 @@ async fn read(state: &AppState) -> Value {
 pub fn mijhar() -> Value {
     json!({
         "product_name": "مِجهَر", "primary_color": null, "second_color": null,
-        "chart_mode": "follow", "tokens": null,
+        "chart_mode": "follow", "currency": "SAR", "tokens": null,
         "logos": { "light": null, "dark": null },
     })
 }
@@ -38,7 +39,7 @@ pub fn mijhar() -> Value {
 fn input(name: &str, primary: Option<&str>, second: Option<&str>) -> Value {
     json!({
         "product_name": name, "primary_color": primary, "second_color": second,
-        "chart_mode": "follow",
+        "chart_mode": "follow", "currency": "SAR",
     })
 }
 
@@ -60,7 +61,7 @@ async fn a_saved_identity_comes_back_with_its_tokens_to_anyone() {
     assert_eq!(sent.status, StatusCode::OK);
     let saved = json!({
         "product_name": "لوحات الرواسي", "primary_color": "#2747A8",
-        "second_color": "#B8862B", "chart_mode": "follow",
+        "second_color": "#B8862B", "chart_mode": "follow", "currency": "SAR",
         "tokens": {
             "dark": { "accent": "#486ED3", "accent_text": "#648DF5", "on_accent": "#FFFFFF" },
             "light": { "accent": "#2747A8", "accent_text": "#2747A8", "on_accent": "#FFFFFF" },
@@ -118,7 +119,19 @@ async fn each_refusal_has_its_code_and_changes_nothing() {
     unknown_mode["chart_mode"] = json!("rainbow");
     let mut unknown_field = input("n", None, None);
     unknown_field["tokens"] = json!(null);
-    let unreadable = [unknown_mode, unknown_field, json!({ "product_name": "n" })];
+    let currency = |code: &str| {
+        let mut body = input("n", None, None);
+        body["currency"] = json!(code);
+        body
+    };
+    let unreadable = [
+        unknown_mode,
+        unknown_field,
+        json!({ "product_name": "n" }),
+        currency("usd"),
+        currency("US"),
+        currency("\"><b"),
+    ];
 
     let cases = cases
         .into_iter()
@@ -131,6 +144,22 @@ async fn each_refusal_has_its_code_and_changes_nothing() {
         assert_eq!(sent.body, json!({ "code": code }), "{body}");
     }
     assert_eq!(read(&state).await, mijhar());
+}
+
+#[tokio::test]
+async fn a_chosen_currency_is_read_by_anyone_and_the_riyal_leaves_no_row() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let cookie = admin(&state).await;
+    for (code, stored) in [("USD", Some("USD".to_owned())), ("SAR", None)] {
+        let mut body = input("مِجهَر", None, None);
+        body["currency"] = json!(code);
+        let sent = call(&state, Method::PUT, WRITE, &cookie, Some(body))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(read(&state).await["currency"], json!(code));
+        assert_eq!(settings::currency(&state.pool).await.unwrap(), stored);
+    }
 }
 
 #[tokio::test]

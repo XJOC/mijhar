@@ -28,7 +28,6 @@ const WEEKDAYS: [&str; 7] = [
     "الجمعة",
     "السبت",
 ];
-const UNIT: &str = " ر.س";
 
 /// What a message says. Everything here is text from the database or the
 /// request; none of it is trusted.
@@ -36,6 +35,8 @@ const UNIT: &str = " ر.س";
 pub struct ReportMail {
     pub report_name: String,
     pub project_name: String,
+    /// What follows an amount, with its space.
+    pub amount_unit: String,
     pub dashboard_title: String,
     pub sections: Vec<Section>,
     /// `(filter label, its values)` for the line under the title.
@@ -64,6 +65,12 @@ pub(super) struct Facts {
     pub(super) foot_line: String,
 }
 
+impl ReportMail {
+    pub(super) fn unit_of(&self, money: bool) -> &str {
+        if money { &self.amount_unit } else { "" }
+    }
+}
+
 pub fn render(mail: &ReportMail) -> Rendered {
     let facts = Facts::of(mail);
     let (html, shown) = html::build(mail, &facts);
@@ -85,7 +92,7 @@ impl Facts {
         };
         Self {
             subject: format!("{}: {when}", clip(&mail.report_name, MAX_CELL_CHARS)),
-            preheader: preheader(&mail.sections),
+            preheader: preheader(mail),
             dates_line,
             filters_line: filters_line(&mail.filters),
             schedule_line: schedule_line(mail.when),
@@ -102,7 +109,8 @@ impl Facts {
 
 /// The first card that is a number, with its change in words, so the figure
 /// reads from the inbox list. With none, how many cards the message has.
-fn preheader(sections: &[Section]) -> String {
+fn preheader(mail: &ReportMail) -> String {
+    let sections = &mail.sections;
     for section in sections {
         if let Section::Card {
             title,
@@ -116,7 +124,7 @@ fn preheader(sections: &[Section]) -> String {
             ..
         } = section
         {
-            let unit = unit_of(*money);
+            let unit = mail.unit_of(*money);
             let mut line = format!("{} {}{unit}", clip(title, 60), grouped(value));
             if let Some(change) = change_words(number, unit) {
                 line.push_str("، ");
@@ -130,10 +138,6 @@ fn preheader(sections: &[Section]) -> String {
         .filter(|section| matches!(section, Section::Card { .. }))
         .count();
     format!("{cards} بطاقات من اللوحة")
-}
-
-pub(super) fn unit_of(money: bool) -> &'static str {
-    if money { UNIT } else { "" }
 }
 
 /// "أعلى بـ 3,000 من 9,000": a word and a figure, never a sign, which a mail

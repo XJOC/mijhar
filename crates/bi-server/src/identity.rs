@@ -20,6 +20,8 @@ use self::palette::{Themed, Tokens};
 /// The product's name until the organization gives its own.
 pub const DEFAULT_NAME: &str = "مِجهَر";
 const MAX_NAME_CHARS: usize = 40;
+/// What amounts are in until the organization chooses another currency.
+pub const RIYAL: &str = "SAR";
 
 /// Why a part of the identity cannot be saved. Each is a `422` with its code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -103,6 +105,11 @@ pub fn check_name(name: &str) -> Result<&str, IdentityError> {
     }
 }
 
+/// Whether `code` has the shape of an ISO 4217 code. The browser names the currencies, so no list of them is kept here.
+pub fn is_currency(code: &str) -> bool {
+    code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_uppercase())
+}
+
 /// The identity in force: what is stored, and Mijhar's own where nothing is.
 #[derive(Debug, Clone)]
 pub struct Brand {
@@ -111,6 +118,8 @@ pub struct Brand {
     pub primary: Option<Rgb>,
     pub second: Option<Rgb>,
     pub chart_mode: ChartMode,
+    /// What every amount is in, as an ISO 4217 code.
+    pub currency: String,
     /// Derived from `primary` on every read, so a change of the rule reaches
     /// saved identities.
     pub tokens: Option<Themed<Tokens>>,
@@ -130,6 +139,7 @@ pub async fn load(pool: &SqlitePool) -> Result<Brand, StoreError> {
         primary,
         second: color(stored.second_color),
         chart_mode: stored.chart_mode,
+        currency: stored.currency.unwrap_or_else(|| RIYAL.to_owned()),
         tokens: primary.and_then(|brand| palette::tokens(brand).ok()),
         logos: logos::list(pool).await?,
     })

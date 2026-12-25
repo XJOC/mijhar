@@ -1,4 +1,5 @@
 import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
+import { writtenUnit } from '../../components/currency';
 import { t } from '../../i18n';
 import { resolveAxes } from './charts/axes';
 import { drawsBarList } from './charts/barLayout';
@@ -10,12 +11,12 @@ import { computeKpiSeries } from './charts/kpiSeries';
 const OVER_TIME: readonly ChartType[] = ['line', 'area', 'bar', 'combo', 'hbar', 'pie', 'waterfall'];
 
 /**
- * The unit the card's header says: amounts drawn with no riyal symbol of their own, which are upright columns, an
- * axis, several series, or a coloured table. A bar list and one line or area write the symbol beside their figures.
+ * The unit the card's header says: amounts drawn with no sign of their own, which are upright columns, an
+ * axis, several series, or a coloured table. A bar list and one line or area write the sign beside their figures.
  */
 function headerUnit(type: ChartType, visual: VisualConfig, result: QueryResult): string | null {
   if (type === 'pivot' && visual.pivot_levels === undefined) {
-    return visual.money.includes(visual.y[0] ?? '') ? t('chart.in_riyals') : null;
+    return visual.money.includes(visual.y[0] ?? '') ? writtenUnit() : null;
   }
   if (type !== 'line' && type !== 'area' && type !== 'bar') {
     return null;
@@ -30,7 +31,7 @@ function headerUnit(type: ChartType, visual: VisualConfig, result: QueryResult):
   }
   const money = series.length > 0 && series.every((one) => one.money);
   const carried = series.length === 1 && (type !== 'bar' || drawsBarList(type, visual, result));
-  return money && !carried ? t('chart.in_riyals') : null;
+  return money && !carried ? writtenUnit() : null;
 }
 
 /**

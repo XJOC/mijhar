@@ -33,7 +33,7 @@ export class SaveFailure extends Error {
   }
 }
 
-const VALUES: readonly (keyof Edits)[] = ['name', 'primary', 'second', 'mode', 'primaryText', 'secondText'];
+const VALUES: readonly (keyof Edits)[] = ['name', 'primary', 'second', 'mode', 'currency', 'primaryText', 'secondText'];
 
 /** Deleting the main logo takes the dark one with it. */
 async function removeLogos(identity: Identity, edits: Edits, saved: Identity, api: IdentityApi): Promise<Identity> {
@@ -50,7 +50,7 @@ async function removeLogos(identity: Identity, edits: Edits, saved: Identity, ap
 
 /**
  * Writes the draft: the new files first, since a file is what the server is most
- * likely to refuse and nothing has changed yet when it does; then the four
+ * likely to refuse and nothing has changed yet when it does; then the five
  * values; then the logos taken away; then the card shape, which is sent only
  * when it changed. A change of shape alone writes no identity. Answers with
  * the identity as it then is, the saved one itself when none was written.
@@ -58,7 +58,7 @@ async function removeLogos(identity: Identity, edits: Edits, saved: Identity, ap
 export async function saveIdentity(draft: Draft, edits: Edits, saved: Identity, api: IdentityApi = SERVER): Promise<Identity> {
   const written: (keyof Edits)[] = [];
   const steps = changed(saved, edits);
-  const shapeOnly = steps.shape && !(steps.name || steps.logo || steps.color || steps.charts);
+  const shapeOnly = steps.shape && !(steps.name || steps.logo || steps.color || steps.charts || steps.currency);
   let slot: Slot | null = null;
   try {
     let identity = saved;

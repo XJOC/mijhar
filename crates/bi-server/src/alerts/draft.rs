@@ -13,6 +13,7 @@ use super::value::Reading;
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
+use crate::mail::format::amount_unit;
 use crate::mail::{self, Content};
 use crate::routes::access::project_name;
 use crate::routes::card::Card;
@@ -61,11 +62,13 @@ async fn compose(
         added_by,
     };
     let project_name = project_name(&state.pool, card.found.folder_id).await?;
+    let amount_unit = amount_unit(&state.pool).await?;
     let scope = Scope {
         state,
         card,
         target: &target,
         project_name: &project_name,
+        amount_unit: &amount_unit,
     };
     let message = notify::compose(&scope, &rule, &about, &measured, None, now);
     Ok((email::render(&message), measured, channel))

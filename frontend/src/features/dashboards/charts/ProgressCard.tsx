@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { signEm } from '../../../components/currency';
 import { t, type MessageKey } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
 import { formatFigure } from './figure';
@@ -122,7 +123,7 @@ export function ProgressCard({ result, visual, title }: ProgressCardProps) {
   const { progress } = computed;
   // Without a ratio there is no foot, so the goal stays beside the figure in every cell.
   const moves = progress.ratio !== null;
-  const goalEm = GOAL_WORD_EM + (formatFigure(progress.goalCell).length + (progress.money ? 1.5 : 0)) * GOAL_CHAR_EM;
+  const goalEm = GOAL_WORD_EM + formatFigure(progress.goalCell).length * GOAL_CHAR_EM + (progress.money ? signEm() : 0);
   return (
     <div role="group" aria-label={progressText(title, progress)} className={`mt-0.5 flex flex-col gap-1.5 ${COMPARE_TEXT}`}>
       <div

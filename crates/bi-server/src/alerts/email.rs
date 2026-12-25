@@ -35,8 +35,8 @@ pub struct AlertMail {
     pub repeat: Repeat,
     pub reading: Reading,
     pub previous: Option<Previous>,
-    /// ` ر.س` after the figure when the column holds money.
-    pub money: bool,
+    /// `amount_unit` after the figure when the column holds money, else empty.
+    pub unit: String,
     /// `(filter label, its values)` for the line under the limit.
     pub filters: Vec<(String, String)>,
     /// The dashboard, opened with the same filters.
@@ -82,7 +82,7 @@ impl Facts {
             day(mail.checked_at, mail.offset),
             clock(mail.checked_at, mail.offset)
         );
-        let unit = if mail.money { " ر.س" } else { "" };
+        let unit = &mail.unit;
         let figure = match &mail.reading {
             Reading::Number(value) => format!("{}{unit}", grouped(value)),
             Reading::Rows(_) => String::new(),

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
 import { t } from '../../../i18n';
 import { figureEm } from './figureWidth';
 import { formatFixed } from './format';

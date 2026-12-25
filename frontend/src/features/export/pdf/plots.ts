@@ -1,4 +1,5 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { writtenUnit } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { seriesLabel, toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
 import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../dashboards/charts/chartConfig';
@@ -101,10 +102,10 @@ function comboLegend(combo: Combo, theme: ChartTheme, paint: Paint): Html {
   const money = !combo.secondAxis && combo.data.series.every((series) => series.money);
   const items = combo.data.series.map((series, index): LegendItem => {
     const line = combo.kinds[index] === 'line';
-    const notes = [line ? t('combo.right_axis') : '', series.money ? t('chart.in_riyals') : ''].filter((note) => note !== '');
+    const notes = [line ? t('combo.right_axis') : '', series.money ? writtenUnit() : ''].filter((note) => note !== '');
     return { name: seriesLabel(series), color: colors[index] ?? theme.accent, line, note: combo.secondAxis ? notes.join(' · ') : '' };
   });
-  return legendRow(items, money ? t('chart.in_riyals') : null, paint);
+  return legendRow(items, money ? writtenUnit() : null, paint);
 }
 
 export function comboBody(result: QueryResult, visual: VisualConfig, box: Box, rows: number, paint: Paint, theme: ChartTheme): Html {

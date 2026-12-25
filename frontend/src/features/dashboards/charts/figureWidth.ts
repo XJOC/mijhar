@@ -1,12 +1,10 @@
+import { signEm } from '../../../components/currency';
 import { POINT } from './format';
 
 // How far each character of the figures' face moves the line, in em, at its heaviest weight: the digits are all one
 // width, so a figure's room is known before it is drawn.
 const DIGIT = 0.559;
 const SIGNS: Partial<Record<string, number>> = { ',': 0.243, '.': 0.243, '-': 0.303, '%': 0.64, '+': 0.676, '\u2212': 0.676, ' ': 0.26 };
-
-/** The riyal symbol and the space after it, as `Amount` draws them. */
-const SYMBOL = 0.79;
 
 /** What follows the point is written at this share of the figure's size. */
 export const FRACTION = 0.46;
@@ -15,9 +13,9 @@ function advance(text: string): number {
   return [...text].reduce((sum, char) => sum + (SIGNS[char] ?? DIGIT), 0);
 }
 
-/** The width of a figure in em of its own size: the whole part, its small fraction and the riyal symbol. */
+/** The width of a figure in em of its own size: the whole part, its small fraction and the currency's sign. */
 export function figureEm(whole: string, fraction: string, money: boolean): number {
-  return advance(whole) + FRACTION * advance(fraction) + (money ? SYMBOL : 0);
+  return advance(whole) + FRACTION * advance(fraction) + (money ? signEm() : 0);
 }
 
 /**

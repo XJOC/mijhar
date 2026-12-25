@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { FLOATING } from '../../../components/menu';
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
 import { t } from '../../../i18n';
 import { seriesLabel, type ChartData } from './chartData';
 import type { Direction } from './chartConfig';

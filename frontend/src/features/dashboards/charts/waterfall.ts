@@ -1,4 +1,5 @@
 import type { Better, Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { currencyName } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { fill } from '../drill';
 import { formatFigure } from './figure';
@@ -155,7 +156,7 @@ export function computeWaterfall(result: QueryResult, visual: VisualConfig, limi
 
 export function waterfallText(title: string, waterfall: Waterfall): string {
   const { start, end, count, rise, fall, money } = waterfall;
-  const amount = (value: string) => money ? `${value} ${t('money.riyal')}` : value;
+  const amount = (value: string) => money ? `${value} ${currencyName()}` : value;
   const summary = [fill(t('waterfall.summary'), { title, count: formatNumber(count), start: amount(start), end: amount(end) })];
   if (rise !== undefined) {
     summary.push(fill(t('waterfall.biggest_rise'), { name: labelOf(rise.label), value: amount(signed(rise.value)) }));

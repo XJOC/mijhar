@@ -12,6 +12,8 @@ export interface Identity {
   primary_color: string | null;
   second_color: string | null;
   chart_mode: ChartMode;
+  /** ISO 4217: what every amount is in. "SAR" until the organization chooses. */
+  currency: string;
   tokens: Record<ThemeName, IdentityTokens> | null;
   logos: IdentityLogos;
 }
@@ -52,4 +54,6 @@ export interface IdentityInput {
   /** Checked only while `chart_mode` is `follow`; kept either way. */
   second_color: string | null;
   chart_mode: ChartMode;
+  /** Three capital letters. */
+  currency: string;
 }

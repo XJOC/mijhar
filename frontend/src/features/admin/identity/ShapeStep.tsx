@@ -2,7 +2,7 @@ import type { OutlineCard } from '../../../api/navigation';
 import type { Layout } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { Mini } from '../../browse/Mini';
-import { Hint, RadioTile } from './ui';
+import { Hint, NextStep, RadioTile } from './ui';
 import type { IdentityDraft } from './useIdentityDraft';
 
 /** An invented board that shows how the two shapes part their cards. */
@@ -20,7 +20,7 @@ const SHAPES: readonly { value: Layout; hint: MessageKey }[] = [
 ];
 
 /** The card shape of every dashboard and browse page, saved with the identity. */
-export function ShapeStep({ state }: { state: IdentityDraft }) {
+export function ShapeStep({ state, onNext }: { state: IdentityDraft; onNext: (step: number) => void }) {
   return (
     <>
       <div role="radiogroup" aria-label={t('identity.step_shape')} className="grid grid-cols-2 gap-2">
@@ -31,6 +31,7 @@ export function ShapeStep({ state }: { state: IdentityDraft }) {
         ))}
       </div>
       <Hint>{t('identity.shape_hint')}</Hint>
+      <NextStep to={5} onOpen={onNext} />
     </>
   );
 }

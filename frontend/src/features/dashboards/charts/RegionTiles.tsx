@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { spokenUnit } from '../../../components/currency';
 import { useTheme, type Theme } from '../../../components/theme';
 import { language, t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
@@ -27,7 +28,7 @@ interface TileProps {
 
 function Tile({ tile, index, marks, money, showValue, theme, colors }: TileProps) {
   const { value, name, short } = tile;
-  const figure = value ? value.figure + (money ? ' ' + t('reader.riyal') : '') : t('regions.missing');
+  const figure = value ? value.figure + (money ? ' ' + spokenUnit() : '') : t('regions.missing');
   const text = value?.level === 5 && theme === 'dark' ? 'text-on-accent' : 'text-ink';
   const base = value ? text : 'border-dashed text-muted';
   const selected = marks.lit(index) ? 'ring-2 ring-accent ring-inset' : '';

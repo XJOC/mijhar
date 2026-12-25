@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react';
 
 import type { QueryResult } from '../../../api/types';
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
+import { signLetters } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
@@ -18,12 +19,9 @@ export function useOnStage(ref: RefObject<HTMLElement | null>): boolean {
   return onStage;
 }
 
-// The riyal symbol and its space, in characters of the figure.
-const SYMBOL = 2;
-
 /** The longest figure a list writes beside its bars, in characters. */
 export function longestFigure(figures: readonly (string | null)[], money: boolean): number {
-  return Math.max(0, ...figures.map((figure) => (figure ?? t('value.null')).length)) + (money ? SYMBOL : 0);
+  return Math.max(0, ...figures.map((figure) => (figure ?? t('value.null')).length)) + (money ? signLetters() : 0);
 }
 
 /** Both widths, so the cell's container query picks one without a re-render. A skeleton has no figure to make room for. */

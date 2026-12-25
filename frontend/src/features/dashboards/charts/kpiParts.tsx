@@ -1,5 +1,5 @@
 import type { Better, Cell } from '../../../api/types';
-import { Amount } from '../../../components/Riyal';
+import { Amount } from '../../../components/Amount';
 import { t } from '../../../i18n';
 import { formatFigure } from './figure';
 import { figureEm, splitFraction } from './figureWidth';
@@ -44,7 +44,7 @@ interface FigureProps {
 }
 
 /**
- * A cell as a figure: grouped digits as they are read, NULL marked, an amount with the riyal symbol. One that fills its
+ * A cell as a figure: grouped digits as they are read, NULL marked, an amount with the currency's sign. One that fills its
  * cell writes a large amount's fraction small, so the eye takes the amount first.
  */
 export function Figure({ cell, money, fit = false }: FigureProps) {

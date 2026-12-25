@@ -16,6 +16,7 @@ use super::{Failure, Rule};
 use crate::dates;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
+use crate::mail::format::amount_unit;
 use crate::mail::{self, Content, MailError};
 use crate::routes::access::project_name;
 use crate::routes::card::Card;
@@ -160,11 +161,13 @@ async fn send(
         .map(|(value, at)| Previous { value, at });
     let rule = Rule::of(alert);
     let project_name = project_name(&state.pool, card.found.folder_id).await?;
+    let amount_unit = amount_unit(&state.pool).await?;
     let scope = Scope {
         state,
         card,
         target,
         project_name: &project_name,
+        amount_unit: &amount_unit,
     };
     let message = notify::compose(&scope, &rule, &about, measured, previous, now);
     let rendered = email::render(&message);

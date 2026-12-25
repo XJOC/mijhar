@@ -1,4 +1,5 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { spokenUnit } from '../../../components/currency';
 import { t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
 import { fill } from '../drill';
@@ -113,7 +114,7 @@ export function computeRegions(result: QueryResult, visual: VisualConfig): Resul
 }
 
 export function regionText(title: string, map: RegionMap): string {
-  const label = (entry: RegionMap['ranked'][number]) => `${entry.name} ${entry.figure}${map.money ? ` ${t('reader.riyal')}` : ''}`;
+  const label = (entry: RegionMap['ranked'][number]) => `${entry.name} ${entry.figure}${map.money ? ` ${spokenUnit()}` : ''}`;
   const high = map.ranked[0];
   const low = map.ranked.at(-1);
   if (!high || !low) return t('regions.no_values');

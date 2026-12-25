@@ -8,10 +8,10 @@ import { formatFigure } from '../features/dashboards/charts/figure';
 import { formatDateTime, isMonthColumn, writtenDate } from '../features/dashboards/charts/dates';
 import { formatCell, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
+import { Amount } from './Amount';
 import { EmptyState } from './EmptyState';
 import { FurtherColumns } from './FurtherColumns';
 import { Icon } from './icons';
-import { Amount } from './Riyal';
 import { useRowsInView } from './useRowsInView';
 
 type Layout = ReturnType<typeof layoutColumns>;
@@ -27,7 +27,7 @@ interface DataTableProps {
   renderCell?: (column: string, cell: Cell, raw: boolean, shown: ReactNode) => ReactNode;
   /** Key columns beyond `id` and `*_id`, shown as stored: the explorer's primary and foreign keys. */
   keyColumns?: ReadonlySet<string>;
-  /** Columns whose numbers are riyal amounts (`visual_config.money`). */
+  /** Columns whose numbers are amounts of money (`visual_config.money`). */
   money?: readonly string[];
   /**
    * Draws a column's header in place of its stored name, such as a written name with the
