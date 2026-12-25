@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
 import { MENU, MENU_ROW, MENU_ROW_TALL } from '../../components/menu';
+import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import { StateMark } from '../mail/StateMark';
 import { AlertRows } from './AlertRows';
@@ -158,6 +159,7 @@ export function CardMenu({ tools, ranAt, onEnlarge }: CardMenuProps) {
         ref={menu}
         id={menuId}
         popover="auto"
+        onKeyDown={moveMenuFocus}
         className={`fixed inset-auto m-0 min-w-48 ${MENU}`}
       >
         {onEnlarge !== undefined && (

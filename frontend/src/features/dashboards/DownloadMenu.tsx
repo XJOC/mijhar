@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type RefObject } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 
 import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
@@ -19,20 +19,6 @@ function FormatRows({ tool, onChoose }: { tool: DownloadTool; onChoose: (format:
       </span>
     </button>
   ));
-}
-
-/** Focus enters the menu when it opens, so the arrow keys work at once. */
-function useFocusOnOpen(menu: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const panel = menu.current;
-    const onToggle = (event: Event) => {
-      if (event instanceof ToggleEvent && event.newState === 'open') {
-        panel?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
-      }
-    };
-    panel?.addEventListener('toggle', onToggle);
-    return () => panel?.removeEventListener('toggle', onToggle);
-  }, [menu]);
 }
 
 interface DownloadMenuProps {
@@ -59,7 +45,6 @@ export function DownloadMenu({ tool, page = false, className, busy = false, butt
   const button = buttonRef ?? ownRef;
   const menu = useRef<HTMLDivElement>(null);
   useMenuFollowsButton(button, menu);
-  useFocusOnOpen(menu);
 
   function choose(format: FormatChoice) {
     menu.current?.hidePopover();

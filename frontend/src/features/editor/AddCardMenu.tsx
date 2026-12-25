@@ -79,6 +79,8 @@ export function AddCardMenu({ dashboardId, tab, noDatabase, onAddQuestion }: Add
     <Popover
       align="end"
       sheet
+      menu
+      returnFocus
       triggerClassName={buttonClass('primary')}
       trigger={
         <>

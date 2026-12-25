@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { newSources } from './newChoices';
-import { focusNewMenu, NewButton } from './NewButton';
+import { NewButton } from './NewButton';
 
 const DB: WorkspaceDatabase = { id: 1, name: 'Shop', kind: 'mysql', is_active: true };
 
@@ -123,21 +123,5 @@ describe('NewButton popover', () => {
     const rows = html.match(/<button[^>]*role="menuitem"[^>]*>/g) ?? [];
     expect(rows).toHaveLength(5);
     for (const row of rows) expect(row).toContain('max-phone:min-h-12');
-  });
-
-  it('returns to the first row before focusing it when reopened after scrolling', () => {
-    const focusedAt: number[] = [];
-    const panel = {
-      scrollTop: 120,
-      querySelector(selector: string) {
-        expect(selector).toBe('[role="menuitem"]');
-        return { focus: (options?: FocusOptions) => {
-          expect(options?.preventScroll).toBe(true);
-          focusedAt.push(panel.scrollTop);
-        } };
-      },
-    };
-    focusNewMenu(panel);
-    expect(focusedAt).toEqual([0]);
   });
 });

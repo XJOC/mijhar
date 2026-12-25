@@ -83,7 +83,7 @@ export function RowMenu({
   leading?: ((close: () => void) => ReactNode) | undefined;
 }) {
   return (
-    <Popover label={label} trigger={<Icon name="more" size={18} />} triggerClassName={TRIGGER} align={align} sheet returnFocus className={`z-10 ${className}`}>
+    <Popover label={label} trigger={<Icon name="more" size={18} />} triggerClassName={TRIGGER} align={align} sheet returnFocus menu className={`z-10 ${className}`}>
       {(close) => (
         <div role="menu" aria-label={label}>
           {leading !== undefined && <div className="mb-1 border-b border-seam pb-1">{leading(close)}</div>}

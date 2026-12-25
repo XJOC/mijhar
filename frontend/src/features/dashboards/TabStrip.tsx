@@ -49,6 +49,8 @@ function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
   return (
     <Popover
       align="end"
+      menu
+      returnFocus
       className="flex flex-none"
       triggerClassName={ALL_TABS_TRIGGER}
       trigger={

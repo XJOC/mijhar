@@ -2,7 +2,6 @@ import { useEffect, type ReactNode } from 'react';
 
 import { IconButton } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
-import { moveMenuFocus } from '../../../components/menuFocus';
 import { Popover } from '../../../components/Popover';
 import { t } from '../../../i18n';
 import { formatNumber } from '../../dashboards/charts/format';
@@ -32,7 +31,7 @@ function MenuPanel({ title, close, onMenu, children }: { title: string; close: (
     return () => onMenu(false);
   }, [onMenu]);
   return (
-    <div className="w-68 max-phone:w-full" onKeyDown={moveMenuFocus}>
+    <div className="w-68 max-phone:w-full">
       <div className="hidden items-center justify-between gap-2 ps-2.5 max-phone:flex">
         <span className="text-body font-semibold">{title}</span>
         <IconButton label={t('querylog.menu_close')} onClick={close}>
@@ -49,6 +48,7 @@ export function FilterChip({ label, value, active, named = false, onMenu, childr
     <Popover
       sheet
       returnFocus
+      menu
       className="max-phone:min-w-0"
       triggerClassName={`${CHIP} ${active ? 'border-seam-strong' : 'border-seam hover:border-seam-strong'}`}
       trigger={

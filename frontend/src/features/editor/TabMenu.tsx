@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Tab } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { MENU, MENU_ROW } from '../../components/menu';
+import { enterMenu, moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import { shiftIndex } from './tabInput';
 
@@ -36,7 +37,8 @@ interface TabMenuPanelProps {
   tabs: readonly Tab[];
   /** Distance from the strip's inline start to the menu's. */
   offset: number;
-  onClose: () => void;
+  /** `back` gives the focus back to the button that opened it. */
+  onClose: (back?: boolean) => void;
   onRename: () => void;
   onMove: (index: number) => void;
   onDelete: () => void;
@@ -53,8 +55,10 @@ export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onD
   const after = shiftIndex(tabs, tab.id, 1);
 
   useEffect(() => {
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    if (menu.current !== null) {
+      enterMenu(menu.current);
+    }
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose(true);
     const onPointer = (event: PointerEvent) =>
       event.target instanceof Node && menu.current?.contains(event.target) !== true && onClose();
     document.addEventListener('keydown', onKey);
@@ -66,7 +70,7 @@ export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onD
   }, [onClose]);
 
   function choose(action: () => void) {
-    onClose();
+    onClose(true);
     action();
   }
 
@@ -75,6 +79,7 @@ export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onD
       ref={menu}
       role="menu"
       aria-label={t('tabs.menu')}
+      onKeyDown={moveMenuFocus}
       style={{ insetInlineStart: offset }}
       className={`absolute top-full z-20 mt-1.5 w-60 ${MENU}`}
     >
@@ -102,13 +107,20 @@ export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onD
 /** Which tab's menu is open, and where it hangs: under the tab's button, measured from the strip's inline start in either direction. */
 export function useTabMenu(bar: RefObject<HTMLElement | null>) {
   const [menu, setMenu] = useState<{ tabId: number; offset: number } | null>(null);
-  const close = useCallback(() => setMenu(null), []);
+  const opener = useRef<HTMLElement>(null);
+  const close = useCallback((back = false) => {
+    setMenu(null);
+    if (back) {
+      opener.current?.focus();
+    }
+  }, []);
   function toggle(tab: Tab, button: HTMLElement) {
     const strip = bar.current;
     if (strip === null || menu?.tabId === tab.id) {
       setMenu(null);
       return;
     }
+    opener.current = button;
     const edge = strip.getBoundingClientRect();
     const own = button.getBoundingClientRect();
     const rtl = getComputedStyle(strip).direction === 'rtl';

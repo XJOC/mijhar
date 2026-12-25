@@ -140,6 +140,7 @@ export function DeskMore(props: DeskMoreProps) {
       <Popover
         sheet
         returnFocus
+        menu
         align="end"
         triggerClassName={NAMED_ACTION}
         trigger={<><Icon name="more" />{t('desk.more')}</>}

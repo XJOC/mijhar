@@ -1,5 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 
+import { enterMenu } from '../../components/menuFocus';
+
 // Room between the button and the menu, and between the menu and the screen's edge, in pixels.
 const GAP = 4;
 const EDGE = 8;
@@ -20,8 +22,8 @@ export function placeMenu(button: HTMLElement, menu: HTMLElement) {
 }
 
 /**
- * Keeps the open menu beside its button while the page scrolls, and returns
- * focus to the button when the menu closes.
+ * Keeps the open menu beside its button while the page scrolls. Focus enters
+ * the menu as it opens and returns to the button when it closes.
  */
 export function useMenuFollowsButton(button: RefObject<HTMLButtonElement | null>, menu: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
@@ -37,6 +39,7 @@ export function useMenuFollowsButton(button: RefObject<HTMLButtonElement | null>
       }
       if (event.newState === 'open') {
         follow();
+        enterMenu(panel);
         window.addEventListener('scroll', follow, { capture: true, passive: true });
         window.addEventListener('resize', follow);
         return;

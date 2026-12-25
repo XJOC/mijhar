@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
 import { MENU } from '../../components/menu';
+import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import { STATE_WORD } from '../mail/alertState';
 import { StateMark } from '../mail/StateMark';
@@ -56,7 +57,7 @@ export function AlertBell({ tool }: { tool: AlertTool }) {
         <Icon name="bell" size={18} />
         <StateMark state={state} outlined className="absolute end-0 top-0" />
       </button>
-      <div ref={menu} id={menuId} popover="auto" className={`fixed inset-auto m-0 w-85 max-w-[calc(100vw-16px)] ${MENU} max-phone:inset-x-2 max-phone:bottom-2 max-phone:w-auto`}>
+      <div ref={menu} id={menuId} popover="auto" tabIndex={-1} onKeyDown={moveMenuFocus} className={`fixed inset-auto m-0 w-85 max-w-[calc(100vw-16px)] ${MENU} max-phone:inset-x-2 max-phone:bottom-2 max-phone:w-auto`}>
         {opened && <AlertRows tool={tool} />}
       </div>
     </>

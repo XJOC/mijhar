@@ -54,29 +54,11 @@ function Items({ groups, onChoose }: { groups: NewItem[][]; onChoose: (item: New
   ));
 }
 
-// A reopened popover can retain the scroll position of the last focused row.
-export function focusNewMenu(panel: { scrollTop: number; querySelector(selector: string): Pick<HTMLElement, 'focus'> | null }) {
-  panel.scrollTop = 0;
-  panel.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
-}
-
 /** The button and its menu, a native popover: Escape and a press outside close it. */
 function NewMenu({ groups, onChoose, buttonRef }: { groups: NewItem[][]; onChoose: (item: NewItem) => void; buttonRef: RefObject<HTMLButtonElement | null> }) {
   const menuId = useId();
   const menu = useRef<HTMLDivElement>(null);
   useMenuFollowsButton(buttonRef, menu);
-
-  // Focus enters the menu when it opens, so the arrow keys work at once.
-  useEffect(() => {
-    const panel = menu.current;
-    const onToggle = (event: Event) => {
-      if (panel && event instanceof ToggleEvent && event.newState === 'open') {
-        focusNewMenu(panel);
-      }
-    };
-    panel?.addEventListener('toggle', onToggle);
-    return () => panel?.removeEventListener('toggle', onToggle);
-  }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Tab') {
