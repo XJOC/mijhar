@@ -225,5 +225,7 @@ async fn a_chosen_currency_is_on_the_page_and_changes_nothing_else() {
     settings::set_identity(&state.pool, &stored).await.unwrap();
     let (_, _, page) = get(&state, "/", None).await;
     assert!(page.contains("<html data-currency=\"USD\""), "{page}");
+    // The fixture's title is not the product's name, which the built page has.
+    let built = built.replacen("fixture", DEFAULT_NAME, 1);
     assert_eq!(page.replacen(" data-currency=\"USD\"", "", 1), built);
 }
