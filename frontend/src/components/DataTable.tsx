@@ -27,8 +27,8 @@ interface DataTableProps {
   /** Given with `onSort`, the headers become buttons that change the sort. */
   sort?: ColumnSort | null;
   onSort?: (column: string) => void;
-  /** Draws a cell in place of the plain text, such as a link to a related row. */
-  renderCell?: (column: string, cell: Cell, raw: boolean) => ReactNode;
+  /** Draws a cell in place of the plain text, such as a link to a related row, or around `shown`, what the table itself writes. */
+  renderCell?: (column: string, cell: Cell, raw: boolean, shown: ReactNode) => ReactNode;
   /** Key columns beyond `id` and `*_id`, shown as stored: the explorer's primary and foreign keys. */
   keyColumns?: ReadonlySet<string>;
   /** Columns whose numbers are riyal amounts (`visual_config.money`). */
@@ -145,7 +145,7 @@ export function CellText({ cell, raw = false, money = false, words = false, mont
 /** Per column: whether its numbers read as stored, whether they are amounts, and whether its dates are months. */
 function columnKinds({ columns, rows }: QueryResult, keyColumns?: ReadonlySet<string>, money?: readonly string[]) {
   return {
-    raw: columns.map((name) => isIdColumn(name) || keyColumns?.has(name) === true),
+    raw: columns.map((name) => isIdColumn(name, money) || keyColumns?.has(name) === true),
     money: columns.map((name) => money?.includes(name) === true),
     months: columns.map((_, index) => isMonthColumn(rows.map((row) => row[index] ?? null))),
   };
@@ -256,8 +256,8 @@ function TableRows({ layout, result, numeric, kinds, first, last, rowRef, render
   const editing = useContext(TableEditing);
   const content = (name: string, index: number, cell: Cell, pref?: TableColumn) => {
     const raw = kinds.raw[index] === true;
-    if (renderCell) return renderCell(name, cell, raw);
     const shown = displayedCell(pref, cell) ?? <CellText cell={cell} raw={raw} money={kinds.money[index]} words={words} month={kinds.months[index]} />;
+    if (renderCell) return renderCell(name, cell, raw, shown);
     return !raw && editing?.cell && typeof cell === 'string' && cell.length
       ? editing.cell(name, cell, shown)
       : shown;

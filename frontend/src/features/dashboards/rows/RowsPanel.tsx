@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { Cell, QueryResult } from '../../../api/types';
-import { CellText, DataTable } from '../../../components/DataTable';
+import { DataTable } from '../../../components/DataTable';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { formatRunTime } from '../runTime';
@@ -53,9 +53,8 @@ interface RowsTableProps {
 
 /** The rows as the explorer draws them, without sorting: the order is the rows source's own. */
 export function RowsTable({ result, clicked, readAt }: RowsTableProps) {
-  function renderCell(column: string, cell: Cell, raw: boolean) {
-    const text = <CellText cell={cell} raw={raw} words />;
-    return column === clicked ? <span className="text-muted">{text}</span> : text;
+  function renderCell(column: string, _cell: Cell, _raw: boolean, shown: ReactNode) {
+    return column === clicked ? <span className="text-muted">{shown}</span> : shown;
   }
   return (
     <PanelFrame

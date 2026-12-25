@@ -1,8 +1,7 @@
-import { useCallback, useContext, useRef } from 'react';
+import { useCallback, useContext, useRef, type ReactNode } from 'react';
 
 import type { Cell, DashboardFilter, QueryResult, TableColumn } from '../../api/types';
-import { CellText, DataTable } from '../../components/DataTable';
-import { displayedCell } from '../../components/tableColumns';
+import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
 import { drillTarget, fill, isLit, moveMarkFocus, opensMenu, pointOf } from './drill';
 import { CardContext, cardRows, DrillContext, hintKey } from './drillContext';
@@ -49,12 +48,10 @@ export function MarkTable({ result, money, category, columns }: MarkTableProps) 
     return <DataTable result={result} columns={columns} money={money} variant="card" />;
   }
 
-  const labels = new Map(columns?.map((option) => [option.name, option]));
-  function renderCell(column: string, cell: Cell, raw: boolean) {
+  function renderCell(column: string, cell: Cell, _raw: boolean, shown: ReactNode) {
     const target = drillTarget(column, cell, filters, opensRows(column), link);
-    const text = displayedCell(labels.get(column), cell) ?? <CellText cell={cell} raw={raw} money={money.includes(column)} words />;
     if (target === null || card.id === null) {
-      return text;
+      return shown;
     }
     const lit = isLit(target, applied);
     const hint = fill(t(hintKey(target, applied)), { value: target.value });
@@ -81,7 +78,7 @@ export function MarkTable({ result, money, category, columns }: MarkTableProps) 
         }
         className={`max-w-full cursor-pointer truncate rounded-sm px-1 underline decoration-seam-strong decoration-dotted underline-offset-4 transition-colors duration-150 ease-standard hover:bg-panel-2 ${size} ${lit ? 'font-semibold ring-1 ring-accent ring-inset' : ''}`}
       >
-        {text}
+        {shown}
       </button>
     );
   }

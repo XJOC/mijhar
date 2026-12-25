@@ -34,7 +34,7 @@ export function tableColumnsOf(result: QueryResult, money: readonly string[]): C
   const numeric = numericColumns(result);
   const dates = dateLengths(result, true);
   return result.columns.map((name, index) => {
-    const raw = isIdColumn(name);
+    const raw = isIdColumn(name, money);
     const month = isMonthColumn(result.rows.map((row) => row[index] ?? null));
     return { name, raw, money: money.includes(name) && !raw, month, numeric: numeric[index] === true && !raw, grow: dates[index] === undefined ? 1 : 1.5 };
   });
