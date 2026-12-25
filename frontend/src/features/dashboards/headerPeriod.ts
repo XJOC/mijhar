@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { resolveAxes } from './charts/axes';
 import { drawsBarList } from './charts/barLayout';
 import { axisLabels, toChartData } from './charts/chartData';
-import { omittedYear } from './charts/format';
+import { omittedYear } from './charts/dates';
 import { computeKpiSeries } from './charts/kpiSeries';
 
 // What these draw against dates names days and months without their year when it is one for all.

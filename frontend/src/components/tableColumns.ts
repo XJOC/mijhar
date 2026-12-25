@@ -1,5 +1,6 @@
 import type { Cell, QueryResult, TableColumn } from '../api/types';
-import { isDateTimeCell, isNumericCell } from '../features/dashboards/charts/format';
+import { isDateTimeCell } from '../features/dashboards/charts/dates';
+import { isNumericCell } from '../features/dashboards/charts/format';
 
 // A DATE, or a DATETIME or TIMESTAMP, as the server sends it.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

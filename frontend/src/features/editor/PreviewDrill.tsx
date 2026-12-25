@@ -5,7 +5,7 @@ import type { BuilderDef } from '../../api/builder';
 import type { ChartType, QueryResult, Schema } from '../../api/types';
 import { relabel, suggestedName, type NameSource } from '../builder/outputNames';
 import { suggestVisual } from '../builder/suggestVisual';
-import { isMonthColumn, writtenDate } from '../dashboards/charts/format';
+import { isMonthColumn, writtenDate } from '../dashboards/charts/dates';
 import { CardContext, DrillContext, type CardInfo, type DrillApi, type PickRequest } from '../dashboards/drillContext';
 import { drillQuestion } from './drillQuestion';
 import { MarkRows } from './MarkRows';

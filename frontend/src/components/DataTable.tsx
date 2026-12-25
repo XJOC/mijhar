@@ -4,15 +4,8 @@ import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
 import { displayedCell, dateLengths, keyLengths, layoutColumns, shownLengths } from './tableColumns';
 import type { Cell, QueryResult, TableColumn } from '../api/types';
 import { formatFigure } from '../features/dashboards/charts/figure';
-import {
-  formatCell,
-  formatDateTime,
-  formatNumber,
-  isIdColumn,
-  isMonthColumn,
-  isNumericCell,
-  writtenDate,
-} from '../features/dashboards/charts/format';
+import { formatDateTime, isMonthColumn, writtenDate } from '../features/dashboards/charts/dates';
+import { formatCell, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';

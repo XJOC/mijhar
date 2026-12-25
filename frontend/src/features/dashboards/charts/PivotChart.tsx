@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { displayedCell } from '../../../components/tableColumns';
 import { t, type MessageKey } from '../../../i18n';
-import { formatDateLabels } from './format';
+import { formatDateLabels } from './dates';
 import { computePivot } from './pivot';
 import { PivotGrid, type PivotAxis } from './PivotGrid';
 import { PivotSource } from './PivotSourceView';

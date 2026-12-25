@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
-import { formatCell, formatPercent, writesDays } from './format';
+import { writesDays } from './dates';
+import { formatCell, formatPercent } from './format';
 import { changeTone } from './kpi';
 import { computeKpiSeries, whenBefore, type KpiSeries } from './kpiSeries';
 

@@ -2,7 +2,8 @@ import type { Better, Cell, QueryResult, VisualConfig } from '../../../api/types
 import { t } from '../../../i18n';
 import { fill } from '../drill';
 import { formatFigure } from './figure';
-import { formatDateLabels, formatNumber } from './format';
+import { formatDateLabels } from './dates';
+import { formatNumber } from './format';
 import { changeTone, type ChangeTone } from './kpi';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 

@@ -1,7 +1,8 @@
 import type { Cell, ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { resolveAxes } from './axes';
-import { columnDecimals, formatDateLabels, toNumber } from './format';
+import { formatDateLabels } from './dates';
+import { columnDecimals, toNumber } from './format';
 import { isComparison } from './palette';
 import type { ChartProblem } from './problem';
 

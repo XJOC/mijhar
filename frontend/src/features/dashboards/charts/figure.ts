@@ -1,6 +1,7 @@
 import type { Cell } from '../../../api/types';
 import type { Series } from './chartData';
-import { formatCell, formatFixed, readPlaces, writtenDate } from './format';
+import { writtenDate } from './dates';
+import { formatCell, formatFixed, readPlaces } from './format';
 import { decimalText, pivotValue, roundDecimal } from './pivotTotals';
 
 /** The series' value at a row as the card writes it, or null for a gap. */
