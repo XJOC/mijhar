@@ -1,6 +1,6 @@
 # Mijhar releases · مقارنة إصدارات مِجهَر
 
-Through **v2.12.0** · [Latest release / أحدث إصدار](https://github.com/XJOC/mijhar/releases/latest)
+Through **v2.12.1** · [Latest release / أحدث إصدار](https://github.com/XJOC/mijhar/releases/latest)
 
 Download sizes are compressed Linux packages in decimal MB. RSS and readiness are medians of five fresh arm64 processes. Compare runs on the same host class. A dash means unavailable.
 
@@ -12,6 +12,7 @@ Tracked counts the named capabilities in the catalog through each release. Added
 
 | Release<br>الإصدار | arm64 MB | amd64 MB | RSS MiB<br>الخمول | Ready ms<br>الجاهزية | Host<br>البيئة | Tracked<br>المميزات | Added<br>الجديد |
 | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| [v2.12.1](https://github.com/XJOC/mijhar/releases/tag/v2.12.1) | 14.58 | 15.38 | 13.96 | 53.0 | Actions | 69 | 0 |
 | [v2.12.0](https://github.com/XJOC/mijhar/releases/tag/v2.12.0) | 14.57 | 15.37 | 13.96 | 73.6 | Actions | 69 | 7 |
 | [v2.11.0](https://github.com/XJOC/mijhar/releases/tag/v2.11.0) | 13.75 | 14.47 | 13.64 | 49.9 | Actions | 62 | 5 |
 | [v2.10.0](https://github.com/XJOC/mijhar/releases/tag/v2.10.0) | 13.12 | 13.78 | 12.63 | 60.9 | Actions | 57 | 7 |
