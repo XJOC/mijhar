@@ -12,6 +12,9 @@ use crate::reports::blocks::{Bars, Body, Number, Pair, Section, Table};
 /// it: a section is at most about 10 KB.
 const SECTION_ROOM: usize = 15 * 1024;
 const MONO: &str = "font-family:Menlo,Consolas,monospace;";
+/// The characters of a figure that fit half the narrowest phone. A longer one
+/// cannot wrap, so it would push the row past the card and lose its digits.
+const HALF_ROW: usize = 7;
 
 /// The page, and how many sections it holds; later ones did not fit under
 /// the cap.
@@ -63,7 +66,8 @@ fn head(page: &mut Page, mail: &ReportMail, facts: &Facts) {
     ));
 }
 
-/// Adds the sections that fit; consecutive numbers share a row two by two.
+/// Adds the sections that fit; consecutive short numbers share a row two by
+/// two, and a long one takes a row of its own.
 fn sections(page: &mut Page, mail: &ReportMail) -> usize {
     let mut cells: Vec<String> = Vec::new();
     for (at, section) in mail.sections.iter().enumerate() {
@@ -78,8 +82,15 @@ fn sections(page: &mut Page, mail: &ReportMail) -> usize {
                 body: Body::Number(number),
                 ..
             } => {
+                let long = number
+                    .value
+                    .as_deref()
+                    .is_some_and(|value| grouped(value).chars().count() > HALF_ROW);
+                if long {
+                    flush(page, &mut cells);
+                }
                 cells.push(number_cell(title, unit_of(*money), number));
-                if cells.len() == 2 {
+                if long || cells.len() == 2 {
                     flush(page, &mut cells);
                 }
             }

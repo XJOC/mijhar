@@ -29,6 +29,25 @@ fn two_numbers_share_a_row_and_an_odd_one_spans_both() {
 }
 
 #[test]
+fn a_figure_too_long_for_half_a_phone_takes_a_row_of_its_own() {
+    let rendered = render(&mail(vec![
+        card("أ", false, number("12", None)),
+        card("ب", true, number("955158.06", None)),
+        card("ج", true, number("412350", None)),
+        card("د", false, number("87.4", None)),
+    ]));
+    let whole = rendered
+        .html
+        .matches("colspan=\"2\" width=\"100%\"")
+        .count();
+    let half = rendered
+        .html
+        .matches("width=\"50%\" valign=\"top\"")
+        .count();
+    assert_eq!((whole, half), (2, 2));
+}
+
+#[test]
 fn a_progress_card_shows_its_goal_and_a_gauge_its_ends() {
     let progress = Body::Number(Number {
         value: Some("40".into()),
