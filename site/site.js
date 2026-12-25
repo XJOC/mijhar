@@ -1,0 +1,237 @@
+"use strict";
+
+const $ = selector => document.querySelector(selector);
+const root = document.documentElement;
+const arabic = new URLSearchParams(location.search).get("lang") === "ar";
+const t = (en, ar) => arabic ? ar : en;
+const assets = "../docs/assets/";
+const orders = [
+  { day: 1, region: "west", city: t("Jeddah", "جدة"), channel: "web", buyer: "B1", gross: 100 },
+  { day: 2, region: "east", city: t("Khobar", "الخبر"), channel: "shop", buyer: "B2", gross: 100 },
+  { day: 3, region: "west", city: t("Jeddah", "جدة"), channel: "shop", buyer: "B1", gross: 150 },
+  { day: 4, region: "west", city: t("Taif", "الطائف"), channel: "web", buyer: "B3", gross: 100 },
+];
+const channelNames = { web: t("Web", "الموقع"), shop: t("Shop", "المتجر") };
+const phone = matchMedia("(max-width: 520px)");
+
+function translate() {
+  if (arabic) {
+    root.lang = "ar";
+    root.dir = "rtl";
+    document.title = "مِجهَر (MijaScope) — لوحات تفاعلية مفتوحة المصدر على خادمك";
+    $('meta[name="description"]').content = "استكشف بياناتك من خلال لوحات مِجهَر التفاعلية على خادمك بصلاحية القراءة فقط. جرّب مثال المبيعات بالعربية في متصفحك.";
+    for (const node of document.querySelectorAll("[data-ar]")) node.textContent = node.dataset.ar;
+    for (const node of document.querySelectorAll("[data-doc]")) {
+      node.href = "https://github.com/XJOC/mijhar/blob/main/" + node.dataset.doc;
+    }
+    $("#preview").alt = "افتح لوحة المبيعات اليومية حسب المدينة بحجمها الكامل";
+    const link = $("#language");
+    link.lang = link.hreflang = "en";
+    link.textContent = "English";
+    link.href = "?lang=en";
+  }
+  const refreshLink = () => { $("#language").hash = location.hash; };
+  addEventListener("hashchange", refreshLink);
+  refreshLink();
+}
+
+function preview() {
+  const suffix = t("", "-ar") + "-" + root.dataset.theme + ".png";
+  const mobile = assets + "mobile" + suffix;
+  const desktop = assets + "dashboard" + suffix;
+  $("source").srcset = mobile;
+  $("#preview").src = desktop;
+  $("#full").href = phone.matches ? mobile : desktop;
+}
+
+function theme(mode) {
+  root.dataset.theme = mode;
+  const label = mode === "dark" ? t("Switch to light mode", "تفعيل الوضع الفاتح")
+    : t("Switch to dark mode", "تفعيل الوضع الداكن");
+  $("#theme").title = label;
+  $("#theme").setAttribute("aria-label", label);
+  preview();
+  drawTerrain();
+}
+
+function drawTerrain() {
+  const canvas = $("#terrain");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const palette = getComputedStyle(root);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, 720, 480);
+  ctx.fillStyle = palette.getPropertyValue("--dot");
+  ctx.strokeStyle = ctx.fillStyle;
+  const peak = (x, z) => Math.exp(-x * x - z * z);
+  function elevation(x, z) {
+    return 182 * peak((x - 440) / 125, (z - 120) / 83)
+      + 87 * peak((x - 185) / 102, (z - 40) / 80)
+      + 79 * peak((x - 630) / 114, (z - 180) / 58)
+      + 15 * Math.sin(x / 48 - z / 41);
+  }
+  const y = (x, z) => 173 + z * .91 - elevation(x, z);
+  for (let z = 0; z <= 304; z += 5) {
+    for (let x = 0; x < 720; x += 6) {
+      const px = x + (z % 10) * .6;
+      const py = y(px, z);
+      const fade = Math.min(1, x / 110, (720 - x) / 90, (310 - z) / 85, (z + 15) / 60);
+      const gain = Math.max(0, elevation(px, z) / 200);
+      ctx.globalAlpha = fade * (.32 + gain * .65);
+      ctx.beginPath();
+      ctx.arc(px, py, 1.1 + gain * .7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const cx = 432, cy = y(cx, 145);
+  ctx.translate(cx, cy);
+  ctx.globalAlpha = .64;
+  ctx.beginPath();
+  ctx.arc(0, 0, 112, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 60; i++) {
+    ctx.moveTo(116, 0);
+    ctx.lineTo(i % 15 === 0 ? 134 : i % 5 === 0 ? 125 : 119, 0);
+    ctx.rotate(Math.PI / 30);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = palette.getPropertyValue("--point");
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+function node(tag, value) {
+  const el = document.createElement(tag);
+  el.textContent = value;
+  return el;
+}
+
+function salesChart(rows) {
+  const days = orders.map(order => rows.find(row => row.day === order.day)?.gross ?? 0);
+  const max = Math.max(...days);
+  $("#columns").replaceChildren();
+  $("#dates").replaceChildren();
+  days.forEach((amount, i) => {
+    const bar = document.createElement("div");
+    bar.style.height = (amount / max * 100) + "%";
+    const date = t("Apr " + (i + 1), (i + 1) + " أبريل");
+    const label = date + " · " + amount + t(" SAR", " ريال");
+    bar.title = label;
+    const tick = node("li", date);
+    tick.setAttribute("aria-label", label);
+    $("#columns").append(bar);
+    $("#dates").append(tick);
+  });
+}
+
+function buyerChart(rows, total) {
+  const breakdown = $("#breakdown");
+  breakdown.replaceChildren();
+  for (const [channel, name] of Object.entries(channelNames)) {
+    const group = rows.filter(row => row.channel === channel);
+    const count = new Set(group.map(row => row.buyer)).size;
+    const track = document.createElement("span");
+    track.className = "track";
+    const bar = document.createElement("span");
+    bar.style.width = count / total * 100 + "%";
+    track.append(bar);
+    breakdown.append(node("span", name), track, node("b", count));
+  }
+}
+
+function render(rows) {
+  const total = new Set(rows.map(row => row.buyer)).size;
+  const sum = rows.reduce((acc, row) => acc + row.gross, 0);
+  $("#gross").textContent = sum;
+  $("#count").textContent = rows.length;
+  $("#buyers").textContent = total;
+  salesChart(rows);
+  buyerChart(rows, total);
+  const body = $("tbody");
+  body.replaceChildren();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const field of [row.day, row.buyer, row.city, channelNames[row.channel], row.gross]) {
+      tr.insertCell().textContent = field;
+    }
+  }
+  const message = total < rows.length
+    ? t("Buyer B1 shopped online and in store. Both orders count toward sales, but B1 counts as one buyer.",
+      "اشترى B1 عبر الموقع وفي المتجر. يدخل الطلبان في إجمالي المبيعات ويُحسب المشتري مرة واحدة.")
+    : t("Each order here has a different buyer. Select West and all channels to find a repeat buyer.",
+      "لكل طلب هنا مشترٍ مختلف. اختر المنطقة الغربية وكل القنوات لتجد مشتريًا تكرّر في الطلبات.");
+  $("#explanation").textContent = t(
+    rows.length + (rows.length === 1 ? " order · " : " orders · ")
+      + total + (total === 1 ? " unique buyer · " : " unique buyers · ") + sum + " SAR. ",
+    "الطلبات " + rows.length + "، المشترون " + total + "، المبيعات " + sum + " ريال. "
+  ) + message;
+}
+
+function show(state) {
+  for (const id of ["loading", "results", "empty", "error"]) {
+    $("#" + id).hidden = state !== id;
+  }
+}
+
+function update() {
+  const region = $("#region").value;
+  const channel = $("#channel").value;
+  const rows = orders.filter(row => (!region || region === row.region) && (!channel || channel === row.channel));
+  if (!rows.length) return show("empty");
+  try {
+    render(rows);
+    show("results");
+  } catch {
+    show("error");
+  }
+}
+
+function toggleRecords() {
+  const button = $(".details");
+  const open = $("#records").hidden;
+  $("#records").hidden = !open;
+  button.setAttribute("aria-expanded", String(open));
+  button.querySelector("span").textContent = open ? t("Hide orders", "إخفاء الطلبات") : t("View orders", "عرض الطلبات");
+}
+
+async function copyCommand() {
+  const code = $("code");
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    $("#notice").textContent = t("Command copied.", "نُسخ الأمر.");
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    $("#notice").textContent = t("Copy the selected command manually.", "انسخ الأمر المحدّد يدويًا.");
+  }
+}
+
+translate();
+$("#theme").onclick = () => {
+  const mode = root.dataset.theme === "dark" ? "light" : "dark";
+  theme(mode);
+  try { localStorage.setItem("theme", mode); } catch { /* Storage is optional. */ }
+};
+phone.addEventListener("change", preview);
+$("#region").onchange = $("#channel").onchange = update;
+$("#copy").onclick = copyCommand;
+$(".details").onclick = toggleRecords;
+$("#reset").onclick = () => {
+  $("#region").value = $("#channel").value = "";
+  update();
+  $("#region").focus();
+};
+$("#retry").onclick = () => {
+  update();
+  if ($("#error").hidden) $("#region").focus();
+};
+let initial = "dark";
+try { initial = localStorage.getItem("theme") === "light" ? "light" : "dark"; } catch { /* Use the default. */ }
+theme(initial);
+update();
