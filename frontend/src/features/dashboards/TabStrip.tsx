@@ -117,7 +117,7 @@ export function TabStrip({ tabs, openId, onOpen, className = '' }: StripProps) {
   }
 
   return (
-    <div className={`relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-page max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5 ${className}`}>
+    <div className={`relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-page max-phone:sticky max-phone:top-(--phone-bar) max-phone:-mx-3.5 max-phone:px-3.5 ${className}`}>
       <div
         ref={list}
         role="tablist"

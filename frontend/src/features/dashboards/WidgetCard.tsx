@@ -5,7 +5,7 @@ import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
 import { LazySaveAsQuestion } from '../questions/lazyDialogs';
 import { newAlertPath } from './alertLinks';
-import { accessRefused, cardState, isPrivateCard } from './AnalyticCard';
+import { accessRefused, cardState, isPrivateCard, keptAnswer } from './AnalyticCard';
 import { CardBody, type CardFace } from './CardBody';
 import { isCompactCard, type QueryWidget } from './cardKind';
 import { CardReceipt } from './CardReceipt';
@@ -65,7 +65,7 @@ const ALONE_FIGURE = 'max-phone:[--figure-max:9cqi]';
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
 export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place, lead = false, alone = false }: CardCellProps) {
   const headingId = useId();
-  const { result } = cardState(widget, run);
+  const { result } = cardState(widget, run, actions.keepsStale);
   const compact = isCompactCard(widget.chart_type, widget.visual_config, result);
   const placed = placedProps(place);
   const table = widget.chart_type === 'table' && result !== undefined && result.rows.length > 0;
@@ -138,12 +138,14 @@ function useCard({ widget, filters, actions, alertsAllowed }: Pick<WidgetCardPro
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, alertsAllowed = false, databaseName, place, lead = false, alone = false }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions: given, alertsAllowed = false, databaseName, place, lead = false, alone = false }: WidgetCardProps) {
+  const actions = useMemo<CardActions>(() => ({ ...given, keepsStale: true }), [given]);
   const { run, restricted, hideSource, tools, receipt, saving, setSaving } = useCard({ widget, filters, actions, alertsAllowed });
   const off = restricted || widget.visual_config.pivot_levels !== undefined || widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
   // A comparison of periods names its own two.
-  const drawn = restricted || !run.isSuccess ? undefined : run.data;
+  const answered = run.isSuccess || keptAnswer(widget, run);
+  const drawn = restricted || !answered ? undefined : run.data;
   const period = useMemo(() => headerPeriod(widget.chart_type, widget.visual_config, drawn), [widget.chart_type, widget.visual_config, drawn]);
   const [large, setLarge] = useState(false);
 
@@ -163,6 +165,7 @@ export function WidgetCard({ widget, layout, filters, actions, alertsAllowed = f
           title={widget.title}
           headingId={headingId}
           run={run}
+          answered={answered}
           tools={tools}
           onEnlarge={() => setLarge(true)}
           saved={!restricted && widget.question !== undefined && widget.question !== null}

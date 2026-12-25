@@ -94,7 +94,7 @@ function Actions({ tools, onClose }: { tools: CardTool[]; onClose: () => void })
 
 /** The answer itself, on the stage. A number stands on the brand's colour, in the middle when nothing is drawn under it. */
 function Stage({ widget, layout, run, actions, info, form }: Pick<EnlargedCardProps, 'widget' | 'layout' | 'run' | 'actions' | 'info'> & { form: ChartType }) {
-  const { kind, result } = cardState(widget, run);
+  const { kind, result } = cardState(widget, run, actions.keepsStale);
   const answered = kind === 'data';
   const figure = form === 'kpi' && answered && numbersShown(widget, result) === 0;
   return (

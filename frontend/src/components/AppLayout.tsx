@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import type { Me } from '../api/types';
+import { useFullBoard, useFullBoardExits } from '../features/dashboards/fullBoard';
 import { useBoardLayout } from '../features/dashboards/useBoardLayout';
 import { readColumnHidden, saveColumnHidden } from '../features/workspace/columnPref';
 import { Drawer } from '../features/workspace/Drawer';
@@ -37,31 +38,40 @@ export function AppLayout({ user }: { user: Me }) {
   const [hidden, setHidden] = useState(readColumnHidden);
   const { bare, fullBleed } = pageLayout(location.pathname);
   const joined = useBoardLayout() === 'seamed' && joinsSheet(location.pathname);
-  const shown = !bare && !hidden;
+  // A board that fills the screen is the page alone.
+  const full = useFullBoard(location.pathname);
+  useFullBoardExits(location.pathname);
+  const shown = !bare && !hidden && !full;
 
   function changeHidden(next: boolean) {
     setHidden(next);
     saveColumnHidden(next);
   }
-  const shell: Shell = { columnShown: shown, showColumn: !bare && hidden ? () => changeHidden(false) : null };
+  const shell: Shell = { columnShown: shown, showColumn: !bare && hidden && !full ? () => changeHidden(false) : null };
 
   return (
-    <div className={`grid h-dvh grid-rows-[var(--spacing-topbar)_minmax(0,1fr)] max-phone:block max-phone:h-auto ${shown ? GRID.sidebar : GRID.bare}`}>
-      <TopBar user={user} menuId={drawer.id} menuOpen={drawer.open} onMenu={drawer.toggle} menuButtonRef={drawer.button} />
-      <Drawer id={drawer.id} open={drawer.open} onClose={drawer.close}>
-        <Sidebar user={user} tree={tree} onHide={() => changeHidden(true)} hidden={hidden || bare} />
-      </Drawer>
-      <div
-        aria-hidden="true"
-        onClick={drawer.dismiss}
-        className={`fixed inset-0 z-15 hidden bg-scrim transition-opacity duration-200 ease-standard max-phone:block ${drawer.open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      />
+    <div className={`grid h-dvh ${full ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[var(--spacing-topbar)_minmax(0,1fr)]'} max-phone:block max-phone:h-auto ${shown ? GRID.sidebar : GRID.bare}`}>
+      {!full && (
+        <TopBar user={user} menuId={drawer.id} menuOpen={drawer.open} onMenu={drawer.toggle} menuButtonRef={drawer.button} />
+      )}
+      {!full && (
+        <>
+          <Drawer id={drawer.id} open={drawer.open} onClose={drawer.close}>
+            <Sidebar user={user} tree={tree} onHide={() => changeHidden(true)} hidden={hidden || bare} />
+          </Drawer>
+          <div
+            aria-hidden="true"
+            onClick={drawer.dismiss}
+            className={`fixed inset-0 z-15 hidden bg-scrim transition-opacity duration-200 ease-standard max-phone:block ${drawer.open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          />
+        </>
+      )}
       <ShellContext value={shell}>
         {/* Labels only a screen reader hears are placed absolutely. Unless the page is their frame, they stretch the document
             past the window and a jump to a field scrolls the top bar away. */}
         <main className={`relative min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : `${PADDED} ${joined ? SHEET : ''}`}`}>
           <Outlet />
-          {!fullBleed && <PageCredit className="mt-6" />}
+          {!fullBleed && !full && <PageCredit className="mt-6" />}
         </main>
       </ShellContext>
       <ToastHost />

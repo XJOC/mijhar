@@ -5,9 +5,11 @@ import { canRetry, isForbidden, readErrorMessage } from '../../api/errors';
 import type { ChartType } from '../../api/types';
 import { Button, buttonClass } from '../../components/Button';
 import { RECOVERY_ACTION } from '../../components/ErrorState';
+import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { isKpiLike } from './cardKind';
+import { formatClock } from './runTime';
 import { barStyle } from './charts/BarList';
 import { skeletonShape } from './charts/ChartSkeleton';
 import { useSubjectText } from '../questions/words';
@@ -24,6 +26,8 @@ export interface CardActions {
   questionTo?: string | undefined;
   /** The viewer may keep this card's query as a saved question. */
   savable?: boolean | undefined;
+  /** A board's card: a failed refresh leaves its last numbers, and says so. */
+  keepsStale?: boolean | undefined;
   /** Words for a failed run when the board's own do not fit: a public page names no cause. */
   describeError?: ((error: unknown) => string) | undefined;
 }
@@ -150,6 +154,18 @@ export function CardError({
     >
       <span role="alert">{isForbidden(error) ? words('widget.forbidden') : (actions.describeError ?? readErrorMessage)(error)}</span>
     </StateMessage>
+  );
+}
+
+/** Over numbers that are older than the last try to refresh them. */
+export function CardStale({ at }: { at: number }) {
+  return (
+    <p role="status" className="flex items-start gap-1.5 text-label text-warn text-pretty">
+      <span className="mt-0.75 shrink-0">
+        <Icon name="warn" size={14} />
+      </span>
+      {t('widget.stale').replace('{time}', formatClock(at))}
+    </p>
   );
 }
 

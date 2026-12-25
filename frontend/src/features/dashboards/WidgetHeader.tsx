@@ -14,6 +14,8 @@ interface WidgetHeaderProps {
   title: string;
   headingId: string;
   run: UseQueryResult<QueryResult>;
+  /** Numbers are on show, also the ones a failed refresh left. */
+  answered: boolean;
   tools: CardTool[];
   /** Opens the card large over the page. */
   onEnlarge: () => void;
@@ -175,14 +177,14 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, tools, onEnlarge, compact, databaseName, period = null, saved = false, lead = false }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, answered, tools, onEnlarge, compact, databaseName, period = null, saved = false, lead = false }: WidgetHeaderProps) {
   return (
     <CardHeader
       title={title}
       headingId={headingId}
-      truncated={run.isSuccess && run.fetchStatus === 'idle' && run.data.truncated}
+      truncated={answered && run.fetchStatus === 'idle' && run.data?.truncated === true}
       compact={compact}
-      ranAt={run.isSuccess ? run.dataUpdatedAt : undefined}
+      ranAt={answered ? run.dataUpdatedAt : undefined}
       lead={lead}
       tools={tools}
       onEnlarge={onEnlarge}

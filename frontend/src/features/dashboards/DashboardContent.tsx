@@ -21,6 +21,7 @@ import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { FilterBar } from './FilterBar';
+import { useFullBoard } from './fullBoard';
 import { readFilterValues, writeFilterValues } from './filters';
 import { orderWidgets, pageBox } from './grid';
 import { linkedPair, type LinkedPair } from './linkedFilters';
@@ -40,7 +41,7 @@ const ArrangeMode = lazy(() => import('./arrange/ArrangeMode'));
 
 // On a short window the filters scroll away, and the tabs stay under the name by themselves.
 const SPLIT_TABS =
-  'group-data-split/bar:sticky group-data-split/bar:top-3.5 group-data-split/bar:-mx-6 group-data-split/bar:px-6 group-data-split/bar:max-w-none max-phone:group-data-split/bar:top-21 max-phone:group-data-split/bar:-mx-3.5 max-phone:group-data-split/bar:px-3.5';
+  'group-data-split/bar:sticky group-data-split/bar:top-3.5 group-data-split/bar:-mx-6 group-data-split/bar:px-6 group-data-split/bar:max-w-none max-phone:group-data-split/bar:top-[calc(var(--phone-bar)+32px)] max-phone:group-data-split/bar:-mx-3.5 max-phone:group-data-split/bar:px-3.5';
 
 function hasValues(values: FilterValues): boolean {
   return Object.values(values).some((list) => list.length > 0);
@@ -198,6 +199,7 @@ function Board({ dashboard, applied, linked, onApply }: BoardProps) {
   const { arrange, store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts(dashboard.id, editable);
 
   useReturnFocus(dashboard.id);
+  const full = useFullBoard(useLocation().pathname);
   const onClearFilters = applied && hasValues(applied) ? () => onApply({}) : undefined;
 
   const empty = tab === null ? <EmptyBoard dashboardId={dashboard.id} editable={editable} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} editable={editable} />;
@@ -244,7 +246,7 @@ function Board({ dashboard, applied, linked, onApply }: BoardProps) {
             </Panel>
           </DrillProvider>
         )}
-        {!arrange.arranging && <PageCredit className="mt-3.5" />}
+        {!arrange.arranging && !full && <PageCredit className="mt-3.5" />}
       </div>
       {arrange.arranging && <div ref={setAsideHost} className={arrange.inline ? `phone:hidden ${END_COLUMN}` : END_COLUMN} />}
     </div>
