@@ -1723,7 +1723,7 @@
   "builder.values_as_stored": "Values compare as they are stored.",
   "builder.values_existing": "Existing values",
   "builder.values_failed": "Could not read the values. Try again.",
-  "builder.values_label": "Values, press Enter after each",
+  "builder.values_label": "Values, press Enter to add another",
   "builder.values_none": "This column has no values.",
   "builder.values_placeholder": "Type a value",
   "builder.view": "view",

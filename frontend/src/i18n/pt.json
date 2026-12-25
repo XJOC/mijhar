@@ -1115,7 +1115,7 @@
   "builder.values_as_stored": "Os valores são comparados como estão armazenados.",
   "builder.values_existing": "Valores existentes",
   "builder.values_failed": "Não foi possível ler os valores. Tente novamente.",
-  "builder.values_label": "Valores, pressione Enter após cada um",
+  "builder.values_label": "Valores, pressione Enter para adicionar outro",
   "builder.values_none": "Esta coluna não possui valores.",
   "builder.values_placeholder": "Digite um valor e pressione Enter",
   "builder.view": "visão",

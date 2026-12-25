@@ -1090,7 +1090,7 @@
   "builder.values_as_stored": "Werte werden so verglichen, wie sie gespeichert sind.",
   "builder.values_existing": "Vorhandene Werte",
   "builder.values_failed": "Werte konnten nicht gelesen werden. Versuchen Sie es erneut.",
-  "builder.values_label": "Werte (nach jedem die Eingabetaste drücken)",
+  "builder.values_label": "Werte (mit der Eingabetaste einen weiteren hinzufügen)",
   "builder.values_none": "Diese Spalte enthält keine Werte.",
   "builder.values_placeholder": "Wert eingeben, dann Eingabetaste",
   "builder.view": "View",

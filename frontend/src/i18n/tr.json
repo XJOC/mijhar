@@ -1090,7 +1090,7 @@
   "builder.values_as_stored": "Değerler depolandıkları haliyle karşılaştırılır.",
   "builder.values_existing": "Mevcut değerler",
   "builder.values_failed": "Değerler okunamadı. Tekrar deneyin.",
-  "builder.values_label": "Değerler, her birinden sonra Enter'a basın",
+  "builder.values_label": "Değerler, bir tane daha eklemek için Enter'a basın",
   "builder.values_none": "Bu sütunda değer yok.",
   "builder.values_placeholder": "Bir değer yazıp Enter'a basın",
   "builder.view": "görünüm",

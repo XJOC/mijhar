@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import { autoPreview } from './autoPreview';
 import { useBuilderEnv } from './BuilderContext';
 import { columnInfo } from './columnInfo';
-import { isFilterOp, listValues, OPS_BY_KIND, withOp } from './conditionModel';
+import { isFilterOp, isListOp, listValues, OPS_BY_KIND, withOp, withTyped } from './conditionModel';
 import { saveCondition } from './defOps';
 import { useSubjectText } from '../questions/words';
 import { FilterSource, filtersFor } from './FilterSource';
@@ -53,6 +53,7 @@ interface ValuesProps {
   draft: BuilderCondition;
   kind: string;
   onChange: (next: BuilderCondition) => void;
+  onTyped: (value: string) => void;
   suggestions: ValueSuggestions;
   projectId: number;
 }
@@ -79,17 +80,17 @@ function useStageValues(column: BuilderCondition['column'], physical: ValueSugge
 }
 
 /** The fields the chosen operation needs. */
-function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProps) {
+function ValueArea({ draft, kind, onChange, onTyped, suggestions, projectId }: ValuesProps) {
   const env = useBuilderEnv();
   const options = useStageValues(draft.column, suggestions);
   const values = 'values' in draft ? draft.values : [];
   const setValues = (next: string[]) => onChange({ ...draft, values: next } as BuilderCondition);
   const single = SINGLE[draft.op];
   if (draft.op === 'is' || draft.op === 'is_not') {
-    return <ValuePick projectId={projectId} column={draft.column} suggestions={options} auto={autoPreview(env.def, env.schema).auto} chosen={values} onChange={setValues} />;
+    return <ValuePick projectId={projectId} column={draft.column} suggestions={options} auto={autoPreview(env.def, env.schema).auto} chosen={values} onChange={setValues} onTyped={onTyped} />;
   }
   if (draft.op === 'eq' || draft.op === 'ne') {
-    return <ChipsField label={t('builder.values_label')} type="number" values={values} onChange={setValues} />;
+    return <ChipsField label={t('builder.values_label')} type="number" values={values} onChange={setValues} onTyped={onTyped} />;
   }
   if (single !== undefined) {
     const label = single === 'date' ? t('builder.date_label') : t('builder.value_label');
@@ -104,19 +105,33 @@ function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProp
   return null;
 }
 
+/** What the editor holds. A value counts from the moment it stands in its field: nobody has to know that Enter adds it. */
+function useDraft(initial: BuilderCondition) {
+  const [draft, setDraft] = useState(initial);
+  const [typed, setTyped] = useState('');
+  const full = withTyped(draft, typed);
+  const turn = (op: ConditionOp) => {
+    // Between "is" and "is not" the field stays, with what stands in it.
+    if (isListOp(op) && isListOp(draft.op)) return setDraft(withOp(draft, op));
+    setDraft(withOp(full, op));
+    setTyped('');
+  };
+  return { draft, setDraft, setTyped, full, turn };
+}
+
 /** The editor of one condition (docs/design/builder.md, Conditions by column type). */
 export function ConditionPanel({ anchor, index, initial, suggestions, onSave, onRemove, onBack, onClose }: ConditionPanelProps) {
   const env = useBuilderEnv();
   const words = useSubjectText();
-  const [draft, setDraft] = useState<BuilderCondition>(initial);
+  const { draft, setDraft, setTyped, full, turn } = useDraft(initial);
   const info = columnInfo(env.def, env.schema, draft.column);
   const kind = info?.kind ?? 'other';
   const filters = filtersFor(kind, env.filters);
   const fromFilter = isFilterOp(draft.op);
   const at = index ?? env.def.conditions.length;
-  const issues = validateBuilderDef(saveCondition(env.def, index, draft)).filter((issue) => issue.path.startsWith(`conditions[${String(at)}]`));
+  const issues = validateBuilderDef(saveCondition(env.def, index, full)).filter((issue) => issue.path.startsWith(`conditions[${String(at)}]`));
   const ready = issues.length === 0;
-  const done = () => ready && onSave(draft.op === 'is' || draft.op === 'is_not' ? { ...draft, values: listValues(draft) } : draft);
+  const done = () => ready && onSave(full.op === 'is' || full.op === 'is_not' ? { ...full, values: listValues(full) } : full);
   const ops = OPS_BY_KIND[kind];
   return (
     <Panel
@@ -140,7 +155,7 @@ export function ConditionPanel({ anchor, index, initial, suggestions, onSave, on
               { value: 'fixed', label: t('builder.source_fixed') },
               { value: 'filter', label: words('builder.source_filter') },
             ]}
-            onChange={(source) => setDraft(source === 'filter' ? withOp(draft, kind === 'date' ? 'filter_range' : 'filter') : withOp(draft, ops[0] ?? 'null'))}
+            onChange={(source) => turn(source === 'filter' ? (kind === 'date' ? 'filter_range' : 'filter') : (ops[0] ?? 'null'))}
           />
         )}
         {fromFilter ? (
@@ -148,7 +163,7 @@ export function ConditionPanel({ anchor, index, initial, suggestions, onSave, on
         ) : (
           <>
             <div className="px-3 py-1">
-              <select aria-label={t('builder.condition_op')} value={draft.op} onChange={(event) => setDraft(withOp(draft, event.target.value as ConditionOp))} className={SELECT_CLASS}>
+              <select aria-label={t('builder.condition_op')} value={draft.op} onChange={(event) => turn(event.target.value as ConditionOp)} className={SELECT_CLASS}>
                 {ops.map((op) => (
                   <option key={op} value={op}>
                     {opLabel(op, kind)}
@@ -156,7 +171,7 @@ export function ConditionPanel({ anchor, index, initial, suggestions, onSave, on
                 ))}
               </select>
             </div>
-            <ValueArea draft={draft} kind={kind} onChange={setDraft} suggestions={suggestions} projectId={env.projectId} />
+            <ValueArea draft={draft} kind={kind} onChange={setDraft} onTyped={setTyped} suggestions={suggestions} projectId={env.projectId} />
           </>
         )}
       </PanelBody>

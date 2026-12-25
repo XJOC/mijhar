@@ -1835,7 +1835,7 @@
   "builder.values_as_stored": "القيم تُقارن كما هي في القاعدة.",
   "builder.values_existing": "القيم الموجودة",
   "builder.values_failed": "تعذّرت قراءة القيم. أعد المحاولة.",
-  "builder.values_label": "القيم، اضغط Enter بعد كل قيمة",
+  "builder.values_label": "القيم، اضغط Enter لإضافة قيمة أخرى",
   "builder.values_none": "لا قيم في هذا العمود.",
   "builder.values_placeholder": "اكتب قيمة",
   "builder.view": "view",

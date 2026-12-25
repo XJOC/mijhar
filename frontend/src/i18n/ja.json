@@ -1065,7 +1065,7 @@
   "builder.values_as_stored": "値は格納されている状態のまま比較されます。",
   "builder.values_existing": "既存の値",
   "builder.values_failed": "値を読み込めませんでした。もう一度お試しください。",
-  "builder.values_label": "値（1つ入力するごとにEnter）",
+  "builder.values_label": "値（Enterでもう1つ追加）",
   "builder.values_none": "この列には値がありません。",
   "builder.values_placeholder": "値を入力してEnterを押します",
   "builder.view": "ビュー",

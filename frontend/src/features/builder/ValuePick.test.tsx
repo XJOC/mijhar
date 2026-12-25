@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import type { ColumnRef } from '../../api/builder';
 import { t } from '../../i18n';
@@ -7,11 +7,22 @@ import { VALUE_SUGGESTION_LIMIT } from './previewSql';
 import type { ValueSuggestions } from './useValueSuggestions';
 import { ValuePick } from './ValuePick';
 
+// Typing needs a browser: the search field hands its change over.
+let type: (words: string) => void = () => undefined;
+vi.mock('./Options', async (original) => ({
+  ...await original<typeof import('./Options')>(),
+  SearchField: ({ label, onChange }: { label: string; onChange: (words: string) => void }) => {
+    type = onChange;
+    return label;
+  },
+}));
+
 const status: ColumnRef = { table: 'orders', name: 'status' };
+const typed = vi.fn();
 
 function pick(over: Partial<ValueSuggestions> = {}, { auto = true, chosen = [] as string[], column = status } = {}): string {
   const suggestions: ValueSuggestions = { cached: () => undefined, status: null, load: () => undefined, ...over };
-  return renderToStaticMarkup(<ValuePick projectId={1} column={column} suggestions={suggestions} auto={auto} chosen={chosen} onChange={() => undefined} />);
+  return renderToStaticMarkup(<ValuePick projectId={1} column={column} suggestions={suggestions} auto={auto} chosen={chosen} onChange={() => undefined} onTyped={typed} />);
 }
 
 const boxes = (html: string) => html.match(/type="checkbox"/g)?.length ?? 0;
@@ -30,6 +41,16 @@ test('a long list is searched, and says when it is not all of them', () => {
   expect(html).toContain(t('desk.value_search'));
   expect(html).toContain(t('desk.values_cut').replace('{count}', String(VALUE_SUGGESTION_LIMIT)));
   expect(pick({ cached: () => values.slice(0, 20) })).not.toContain(t('desk.values_cut').slice(0, 10));
+});
+
+test('words that find nothing in the list are a value to take along, and words that find something are a search', () => {
+  pick({ cached: () => Array.from({ length: 12 }, (_, index) => `branch ${String(index)}`) });
+  type(' Riyadh ');
+  expect(typed).toHaveBeenLastCalledWith('Riyadh');
+  type('BRANCH 1');
+  expect(typed).toHaveBeenLastCalledWith('');
+  type('   ');
+  expect(typed).toHaveBeenLastCalledWith('');
 });
 
 test('a value chosen before stays in the list when the column no longer holds it', () => {

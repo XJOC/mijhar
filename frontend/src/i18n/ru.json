@@ -1140,7 +1140,7 @@
   "builder.values_as_stored": "Значения сравниваются в том виде, в каком они сохранены.",
   "builder.values_existing": "Существующие значения",
   "builder.values_failed": "Не удалось прочитать значения. Повторите попытку.",
-  "builder.values_label": "Значения (после каждого нажмите Enter)",
+  "builder.values_label": "Значения (Enter, чтобы добавить ещё одно)",
   "builder.values_none": "В этом столбце нет значений.",
   "builder.values_placeholder": "Введите значение и нажмите Enter",
   "builder.view": "представление",

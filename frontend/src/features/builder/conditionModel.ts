@@ -73,6 +73,7 @@ export function defaultCondition(column: ColumnRef, kind: ColumnKind): BuilderCo
 }
 
 const LIST_OPS: ConditionOp[] = ['is', 'is_not', 'eq', 'ne'];
+export const isListOp = (op: ConditionOp): boolean => LIST_OPS.includes(op);
 const ONE_VALUE_OPS: ConditionOp[] = ['contains', 'starts_with', 'gt', 'gte', 'lt', 'lte', 'on', 'before', 'after'];
 const NO_VALUE_OPS: ConditionOp[] = ['empty', 'not_empty', 'null', 'not_null'];
 
@@ -84,7 +85,7 @@ function oldValues(condition: BuilderCondition): string[] {
 export function withOp(condition: BuilderCondition, op: ConditionOp): BuilderCondition {
   const { column } = condition;
   const values = oldValues(condition);
-  if (LIST_OPS.includes(op)) {
+  if (isListOp(op)) {
     return { column, op: op as 'is', values };
   }
   if (ONE_VALUE_OPS.includes(op)) {
@@ -103,6 +104,15 @@ export function withOp(condition: BuilderCondition, op: ConditionOp): BuilderCon
     default:
       return { column, op: op as 'filter', filter: '' };
   }
+}
+
+/** The condition with the value that stands typed in its field and was not added to its list. */
+export function withTyped(condition: BuilderCondition, typed: string): BuilderCondition {
+  const values = oldValues(condition);
+  if (typed === '' || values.includes(typed) || !isListOp(condition.op)) {
+    return condition;
+  }
+  return { column: condition.column, op: condition.op as 'is', values: [...values, typed] };
 }
 
 /** Typed values of a list condition, without the empty ones. */

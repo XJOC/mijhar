@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { generateSql } from './generate';
 import { bareDef } from './testDefs';
-import { PRESETS, defaultCondition, presetCondition, presetOf, withOp } from './conditionModel';
+import { PRESETS, defaultCondition, presetCondition, presetOf, withOp, withTyped } from './conditionModel';
 
 const column = { table: 'orders', name: 'created_at' };
 
@@ -38,6 +38,17 @@ describe('a column of each kind starts with its first operation', () => {
     expect(defaultCondition(column, 'number')).toMatchObject({ op: 'eq', values: [] });
     expect(defaultCondition(column, 'date')).toMatchObject({ op: 'last', unit: 'day', count: 30, current: true });
     expect(defaultCondition(column, 'other')).toEqual({ column, op: 'null' });
+  });
+});
+
+describe('withTyped', () => {
+  it('counts what stands in the field of a list, once, and leaves every other operation alone', () => {
+    const list = { column, op: 'eq' as const, values: ['5'] };
+    expect(withTyped(list, '7')).toEqual({ column, op: 'eq', values: ['5', '7'] });
+    expect(withTyped(list, '5')).toBe(list);
+    expect(withTyped(list, '')).toBe(list);
+    const above = { column, op: 'gt' as const, values: ['5'] };
+    expect(withTyped(above, '7')).toBe(above);
   });
 });
 

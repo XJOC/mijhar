@@ -35,16 +35,22 @@ interface ListProps {
   type: ValueType;
   values: string[];
   onChange: (values: string[]) => void;
+  /** What stands in the field without being added: "تم" takes it along. */
+  onTyped: (text: string) => void;
 }
 
 /** Several values, each added with Enter and shown as a chip. Enter on an empty field confirms the editor. */
-export function ChipsField({ label, type, values, onChange }: ListProps) {
+export function ChipsField({ label, type, values, onChange, onTyped }: ListProps) {
   const [pending, setPending] = useState('');
   const problem = pending === '' ? null : valueProblem(type, pending);
+  const write = (text: string) => {
+    setPending(text);
+    onTyped(text);
+  };
   const add = () => {
     if (pending !== '' && problem === null) {
       onChange(values.includes(pending) ? values : [...values, pending]);
-      setPending('');
+      write('');
     }
   };
   const onKey = (event: KeyboardEvent) => {
@@ -78,9 +84,8 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
             <input
               id={id}
               value={pending}
-              onChange={(event) => setPending(event.target.value)}
+              onChange={(event) => write(event.target.value)}
               onKeyDown={onKey}
-              onBlur={add}
               spellCheck={false}
               inputMode={INPUT_MODE[type]}
               placeholder={t('builder.values_placeholder')}

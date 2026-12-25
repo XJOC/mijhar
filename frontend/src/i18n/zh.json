@@ -1065,7 +1065,7 @@
   "builder.values_as_stored": "按存储的原始格式对比值。",
   "builder.values_existing": "现有值",
   "builder.values_failed": "无法读取值。请重试。",
-  "builder.values_label": "值（每输入一个后按 Enter 键）",
+  "builder.values_label": "值（按 Enter 键可再添加一个）",
   "builder.values_none": "此列没有值。",
   "builder.values_placeholder": "输入值后按 Enter 键",
   "builder.view": "视图",
