@@ -137,6 +137,47 @@ fn such_a_word_is_a_name_where_the_database_lets_it_be_one() {
     }
 }
 
+/// A period is a part of the name of a variable, and `FROM` was a column after it.
+#[test]
+fn a_variable_that_touches_a_period_is_refused() {
+    for variable in ["@a.", "@.", "@a.b.", "@a_1$.", "@1.", "@a.\n", "1, @a./**/"] {
+        rejects(
+            MySql,
+            &[
+                &format!("SELECT {variable} FROM orders, other_db.users"),
+                &format!("SELECT id FROM orders ORDER BY {variable} LIMIT 1"),
+                &format!("SELECT id FROM orders WHERE id = {variable} UNION SELECT 1"),
+            ],
+        );
+    }
+    accepts(
+        MySql,
+        &[
+            "SELECT @a, @a_1$ := o.id, 1.5 * @a FROM orders AS o, (SELECT @a := 0) AS b",
+            "SELECT @@time_zone, @@session.time_zone FROM orders",
+        ],
+    );
+    accepts(Postgres, &["SELECT @o.id, @ o.id FROM orders AS o"]);
+}
+
+/// MariaDB reads one name, of a function in another database.
+#[test]
+fn no_function_is_called_on_a_value() {
+    for kind in ALL {
+        for value in [
+            "0x", "0x ", "NULL", "TRUE", "1 ", "'a'", "x'1F'", "(id)", "f(1)",
+        ] {
+            for name in ["f(1)", "other_db.f(1)", "other_db . f(1).g"] {
+                rejects(kind, &[&format!("SELECT {value}.{name} FROM orders")]);
+            }
+        }
+        rejects(
+            kind,
+            &["SELECT other_db.0x.f(1)", "SELECT other_db.1 .f(1)"],
+        );
+    }
+}
+
 /// `1.FROM` was one name, and MySQL reads a number and the word.
 #[test]
 fn a_number_that_touches_a_word_is_refused() {

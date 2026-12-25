@@ -222,7 +222,9 @@ impl Visitor for Guard<'_> {
                     _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
                 }
             }
-            Expr::CompoundFieldAccess { access_chain, .. } => self.check_fields(access_chain),
+            Expr::CompoundFieldAccess { root, access_chain } => {
+                self.check_fields(root, access_chain)
+            }
             _ => ControlFlow::Continue(()),
         }
     }

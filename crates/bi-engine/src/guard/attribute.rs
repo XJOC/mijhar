@@ -40,13 +40,30 @@ impl Guard<'_> {
         self.seen.forbidden_name |= name.is_some_and(|name| self.is_forbidden_attribute(name));
     }
 
-    /// `(x).f` and `x[1].f`, where `x` is any value.
-    pub(super) fn check_fields(&self, chain: &[AccessExpr]) -> ControlFlow<EngineError> {
+    /// `(x).f` and `x[1].f`, where `x` is any value, and `t.f[1]`, where `f` is
+    /// a column as in `t.f`.
+    pub(super) fn check_fields(
+        &mut self,
+        root: &Expr,
+        chain: &[AccessExpr],
+    ) -> ControlFlow<EngineError> {
+        let mut after_a_value = !matches!(root, Expr::Identifier(_));
         for access in chain {
-            if let AccessExpr::Dot(Expr::Identifier(name)) = access
-                && self.is_forbidden_attribute(name)
-            {
-                return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+            match access {
+                AccessExpr::Dot(Expr::Identifier(name)) if self.is_forbidden_attribute(name) => {
+                    if after_a_value {
+                        return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+                    }
+                    self.seen.forbidden_name = true;
+                }
+                AccessExpr::Dot(Expr::Identifier(_)) => {}
+                // No database calls a function on a value. The parser took a
+                // part of its name for one: `0x.f(1)` is `f` of the database
+                // `0x` to MariaDB.
+                AccessExpr::Dot(Expr::Function(_)) => {
+                    return ControlFlow::Break(EngineError::SqlUnsupported);
+                }
+                _ => after_a_value = true,
             }
         }
         ControlFlow::Continue(())
@@ -88,7 +105,8 @@ mod tests {
             "SELECT s.to_regclass FROM current_schema AS s",
             "SELECT s.pg_sleep_until FROM Current_Timestamp AS s, orders",
             "SELECT (s.ts_stat).word FROM unnest(ARRAY['x']) AS s",
-            "SELECT s.ts_stat[1] FROM orders AS s",
+            "SELECT s.ts_stat[1] FROM unnest(ARRAY['x']) AS s",
+            "SELECT s.tags[1].ts_stat FROM orders AS s",
             "SELECT (s).ts_stat FROM orders AS s",
             "SELECT ('x'::text).ts_stat",
             "SELECT $1.ts_stat",
@@ -115,6 +133,7 @@ mod tests {
             "SELECT q.pg_rating FROM (SELECT pg_rating FROM films) AS q ORDER BY q.pg_rating",
             "SELECT o.user, d.day FROM orders AS o, generate_series(1, 2) AS d(day)",
             "SELECT (o.address).city, o.tags[1], (o.tags)[2] FROM orders AS o",
+            "SELECT m.pg_tags[1], db_x.m.lo_temp[1:2] FROM db_x.m",
             "SELECT s.upper, s.length FROM unnest(ARRAY['x']) AS s",
             "SELECT d.date, m.rating FROM current_date AS d, films AS m",
             r#"SELECT d.pg_rating FROM "current_date" AS d"#,

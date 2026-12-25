@@ -80,7 +80,11 @@ fn is_cut_alike(sql: &str, start: usize, end: usize, token: &Token, kind: Source
         }
         _ => match quoted {
             Some((_, quoted_end)) => quoted_end == end,
-            None => is_one_word(token, kind) && !splits_a_word(sql.as_bytes(), start),
+            None => {
+                is_one_word(token, kind)
+                    && !splits_a_word(sql.as_bytes(), start)
+                    && !(kind == SourceKind::MySql && splits_a_variable(sql, start, end))
+            }
         },
     }
 }
@@ -105,6 +109,13 @@ fn is_one_word(token: &Token, kind: SourceKind) -> bool {
 fn splits_a_word(bytes: &[u8], at: usize) -> bool {
     let is_in_word = |at| bytes.get(at).copied().is_some_and(is_identifier_byte);
     is_in_word(at) && at.checked_sub(1).is_some_and(is_in_word)
+}
+
+/// `@a.` is the name of one variable to MySQL. `sqlparser` ends it before the
+/// period, and what follows a period is a name to it, `FROM` too.
+fn splits_a_variable(sql: &str, start: usize, end: usize) -> bool {
+    let is_variable = |name: &str| name.starts_with('@') && !name.starts_with("@@");
+    sql.get(start..end).is_some_and(is_variable) && sql.as_bytes().get(end) == Some(&b'.')
 }
 
 /// The index just past the text, the quoted name or the comment that the server
