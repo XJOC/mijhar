@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { buildLabelIndex } from '../builder/labels';
 import { labelsQueryKey } from '../explorer/labelsQuery';
 import { schemaQueryKey, useSchema } from '../explorer/schema';
-import { matchingTables, SqlTables } from './SqlTables';
+import { matchingTables, openingTables, SqlTables } from './SqlTables';
 
 const orders: SchemaTable = {
   name: 'orders', approx_rows: 12, relations: [],
@@ -16,17 +16,17 @@ const orders: SchemaTable = {
 };
 const tables = [orders, { ...orders, name: 'stores', columns: [] }];
 
-function Browser() {
-  return <SqlTables query={useSchema(7)} projectId={7} />;
+function Browser({ sql }: { sql: string }) {
+  return <SqlTables query={useSchema(7)} projectId={7} sql={sql} />;
 }
 
 const named: ProjectLabels = { tables: [{ name: 'stores', label: 'فروع الأحياء', columns: [] }, { name: 'orders', label: null, columns: [{ name: 'ShipDate', label: 'تاريخ الشحن' }] }] };
 
-function render(data?: SchemaTable[], labels?: ProjectLabels) {
+function render(data?: SchemaTable[], labels?: ProjectLabels, sql = '') {
   const client = new QueryClient();
   if (data) client.setQueryData(schemaQueryKey(7), { tables: data });
   if (labels) client.setQueryData(labelsQueryKey(7), labels);
-  return renderToStaticMarkup(<QueryClientProvider client={client}><Browser /></QueryClientProvider>);
+  return renderToStaticMarkup(<QueryClientProvider client={client}><Browser sql={sql} /></QueryClientProvider>);
 }
 
 test('SQL search finds the containing tables by column as well as by table name', () => {
@@ -46,15 +46,29 @@ test('the name a table or a column goes by finds it too, and stands beside the e
   expect(render(tables).indexOf('>orders<')).toBeLessThan(render(tables).indexOf('>stores<'));
 });
 
-test('the empty tables stand after the ones that hold rows', () => {
+test('empty tables nobody named wait behind a named way to the rest', () => {
   const html = render([{ ...orders, name: 'a_log', approx_rows: 0 }, orders]);
-  expect(html.indexOf('orders')).toBeLessThan(html.indexOf('a_log'));
+  expect(html).not.toContain('a_log');
+  expect(html).toContain(t('shelf.all_tables').replace('{count}', '2'));
+  expect(render(tables)).not.toContain(t('shelf.all_tables').replace('{count}', '2'));
 });
 
-test('the browser uses the current schema and mounts columns only on expansion', () => {
-  const html = render(tables);
-  expect(html).toContain('orders');
+test('the tables the SQL reads come first, whatever they hold, and the larger ones after them', () => {
+  const table = (name: string, approx_rows: number): SchemaTable => ({ name, approx_rows, columns: [], relations: [] });
+  const all = [table('a_log', 0), table('order items', 3), table('orders', 12), table('visits', 90)];
+  const names = (sql: string) => {
+    const { ordered, first } = openingTables(all, new Map(), sql);
+    return ordered.slice(0, first).map((one) => one.name);
+  };
+  expect(names('')).toEqual(['visits', 'orders', 'order items']);
+  expect(names('SELECT 1 FROM A_LOG')).toEqual(['a_log', 'visits', 'orders', 'order items']);
+  expect(names('SELECT 1 FROM `order items` JOIN orders_old')).toEqual(['order items', 'visits', 'orders']);
+});
+
+test('the first table opens with the list, and the others keep their columns until they are pressed', () => {
+  const html = render([...tables, { ...orders, name: 'visits', columns: [{ name: 'SeenAt', type: 'date', primary_key: false }] }], undefined, 'SELECT 1 FROM visits');
   expect(html).toContain('stores');
+  expect(html).toContain('SeenAt');
   expect(html).not.toContain('ShipDate');
   expect(html).toContain(t('editor.find_column'));
   expect(render([])).toContain(t('explorer.no_tables'));

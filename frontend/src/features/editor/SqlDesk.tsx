@@ -43,7 +43,7 @@ export function SqlDesk({ draft, head, schema, runPrimary, looksReason, directSq
   const root = useRef<HTMLDivElement>(null);
   const looks = looksReason !== undefined;
   const settings = useDisplaySettings(display, root, looks);
-  const tables = { query: schema, projectId: form.project_id, database: onlyDatabase };
+  const tables = { query: schema, projectId: form.project_id, database: onlyDatabase, sql: form.sql_query };
   const source = looks ? (
     <LooksRunBar reason={looksReason} preview={preview} onRun={draft.run} primary={runPrimary} tellError={frame !== null} />
   ) : (
