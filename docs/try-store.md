@@ -1,8 +1,10 @@
-# Three orders. How many buyers?
+# Build a SQLite dashboard without uploading your database
 
 [العربية](try-store.ar.md) · [Back to MijaScope](../README.md)
 
-Build a sales dashboard on your computer. Four sample orders are enough to see what happens when the same person buys online and in a shop. You can leave your own database disconnected.
+[Open the sales demo](https://mijascope.pages.dev/#demo) and look at the West region. Three orders came from just two buyers. Who ordered twice?
+
+Use MijaScope to find out with two SQL queries. You'll create a local SQLite file with four sample orders, save a dashboard and reopen it. Your own database stays disconnected.
 
 ## Start a sample store
 
@@ -111,7 +113,13 @@ If you used Docker, stop the trial with `docker stop mijascope-trial`. Keep the 
 
 Reopen [Home](http://localhost:18080/) and go to **Shop → Sales**. You should see the same three numbers.
 
-**Trying this for us?** Tell us if you could reopen **Sales**, how long it took to get there and which step first slowed you down. A short reply is enough. Keep credentials, files and logs private.
+## Check net sales
+
+In the [demo](https://mijascope.pages.dev/#demo), keep **West** and **All channels** selected. Switch from **Gross** to **Net**. Sales drop from 350 to 305 SAR. Where did the 45 SAR go?
+
+Run the first query again in a new SQL question with `SUM(gross - refund - discount) AS net_sar` in place of `SUM(gross) AS sales_sar`. The same three orders include 30 SAR in refunds and 15 SAR in discounts. The buyer count stays at two.
+
+## Finish the trial
 
 When you are finished and no longer need the trial account or dashboard, stop the trial and run `docker rm -v mijascope-trial`. This [deletes the trial container and its anonymous data volume](https://docs.docker.com/reference/cli/docker/container/rm/#volumes). The sample file stays on your computer.
 
