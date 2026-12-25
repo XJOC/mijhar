@@ -118,8 +118,8 @@ function CustomDates({ state, today, onApply }: { state: PeriodState; today: Dat
         {field(ids[0] ?? '', t('period.from'), from, setFrom)}
         {field(ids[1] ?? '', t('period.to'), to, setTo)}
       </div>
-      {/* The line keeps its height so the button does not jump when the rule breaks. */}
-      <span id={ids[2]} role="status" className="min-h-5 text-label text-down">
+      {/* The line keeps its height so the button does not jump when the rule breaks. Dates not picked yet are no mistake. */}
+      <span id={ids[2]} role="status" className={`min-h-5 text-label ${problem === 'period.missing' ? 'text-muted' : 'text-down'}`}>
         {problem === null ? '' : t(problem)}
       </span>
       <Button variant="primary" disabled={problem !== null} onClick={submit} className="self-start max-phone:h-10 max-phone:self-stretch">
