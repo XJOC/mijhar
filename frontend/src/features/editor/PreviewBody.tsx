@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { ChartType } from '../../api/types';
 import { Button } from '../../components/Button';
-import { t } from '../../i18n';
+import { t, type MessageKey } from '../../i18n';
 import { hasPeriod, useRetryFocus } from '../dashboards/AnalyticCard';
 import { CardRenderFailed, CardSkeleton, STATE_ACTION } from '../dashboards/CardStates';
 import { drawsBarList } from '../dashboards/charts/barLayout';
@@ -10,6 +10,7 @@ import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { WidgetBody } from '../dashboards/WidgetBody';
 import { useSubjectText } from '../questions/words';
+import { RunButton } from './RunButton';
 import { RunFailure } from './RunFailure';
 import type { Preview } from './usePreview';
 import type { WidgetForm } from './widgetInput';
@@ -30,6 +31,8 @@ export interface PreviewBodyProps {
   writesSql?: boolean | undefined;
   /** Alone on the desk's stage, where a failure says its reason and nothing is said twice. */
   stage?: boolean;
+  /** Why the question does not run by itself; on the stage its run stands under the reason. */
+  waiting?: MessageKey | null;
   /** On the stage, an empty answer offers to drop the question's last condition. */
   onDropCondition?: (() => void) | undefined;
 }
@@ -46,7 +49,8 @@ interface MessageProps {
 
 function Message({ stage, children, action }: MessageProps) {
   return (
-    <div className={`flex flex-1 flex-col justify-center ${stage ? 'items-center gap-4 py-8 text-center' : 'items-start gap-2.5'}`}>
+    // A phone's stage starts low on the screen, so there it is said at the top.
+    <div className={`flex flex-1 flex-col justify-center ${stage ? 'items-center gap-4 py-8 text-center max-phone:justify-start max-phone:py-5' : 'items-start gap-2.5'}`}>
       <p className={`max-w-[46ch] text-ink-2 text-pretty ${stage ? 'text-title' : 'text-control'}`}>{children}</p>
       {action}
     </div>
@@ -54,7 +58,7 @@ function Message({ stage, children, action }: MessageProps) {
 }
 
 /** What stands in the previewed card: its drawing, or why there is none. */
-export function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, onDropCondition }: PreviewBodyProps) {
+export function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true, stage = false, waiting = null, onDropCondition }: PreviewBodyProps) {
   const words = useSubjectText();
   const focus = useRetryFocus();
   const kind = form.chart_type;
@@ -77,6 +81,7 @@ export function PreviewBody({ form, preview, filtered, onRun, builder, writesSql
   }
   if (preview.result === null) {
     if (form.visual_config.period) return <Message stage={stage}>{t('cardSafety.periodPreview')}</Message>;
+    if (stage && waiting !== null && onRun) return <Message stage action={<RunButton primary pending={false} onRun={() => focus.retry(onRun)} className="min-h-11" />}>{t(waiting)}</Message>;
     return <Message stage={stage}>{words(builder === undefined && writesSql ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
   }
   if (!hasPeriod(form, preview.result) && preview.result.rows.length === 0) {

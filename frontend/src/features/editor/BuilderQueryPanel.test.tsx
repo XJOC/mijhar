@@ -7,6 +7,7 @@ import { generateSql } from '../builder/generate';
 import { contractDef } from '../builder/testDefs';
 import { SqlNotes, SqlToggle } from './BuilderQueryPanel';
 import { HistoryButtons } from './HistoryButtons';
+import { waitingReason } from './previewParts';
 import type { BuilderCard } from './useBuilderCard';
 import type { Preview } from './usePreview';
 
@@ -83,9 +84,23 @@ test('a database error is one Arabic sentence with its own next step, and no mac
 });
 
 test('a big table says why the preview waits, and a view says its own reason', () => {
-  expect(render(card({ verdict: { auto: false, reason: 'large' } }))).toContain(t('builder.wait_large'));
-  expect(render(card({ verdict: { auto: false, reason: 'view' } }))).toContain(t('builder.wait_view'));
-  expect(render(card())).not.toContain(t('builder.wait_large'));
+  expect(waitingReason(card({ verdict: { auto: false, reason: 'large' } }))).toBe('builder.wait_large');
+  expect(waitingReason(card({ verdict: { auto: false, reason: 'view' } }))).toBe('builder.wait_view');
+  expect(waitingReason(card())).toBeNull();
+  // A table that is gone is told of where it stood, and SQL waits for its own run.
+  expect(waitingReason(card({ verdict: { auto: false, reason: 'missing' } }))).toBeNull();
+  expect(waitingReason(card({ active: false, verdict: { auto: false, reason: 'large' } }))).toBeNull();
+});
+
+test('undo is offered once there is something to undo, and both stay when their history runs out', () => {
+  const turn = () => undefined;
+  const history = (change: Partial<BuilderCard>) => renderToStaticMarkup(<HistoryButtons builder={card(change)} />);
+  expect(history({})).toBe('');
+  expect(history({ undo: turn })).toContain(t('builder.preview_undo'));
+  expect(history({ undo: turn })).not.toContain(t('builder.preview_redo'));
+  const undone = history({ redo: turn });
+  expect(undone).toContain(t('builder.preview_redo'));
+  expect(undone.match(/aria-disabled="true"/g)).toHaveLength(1);
 });
 
 test('generated SQL starts collapsed, and detaching always exposes the warning', () => {
@@ -94,7 +109,7 @@ test('generated SQL starts collapsed, and detaching always exposes the warning',
 });
 
 test('a visual-only grant leaves the builder usable without any SQL controls', () => {
-  const ready = render(card({ limited: true }));
+  const ready = render(card({ limited: true, undo: () => undefined }));
   expect(ready).not.toContain(t('builder.view_sql'));
   expect(ready).not.toContain(t('builder.edit_sql'));
   expect(ready).toContain(t('builder.preview_undo'));

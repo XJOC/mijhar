@@ -10,9 +10,10 @@ interface Answer {
 }
 
 /** How the drawing sits in the stage: a table meets its edges, a lone figure or a message stands in the middle. */
-function frameClass(answer: Answer, drawn: boolean, form: ChartType, numbers: number): string {
+function frameClass(answer: Answer, drawn: boolean, form: ChartType, numbers: number, last: boolean): string {
   if (!drawn) {
-    return 'justify-center p-4 text-center [&_div]:justify-center';
+    // The editor's own messages know their place: in the middle, and on a phone at the top.
+    return last ? 'p-4' : 'justify-center p-4 text-center [&_div]:justify-center';
   }
   if (form === 'table') {
     return '';
@@ -76,7 +77,7 @@ export function AnswerStage({ label, answer, form, drawn, shape, numbers = 0, la
     >
       {/* Out of the flow, so long rows scroll inside the stage instead of stretching it. */}
       <div className="absolute inset-0 flex flex-col">
-        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${drawn && form === 'pie' ? PIE_GROUP : frameClass(answer, drawn, form, numbers)}`}>
+        <div className={`@container flex min-h-0 flex-1 flex-col overflow-auto ${drawn && form === 'pie' ? PIE_GROUP : frameClass(answer, drawn, form, numbers, last)}`}>
           {children}
         </div>
       </div>

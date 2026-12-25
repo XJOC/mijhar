@@ -13,6 +13,7 @@ import { NameSelect } from '../builder/Options';
 import { Panel, PanelBody } from '../builder/Panel';
 import type { DeskControls } from '../builder/DeskLayout';
 import { cellChoices, rowColumn, textColumn } from './drillQuestion';
+import type { StandingAnswer } from './standingAnswer';
 import type { CardDraft } from './useCardDraft';
 
 export function availableColumns(result: QueryResult, saved: TableColumn[]) {
@@ -109,6 +110,8 @@ function ColumnEditor({ item, result, columns, apply, close }: EditProps) {
 
 interface DisplayProps {
   draft: CardDraft;
+  /** The rows on show, with the names they are shown by. */
+  answer: StandingAnswer;
   /** What a column of plain rows can do, asked at its head; without it a head opens the column's labels. */
   onColumn?: DeskControls['onColumn'];
   children: (controls: ReactNode) => ReactNode;
@@ -150,19 +153,20 @@ function useCellMenu(draft: CardDraft, edit: (name: string) => void) {
   return { cell, panel };
 }
 
-export function TableDisplay({ draft, onColumn, children }: DisplayProps) {
+export function TableDisplay({ draft, answer, onColumn, children }: DisplayProps) {
   const [selected, select] = useState<string | null>(null);
   const [original, showOriginal] = useState(false);
   const [limit, setLimit] = useState(false);
   const edit = (name: string | null) => { select(name); showOriginal(false); setLimit(false); };
   const { cell, panel } = useCellMenu(draft, edit);
-  const result = draft.preview.result;
+  const { result } = answer.preview;
   const table = result !== null && result.columns.length > 0 ? result : null;
-  const saved = draft.form.visual_config.table_columns ?? [];
+  const saved = answer.form.visual_config.table_columns ?? [];
   const columns = table === null ? [] : availableColumns(table, saved);
   const item = columns.find((c) => c.name === selected);
   const apply = (next: TableColumn[]) => {
-    if (table === null) return;
+    // Names given to the rows of a question that has moved on are not the new one's.
+    if (table === null || answer.form.builder !== draft.form.builder) return;
     const entries = [...next, ...saved.filter((c) => !table.columns.includes(c.name))];
     const exceeded = entries.length > 200 || entries.reduce((n,c) => n + Object.keys(c.values ?? {}).length, 0) > 200 ||
       new TextEncoder().encode(JSON.stringify(entries)).length > 65536;

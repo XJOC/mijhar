@@ -83,6 +83,15 @@
     }
   }
 
+  /* Words for a wait, which most waits are over before. */
+  --animate-late: late 200ms 700ms var(--ease-standard) both;
+
+  @keyframes late {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* After an identity is saved, the new mark rises 4px out of a blur. */
   --animate-arrive: arrive 360ms var(--ease-standard);
 

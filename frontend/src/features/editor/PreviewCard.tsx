@@ -15,8 +15,10 @@ interface PreviewCardProps extends Omit<PreviewBodyProps, 'stage' | 'onDropCondi
   layout: Layout;
   /** The card stands on the brand's colour. */
   lead: boolean;
-  /** The SQL changed after this result: the stamp warns and the body dims. */
+  /** The question changed after this result, and the body dims. */
   stale: boolean;
+  /** The next result comes only when it is asked for, so the stamp warns too. */
+  waits?: boolean;
   /** The preview shows the first 100 rows of a question with no summary, and the stamp says so. */
   capped?: boolean;
 }
@@ -24,13 +26,15 @@ interface PreviewCardProps extends Omit<PreviewBodyProps, 'stage' | 'onDropCondi
 /** "معاينة 09:14:03": when the shown result arrived, and in warn when the SQL moved on since. */
 function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: boolean }) {
   return (
-    <span className={`text-label whitespace-nowrap ${stale ? 'text-warn' : 'text-muted'}`}>
-      {t('editor.stamp')}{' '}
-      <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-figure text-figure-small">
-        {formatRunTime(at)}
-      </time>
-      {capped && `${t('list.comma')} ${t('builder.first_rows')}`}
-      {stale && `${t('list.comma')} ${t('editor.before_edit')}`}
+    <span className={`flex flex-wrap gap-x-3 text-label whitespace-nowrap ${stale ? 'text-warn' : 'text-muted'}`}>
+      <span>
+        {t('editor.stamp')}{' '}
+        <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-figure text-figure-small">
+          {formatRunTime(at)}
+        </time>
+      </span>
+      {capped && <span>{t('builder.first_rows')}</span>}
+      {stale && <span>{t('editor.before_edit')}</span>}
     </span>
   );
 }
@@ -39,7 +43,7 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ layout, lead, stale, capped = false, ...body }: PreviewCardProps) {
+export function PreviewCard({ layout, lead, stale, waits = false, capped = false, ...body }: PreviewCardProps) {
   const headingId = useId();
   const words = useSubjectText();
   const { form, preview, builder } = body;
@@ -64,12 +68,12 @@ export function PreviewCard({ layout, lead, stale, capped = false, ...body }: Pr
         period={compared ? null : headerPeriod(form.chart_type, form.visual_config, result ?? undefined)}
         lead={lead}
         // Over SQL its run stands above and says when; the builder's preview runs by itself, so its card does.
-        stamp={shownAt === null || builder === undefined ? null : <Stamp at={shownAt} stale={stale} capped={capped} />}
+        stamp={shownAt === null || builder === undefined ? null : <Stamp at={shownAt} stale={stale && waits} capped={capped} />}
         // A preview's card does nothing, and tools that take the title's room would only push it to two lines.
         tools={[]}
         inert
       />
-      <div className={`flex min-h-0 flex-1 flex-col -mx-(--cell-x) -mb-(--cell-b) ${lead ? 'on-field' : ''} ${bleed ? 'mt-2.5' : 'overflow-auto px-(--cell-x) pt-1 pb-(--cell-b)'} ${stale && result !== null ? 'opacity-50' : ''}`}>
+      <div className={`flex min-h-0 flex-1 flex-col -mx-(--cell-x) -mb-(--cell-b) ${lead ? 'on-field' : ''} ${bleed ? 'mt-2.5' : 'overflow-auto px-(--cell-x) pt-1 pb-(--cell-b)'} transition-opacity duration-200 ${stale && result !== null ? 'opacity-50' : ''}`}>
         <PreviewBody {...body} preview={{ ...preview, result }} />
       </div>
     </section>

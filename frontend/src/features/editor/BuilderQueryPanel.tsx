@@ -30,15 +30,6 @@ function DetachBand({ onStay, onDetach }: { onStay: () => void; onDetach: () => 
   );
 }
 
-/** Why the preview does not run by itself: the tables are big, or one of them is a view with no estimate. */
-function WaitingReason({ builder }: { builder: BuilderCard }) {
-  const verdict = builder.verdict;
-  if (verdict === null || verdict.auto || verdict.reason === 'missing') {
-    return null;
-  }
-  return <p className="text-label text-muted text-pretty">{t(verdict.reason === 'view' ? 'builder.wait_view' : 'builder.wait_large')}</p>;
-}
-
 /** The database's error, which carries its own next step. */
 function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => void }) {
   return (
@@ -51,13 +42,7 @@ function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => voi
   );
 }
 
-/** Under the SQL: the database's error, why no SQL is theirs, or how to read the link. */
-function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error: unknown; onRerun: () => void }) {
-  if (error !== null) {
-    return <PreviewFailure error={error} onRerun={onRerun} />;
-  }
-  return <p className="text-label text-muted">{t(builder.limited ? 'build.no_sql' : 'builder.hover_hint')}</p>;
-}
+const NOTE = 'shrink-0 px-6 pb-3 max-phone:px-4';
 
 interface SqlProps {
   builder: BuilderCard;
@@ -76,30 +61,31 @@ export function SqlToggle({ builder, open, id, onToggle }: SqlProps & { onToggle
   );
 }
 
-/** Under the answer's line: why the preview waits or failed, and the generated SQL when it is asked for. */
+/** Under the answer's line: why a card's preview failed, and the generated SQL when it is asked for. */
 export function SqlNotes({ builder, error, onRun, open, id }: SqlProps & { error: unknown; onRun: () => void }) {
   const labelId = useId();
   const link = useLink();
   const goneKeys = new Set(builder.missing.map((item) => sourceKey(item.source)));
-  const expanded = !builder.limited && (open || builder.warning);
+  const expanded = open || builder.warning;
   return (
-    <div className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-auto px-6 pb-2 empty:hidden max-phone:max-h-none max-phone:px-4">
-      <WaitingReason builder={builder} />
-      {error !== null && <BuilderFoot builder={builder} error={error} onRerun={onRun} />}
-      {!builder.limited && <div id={id} hidden={!expanded} className="flex flex-col gap-2 pb-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={labelId} className="text-label font-medium text-ink-2">
-            SQL {t('builder.sql_generated')} <span className="font-normal text-muted">{t('builder.sql_by_builder')}</span>
-          </h2>
-          <Button onClick={builder.askDetach} aria-expanded={builder.warning}><Icon name="edit" />{t('builder.edit_sql')}</Button>
+    <>
+      {error !== null && <div className={NOTE}><PreviewFailure error={error} onRerun={onRun} /></div>}
+      {!builder.limited && (
+        <div id={id} hidden={!expanded} className={`${NOTE} flex max-h-[60%] flex-col gap-2 overflow-auto max-phone:max-h-none [&[hidden]]:hidden`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id={labelId} className="text-label font-medium text-ink-2">
+              SQL {t('builder.sql_generated')} <span className="font-normal text-muted">{t('builder.sql_by_builder')}</span>
+            </h2>
+            <Button onClick={builder.askDetach} aria-expanded={builder.warning}><Icon name="edit" />{t('builder.edit_sql')}</Button>
+          </div>
+          {builder.warning && <DetachBand onStay={builder.stay} onDetach={builder.detach} />}
+          {expanded && <Suspense fallback={<div className="h-20 rounded-md border border-seam-strong bg-panel" />}>
+            <LinkedSql lines={builder.lines} labelId={labelId} lit={link.lit} onLit={link.setLit}
+              fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
+          </Suspense>}
+          <p className="text-label text-muted">{t('builder.hover_hint')}</p>
         </div>
-        {builder.warning && <DetachBand onStay={builder.stay} onDetach={builder.detach} />}
-        {expanded && <Suspense fallback={<div className="h-20 rounded-md border border-seam-strong bg-panel" />}>
-          <LinkedSql lines={builder.lines} labelId={labelId} lit={link.lit} onLit={link.setLit}
-            fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
-        </Suspense>}
-        {error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
-      </div>}
-    </div>
+      )}
+    </>
   );
 }

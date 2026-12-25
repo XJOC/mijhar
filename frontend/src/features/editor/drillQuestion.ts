@@ -2,6 +2,7 @@ import type { Bucket, BuilderCondition, BuilderDef, ColumnRef } from '../../api/
 import type { Schema } from '../../api/types';
 import { columnInfo } from '../builder/columnInfo';
 import { hasSummary, saveBreakdown, saveCondition, saveMeasure, uniqueName } from '../builder/defOps';
+import { rowsOf } from '../builder/starters';
 import { validateBuilderDef } from '../builder/validate';
 
 function endOfBucket(value: string, bucket: Bucket): string | null {
@@ -47,12 +48,12 @@ function conditions(def: BuilderDef, schema: Schema, value: string): BuilderCond
   return [];
 }
 
-/** A subtotal has a different grain and order than the rows composing it. */
+/** The rows a mark was made of, in the order a question opens a table in: a subtotal's own says nothing about them. */
 export function drillQuestion(def: BuilderDef, schema: Schema, name: string, value: string): BuilderDef | null {
   if (def.breakdowns.length !== 1 || def.breakdowns[0]?.as !== name) return null;
   const selected = conditions(def, schema, value);
   if (!selected.length) return null;
-  const detail: BuilderDef = { ...def, conditions: [...def.conditions, ...selected], measures: [], breakdowns: [], sort: [], limit: null };
+  const detail: BuilderDef = { ...def, conditions: [...def.conditions, ...selected], measures: [], breakdowns: [], sort: rowsOf(def.table, schema).sort, limit: null };
   delete detail.running;
   delete detail.bin_width;
   return validateBuilderDef(detail).length ? null : detail;

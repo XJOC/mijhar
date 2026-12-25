@@ -77,14 +77,15 @@ test('the row levels checkbox survives the preview it hides', async () => {
 });
 
 const draft = (shown: QueryResult | null, chart: 'kpi' | 'line') => ({
-  preview: { result: shown, pending: false }, builder: { def: kpi, schema: { data: schema }, runnable: true },
-  form: { chart_type: chart, visual_config: series }, filters: [], values: {}, sqlNewerThanRun: false,
+  preview: { result: shown, pending: false }, builder: { active: true, def: kpi, schema: { data: schema }, runnable: true },
+  form: { chart_type: chart, visual_config: series, builder: kpi }, filters: [], values: {}, sqlNewerThanRun: false,
 }) as unknown as CardDraft;
+const standing = ({ form, preview }: CardDraft) => ({ form, preview, old: false });
 
 test('the preview is not mounted again when its result arrives or goes, so a retry keeps its place', async () => {
-  await keeps('text', (shown) => <TableDisplay draft={draft(shown, 'kpi')}>{() => <input type="text" />}</TableDisplay>);
+  await keeps('text', (shown) => <TableDisplay draft={draft(shown, 'kpi')} answer={standing(draft(shown, 'kpi'))}>{() => <input type="text" />}</TableDisplay>);
 });
 
 test('a preview with marks to open is not mounted again either', async () => {
-  await keeps('text', (shown) => <PreviewDrill draft={draft(shown, 'line')}><input type="text" /></PreviewDrill>);
+  await keeps('text', (shown) => <PreviewDrill draft={draft(shown, 'line')} answer={standing(draft(shown, 'line'))}>{() => <input type="text" />}</PreviewDrill>);
 });

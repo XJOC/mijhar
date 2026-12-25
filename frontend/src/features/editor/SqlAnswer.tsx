@@ -10,8 +10,10 @@ import { drawingFace } from '../dashboards/drawingFace';
 import { useSubjectText } from '../questions/words';
 import { useResultTools } from '../results/useResultTools';
 import { AnswerArea, RowsStage } from './AnswerArea';
+import { AnswerLine, Facts } from './AnswerLine';
 import { EditorTabs, tabPanel } from './EditorTabs';
 import type { PreviewFrame } from './FramedCard';
+import { useStandingAnswer } from './standingAnswer';
 import { TableDisplay } from './TableDisplay';
 import type { CardDraft } from './useCardDraft';
 
@@ -28,6 +30,7 @@ const PANEL = 'flex flex-1 flex-col';
 /** Under a question's SQL: one line of tools, then the drawing it makes or the rows it returned. */
 export function SqlAnswer({ draft, frame, settings, slot }: SqlAnswerProps) {
   const { form, preview } = draft;
+  const answer = useStandingAnswer(draft);
   const words = useSubjectText();
   const id = useId();
   const [tab, setTab] = useState<'card' | 'rows'>('card');
@@ -39,26 +42,24 @@ export function SqlAnswer({ draft, frame, settings, slot }: SqlAnswerProps) {
   const same = frame === null && form.chart_type === 'table';
   const open = same ? 'card' : tab;
   return (
-    <TableDisplay key={form.project_id} draft={draft}>{(controls) => (
+    <TableDisplay key={form.project_id} draft={draft} answer={answer}>{(controls) => (
       <>
         {slot !== null && createPortal(controls, slot)}
-        {/* Positioned, or the words kept for screen readers leave the line and widen the page. */}
-        <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 px-6 py-2 max-phone:px-4">
-          {!same && (
+        <AnswerLine
+          views={!same && (
             <EditorTabs id={id} label={t('preview.title')} open={open} onOpen={setTab} tabs={[
               { id: 'card', word: <><ChartTypeIcon type={drawingFace(form.chart_type, form.visual_config, preview.result ?? undefined).icon} />{words('editor.tab_card')}</> },
               { id: 'rows', word: <><Icon name="table" />{t('editor.tab_rows')}</> },
             ]} />
           )}
-          <div className="flex flex-auto items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-fr max-phone:grid-flow-col">
-            <SettingsToggle settings={settings} />
-            <span className="flex-1 max-phone:hidden" />
-            {!comparison && tools.buttons}
-          </div>
-        </div>
+          says={frame === null && <Facts draft={draft} answer={answer} />}
+        >
+          <SettingsToggle settings={settings} />
+          {!comparison && tools.buttons}
+        </AnswerLine>
         {!comparison && tools.notice && <div className="px-6 pb-2 max-phone:px-4">{tools.notice}</div>}
-        <div {...(same ? {} : tabPanel(id, 'card'))} hidden={open !== 'card'} className={PANEL}><AnswerArea draft={draft} frame={frame} onRun={draft.run} /></div>
-        {!same && <div {...tabPanel(id, 'rows')} hidden={open !== 'rows'} className={PANEL}>{open === 'rows' && <RowsStage draft={draft} />}</div>}
+        <div {...(same ? {} : tabPanel(id, 'card'))} hidden={open !== 'card'} className={PANEL}><AnswerArea draft={draft} answer={answer} frame={frame} onRun={draft.run} /></div>
+        {!same && <div {...tabPanel(id, 'rows')} hidden={open !== 'rows'} className={PANEL}>{open === 'rows' && <RowsStage answer={answer} />}</div>}
       </>
     )}</TableDisplay>
   );

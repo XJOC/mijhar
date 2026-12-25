@@ -1,31 +1,29 @@
+import type { MessageKey } from '../../i18n';
 import { removeCondition } from '../builder/defOps';
 import type { BuilderCardState } from './PreviewBody';
-import { validAxes } from './rareAxes';
+import type { BuilderCard } from './useBuilderCard';
 import type { CardDraft } from './useCardDraft';
-import type { WidgetForm } from './widgetInput';
+
+/** Why the preview does not run by itself: the tables are big, or one of them is a view with no estimate. */
+export function waitingReason({ active, verdict }: BuilderCard): MessageKey | null {
+  if (!active || verdict === null || verdict.auto || verdict.reason === 'missing') return null;
+  return verdict.reason === 'view' ? 'builder.wait_view' : 'builder.wait_large';
+}
 
 /** What a builder card's question allows the preview to show; undefined for a SQL card. */
-export function builderState(draft: CardDraft): BuilderCardState | undefined {
-  const { builder } = draft;
+export function builderState({ builder, preview, form }: CardDraft): BuilderCardState | undefined {
   if (!builder.active) {
     return undefined;
   }
   if (builder.def?.table === '') {
     return 'no_table';
   }
-  if (builder.schema.isPending) {
+  // A comparison of periods runs only where it is saved; anything else that can run by itself is about to.
+  const starts = preview.ranSql === null && builder.runnable && builder.verdict?.auto === true && !form.visual_config.period;
+  if (builder.schema.isPending || starts) {
     return 'loading';
   }
   return builder.broken ? 'broken' : 'ready';
-}
-
-/**
- * The form as the answer in hand can be drawn. One from before the question took its second name has no pairs to cross,
- * so its rows stand there until the next one comes.
- */
-export function drawable({ form, preview, sqlNewerThanRun }: CardDraft): WidgetForm {
-  const old = form.chart_type === 'pivot' && sqlNewerThanRun && preview.result !== null;
-  return old && !validAxes('pivot', form.visual_config, preview.result) ? { ...form, chart_type: 'table' } : form;
 }
 
 /** "أزل آخر شرط", offered with an empty answer to whoever may change the question. */

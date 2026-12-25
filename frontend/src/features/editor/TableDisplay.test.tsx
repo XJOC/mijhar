@@ -26,7 +26,7 @@ test('the labelled header opens column editing separately from the resize handle
     preview: { result }, builder: { schema: {} }, form: { visual_config: { table_columns: [status] } },
   } as unknown as CardDraft;
   const html = renderToStaticMarkup(
-    <TableDisplay draft={draft}>{() => <DataTable result={result} columns={[status]} />}</TableDisplay>,
+    <TableDisplay draft={draft} answer={{ form: draft.form, preview: draft.preview, old: false }}>{() => <DataTable result={result} columns={[status]} />}</TableDisplay>,
   );
   const buttons = html.match(/<button[^>]*aria-expanded="false".*?<\/button>/g) ?? [];
   expect(buttons).toHaveLength(2);

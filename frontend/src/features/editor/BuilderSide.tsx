@@ -47,7 +47,8 @@ function useEntries({ draft, extra, onTab, runPrimary }: Pick<BuilderDeskProps, 
   const words = useSubjectText();
   const filters: MoreEntry[] = extra === undefined ? [] : [{ key: 'extra', icon: 'eye', label: extra.label, count: extra.count, onPick: () => onTab('extra') }];
   const rows: MoreEntry[] = rowsOffered(draft) ? [{ key: 'rows', icon: 'table', label: words('editor.rows_tab'), onPick: () => onTab('rows') }] : [];
-  const rerun: MoreEntry[] = !runPrimary && draft.builder.runnable ? [{ key: 'run', icon: 'refresh', label: t('desk.rerun'), onPick: draft.run }] : [];
+  // One that waits to be asked has its run over the answer.
+  const rerun: MoreEntry[] = !runPrimary && draft.builder.runnable && draft.builder.verdict?.auto === true ? [{ key: 'run', icon: 'refresh', label: t('desk.rerun'), onPick: draft.run }] : [];
   return [[...filters, ...rows, ...rerun], results];
 }
 
