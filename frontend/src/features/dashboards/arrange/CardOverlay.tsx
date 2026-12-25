@@ -90,23 +90,18 @@ function Grip({ on }: { on: boolean }) {
 }
 
 /**
- * The resize grip, at the trailing corner in either reading direction. It stands on the card's own ground, so it never
- * lies across a date or a total under it.
+ * The resize corner, at the trailing end in either reading direction: the card's own edge drawn thick, as on a photo
+ * being cropped, so it never lies over a date or a total written near it.
  */
-function Corner({ on, spaced, plan, onPointerDown }: { on: boolean; spaced: boolean; plan: boolean; onPointerDown: PointerEventHandler<HTMLSpanElement> }) {
+function Corner({ on, spaced, onPointerDown }: { on: boolean; spaced: boolean; onPointerDown: PointerEventHandler<HTMLSpanElement> }) {
+  const mark = `after:absolute after:end-0 after:bottom-0 after:size-5 after:border-e-3 after:border-b-3 after:border-current ${spaced ? 'after:rounded-ee-sheet' : ''}`;
   return (
     <span
       data-corner=""
       aria-hidden="true"
       onPointerDown={onPointerDown}
-      className={`group absolute end-0 bottom-0 grid size-control cursor-nesw-resize touch-none place-items-end hover:text-accent-text ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'}`}
-    >
-      <span className={`grid size-tool place-items-center rounded-ss-md group-hover:bg-panel-2 ${plan ? '' : 'bg-panel'} ${spaced ? 'rounded-ee-sheet' : ''}`}>
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="ltr:-scale-x-100">
-          <path d="M2 3v9h9M6 3v5h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    </span>
+      className={`absolute end-0 bottom-0 size-control cursor-nesw-resize touch-none hover:text-accent-text ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'} ${mark}`}
+    />
   );
 }
 
@@ -119,7 +114,7 @@ export function CardOverlay({ widget, title, box, state, resizing, spaced, plan,
       <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${spaced ? 'rounded-sheet' : ''} ${ring}`} />
       <span className={lead && !plan ? 'on-field' : undefined}>
         <Grip on={chosen} />
-        {!box.heading && <Corner on={chosen} spaced={spaced} plan={plan} onPointerDown={onCorner} />}
+        {!box.heading && <Corner on={chosen} spaced={spaced} onPointerDown={onCorner} />}
       </span>
       {resizing && (
         <span className="pointer-events-none absolute end-8 bottom-2 rounded-xs border border-seam-strong bg-panel-2 px-1.75 text-label-small font-medium text-ink">
