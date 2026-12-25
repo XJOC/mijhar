@@ -220,12 +220,12 @@ If sign-in is refused: the email is not added and account creation is off or doe
 
 Use **Settings › Sign-in** as an admin after first-run setup. This path needs no Google environment variables and takes effect without a service restart. The site still needs its correct public HTTPS address (section 7). The example systemd unit also expects its normal site configuration file. Leave that file in place on existing installations.
 
-1. Choose **Connect Google**. Copy the **Authorized redirect URI** shown on this page. Check that the scheme and host are those of your public Mijhar site.
+1. Choose **Connect Google**, on the line **Google**. The steps open in its place, with the authorized redirect URI and a button to copy it. Check that the scheme and host are those of your public Mijhar site.
 2. In Google Cloud, create a **Web application** OAuth client. Register the [exact redirect URI](https://developers.google.com/identity/openid-connect/openid-connect) you copied. For Workspace, use the organization controls described below.
-3. Enter the client ID and secret in Mijhar and choose **Save Google client**. Both fields are encrypted with the installation key and stay blank when you reopen the form. Keep a separate backup of that key (section 9). A successful save confirms storage only.
-4. Set your allowed domains and account creation rules, then save them. Choose **Verify with Google** using the same administrator account. Sign in at Google and return to the settings screen. Password sign-in remains available at this stage.
-5. To close local sign-in, choose **Require Google only** and confirm in the same browser session within ten minutes. The server checks the most recent 32 admin confirmations. Verify again if your confirmation expired, the client was replaced, the server restarted or your domains changed. The chosen method persists after restart. Existing sessions and passwords stay in place.
-6. To reverse this decision, choose **Allow password sign-in** and confirm. Test a local admin sign-in in another browser before replacing or disconnecting the client. These actions require a local password on your admin account. Disconnecting removes the saved Google client. Domain and account creation rules are independent.
+3. Enter the client ID and secret in Mijhar and choose **Connect Google**. Both fields are encrypted with the installation key and stay blank when you reopen the form. Keep a separate backup of that key (section 9). A successful save confirms storage only.
+4. Set your domains on the line **Allowed email** and decide on the line **No account yet** whether a first sign-in creates an account. Both lines appear once Google is connected. Then choose **Try signing in with Google** using the same administrator account. Sign in at Google and return to the settings screen. Password sign-in remains available at this stage.
+5. To close local sign-in, choose **Turn off passwords** on the line **Password** and confirm in the same browser session within ten minutes. The server checks the most recent 32 admin confirmations. Try signing in with Google again if your confirmation expired, the client was replaced, the server restarted or your domains changed. The chosen method persists after restart. Existing sessions and passwords stay in place.
+6. To reverse this decision, choose **Turn on passwords** and confirm. Test a local admin sign-in in another browser before replacing or disconnecting the client. These actions require a local password on your admin account. Disconnecting removes the saved Google client. Domain and account creation rules are independent.
 
 For recovery, keep another admin session available during the change. If Google becomes unavailable, use an existing admin session to reopen password sign-in. If this is impossible, restrict access, restore the working Google client and installation key from your secure backups and verify admin access before reopening the site. A password reset alone does not change the sign-in policy. Before downgrading, note that older builds do not read this dashboard setting.
 
@@ -256,7 +256,7 @@ With no domain list, Mijhar keeps previously linked identities and never creates
 
 ### Require a server-managed provider
 
-Open **Settings › Sign-in** (`/settings/sign-in`) as an administrator. The status above the domains reflects the running server configuration. With Google configured, **Google or password** means local sign-in is still enabled. **Google only** means local sign-in is off. Saving the domain list or turning off account creation leaves this policy unchanged. Confirm the provider can actually sign you in before relying on it.
+Open **Settings › Sign-in** (`/settings/sign-in`) as an administrator. Its first two lines reflect the running server configuration: **Password** says whether local sign-in is on or off, and **Google** or **Identity provider** says that one is connected. Saving the domain list or turning off account creation leaves this policy unchanged. Confirm the provider can actually sign you in before relying on it.
 
 1. Confirm the administrator can sign in through the intended provider in a separate browser before changing an existing deployment. For a fresh installation, use the command in section 6.
 2. Set `OIDC_ONLY=true` in the server environment. For systemd, edit `/etc/mijhar/mijhar.env` and restart the service. For a container using `--env-file`, recreate it with the updated file and the same data volume as described in section 10. The client ID and secret must be configured. An invalid flag, missing provider or a build with `dev-login` stops startup. The flag controls local login independently of the domain list.
@@ -267,10 +267,10 @@ When someone leaves, deactivate them in Mijhar and suspend their organization ac
 
 ### Letting people create their own account
 
-As an admin, open **Settings › Sign-in** in the app. Nothing here needs a restart: the next sign-in obeys what you saved.
+As an admin, open **Settings › Sign-in** in the app. The two lines below appear once a provider is connected. Nothing here needs a restart: the next sign-in obeys what you saved.
 
-* **Allowed email domains** accepts one domain per line. Enter only domains your organization owns. Exact matching excludes subdomains, so `example.com` does not cover `mail.example.com`. An empty list removes the domain restriction and disables account creation.
-* **Create the account when a person signs in for the first time:** off by default. When it is on, a person with no account whose email the provider has verified and whose domain is on the list gets an account and is signed in.
+* **Allowed email** takes a list of domains, one per line. Enter only domains your organization owns. Exact matching excludes subdomains, so `example.com` does not cover `mail.example.com`. An empty list removes the domain restriction and disables account creation.
+* **No account yet** says what happens to a person you did not add. By default they cannot sign in. After **Create accounts automatically**, a person with no account whose email the provider has verified and whose domain is on the list gets an account and is signed in.
 
 What the account is and is not:
 
@@ -278,7 +278,7 @@ What the account is and is not:
 * It is never an admin.
 * A deactivated person stays deactivated: signing in does not turn their account back on.
 * While no user exists yet, no account is created at sign-in. Make the first admin first (section 6).
-* Turning it on needs at least one domain. The screen refuses an empty list, and the server checks again at every sign-in: an empty list never means "any domain".
+* Turning it on needs at least one domain. The screen offers it only once there is one, and the server checks again at every sign-in: an empty list never means "any domain".
 * The **Settings › People and permissions** list marks each person who joined this way with "Joined by sign-in", so you can give them a role.
 
 Where the list lives: if `ALLOWED_EMAIL_DOMAINS` is set in the settings file it wins, and the screen shows that list read-only with a note. The switch is on the screen either way. To manage the domains on the screen, take the variable out of the settings file and restart.
