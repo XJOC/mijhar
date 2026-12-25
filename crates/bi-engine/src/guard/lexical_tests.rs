@@ -1,8 +1,10 @@
 use std::time::{Duration, Instant};
 
-use super::{check, cut_end};
+use sqlparser::tokenizer::Tokenizer;
+
+use super::{check, check_cuts, cut_end};
 use crate::EngineError::SqlUnsupported;
-use crate::guard::{MAX_BYTES, check_for};
+use crate::guard::{MAX_BYTES, check_for, dialect};
 use crate::source::SourceKind::{MySql, Postgres, Sqlite};
 
 /// `$` starts the name of a variable in SQLite, and may stand in any name.
@@ -13,14 +15,16 @@ fn a_sign_inside_a_word_starts_nothing() {
 }
 
 /// The number ends before the letter to PostgreSQL 14, and the marker before the
-/// `$` to SQLite. The check sees one word, and the cuts of the parser do not.
+/// `$` to SQLite. Asked of the cuts alone: the parser refuses both by itself.
 #[test]
 fn a_word_that_a_server_ends_sooner_is_refused() {
     for (kind, sql) in [
         (Postgres, "SELECT 1U&\"a\""),
         (Sqlite, "SELECT ?1$a(') FROM sqlite_master --'"),
     ] {
-        assert_eq!(check_for(sql, "db_x", kind), Err(SqlUnsupported), "{sql}");
+        let tokens = Tokenizer::new(dialect(kind), sql).tokenize_with_location();
+        let cuts = check_cuts(sql, &tokens.unwrap(), kind);
+        assert_eq!(cuts, Err(SqlUnsupported), "{sql}");
     }
 }
 
