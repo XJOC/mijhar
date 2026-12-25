@@ -12,15 +12,15 @@ interface MessageShellProps {
   children: ReactNode;
 }
 
-/** An email on its own: a 52px bar with the way back and the title, then the message. */
+/** An email on its own: a bar with the way back and the title, whole, then the message. */
 export function MessageShell({ backTo, backLabel, title, note, children }: MessageShellProps) {
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-10 flex h-13 items-center gap-1.5 bg-bg">
+      <header className="sticky top-0 z-10 flex min-h-13 items-center gap-1.5 bg-bg max-phone:top-13">
         <Link to={backTo} aria-label={backLabel} title={backLabel} className="grid size-control place-items-center rounded-md text-ink-2 hover:bg-nav-hover hover:text-ink">
           <Icon name="chevronForward" className="rtl:-scale-x-100" />
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-title font-semibold">{title}</h1>
+        <h1 className="min-w-0 flex-1 text-title font-semibold text-pretty wrap-anywhere">{title}</h1>
       </header>
       {note !== undefined && <p className="pt-1 text-label text-muted text-pretty">{note}</p>}
       <div className="flex-1 pt-4">{children}</div>
