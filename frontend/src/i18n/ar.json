@@ -1829,7 +1829,7 @@
   "builder.why.several_measures": "لأن في التلخيص أكثر من رقم بلا تقسيم",
   "builder.why.several_by_row": "لأن في كل صف أكثر من رقم",
   "builder.why.single_measure": "لأن التلخيص رقم واحد",
-  "builder.why.two_breakdowns": "لأن التقسيم بعمودين",
+  "builder.why.two_breakdowns": "لأن التقسيم بأكثر من عمود",
   "list.comma": "،",
   "text_editor.format_sample": "نص",
   "text_editor.format_sample_url": "الرابط",

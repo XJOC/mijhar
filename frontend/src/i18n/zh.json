@@ -1097,7 +1097,7 @@
   "builder.why.no_summary": "因为该问题没有汇总",
   "builder.why.several_measures": "因为汇总包含多个数值且无细分维度",
   "builder.why.single_measure": "因为汇总为一个数值",
-  "builder.why.two_breakdowns": "因为它是按两列细分的",
+  "builder.why.two_breakdowns": "因为它是按多列细分的",
   "list.comma": "，",
   "text_editor.format_sample": "文本",
   "text_editor.format_sample_url": "链接",

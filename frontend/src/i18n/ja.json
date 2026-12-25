@@ -1097,7 +1097,7 @@
   "builder.why.no_summary": "質問に集計がないため",
   "builder.why.several_measures": "集計に複数の数値があり、内訳がないため",
   "builder.why.single_measure": "集計が1つの数値であるため",
-  "builder.why.two_breakdowns": "2つの列ごとに分けられているため",
+  "builder.why.two_breakdowns": "複数の列ごとに分けられているため",
   "list.comma": "、",
   "text_editor.format_sample": "テキスト",
   "text_editor.format_sample_url": "リンク",

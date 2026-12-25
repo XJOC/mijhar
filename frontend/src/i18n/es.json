@@ -1147,7 +1147,7 @@
   "builder.why.no_summary": "porque la pregunta no tiene resumen",
   "builder.why.several_measures": "porque el resumen tiene varios números y ningún desglose",
   "builder.why.single_measure": "porque el resumen es un solo número",
-  "builder.why.two_breakdowns": "porque está desglosado por dos columnas",
+  "builder.why.two_breakdowns": "porque está desglosado por más de una columna",
   "list.comma": ",",
   "text_editor.format_sample": "texto",
   "text_editor.format_sample_url": "enlace",

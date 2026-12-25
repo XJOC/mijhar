@@ -1172,7 +1172,7 @@
   "builder.why.no_summary": "так как у вопроса нет сводки",
   "builder.why.several_measures": "так как в сводке несколько числовых значений без разбивки",
   "builder.why.single_measure": "так как в сводке только одно числовое значение",
-  "builder.why.two_breakdowns": "так как выполнена разбивка по двум столбцам",
+  "builder.why.two_breakdowns": "так как выполнена разбивка по нескольким столбцам",
   "list.comma": ",",
   "text_editor.format_sample": "текст",
   "text_editor.format_sample_url": "ссылка",

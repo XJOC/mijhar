@@ -1147,7 +1147,7 @@
   "builder.why.no_summary": "car la question ne contient pas de résumé",
   "builder.why.several_measures": "car le résumé comporte plusieurs nombres et aucune répartition",
   "builder.why.single_measure": "car le résumé est un nombre unique",
-  "builder.why.two_breakdowns": "car il est réparti par deux colonnes",
+  "builder.why.two_breakdowns": "car il est réparti par plusieurs colonnes",
   "list.comma": ",",
   "text_editor.format_sample": "texte",
   "text_editor.format_sample_url": "lien",

@@ -1725,7 +1725,7 @@
   "builder.why.several_measures": "because the summary has several numbers and no breakdown",
   "builder.why.several_by_row": "because each row has several numbers",
   "builder.why.single_measure": "because the summary is one number",
-  "builder.why.two_breakdowns": "because it is broken down by two columns",
+  "builder.why.two_breakdowns": "because it is broken down by more than one column",
   "list.comma": ",",
   "text_editor.format_sample": "text",
   "text_editor.format_sample_url": "link",

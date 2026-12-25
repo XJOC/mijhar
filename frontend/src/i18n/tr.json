@@ -1122,7 +1122,7 @@
   "builder.why.no_summary": "sorunun bir özeti olmadığı için",
   "builder.why.several_measures": "özet kırılım olmadan birden fazla sayı içerdiği için",
   "builder.why.single_measure": "özet tek bir sayı olduğu için",
-  "builder.why.two_breakdowns": "iki sütuna göre kırıldığı için",
+  "builder.why.two_breakdowns": "birden çok sütuna göre kırıldığı için",
   "list.comma": ",",
   "text_editor.format_sample": "metin",
   "text_editor.format_sample_url": "bağlantı",

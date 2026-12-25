@@ -1122,7 +1122,7 @@
   "builder.why.no_summary": "weil die Frage keine Zusammenfassung hat",
   "builder.why.several_measures": "weil die Zusammenfassung mehrere Zahlen und keine Aufschlüsselung enthält",
   "builder.why.single_measure": "weil die Zusammenfassung eine einzelne Zahl ist",
-  "builder.why.two_breakdowns": "weil sie nach zwei Spalten aufgeschlüsselt ist",
+  "builder.why.two_breakdowns": "weil sie nach mehreren Spalten aufgeschlüsselt ist",
   "list.comma": ",",
   "text_editor.format_sample": "Text",
   "text_editor.format_sample_url": "Link",
