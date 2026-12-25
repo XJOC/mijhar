@@ -2,7 +2,7 @@ import { Field, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import { pathName } from '../../workspace/treeModel';
 import { alertChoices, takesNoAlert, type DashboardPlace } from './cardIndex';
-import { Group } from './GroupShell';
+import { Group, Stated } from './GroupShell';
 import type { DashboardView } from '../../../api/types';
 
 interface CardGroupProps {
@@ -32,8 +32,10 @@ export function CardGroup({ dashboards, views, dashboardId, view, cardId, fixed,
   if (empty && !notice) hints.push('editorLock.noDashboard');
   if (!fixed && [...views.values()].some(takesNoAlert)) hints.push('editorLock.leftOut');
   const cardHint = place && !view ? 'alert.board_unread' : notice;
-  return (
-    <Group title={t('alert.group_card')}>
+  // Once known, what cannot change is said: a control that does nothing asks to be pressed.
+  const known = fixed && place !== undefined && selected !== undefined;
+  const pickers = (
+    <>
       <Field label={t('alert.dashboard')} hint={hints.length > 0 ? hints.map((key) => t(key)).join(' ') : undefined}>
         {(props) => (
           <select {...props} value={place?.dashboard.id ?? ''} disabled={fixed || empty} onChange={(event) => onDashboard(Number(event.target.value))} className={inputClass}>
@@ -58,6 +60,18 @@ export function CardGroup({ dashboards, views, dashboardId, view, cardId, fixed,
           </select>
         )}
       </Field>
+    </>
+  );
+  return (
+    <Group title={t('alert.group_card')}>
+      {known ? (
+        <>
+          <Stated label={t('alert.dashboard')}>{`${pathName(place.path)} › ${place.dashboard.title}`}</Stated>
+          <Stated label={t('alert.card')}>{selected.title}</Stated>
+        </>
+      ) : (
+        pickers
+      )}
       <Field label={t('alert.name')} hint={t('alert.name_hint')}>
         {(props) => <input {...props} value={name} maxLength={120} autoComplete="off" onChange={(event) => onName(event.target.value)} className={inputClass} />}
       </Field>

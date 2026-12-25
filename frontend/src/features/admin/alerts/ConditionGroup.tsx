@@ -1,6 +1,7 @@
 import { Field, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { shownNumber } from '../../mail/alertText';
 import { columnSuggestions, groupLimit, isNumberCard, opsFor, picksFor, type AlertDraft, type CardRef } from './alertDraft';
 import { Group, Hint, SegmentedField } from './GroupShell';
 import type { AlertPick } from '../../../api/types';
@@ -9,7 +10,7 @@ const OP_LABEL: Record<AlertDraft['op'], MessageKey> = { gt: 'alert.op_gt', lt: 
 const PICK_LABEL: Record<AlertPick, MessageKey> = { last: 'alert.pick_last', sum: 'alert.pick_sum', max: 'alert.pick_max', min: 'alert.pick_min' };
 
 function opHint(draft: AlertDraft): string {
-  const limit = draft.limit.trim() === '' ? t('alert.limit') : draft.limit.trim();
+  const limit = draft.limit.trim() === '' ? t('alert.limit') : shownNumber(draft.limit.trim());
   if (draft.op === 'rows') {
     return t('alert.hint_rows');
   }

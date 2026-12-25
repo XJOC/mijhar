@@ -12,8 +12,8 @@ import { bodyFromAlert } from './alertDraft';
 interface InspectorActionsProps {
   alert: Alert;
   mailOn: boolean;
-  /** Said under the number when a manual check ends. */
-  onChecked: (alert: Alert) => void;
+  /** Said under the number when a manual check ends; null when the request itself failed. */
+  onChecked: (alert: Alert | null) => void;
   onCheckStart: () => void;
   checking: boolean;
 }
@@ -27,7 +27,7 @@ export function InspectorActions({ alert, mailOn, onChecked, onCheckStart, check
   function check() {
     setAsking(false);
     onCheckStart();
-    actions.check.mutate(alert.id, { onSuccess: onChecked });
+    actions.check.mutate(alert.id, { onSuccess: onChecked, onError: () => onChecked(null) });
   }
 
   return (

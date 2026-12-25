@@ -81,16 +81,16 @@ function ReportRow({ report, place, selected, clock }: RowProps) {
   );
 }
 
-/** A phone's row leads with delivery, because there the admin is checking whether reports arrived. */
+/** A phone's row leads with delivery, because there the admin is checking whether reports arrived. It opens from anywhere on it. */
 function ReportCard({ report, place, selected, clock }: RowProps) {
   const run = report.last_run;
   return (
-    <li aria-selected={selected} className="flex flex-col gap-1.5 border-b border-grid px-4 py-3 last:border-b-0 aria-selected:bg-nav-on">
+    <li aria-selected={selected} className="relative flex flex-col gap-1.5 border-b border-grid px-4 py-3 last:border-b-0 aria-selected:bg-nav-on">
       <span className="flex items-center justify-between gap-2">
         <DeliveryMark delivery={deliveryOf(run, clock.now)} />
         {run !== null && <span className="text-label text-muted">{dateTimeLabel(run.started_at, clock.now, clock.offset)}</span>}
       </span>
-      <Link to={reportPath(report.id)} aria-current={selected ? 'true' : undefined} className="font-semibold text-ink no-underline">
+      <Link to={reportPath(report.id)} aria-current={selected ? 'true' : undefined} className="font-semibold text-ink no-underline after:absolute after:inset-0">
         {report.name}
       </Link>
       <span className="text-label font-medium text-ink-2">{`${shortCadence(report)}${t('alert.s.comma')}${hourLabel(report.hour)} · ${peopleWords(receiving(report))}`}</span>

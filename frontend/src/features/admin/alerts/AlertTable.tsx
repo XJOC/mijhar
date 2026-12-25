@@ -133,11 +133,11 @@ function AlertRow({ alert, place, selected, clock }: RowProps) {
   );
 }
 
-/** A phone's row: the state first, because the admin is asking whether anything is over. */
+/** A phone's row: the state first, because the admin is asking whether anything is over. It opens from anywhere on it. */
 function AlertCard({ alert, place, selected, clock }: RowProps) {
   const state = displayState(alert);
   return (
-    <li aria-selected={selected} className="flex flex-col gap-2 border-b border-grid px-4 py-3 last:border-b-0 aria-selected:bg-nav-on">
+    <li aria-selected={selected} className="relative flex flex-col gap-2 border-b border-grid px-4 py-3 last:border-b-0 aria-selected:bg-nav-on">
       <span className="flex items-center justify-between gap-2 text-label">
         <span className={`flex items-center gap-1.5 ${state === 'failed' ? 'font-medium text-down' : state === 'met' ? 'font-medium text-warn' : 'text-ink-2'}`}>
           <StateMark state={state} size={12} />
@@ -145,7 +145,7 @@ function AlertCard({ alert, place, selected, clock }: RowProps) {
         </span>
         {alert.state_since !== null && state !== 'new' && <span className="text-muted">{fill(t('alert.since'), { when: whenLabel(alert.state_since, clock.now, clock.offset) })}</span>}
       </span>
-      <Link to={alertPath(alert.id)} aria-current={selected ? 'true' : undefined} className="font-semibold text-ink no-underline">
+      <Link to={alertPath(alert.id)} aria-current={selected ? 'true' : undefined} className="font-semibold text-ink no-underline after:absolute after:inset-0">
         {alert.name}
       </Link>
       <NumberCell alert={alert} clock={clock} />

@@ -13,7 +13,6 @@ import { fill } from '../../dashboards/drill';
 import { cadenceWords } from '../../mail/alertText';
 import { agoLabel, whenLabel } from '../../mail/alertTime';
 import { bodyFromAlert } from './alertDraft';
-import { savedFilterWords } from './alertSentence';
 import { sentenceOf } from './alertView';
 import { pathName } from '../../workspace/treeModel';
 import type { DashboardPlace } from './cardIndex';
@@ -39,7 +38,6 @@ export function InspectorSkeleton() {
 }
 
 function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: DashboardPlace | undefined; onClose: (() => void) | undefined }) {
-  const tags = savedFilterWords(alert.filter_labels, alert.filters);
   return (
     <header className="flex flex-col gap-1.5 px-4">
       <div className="flex items-start justify-between gap-2">
@@ -56,15 +54,6 @@ function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: D
         </Link>
       )}
       <SentenceView parts={sentenceOf(alert)} />
-      {tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
-            <span key={tag.label} className="inline-flex h-5.5 items-center rounded-xs border border-seam px-2 text-label-small text-muted">
-              {tag.label}: {tag.value}
-            </span>
-          ))}
-        </div>
-      )}
     </header>
   );
 }
@@ -138,10 +127,6 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
     );
   }
   const alert = detail.data;
-  const runCheck = () => {
-    check.start();
-    actions.check.mutate(alert.id, { onSuccess: check.end, onError: () => check.end(null) });
-  };
 
   return (
     <div className="flex animate-swap flex-col gap-4 py-4" key={alert.id}>
@@ -159,10 +144,7 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
       <InspectorActions alert={alert} mailOn={mailOn} checking={check.checking} onCheckStart={check.start} onChecked={check.end} />
       <ProblemBlock
         alert={alert}
-        mailOn={mailOn}
-        checking={check.checking}
         removing={actions.update.isPending}
-        onCheck={runCheck}
         onRemove={(userId) => actions.update.mutate({ id: alert.id, body: bodyFromAlert(alert, { recipients: alert.recipients.map((person) => person.user_id).filter((other) => other !== userId) }) })}
       />
       <MetaList alert={alert} now={now} offset={offset} />

@@ -61,9 +61,6 @@ export function blockOf(alert: AlertDetail): Block | null {
 
 interface ProblemBlockProps {
   alert: AlertDetail;
-  mailOn: boolean;
-  checking: boolean;
-  onCheck: () => void;
   onRemove: (userId: number) => void;
   removing: boolean;
 }
@@ -101,8 +98,8 @@ function CardConnection({ alert }: { alert: AlertDetail }) {
   return <TestConnection project={() => cardProject(client, alert)} />;
 }
 
-/** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. */
-export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, removing }: ProblemBlockProps) {
+/** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. Checking again is with the alert's own actions, over this. */
+export function ProblemBlock({ alert, onRemove, removing }: ProblemBlockProps) {
   const block = blockOf(alert);
   if (block === null) {
     return null;
@@ -135,11 +132,6 @@ export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, remov
           </Link>
         )}
         {block.remedy === 'connection' && <CardConnection alert={alert} />}
-        {(block.remedy === 'connection' || block.remedy === 'filters') && (
-          <Button disabled={!mailOn || checking} onClick={onCheck}>
-            {t('alert.check_now')}
-          </Button>
-        )}
         {block.tone === 'partial' &&
           rejected.map((person) => (
             <Button key={person.id} disabled={removing} onClick={() => onRemove(person.id)}>

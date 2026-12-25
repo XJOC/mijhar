@@ -1,5 +1,6 @@
 import type { AlertPick, DashboardFilter, FilterValues } from '../../../api/types';
 import { plural, t, type MessageKey } from '../../../i18n';
+import { shownNumber } from '../../mail/alertText';
 import { hourLabel } from '../../mail/alertTime';
 import { describeChoice, parseDateValue } from '../../mail/relativeDates';
 
@@ -46,8 +47,13 @@ function watched(input: SentenceInput): Part[] {
   return [say(`${t(PICK_WORD[input.pick])} `), set(quoted(input.column)), say(` ${t('alert.s.in')} `), set(quoted(input.cardTitle))];
 }
 
+/** The limit as every number is written, or the word for it until there is one. */
+function limitPart({ limit }: SentenceInput): Part {
+  return limit.trim() === '' ? say(t('alert.s.the_limit')) : set(shownNumber(limit.trim()));
+}
+
 function condition(input: SentenceInput): Part[] {
-  const limit = input.limit.trim() === '' ? [say(t('alert.s.the_limit'))] : [set(input.limit.trim())];
+  const limit = [limitPart(input)];
   switch (input.op) {
     case 'gt':
       return [say(`${t('alert.s.exceeds')} `), ...watched(input), say(` ${t('alert.s.over')} `), ...limit];
@@ -77,10 +83,9 @@ function quiet(input: SentenceInput): Part[] {
   if (input.op === 'rows') {
     return [say(t('alert.s.quiet_rows'))];
   }
-  const limit = input.limit.trim();
   return [
     say(`${t('alert.s.quiet_until')} `),
-    limit === '' ? say(t('alert.s.the_limit')) : set(limit),
+    limitPart(input),
     say(` ${input.op === 'gt' ? t('alert.s.or_less') : t('alert.s.or_more')}`),
   ];
 }

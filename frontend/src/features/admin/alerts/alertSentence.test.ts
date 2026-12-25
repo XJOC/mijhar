@@ -27,7 +27,13 @@ test('the settings are the strong parts and the joining words are not', () => {
 
 test('below, daily with an hour, and a reminder each day', () => {
   const text = sentenceText(alertSentence({ ...BASE, op: 'lt', limit: '280000', frequency: 'daily', hour: 8, repeat: 'daily', people: 1 }));
-  expect(text).toBe('يصل بريد إلى شخص واحد حين يقل «الطلبات الملغاة» عن 280000. يُفحص يومياً الساعة 8:00 ص، ويتكرر يومياً ما دام الشرط متحققاً.');
+  expect(text).toBe('يصل بريد إلى شخص واحد حين يقل «الطلبات الملغاة» عن 280,000. يُفحص يومياً الساعة 8:00 ص، ويتكرر يومياً ما دام الشرط متحققاً.');
+});
+
+test('a limit is written as every other number is, however it was typed', () => {
+  for (const limit of ['280000', '280,000']) {
+    expect(sentenceText(alertSentence({ ...BASE, limit })).split('280,000')).toHaveLength(3);
+  }
 });
 
 test('a card with a column names the rule and the column', () => {

@@ -147,12 +147,14 @@ test('the dashboard picker says which boards it leaves out, and only when it lea
   // An empty board is missing too, and has nothing to explain.
   expect(editor([board([]), allowed])).not.toContain(t('editorLock.leftOut'));
   expect(editor([board([levels, flat])], flat)).not.toContain(t('editorLock.leftOut'));
-  // An alert already on its card has no list to explain, whatever the other dashboards hold.
+  // An alert already on its card has no list to explain, whatever the other dashboards hold, and nothing to choose.
   const saved = renderToStaticMarkup(
     <CardGroup dashboards={dashboardsOf(tree([allowed]))} views={new Map([[linked.id, linked], [allowed.id, allowed]])} dashboardId={allowed.id}
       view={allowed} cardId={51} fixed name="" onDashboard={() => undefined} onCard={() => undefined} onName={() => undefined} />,
   );
   expect(saved).not.toContain(t('editorLock.leftOut'));
+  expect(saved).toContain(`${allowed.title}</span>`);
+  expect(saved).not.toContain('<select');
 });
 
 test.each([metric, comparison])('a newly private dashboard with card $id clears the old card and explains the lock', (privateCard) => {

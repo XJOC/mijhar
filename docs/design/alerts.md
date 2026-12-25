@@ -79,19 +79,19 @@ An alert watches one number on one card and emails the recipients when a conditi
 - **Width:** the table has a fixed column grid, shared with its loading skeleton, so nothing moves when the data arrives. A name wraps to a second line rather than being cut. Where the inspector leaves the list under about 700px (1241 to 1400px, and 761 to 940px with the inspector as a sheet) the fourth column folds: the cadence moves to the muted line under the name, and the time of the last check is read in the inspector.
 - **Order:** by state (تعذّر الفحص, تحقق شرطه, طبيعي, لم يُفحص بعد, موقوف last), then by closeness to the limit (value over limit, or limit over value for "تحت"), so the number most nearly crossing its limit comes first among the healthy ones.
 - **Row:** as in the scheduled reports list: 2-line rows with grid rules, raised-panel hover, the selected row with an inset accent ring (on a screen where the inspector is a sheet, only while the sheet is open), the name as the row's button, arrow keys between rows. A paused row dims its track to 60%.
-- **Phone:** each row leads with state at start and "منذ ..." at end, then the name at 600, then the value, the limit and the full-width track, then "كل ساعة · 3 أشخاص" muted. On a phone the admin is asking "is anything over?", so the state comes first. The segmented control spans the width.
+- **Phone:** each row leads with state at start and "منذ ..." at end, then the name at 600, then the value, the limit and the full-width track, then "كل ساعة · 3 أشخاص" muted. The whole row opens the alert. On a phone the admin is asking "is anything over?", so the state comes first. The segmented control spans the width.
 
 ### Inspector for an alert
 The 360px end column, as a bottom sheet at 1240px and below. From top to bottom:
-1. **Head:** the name (16px, 600), the project › folder › dashboard path as a muted link to the dashboard, the alert sentence, and a tag each for the period and any other filter value.
+1. **Head:** the name (16px, 600), the project › folder › dashboard path as a muted link to the dashboard, and the alert sentence, which also names the period and any other filter value. They are said there only: tags under the sentence would say them twice.
 2. **The number panel:** a bordered 6px panel on the ground colour with the value at 26px mono (the riyal symbol, "أيام", or "%" after it), the limit at the other end ("الحد: فوق 50"), the limit track at 10px, and one line: the distance in words with the amber glyph when it holds, and when it was checked.
 3. **Actions:** three secondary buttons at equal widths: "افحص الآن", "تعديل", "إيقاف مؤقت" (or "استئناف"). "افحص الآن" is disabled while paused or checking.
 4. **Check-now confirmation, in place:** "سيُفحص الرقم الآن بقيم الفلاتر المحفوظة. إن تحقق الشرط ولم يُرسل التنبيه بعد، يصل الآن إلى 6 أشخاص. لا يتغير موعد الفحص التالي." with the primary "افحص الآن" and "إلغاء". A manual check is a real check: it moves the state and mails only when the number has just crossed. Its result stays in the number panel: "فُحص الآن: 59. الشرط ما زال متحققاً، ولم تُرسل رسالة جديدة لأن التنبيه أُرسل قبل ذلك."
-5. **Problem block,** when the last check failed or the message did not fully arrive: a 6px panel with a full 1px border and a 7% wash in coral (failed) or amber (partial). It holds the alert icon and the result as its heading, the cause in a sentence, "ماذا تفعل:" and the fix, and the actions. It shows no machine code and no column name beyond the one the person chose. The causes the comp draws:
+5. **Problem block,** when the last check failed or the message did not fully arrive: a 6px panel with a full 1px border and a 7% wash in coral (failed) or amber (partial). It holds the alert icon and the result as its heading, the cause in a sentence, "ماذا تفعل:" and the fix, and the actions. "افحص الآن" is not among them: it stands once, with the alert's own actions right above the block. It shows no machine code and no column name beyond the one the person chose. The causes the comp draws:
 
    | Cause | Result | Actions |
    | --- | --- | --- |
-   | The project's database did not answer in three attempts | تعذّر الفحص | "اختبار اتصال المشروع" (shows "الاتصال يعمل الآن" in place), "افحص الآن" |
+   | The project's database did not answer in three attempts | تعذّر الفحص | "اختبار اتصال المشروع" (shows "الاتصال يعمل الآن" in place) |
    | The watched column is no longer in the card's result | تعذّر الفحص | "فتح البطاقة في المحرر", "تغيير الرقم المراقَب" |
    | The mail server rejected one address twice in a row, after the number crossed | تحقق شرطه ولم يصل كاملاً | "إزالة … من المستلمين" |
 
@@ -112,11 +112,11 @@ The 360px end column, as a bottom sheet at 1240px and below. From top to bottom:
 A workbench like the scheduled report editor: no tree above 760px, a breadcrumb back to the list, a two-column body.
 - **Header:** the title ("تنبيه على «الطلبات الملغاة»" for a new alert, the name when editing) and the sample-data tag; the alert sentence under it, live, with `aria-live="polite"`; at inline-end the status note, "إلغاء", and the primary "حفظ التنبيه".
 - **Settings column:** 400px (340px at 1240px and below) on the panel, groups separated by seams, each with a 13px ink-2 heading, inputs on the ground colour.
-  1. *البطاقة:* "اللوحة" and "البطاقة" as selects, fixed when the editor opened from a card or edits an alert. "الاسم" is written from the condition ("الطلبات الملغاة اليوم فوق 50") until the admin types a name of their own.
+  1. *البطاقة:* "اللوحة" and "البطاقة" as selects. When the editor opened from a card or edits an alert they cannot change, so they are said as text: a select that does nothing asks to be pressed. "الاسم" is written from the condition ("الطلبات الملغاة اليوم فوق 50") until the admin types a name of their own.
   2. *الشرط:*
      - For a card that is not a KPI-like one: "العمود" and "الرقم من" ("آخر صف", "المجموع", "الأكبر", "الأصغر"; bars offer the last three only).
      - A segmented control: "فوق حد", "تحت حد", and "تظهر صفوف" (tables only).
-     - "الحد": a 36px mono field, LTR, end-aligned, with the unit after it (the riyal symbol, "%", "يوم"). The thousands separators are added when the field loses focus.
+     - "الحد": a 36px mono field, LTR, end-aligned, with the unit after it (the riyal symbol, "%", "يوم"). The thousands separators are added when the field loses focus, and the limit is written with them everywhere it is said: the hint, the sentence, the list and the inspector.
      - A hint that fixes the edge case: "يتحقق الشرط حين يزيد الرقم على 50. الرقم 50 نفسه لا يكفي."
   3. *قيم الفلاتر:*
      - **Period:** the period chip from `find.md` with "اليوم" added to its three presets, and **no custom dates**: two fixed dates never change, so no alert can watch them. The popover has no comparison line.

@@ -104,7 +104,7 @@ export function draftFromAlert(alert: Alert): AlertDraft {
     column: 'column' in alert.value ? alert.value.column : '',
     pick: 'pick' in alert.value ? alert.value.pick : 'last',
     op: alert.op,
-    limit: alert.limit ?? '',
+    limit: groupLimit(alert.limit ?? ''),
     filters: alert.filters,
     frequency: alert.frequency,
     hour: alert.hour ?? DEFAULT_HOUR,

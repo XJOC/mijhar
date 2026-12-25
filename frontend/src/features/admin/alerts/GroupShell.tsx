@@ -13,6 +13,16 @@ export function Group({ title, children, count }: { title: string; children: Rea
   );
 }
 
+/** What was chosen before and stays as it is: its name and itself, with no control. */
+export function Stated({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-label font-medium text-ink-2">{label}</span>
+      <span className="text-control">{children}</span>
+    </div>
+  );
+}
+
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-label-small text-muted text-pretty">{children}</p>;
 }

@@ -43,9 +43,9 @@ export function NumberPanel({ value, op, limit, failed = false, note, result = n
   const distance = distanceWords({ op, limit, last_value: value });
   return (
     <section aria-label={t('alert.number_panel')} className={surface === 'bg' ? 'rounded-md bg-bg px-3.5 pt-3 pb-3.5' : undefined}>
-      <div className="flex items-baseline justify-between gap-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
         <Figure value={value} op={op} failed={failed} />
-        <span className="text-label text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>
+        <span className="text-label whitespace-nowrap text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>
       </div>
       {numeric && limit !== null && (
         <div className="mt-2.5">

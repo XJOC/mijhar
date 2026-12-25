@@ -60,7 +60,7 @@ test('the row and the inspector say where the card is and which filters are set,
   expect(html).toContain('المتجر › المبيعات › الطلبات اليومية');
   expect(html).toContain('href="/dashboards/100"');
   expect(html).toContain('«<bdi>الطلبات الملغاة</bdi>»');
-  expect(html).toContain(`اليوم: ${t('rel.yesterday')}`);
+  expect(html).toContain(`اليوم ${t('rel.yesterday')}`);
 });
 
 test('the sign of the server offset is isolated, so it stays in front inside the Arabic line', () => {
@@ -69,4 +69,8 @@ test('the sign of the server offset is isolated, so it stays in front inside the
 
 test('the project of a failed alert can be tested without the dashboard having been read', () => {
   expect(open().html).toContain(t('alert.test_connection'));
+});
+
+test('a failed alert offers another check once, with its own actions', () => {
+  expect(open().html.split(`>${t('alert.check_now')}</button>`)).toHaveLength(2);
 });
