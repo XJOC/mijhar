@@ -73,7 +73,7 @@ export function DownloadMenu({ tool, page = false, className, busy = false, butt
         {page && (
           <>
             {t('result.download')}
-            <Icon name="chevronDown" size={16} className="max-phone:hidden" />
+            <Icon name="chevronDown" size={16} className="stacked:hidden" />
           </>
         )}
       </button>

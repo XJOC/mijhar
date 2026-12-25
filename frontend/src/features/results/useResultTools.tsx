@@ -5,6 +5,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { showToast } from '../../components/toast';
 import { plural, t } from '../../i18n';
+import { ActionWords } from '../dashboards/ActionWords';
 import { CardReceipt } from '../dashboards/CardReceipt';
 import { NAMED_ACTION, type FormatChoice } from '../dashboards/cardTools';
 import { formatNumber } from '../dashboards/charts/format';
@@ -71,8 +72,7 @@ function useCopy(result: QueryResult | null, partial: boolean, named: boolean) {
     button: named ? (
       <button type="button" {...press} className={NAMED_ACTION}>
         <Icon name="copy" />
-        <span className="max-phone:hidden">{label}</span>
-        <span className="phone:hidden">{t('question.short_copy')}</span>
+        <ActionWords full={label} short={t('question.short_copy')} />
       </button>
     ) : (
       <Button {...press}>

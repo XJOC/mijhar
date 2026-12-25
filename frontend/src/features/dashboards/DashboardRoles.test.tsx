@@ -107,11 +107,11 @@ describe('the title row and the cards', () => {
     expect(html).not.toContain(t('lock.card'));
   });
 
-  test('editing and adding a card keep their whole names beside the short words a phone shows', () => {
+  test('editing and adding a card keep their whole names beside the short words a narrow window shows', () => {
     const html = render(person, board());
     for (const [name, word] of [[t('board.edit'), t('action.edit')], [t('widgets.add'), t('board.short_card')]]) {
       expect(html).toContain(`aria-label="${String(name)}"`);
-      expect(html).toContain(`<span class="phone:hidden">${String(word)}</span>`);
+      expect(html).toContain(`<span class="hidden short-words:inline">${String(word)}</span>`);
     }
   });
 

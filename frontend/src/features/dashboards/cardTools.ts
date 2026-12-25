@@ -96,26 +96,26 @@ export interface CardToolState {
 const ACTION =
   'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm border border-transparent font-medium text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
 
-// On phones an action is a column of its row, the icon over its word.
+// Where the row has no room for a line of them, an action is a column of it, the icon over its word (`stacked`, tokens.css).
 const COLUMN =
-  'max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-center max-phone:text-label max-phone:whitespace-normal';
+  'stacked:h-auto stacked:min-h-12 stacked:w-full stacked:flex-col stacked:gap-0.5 stacked:px-1 stacked:text-center stacked:text-label stacked:whitespace-normal';
 
 /** A named action in a page's row of them (a dashboard's head, a question's, the enlarged card's): icon and word, quiet until hover. */
 export const NAMED_ACTION = `${ACTION} h-control gap-1.75 px-2.75 text-control ${COLUMN}`;
 
 /** The one action that leads such a row: the page's primary. */
-export const LEADING_ACTION = `${buttonClass('primary')} me-1.5 no-underline max-phone:me-0 ${COLUMN}`;
+export const LEADING_ACTION = `${buttonClass('primary')} me-1.5 no-underline stacked:me-0 ${COLUMN}`;
 
 /** Around a menu's "…" in such a row: its own trigger is sized for a tile or a list, and here it is one of the actions. */
 export const MORE_ACTION =
-  'flex justify-center [&>div>button]:size-control max-phone:min-w-11 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full';
+  'flex justify-center [&>div>button]:size-control stacked:min-w-11 stacked:items-stretch stacked:[&>div]:w-full stacked:[&>div>button]:h-full stacked:[&>div>button]:w-full';
 
 /**
- * A row of them: on a phone one line of columns as wide as their words, which wrap before they leave the page. Six of
- * them leave "refresh" no room to write its time, which its name still says.
+ * A row of them: on a phone one line of columns as wide as their words, which wrap before they leave the page. Where
+ * the words are short, six of them leave "refresh" no room to write its time, which its name still says.
  */
 export const NAMED_ACTIONS =
-  'flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(0,auto)] max-phone:grid-flow-col max-phone:items-stretch max-phone:has-[>:nth-child(6)]:[&_time]:hidden';
+  'flex flex-wrap items-center gap-0.5 stacked:grid stacked:w-full stacked:auto-cols-[minmax(0,auto)] stacked:grid-flow-col stacked:items-stretch short-words:has-[>:nth-child(6)]:[&_time]:hidden';
 
 /** The room a page's name takes beside its actions: its own length on one line, past which the actions go under it. */
 export const NAME_ROOM = 'min-w-0 max-w-full grow';

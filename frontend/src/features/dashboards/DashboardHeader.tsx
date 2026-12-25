@@ -138,7 +138,7 @@ function HeaderActions(props: ActionsProps) {
   const copy = useCopyLink(tab);
   const phone = useIsPhone();
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-2 max-phone:w-full">
+    <div data-many={dashboard.can_build ? '' : undefined} className="flex flex-wrap items-center justify-end gap-x-2 stacked:w-full">
       <span role="status" className="self-center text-label text-up empty:absolute">
         {saved ? t('arrange.saved') : ''}
       </span>

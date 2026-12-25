@@ -263,6 +263,31 @@
 /* A failure that is all its page holds: first in `main`, before the page's foot, or alone in a full-bleed page's padded box. */
 @custom-variant whole-page (main > &:first-child, main > :first-child > &:only-child);
 
+/*
+ * The row of named actions of someone who builds (`data-many`) is longer than a narrow window leaves it beside the
+ * sidebar: first its words shorten, then they stand under their icons. On a phone every such row does both.
+ */
+@custom-variant short-words {
+  @media (width < 761px) {
+    @slot;
+  }
+  @media (width < 1190px) {
+    &:is([data-many] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant stacked {
+  @media (width < 761px) {
+    @slot;
+  }
+  @media (width < 990px) {
+    &:is([data-many], [data-many] *) {
+      @slot;
+    }
+  }
+}
+
 /* A page's own name (DESIGN.md, Typography): one size and weight wherever it stands. */
 @utility page-title {
   @apply text-board-title font-bold text-balance max-phone:text-headline;

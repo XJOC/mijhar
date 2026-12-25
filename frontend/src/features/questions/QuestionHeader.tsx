@@ -107,7 +107,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
 function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
-    <div role="group" aria-label={t('question.actions')} className={NAMED_ACTIONS}>
+    <div role="group" aria-label={t('question.actions')} data-many={question.can_build ? '' : undefined} className={NAMED_ACTIONS}>
       {question.can_build && <EditAction question={question} />}
       {mayAdd && (
         <button type="button" aria-label={t('question.add_to_board')} onClick={onAdd} className={NAMED_ACTION}>
