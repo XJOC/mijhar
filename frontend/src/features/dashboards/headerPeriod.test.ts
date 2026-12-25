@@ -74,3 +74,10 @@ it('names the year a coloured table leaves out of its dates, on whichever side t
   expect(headerPeriod('pivot', visual, one)).toBeNull();
   expect(headerPeriod('pivot', { ...visual, col_col: 'gone' }, result)).toBeNull();
 });
+
+it('says the unit of a coloured table of amounts, whose names of cities would read as amounts beside a symbol', () => {
+  const result: QueryResult = { columns: ['city', 'channel', 'sales'], rows: [['Riyadh', 'app', 5], ['Jeddah', 'app', 7]], truncated: false };
+  const visual: VisualConfig = { x: 'city', col_col: 'channel', y: ['sales'], money: ['sales'] };
+  expect(headerPeriod('pivot', visual, result)).toBe(t('chart.in_riyals'));
+  expect(headerPeriod('pivot', { ...visual, money: [] }, result)).toBeNull();
+});

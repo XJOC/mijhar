@@ -61,7 +61,6 @@ function FlatPivot({ result, visual, title }: Props) {
         row={axisOf(visual, row, computed.pivot.rows)}
         column={axisOf(visual, column, computed.pivot.cols)}
         totals={visual.totals ?? { rows: true, cols: true }}
-        money={visual.money.includes(value)}
       />
     </>
   );

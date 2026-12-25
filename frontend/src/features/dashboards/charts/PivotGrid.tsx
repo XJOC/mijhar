@@ -1,7 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 
 import { rowWindow } from '../../../components/DataTableWindow';
-import { RiyalSymbol } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import { useMarks, type Marks } from '../drillContext';
 import { formatCell } from './format';
@@ -23,12 +22,14 @@ interface Props {
   column: PivotAxis;
   title: string;
   totals: { rows: boolean; cols: boolean };
-  money: boolean;
 }
 
-// The outer cells stand on the card's own padding, and what is pinned covers the cells that pass under it.
-const FIRST = 'sticky start-0 z-1 bg-panel ps-(--cell-x,14px) pe-3.5 text-start font-medium';
-const LAST = 'sticky end-0 bg-panel ps-3.5 pe-(--cell-x,14px) text-center font-semibold max-phone:static';
+// The outer cells stand on the card's own padding, and what is pinned covers the cells that pass under it. They dissolve
+// at its edge: cut there, "91,120" would read "1,120". The gradients are physical, so each direction has its own.
+const FIRST =
+  'sticky start-0 z-1 from-transparent to-panel to-[16px] ps-(--cell-x,14px) pe-8 text-start font-medium ltr:bg-linear-to-l rtl:bg-linear-to-r';
+const LAST =
+  'sticky end-0 from-transparent to-panel to-[16px] ps-8 pe-(--cell-x,14px) text-center font-semibold ltr:bg-linear-to-r rtl:bg-linear-to-l max-phone:static';
 // Names of both axes stand on one line, which is a finger's height where they can be tapped.
 const HEAD = 'h-9 pointer-coarse:h-11';
 // On the answer stage the rows share its height, as a bar list's do, and their words grow with them.
@@ -80,19 +81,18 @@ function Tinted({ cell, scale }: { cell: string | null; scale: MatrixScale }) {
   );
 }
 
-function Header({ pivot, row, column, totals, money }: Props) {
+function Header({ pivot, row, column, totals }: Props) {
   const marks = useAxisMarks(pivot.cols, column.column, 'rows');
   return (
-    <thead className={`sticky top-0 z-3 text-label text-muted ${STAGE_TEXT}`}>
+    <thead className={`sticky top-0 z-3 bg-panel text-label text-muted ${STAGE_TEXT}`}>
       <tr>
         <th scope="col" rowSpan={2} className={`${FIRST} align-bottom`}><span className={`flex items-center ${HEAD}`}><bdi>{row.label}</bdi></span></th>
-        {/* The unit belongs to every figure under this name. */}
-        <th scope="colgroup" colSpan={pivot.cols.length} className="h-7 bg-panel px-2.5 text-start font-medium"><bdi>{column.label}</bdi> {money && <RiyalSymbol />}</th>
+        <th scope="colgroup" colSpan={pivot.cols.length} className="h-7 px-2.5 text-start font-medium"><bdi>{column.label}</bdi></th>
         {totals.rows && <th scope="col" rowSpan={2} className={`${LAST} align-bottom`}><span className={`flex items-center justify-center ${HEAD}`}>{t('pivot.total')}</span></th>}
       </tr>
       <tr>
         {pivot.cols.map((name, i) => (
-          <th key={name} scope="col" className={`${HEAD} bg-panel px-2.5 text-center font-medium last:pe-(--cell-x,10px)`}>
+          <th key={name} scope="col" className={`${HEAD} px-2.5 text-center font-medium last:pe-(--cell-x,10px)`}>
             <Name marks={marks} index={i} shown={column.names[i]} className="mx-auto max-w-40 text-center" />
           </th>
         ))}
@@ -104,8 +104,8 @@ function Header({ pivot, row, column, totals, money }: Props) {
 function Footer({ pivot, totals, scale }: Props & { scale: MatrixScale }) {
   if (!totals.cols) return null;
   return (
-    <tfoot className={`sticky bottom-0 z-2 text-figure font-semibold ${STAGE_TEXT}`}>
-      <tr aria-rowindex={pivot.rows.length + 3} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam-strong [&>*]:bg-panel">
+    <tfoot className={`sticky bottom-0 z-2 bg-panel text-figure font-semibold ${STAGE_TEXT}`}>
+      <tr aria-rowindex={pivot.rows.length + 3} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam-strong">
         <th scope="row" className={`${FIRST} font-semibold!`}>{t('pivot.total')}</th>
         {pivot.cols.map((col, i) => <td className="px-2.5 text-center font-figure last:pe-(--cell-x,10px)" key={col}><Value cell={pivot.sums[i]} scale={scale} /></td>)}
         {totals.rows && <td className={`${LAST} font-figure`}><Value cell={pivot.grand} scale={scale} /></td>}
