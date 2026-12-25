@@ -39,7 +39,7 @@
 
 **من ينسخ**
 
-- يفتح اللوحة الأصل: يرى مجلدها ومحتواها (`ContentAccess`). ولا يلزم أن يبني فيه.
+- يبني في مجلد اللوحة الأصل ويرى محتواها كله (`ContentAccess`). من يراها فقط لا يصله اليوم نص SQL ولا تعريف البطاقة ولا استعلام قيم الفلتر، والنسخ إلى مجلده يكشفها له.
 - يبني في المجلد المقصود.
 - يملك أن يكتب كل ما ستحمله النسخة: بطاقة SQL أو لها `rows_sql` تلزمها كتابة SQL على قاعدتها، وبطاقة المنشئ يلزمها حق التأليف على قاعدتها، وبطاقة سؤال محفوظ يلزمها ما يلزم وضعه على لوحة اليوم، وبطاقة المقياس ما يلزم وضع المقياس، واستعلام قيم الفلتر كتابة SQL على قاعدته. والمدير يخضع لوقف المصدر كما في `require_admin_source`.
 - إن نقص شيء من محتواها: `403 copy_not_allowed`، رمز جديد، ولا يُنسخ شيء. لا `forbidden`، لأن الواجهة تغلق الصفحة عنده. أما اللوحة الأصل أو المجلد نفسه فـ`forbidden` و`not_found` كالمسارات الأخرى.
@@ -50,7 +50,7 @@
 - البطاقة ذات المحتوى الخاص تأخذ نسخة مستقلة من محتواها. وبطاقة السؤال المحفوظ تشير إلى السؤال نفسه. وبطاقة المقياس تشير إلى المقياس نفسه بارتباطاتها، إن كان ما زال معتمدًا، وإلا `409 conflict`.
 - رابط اللوحة الأخرى يُنسخ كما هو. والقراءة تفحصه لكل قارئ أصلًا.
 
-**ما لا يُنسخ:** الروابط العامة، والتنبيهات، والتقارير المجدولة، والمفضلة، والمشاهدات.
+**ما لا يُنسخ:** الروابط العامة، والتنبيهات، والتقارير المجدولة، والمفضلة، والمشاهدات. ولا قفل المدير على اللوحة: النسخة لوحة جديدة بلا قفل.
 
 **كيف يُكتب:** كله أو لا شيء، في معاملة واحدة تأخذ قفل الكتابة أولًا وتتحقق من رقم الصلاحيات (`require_revision`). وما فُحص هو ما يُنسخ: إن تغيّرت اللوحة أو بطاقاتها أو تبويباتها بين الفحص والكتابة فـ`409 conflict`. لا يُستعلم مصدر أثناء القفل.
 
@@ -63,6 +63,8 @@
 - `crates/bi-server/src/auth/mod.rs` و`crates/bi-server/src/auth/signin.rs`: `has_password`، وما يشترك فيه الدخول وتغيير الكلمة
 - `crates/bi-server/src/error.rs`: الرمزان `wrong_password` و`copy_not_allowed`
 - `crates/bi-server/src/routes/admin/dashboards.rs` و`crates/bi-server/src/routes/admin/dashboards/copy.rs` (جديد) واختباراته
+- `crates/bi-server/src/routes/build.rs`: إتاحة قراءة صلاحيات المحتوى المحفوظة للطلب
+- `crates/bi-server/src/routes/visual_config_tests.rs`: عقد الهدف والتكديس من المسار
 - `crates/bi-server/src/routes/admin/widgets/` و`crates/bi-server/src/routes/catalog/placement.rs` وملفاته: إتاحة فحص موجود لا نسخه
 - `crates/bi-store/src/repos/users.rs`، و`crates/bi-store/src/repos/dashboards/copy.rs` (جديد) و`crates/bi-store/src/repos/dashboards.rs`، و`crates/bi-store/src/repos/widgets/`، و`crates/bi-store/src/repos/catalog/metrics/placements.rs`، و`crates/bi-store/src/repos/tabs.rs`
 - `crates/bi-store/src/json_fields.rs` و`crates/bi-store/src/widget_rules.rs`، واختباراتهما في `crates/bi-store/tests/`

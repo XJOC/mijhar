@@ -1,7 +1,7 @@
-//! `POST /admin/dashboards/{id}/copy`. Opening a board is enough to read it;
-//! copying it also takes being able to write all the copy will hold, each card
-//! and filter as if the person were adding it now. One thing missing and
-//! nothing is copied.
+//! `POST /admin/dashboards/{id}/copy`. A copy shows its builder how every card
+//! is made, so it takes building where the board is, and being able to write
+//! all the copy will hold, each card and filter as if the person were adding it
+//! now. One thing missing and nothing is copied.
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -17,7 +17,7 @@ use sqlx::SqlitePool;
 use super::{answer, folder_must_exist};
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
-use crate::rbac::content::{ContentAccess, unprotected_dashboard};
+use crate::rbac::content::unprotected_dashboard;
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::admin::widgets::build::Saved;
 use crate::routes::admin::widgets::place::authorized_question;
@@ -70,9 +70,9 @@ async fn check(
         let mut conn = pool.acquire().await.map_err(StoreError::from)?;
         BoardContent::read(&mut conn, id).await?
     };
-    // Opening the board: its folder and its sources. Building there is not asked.
-    let readable = ContentAccess::load(pool, builder.user.role, builder.perms()).await?;
-    if !builder.access().sees(content.board.folder_id) || !readable.dashboard(id) {
+    // Whoever only views it is sent no SQL and no definition of its cards.
+    builder.require_folder(content.board.folder_id)?;
+    if !builder.content(pool).await?.dashboard(id) {
         return Err(AppError::Forbidden);
     }
     folder_must_exist(state, folder_id).await?;

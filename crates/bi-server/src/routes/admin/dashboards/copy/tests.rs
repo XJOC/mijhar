@@ -5,12 +5,12 @@ use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{Role, Widget};
 use bi_store::repos::arrangement::{self, Placement};
 use bi_store::repos::questions;
-use bi_store::repos::{dashboards, favorites, tabs, widgets};
+use bi_store::repos::{dashboards, favorites, locks, tabs, widgets};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
 use super::*;
-use crate::test_support::{self, Sent, call, fixtures, roles, signed_in};
+use crate::test_support::{self, Sent, call, fixtures, locks as pins, roles, signed_in};
 
 /// A board in folder `from` with two tabs, an arranged first one, linked
 /// filters and one card of each kind that needs no metric.
@@ -230,6 +230,27 @@ async fn a_copy_holds_the_filters_tabs_and_cards_of_the_board() {
         .await
         .unwrap();
     assert_eq!(held, 1);
+}
+
+/// What an admin set on a board locks it against its builders; a copy is a new
+/// board with none of it.
+#[tokio::test]
+async fn a_copy_takes_no_public_link_alert_or_report() {
+    let world = World::empty().await;
+    let pool = world.pool();
+    let card = fixtures::sql_widget(pool, world.board, world.project, "SELECT 1").await;
+    let admin = fixtures::user(pool, "r@x.com", "", Role::Admin)
+        .await
+        .unwrap()
+        .id;
+    pins::public_link(pool, world.board, admin).await;
+    pins::alert_on(pool, card.id, admin).await;
+    pins::schedule_on(pool, world.board, admin).await;
+    let sent = world.copy_as(&world.admin).await;
+    assert_eq!(sent.status, StatusCode::CREATED, "{}", sent.body);
+    let copy = sent.body["id"].as_i64().unwrap();
+    let set = locks::of_dashboard(pool, copy).await.unwrap();
+    assert!(!set.public_link && !set.schedule && set.alert_cards.is_empty());
 }
 
 #[tokio::test]

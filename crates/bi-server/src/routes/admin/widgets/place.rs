@@ -14,7 +14,6 @@ use super::{analytics, build};
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
 use crate::query::unattended::{check_defaults, require_placement_filters};
-use crate::rbac::content::ContentAccess;
 use crate::rbac::locks::{filter_change_locked, require_unlocked};
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::build::BuildUser;
@@ -51,8 +50,7 @@ pub(in crate::routes::admin) async fn authorized_question(
     id: i64,
 ) -> Result<Question, AppError> {
     // A matching dashboard filter can mask a protected query during the merge.
-    let access = ContentAccess::load(&state.pool, user.user.role, user.perms()).await?;
-    if !access.question(id) {
+    if !user.content(&state.pool).await?.question(id) {
         return Err(AppError::Forbidden);
     }
     let question = match questions::get(&state.pool, id).await {

@@ -117,7 +117,8 @@ pub(crate) struct VisualizationSettings {
     pub(crate) scalar_comparisons: Option<Value>,
     #[serde(rename = "scalar.switch_positive_negative")]
     pub(crate) scalar_switch: Option<Value>,
-    #[serde(rename = "stackable.stack_type")]
+    /// `None` when the chart never saved a choice; a saved `null` is one.
+    #[serde(rename = "stackable.stack_type", default, deserialize_with = "saved")]
     pub(crate) stack_type: Option<Value>,
     /// Keyed by series (column) name, each with its own `display` and `axis`.
     pub(crate) series_settings: Option<Value>,
@@ -125,6 +126,13 @@ pub(crate) struct VisualizationSettings {
     // its shape until the chart can refuse it without losing the question.
     #[serde(flatten, deserialize_with = "chart_extras")]
     pub(crate) extra: serde_json::Map<String, Value>,
+}
+
+fn saved<'de, D>(deserializer: D) -> Result<Option<Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Value::deserialize(deserializer).map(Some)
 }
 
 pub(crate) const CHART_OPTIONS: &[&str] = &[

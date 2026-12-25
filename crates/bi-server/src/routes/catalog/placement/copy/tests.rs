@@ -1,4 +1,5 @@
 use bi_store::models::User;
+use bi_store::repos::arrangement::{self, Placement};
 use bi_store::repos::catalog;
 use bi_store::repos::dashboards::BoardContent;
 use bi_store::repos::widgets;
@@ -14,6 +15,17 @@ async fn placed(state: &AppState) -> (Sales, BrowserAccess, BuildUser, i64) {
     let sales = Sales::new(&state.pool).await;
     let (browser, builder) = author(state, &sales).await;
     let (placed, _) = sales.save(&state.pool, &browser, &builder).await.unwrap();
+    // Away from where a card that arrives on an arranged tab is put.
+    let place = Placement {
+        id: placed.widget_id,
+        col: 13,
+        row: 4,
+        width: 12,
+        height: 1,
+    };
+    arrangement::save(&state.pool, sales.board.id, None, &[place])
+        .await
+        .unwrap();
     let browser = browser.after_write(&state.pool).await.unwrap();
     let builder = load(state, browser.user.clone()).await;
     (sales, browser, builder, placed.widget_id)
@@ -59,6 +71,7 @@ async fn the_copy_of_a_metric_card_follows_the_same_metric_in_the_same_place() {
 
     let old = widgets::get(pool, card).await.unwrap().widget;
     let made = widgets::list(pool, copy).await.unwrap().remove(0);
+    assert!(old.place.is_some());
     assert_ne!(made.id, old.id);
     assert_eq!(
         (made.position, made.width, made.height, made.place),

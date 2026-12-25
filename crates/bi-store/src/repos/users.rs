@@ -273,9 +273,9 @@ pub async fn set_password_hash(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PasswordReplaced {
     Done,
-    /// The session that asked is over.
+    /// The session that asked is over, or its account disabled.
     SessionEnded,
-    /// The account was disabled or its password set again since it was read.
+    /// The password was set again since it was read.
     Stale,
 }
 
@@ -295,7 +295,7 @@ pub async fn replace_password_hash(
     }
     let done = sqlx::query(
         "UPDATE users SET password_hash = ?, updated_at = datetime('now') \
-         WHERE id = ? AND password_hash = ? AND is_active = 1",
+         WHERE id = ? AND password_hash = ?",
     )
     .bind(hash)
     .bind(id)

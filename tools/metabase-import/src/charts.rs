@@ -59,6 +59,21 @@ pub(crate) fn chart_type(display: &str) -> Option<ChartType> {
 /// `output` is what a translated question returns, which decides the axes;
 /// a SQL question has none.
 pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
+    let mut chart = drawn(card, output);
+    // A goal line the person saw and the card does not have is said.
+    let lost = shows_goal(card) && chart.config.goal.is_none();
+    if lost && !chart.ignored.contains(&Ignored::ChartOptions) {
+        chart.ignored.push(Ignored::ChartOptions);
+    }
+    chart
+}
+
+fn shows_goal(card: &Card) -> bool {
+    let extra = &card.visualization_settings.extra;
+    extra.get(export::SHOW_GOAL) == Some(&Value::Bool(true))
+}
+
+fn drawn(card: &Card, output: Option<&Output>) -> Chart {
     let mut ignored = ignored(card);
     if let Some((chart_type, config, has_omissions)) = rare::chart(card, output) {
         if has_omissions {
@@ -109,10 +124,14 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
 /// neither may cost the card its chart.
 fn with_options(card: &Card, chart_type: ChartType, config: VisualConfig) -> VisualConfig {
     let settings = &card.visualization_settings;
-    let stack = match settings.stack_type.as_ref().and_then(Value::as_str) {
-        Some("stacked") => Some(Stack::Stacked),
-        Some("normalized") => Some(Stack::Percent),
-        _ => None,
+    let stack = match &settings.stack_type {
+        Some(saved) => match saved.as_str() {
+            Some("stacked") => Some(Stack::Stacked),
+            Some("normalized") => Some(Stack::Percent),
+            _ => None,
+        },
+        // Metabase piles the series of an area chart that saved no choice.
+        None => (card.display == "area").then_some(Stack::Stacked),
     };
     let stacked = VisualConfig {
         stack,
@@ -123,8 +142,7 @@ fn with_options(card: &Card, chart_type: ChartType, config: VisualConfig) -> Vis
     } else {
         config
     };
-    let shown = settings.extra.get(export::SHOW_GOAL) == Some(&Value::Bool(true));
-    let line = number(settings.graph_goal_value.as_ref()).filter(|_| shown);
+    let line = number(settings.graph_goal_value.as_ref()).filter(|_| shows_goal(card));
     // A progress card has its goal already, from its own setting.
     let Some(value) = line.filter(|_| config.goal.is_none()) else {
         return config;
@@ -368,6 +386,45 @@ mod tests {
         );
         assert_eq!((one.chart_type, one.config.stack), (ChartType::Bar, None));
         assert_eq!(one.ignored, [Ignored::Stacking]);
+    }
+
+    #[test]
+    fn an_area_chart_that_saved_no_choice_is_stacked_as_metabase_draws_it() {
+        let unsaved = series("area", json!({}));
+        assert_eq!(unsaved.config.stack, Some(Stack::Stacked));
+        assert!(unsaved.ignored.is_empty());
+        let off = series("area", json!({"stackable.stack_type": null}));
+        assert_eq!(off.config.stack, None);
+        assert!(off.ignored.is_empty());
+        let single = of("area", json!({"graph.metrics": ["a"]}));
+        assert_eq!(single.config.stack, None);
+        assert!(single.ignored.is_empty());
+        for display in ["bar", "line", "combo"] {
+            assert_eq!(series(display, json!({})).config.stack, None, "{display}");
+        }
+    }
+
+    #[test]
+    fn a_shown_goal_that_cannot_be_drawn_is_reported() {
+        let goal = |value: Value| json!({"graph.show_goal": true, "graph.goal_value": value});
+        let mut shares = goal(json!(50));
+        shares["stackable.stack_type"] = json!("normalized");
+        for (display, settings) in [
+            ("bar", shares),
+            ("row", goal(json!(50))),
+            ("table", goal(json!(50))),
+            ("bar", goal(json!(0))),
+            ("line", goal(json!(-1))),
+            ("bar", goal(json!("target"))),
+            ("bar", json!({"graph.show_goal": true})),
+        ] {
+            let chart = series(display, settings.clone());
+            let expected = [Ignored::ChartOptions];
+            assert_eq!(chart.ignored, expected, "{display} {settings}");
+        }
+        for settings in [goal(json!(50)), json!({"graph.goal_value": 0})] {
+            assert!(series("bar", settings).ignored.is_empty());
+        }
     }
 
     #[test]

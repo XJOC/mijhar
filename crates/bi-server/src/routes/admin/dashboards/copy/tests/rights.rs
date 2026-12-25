@@ -5,19 +5,25 @@ use bi_store::repos::roles::{RoleDatabase, RoleFolder, RoleGrants, RoleInput, cr
 
 use super::*;
 
-/// A role that views `from`, builds in `to`, and holds `databases`, each as
+/// A role that builds in `from` and `to` and holds `databases`, each as
 /// `(id, sql)`. Returns the holder's cookie.
 async fn builder(world: &World, databases: &[(i64, bool)]) -> String {
-    let folders = [(world.from, false), (world.to, true)];
+    let folders = [(world.from, true), (world.to, true)];
+    holding(world, &folders, databases).await
+}
+
+/// `builder` with `folders`, each as `(id, can_build)`.
+async fn holding(world: &World, folders: &[(i64, bool)], databases: &[(i64, bool)]) -> String {
     let input = RoleInput {
         name: "Builders".into(),
         grants: RoleGrants {
             folders: folders
-                .map(|(folder_id, can_build)| RoleFolder {
+                .iter()
+                .map(|&(folder_id, can_build)| RoleFolder {
                     folder_id,
                     can_build,
                 })
-                .into(),
+                .collect(),
             databases: databases
                 .iter()
                 .map(|&(project_id, sql)| RoleDatabase {
@@ -140,8 +146,10 @@ async fn placed(world: &World, folder: i64, filtered: i64) {
 async fn a_saved_question_takes_what_placing_it_takes() {
     // Seeing its folder and authoring on its database are enough.
     let world = World::empty().await;
-    placed(&world, world.from, world.project).await;
-    let cookie = builder(&world, &[(world.project, true)]).await;
+    let library = fixtures::folder(world.pool(), "Library", 2).await.id;
+    placed(&world, library, world.project).await;
+    let folders = [(world.from, true), (world.to, true), (library, false)];
+    let cookie = holding(&world, &folders, &[(world.project, true)]).await;
     assert_copied(&world, &cookie, "placeable").await;
 
     let world = World::empty().await;
@@ -189,6 +197,21 @@ async fn opening_the_board_and_building_where_it_goes_are_asked_first() {
     let (_user, cookie) = roles::holder(pool, "f@x.com", only_from).await;
     let sent = world.copy_as(&cookie).await;
     assert_eq!((sent.status, sent.body), forbidden);
+}
+
+/// A viewer of the board is sent none of its SQL, which a copy in a folder of
+/// their own would show them.
+#[tokio::test]
+async fn viewing_the_board_is_not_enough_to_copy_it() {
+    let world = World::empty().await;
+    fixtures::sql_widget(world.pool(), world.board, world.project, "SELECT 1").await;
+    let folders = [(world.from, false), (world.to, true)];
+    let cookie = holding(&world, &folders, &[(world.project, true)]).await;
+    let before = world.rows().await;
+    let sent = world.copy_as(&cookie).await;
+    let expected = (StatusCode::FORBIDDEN, json!({ "code": "forbidden" }));
+    assert_eq!((sent.status, sent.body), expected);
+    assert_eq!(world.rows().await, before);
 }
 
 #[tokio::test]
