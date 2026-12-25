@@ -58,7 +58,7 @@ function Connection({ id, onReview }: { id: number | null; onReview: (items: Rev
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-seam pb-3">
-        <h2 className="flex items-center gap-2 font-semibold"><Icon name="grid" />{t(id === null ? 'layouts.all' : 'layouts.single')}</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="grid" />{t(id === null ? 'layouts.switch' : 'layouts.single')}</h2>
         {id !== null && !reading && <Link className="text-control text-accent-text hover:underline" to={PAGE}>{t('layouts.switch')}</Link>}
       </div>
       <LayoutFile id={id} onReview={onReview} onBusy={setReading} />

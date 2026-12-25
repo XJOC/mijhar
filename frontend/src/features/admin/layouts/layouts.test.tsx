@@ -23,7 +23,7 @@ function render(search = '') {
 test('settings starts with all dashboards and no apply action', () => {
   expect(SETTINGS_MENU.flatMap((group) => group.items).map((item) => item.to)).toContain('/settings/metabase-layouts');
   const html = render();
-  expect(html).toContain(t('layouts.all'));
+  expect(html).toContain(t('layouts.switch'));
   expect(html).toContain('type="file"');
   expect(html).toContain(t('layouts.file_pick'));
   expect(html).toContain('type="password"');
