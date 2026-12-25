@@ -4,12 +4,13 @@ import type { WrittenRole } from '../../../api/types';
 import { NotFound } from '../../../components/ErrorState';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
-import { SettingSheet } from '../SettingLine';
+import { SettingLine, SettingSheet } from '../SettingLine';
 import { FailedBox } from './FailedBox';
 import { RoleEditor } from './RoleEditor';
 import { AssistantLine } from './RoleLines';
 import { roleLabel } from './roleName';
 import { RoleTrail } from './RoleTrail';
+import { HolderList } from './SideColumn';
 import { useRoleData, type RoleData } from './useRoleData';
 
 function Loading() {
@@ -54,6 +55,9 @@ function AdminRole({ data, role }: { data: RoleData; role: WrittenRole }) {
         <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('roles.admin_text')}</p>
       </div>
       <SettingSheet>
+        <SettingLine label={t('roles.holders')}>
+          <HolderList holders={data.users.filter((user) => user.role_id === role.id)} />
+        </SettingLine>
         <AssistantLine data={data} role={role} />
       </SettingSheet>
     </div>

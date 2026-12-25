@@ -159,11 +159,12 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
   const { grants } = draft.tree;
   const holders = useMemo(() => (role === undefined ? [] : data.users.filter((user) => user.role_id === role.id)), [data.users, role]);
   const lost = useMemo(() => lossSentence(holders.length, lossesOf(index, databases, draft.saved.grants, grants)), [index, databases, holders.length, draft.saved.grants, grants]);
+  const builds = useMemo(() => [...accessMap(index, grants.folders).values()].some((access) => access.level === 'build'), [index, grants.folders]);
   const blind = useMemo(() => {
     const canQuery = databases.some((db) => db.is_active && !db.field_suspended && grants.databases.has(db.id)
       && (!isProtected(db, grants) || grants.scopes?.get(db.id) === 'all') && (db.kind === 'mysql' || !grants.builderOnly.has(db.id)));
-    return !canQuery && [...accessMap(index, grants.folders).values()].some((access) => access.level === 'build');
-  }, [databases, index, grants]);
+    return builds && !canQuery;
+  }, [builds, databases, grants]);
   const actions = useMemo(() => ({ onLevel: draft.setLevel, onFold: draft.setOpen }), [draft.setLevel, draft.setOpen]);
   const saving = {
     note: saveNote({ saving: save.isPending, name: draft.name, dirty, holders: holders.length }),
@@ -189,7 +190,7 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
       </StickyHead>
       <div className="mt-1 grid grid-cols-[minmax(0,1fr)_288px] items-start gap-4 max-sheet:grid-cols-1 max-phone:mt-3.5">
         <FolderSheet index={index} draft={draft.tree} actions={actions} onView={draft.setView} />
-        <SideColumn holders={holders} databases={databases} grants={grants} blind={blind} onChange={draft.setDatabase} />
+        <SideColumn holders={holders} databases={databases} grants={grants} builds={builds} blind={blind} onChange={draft.setDatabase} />
       </div>
       <footer className="mt-3.5 hidden grid-cols-2 gap-2 border-t border-seam py-2.5 max-phone:grid max-[320px]:grid-cols-1">
         <span role="status" className={`col-span-full text-label text-pretty ${lost === '' ? 'text-muted' : 'text-warn'}`}>

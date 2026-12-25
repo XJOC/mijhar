@@ -20,7 +20,7 @@ function grant(scope: 'all' | 'selected', builderOnly: boolean): Grants {
 function show(database: RoleDatabaseView, grants: Grants) {
   return renderToStaticMarkup(
     <MemoryRouter>
-      <SideColumn holders={[]} databases={[database]} grants={grants} blind={false} onChange={vi.fn()} />
+      <SideColumn holders={[]} databases={[database]} grants={grants} builds={false} blind={false} onChange={vi.fn()} />
     </MemoryRouter>,
   );
 }
@@ -69,10 +69,10 @@ test('a role scope alone locks the row while ordinary databases keep their contr
   expect(html).not.toContain('/settings/databases/7/fields');
 });
 
-function editor(name: string, saved = false) {
+function editor(name: string, saved = false, builds = false) {
   const folder = { id: 2, name, path_only: false, folders: [], dashboards: [] };
   const index = indexFolders([{ ...folder, id: 1, name: 'Project', folders: [folder] }]);
-  const role = { id: 3, name: 'Branch readers', is_admin: false, users: 0, folders: [{ folder_id: 2, can_build: false }], databases: [] };
+  const role = { id: 3, name: 'Branch readers', is_admin: false, users: 0, folders: [{ folder_id: 2, can_build: builds }], databases: [] };
   const data = { index, roles: [role], users: [], databases: [] };
   const router = createMemoryRouter([{ path: '/', element: <RoleEditor data={data} role={role} /> }], {
     initialEntries: [{ pathname: '/', state: { saved } }],
@@ -101,6 +101,11 @@ test.each(['تقارير المبيعات', 'QuarterlySalesReports'])('narrow ro
   expect(row.match(/role="radio"/g)).toHaveLength(3);
   expect(html).toMatch(/<label class="[^"]*min-w-0[^"]*">.*?type="search"/);
   expect(html).toContain('@max-[260px]:flex-col');
+});
+
+test('what building allows is told once the role builds somewhere', () => {
+  expect(editor('Orders')).not.toContain(t('roles.builder_title'));
+  expect(editor('Orders', false, true)).toContain(t('roles.builder_title'));
 });
 
 test('narrow save actions stack after the content without a sticky overlay', () => {

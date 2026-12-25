@@ -17,7 +17,7 @@ const HOLDERS_SHOWN = 6;
 
 function Section({ title, count, children }: { title: string; count?: string; children: ReactNode }) {
   return (
-    <section className="bg-panel px-3.5 pt-3 pb-3.5">
+    <section className="bg-panel px-3.5 pt-3 pb-3.5 max-sheet:odd:last:col-span-full">
       <h2 className="flex items-baseline justify-between gap-2 text-control font-semibold">
         {title}
         {count !== undefined && <span className="font-figure text-figure-small font-normal text-muted">{count}</span>}
@@ -92,26 +92,33 @@ function Databases({ databases, grants, blind, onChange }: DatabasesProps) {
   );
 }
 
-function Holders({ holders }: { holders: readonly User[] }) {
+/** Who holds a role, each a way to their line on the People page. */
+export function HolderList({ holders }: { holders: readonly User[] }) {
   const more = holders.length - HOLDERS_SHOWN;
   return (
-    <Section title={t('roles.holders')} count={String(holders.length)}>
-      {holders.length === 0 ? (
-        <p className="mt-2 text-label text-muted text-pretty">{t('roles.holders_none')}</p>
-      ) : (
-        <ul>
-          {holders.slice(0, HOLDERS_SHOWN).map((user) => (
-            <li key={user.id} className="mt-2 flex items-center gap-2 text-control">
-              <PersonMark name={user.name} email={user.email} />
-              <Link to={`/settings/people?focus=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2">
-                {user.name === '' ? user.email : user.name}
-              </Link>
-              {!user.is_active && <span className="ms-auto rounded-xs border border-seam-strong px-1.5 text-label-small text-muted">{t('users.inactive')}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="min-w-0">
+      <ul className="flex flex-col gap-2">
+        {holders.slice(0, HOLDERS_SHOWN).map((user) => (
+          <li key={user.id} className="flex items-center gap-2 text-control">
+            <PersonMark name={user.name} email={user.email} />
+            <Link to={`/settings/people?focus=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2.5">
+              {user.name === '' ? user.email : user.name}
+            </Link>
+            {!user.is_active && <span className="ms-auto rounded-xs border border-seam-strong px-1.5 text-label-small text-muted">{t('users.inactive')}</span>}
+          </li>
+        ))}
+      </ul>
       {more > 0 && <p className="mt-2 text-label text-muted">{plural('roles.holders_more', more, String(more))}</p>}
+    </div>
+  );
+}
+
+function Holders({ holders }: { holders: readonly User[] }) {
+  return (
+    <Section title={t('roles.holders')} count={String(holders.length)}>
+      <div className="mt-2">
+        {holders.length === 0 ? <p className="text-label text-muted text-pretty">{t('roles.holders_none')}</p> : <HolderList holders={holders} />}
+      </div>
     </Section>
   );
 }
@@ -139,13 +146,19 @@ function WhatBuildingAllows() {
   );
 }
 
+interface SideColumnProps extends DatabasesProps {
+  holders: readonly User[];
+  /** The role builds in some folder, so what that allows is worth its room. */
+  builds: boolean;
+}
+
 /** Beside the tree, never inside it: the databases the role uses, its holders, and what building does and does not allow. */
-export const SideColumn = memo(function SideColumn({ holders, ...databases }: DatabasesProps & { holders: readonly User[] }) {
+export const SideColumn = memo(function SideColumn({ holders, builds, ...databases }: SideColumnProps) {
   return (
     <aside aria-label={t('roles.side_label')} className="grid gap-px overflow-hidden rounded-sheet bg-seam max-sheet:grid-cols-2 max-phone:grid-cols-1">
       <Databases {...databases} />
       <Holders holders={holders} />
-      <WhatBuildingAllows />
+      {builds && <WhatBuildingAllows />}
     </aside>
   );
 });
