@@ -134,12 +134,23 @@ export function editFields(state: Edit, action: Action): Edit {
   }
 }
 
+/** Whether the page was opened by its own save. It says so once: reading it again, or coming back to it, is no save. */
+function useArrival(): boolean {
+  const { pathname, state } = useLocation();
+  const navigate = useNavigate();
+  const [saved] = useState(() => (state as { saved?: boolean } | null)?.saved === true);
+  useEffect(() => {
+    if (saved) void navigate(pathname, { replace: true, state: null });
+  }, [saved, pathname, navigate]);
+  return saved;
+}
+
 type EditorProps = { projectId: number; settings: Settings; onSaved: () => void };
 
 function FieldEditor({ projectId, settings, onSaved }: EditorProps) {
   const { state, roles } = settings;
   const [edit, dispatch] = useReducer(editFields, initialEdit);
-  const arrived = (useLocation().state as { saved?: boolean } | null)?.saved === true;
+  const arrived = useArrival();
   const [open, setOpen] = useState(() => waiting(settings, edit.changes)[0]?.id);
   const sheet = useRef<HTMLElement>(null);
   const shared = { projectId, settings, onSaved };

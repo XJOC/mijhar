@@ -218,6 +218,18 @@ test('the admin, whom the settings do not list, is named and loses nothing', () 
   expect(renderItems([{ ...own, role_id: 9 }])).toContain(t('fieldImpact.otherRole'));
 });
 
+test('a board the admin loses too is said of them, among those who lose', () => {
+  // A board whose sources cannot be proved closes for everyone, and nothing is sent about the admin's role itself.
+  const own = { ...item, role_id: 1, effect: 'hide' };
+  const html = renderItems([own]);
+  expect(html).toContain(t('fieldImpact.contentLoss'));
+  expect(html).not.toContain(t('fieldImpact.still'));
+  expect(html).not.toContain(t('fieldImpact.unchanged'));
+  const kept = { ...item, kind: 'role', id: 7, title: 'Builders', effect: 'keep' };
+  const both = renderItems([{ ...item, effect: 'gain' }, kept, own]);
+  expect(both.indexOf(`<bdi>${t('role.admin')}</bdi>`)).toBeLessThan(both.indexOf('<bdi>Builders</bdi>'));
+});
+
 test('the roles something happens to come first, who loses at the top, and the rest are named in one closed line', () => {
   const roles = [
     { ...previous, id: 7, name: 'Kept' }, { ...previous, id: 8, name: 'Wider', mode: 'none' as const, builder_only: null },

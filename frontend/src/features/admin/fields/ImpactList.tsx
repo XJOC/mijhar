@@ -94,11 +94,17 @@ function Contents({ contents, effect }: { contents: Content[]; effect: string })
   );
 }
 
-/** What becomes of the role in two words. The server says only whether it loses. */
-function verdictOf({ impact: { role: item, contents }, role, decision }: Pick<RoleGroupProps, 'impact' | 'role' | 'decision'>) {
-  if (item?.effect === 'hide') return role && unchanged(role, decision) ? 'contentLoss' : 'reduced';
-  const gains = (role !== undefined && grows(role, decision)) || contents.some(({ effect }) => effect === 'gain');
-  return gains ? 'more' : 'unchanged';
+type Verdict = 'reduced' | 'contentLoss' | 'more' | 'unchanged';
+
+/**
+ * What becomes of the role in two words. The server says whether a role loses, and of each thing it held whether it
+ * stays: for the admin's, for which nothing is chosen, it says only the second.
+ */
+function verdictOf({ impact: { role: item, contents }, role, decision }: Pick<RoleGroupProps, 'impact' | 'role' | 'decision'>): Verdict {
+  const has = (wanted: string) => contents.some(({ effect }) => effect === wanted);
+  const wider = role !== undefined && grows(role, decision);
+  if (item?.effect === 'hide' || has('hide')) return role && !wider && !unchanged(role, decision) ? 'reduced' : 'contentLoss';
+  return wider || has('gain') ? 'more' : 'unchanged';
 }
 
 function RoleGroup(props: RoleGroupProps) {
@@ -126,7 +132,7 @@ function RoleGroup(props: RoleGroupProps) {
 function Roles({ groups }: { groups: RoleGroupProps[] }) {
   const still = groups.filter((group) => verdictOf(group) === 'unchanged' && (!group.role || unchanged(group.role, group.decision)));
   const moved = groups.filter((group) => !still.includes(group));
-  const loses = (group: RoleGroupProps) => Number(group.impact.role?.effect === 'hide');
+  const loses = (group: RoleGroupProps) => Number(['reduced', 'contentLoss'].includes(verdictOf(group)));
   moved.sort((a, b) => loses(b) - loses(a));
   return (
     <section className="divide-y divide-grid rounded-sheet bg-panel">
