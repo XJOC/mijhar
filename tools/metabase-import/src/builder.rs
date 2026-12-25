@@ -17,6 +17,8 @@ pub(crate) struct Output {
     pub(crate) columns: Vec<String>,
     /// How many of the first columns group the rows; the summaries follow.
     pub(crate) breakouts: usize,
+    /// Which of those hold dates.
+    pub(crate) dates: Vec<bool>,
     pub(crate) aggregations: usize,
     /// Fallback for translations that could not produce a builder definition.
     pub(crate) non_additive_alias: Option<String>,
@@ -52,10 +54,9 @@ pub(crate) fn translate<'a>(
     }
     let translated = mbql::translate(ctx, card, params).map_err(Skip::Builder)?;
     classify::check_sql(&translated.sql, &translated.variables, target)?;
-    let columns = translated
-        .columns
-        .map(|columns| columns.into_iter().map(|c| c.name).collect())
-        .unwrap_or_default();
+    let columns = translated.columns.unwrap_or_default();
+    let groups = columns.iter().take(translated.breakouts);
+    let dates = groups.map(|column| column.ty.is_temporal()).collect();
     Ok(NativeCard {
         card,
         sql: Cow::Owned(translated.sql),
@@ -66,8 +67,9 @@ pub(crate) fn translate<'a>(
         database,
         target,
         builder: Some(Output {
-            columns,
+            columns: columns.into_iter().map(|column| column.name).collect(),
             breakouts: translated.breakouts,
+            dates,
             aggregations: translated.aggregations,
             non_additive_alias: if translated.definition.is_err() {
                 translated.non_additive_alias
@@ -164,6 +166,7 @@ mod tests {
         Output {
             columns: columns.iter().map(|c| (*c).to_owned()).collect(),
             breakouts,
+            dates: vec![false; breakouts],
             aggregations,
             non_additive_alias: None,
             definition: Err(Unfit::Shape("a test question")),

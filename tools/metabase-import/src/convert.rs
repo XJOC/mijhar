@@ -167,6 +167,7 @@ mod tests {
         let output = |definition| crate::builder::Output {
             columns: vec!["count".to_owned()],
             breakouts: 0,
+            dates: Vec::new(),
             aggregations: 1,
             non_additive_alias: None,
             definition,

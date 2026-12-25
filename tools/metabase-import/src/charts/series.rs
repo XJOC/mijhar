@@ -2,11 +2,13 @@
 //! A card has one kind and any series may save its own, so a bar card with a
 //! series saved as a line is a combo in all but name.
 
-use bi_store::json_fields::{Stack, VisualConfig};
+use bi_store::json_fields::Stack;
 use bi_store::models::ChartType;
 use serde_json::Value;
 
-use crate::export::{Card, VisualizationSettings};
+use super::Chart;
+use crate::builder::Output;
+use crate::export::{self, Card, VisualizationSettings};
 
 /// The chart that draws every series in its own kind. No chart here mixes
 /// lines with areas, so areas beside a line and no bar are lines too.
@@ -54,24 +56,29 @@ fn kind<'a>(card: &'a Card, place: usize, column: &str) -> &'a str {
 
 /// Whether a series has an axis or a kind of its own that the chart does not
 /// give it. A combo gives both.
-pub(super) fn loses_a_choice(card: &Card, chart_type: ChartType, config: &VisualConfig) -> bool {
+pub(super) fn loses_a_choice(card: &Card, output: Option<&Output>, chart: &Chart) -> bool {
     use ChartType::{Area, Bar, Line};
-    if !matches!(chart_type, Area | Bar | Line) {
+    if !matches!(chart.chart_type, Area | Bar | Line) {
         return false;
     }
-    let saved = card.visualization_settings.series_settings.as_ref();
+    let config = &chart.config;
+    let settings = &card.visualization_settings;
+    let saved = settings.series_settings.as_ref();
     let saved = || saved.and_then(Value::as_object).into_iter().flatten();
     let on_right = |series: &Value| series.get("axis").is_some_and(|axis| axis == "right");
     if config.col_col.is_none() {
         let right = saved().filter(|(name, series)| config.y.contains(name) && on_right(series));
         return (1..config.y.len()).contains(&right.count());
     }
-    // The series are values, so an entry named after a metric is a leftover.
+    // The series are values, so an entry named after a column is a leftover.
+    let metrics = export::columns(settings.graph_metrics.as_ref());
+    let is_column = |name: &String| {
+        metrics.contains(name) || output.is_some_and(|output| output.columns.contains(name))
+    };
     matches!(card.display.as_str(), "combo" | "row")
         || saved().any(|(name, series)| {
             let kind = series.get("display").and_then(Value::as_str);
-            !config.y.contains(name)
-                && (on_right(series) || kind.is_some_and(|kind| kind != card.display))
+            !is_column(name) && (on_right(series) || kind.is_some_and(|kind| kind != card.display))
         })
 }
 

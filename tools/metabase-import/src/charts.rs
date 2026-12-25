@@ -65,7 +65,7 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
     // What the person saw and the chart does not have is said.
     let options = (shows_goal(card) && chart.config.goal.is_none())
         || split::is_lost(card, output, &chart.config)
-        || series::loses_a_choice(card, chart.chart_type, &chart.config);
+        || series::loses_a_choice(card, output, &chart);
     let pile = series::loses_a_pile(card, chart.chart_type, &chart.config.y);
     for (lost, what) in [(options, Ignored::ChartOptions), (pile, Ignored::Stacking)] {
         if lost && !chart.ignored.contains(&what) {

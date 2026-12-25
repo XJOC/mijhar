@@ -64,18 +64,8 @@ fn dimensions(card: &Card, output: Option<&Output>) -> Option<Vec<String>> {
         .take(output.breakouts)
         .cloned()
         .collect();
-    let by_time: Vec<bool> = output.definition.as_ref().map_or_else(
-        |_| Vec::new(),
-        |definition| {
-            definition
-                .breakdowns
-                .iter()
-                .map(|group| group.bucket.is_some())
-                .collect()
-        },
-    );
     // Metabase puts a date on the axis even when it is the second group.
-    if by_time == [false, true] {
+    if output.dates == [false, true] {
         groups.reverse();
     }
     Some(groups)
@@ -87,8 +77,10 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::builder;
     use crate::charts::{Chart, Ignored, chart as moved};
-    use crate::mbql::Unfit;
+    use crate::classify::{Target, Targets};
+    use crate::mbql::{Catalog, Context, Unfit};
 
     const TOLD: &[Ignored] = &[Ignored::ChartOptions];
 
@@ -115,27 +107,16 @@ mod tests {
         settings
     }
 
-    /// What a question returns that groups by `groups`, each by month or not.
+    /// What a question returns that counts by these groups, each a date or not.
     fn grouped(groups: &[(&str, bool)]) -> Output {
-        let breakdowns: Vec<Value> = groups
-            .iter()
-            .map(|(name, month)| {
-                json!({"column": {"table": "orders", "name": name}, "as": name,
-                       "bucket": month.then_some("month")})
-            })
-            .collect();
-        let definition = json!({
-            "version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [],
-            "measures": [{"fn": "count", "as": "count"}], "breakdowns": breakdowns,
-            "columns": [], "sort": [], "limit": null
-        });
         let names = groups.iter().map(|(name, _)| *name).chain(["count"]);
         Output {
             columns: names.map(str::to_owned).collect(),
             breakouts: groups.len(),
+            dates: groups.iter().map(|(_, date)| *date).collect(),
             aggregations: 1,
             non_additive_alias: None,
-            definition: Ok(serde_json::from_value(definition).unwrap()),
+            definition: Err(Unfit::Shape("a test question")),
         }
     }
 
@@ -191,12 +172,17 @@ mod tests {
                 json!({"total": {"display": "line", "axis": "right"}}),
                 false,
             ),
+            (json!({"count": {"display": "line"}}), false),
         ] {
             let chart = of("bar", &saved(json!({"series_settings": series})), None);
             let expected = if told { TOLD } else { &[] };
             assert_eq!(chart.ignored, expected, "{series}");
             assert_eq!(chart.config.col_col.as_deref(), Some("status"), "{series}");
         }
+        // The question names its columns where the card saved no metrics.
+        let leftover = json!({"series_settings": {"count": {"axis": "right"}}});
+        let output = grouped(&[("day", true), ("status", false)]);
+        assert!(of("bar", &leftover, Some(&output)).ignored.is_empty());
     }
 
     #[test]
@@ -211,11 +197,36 @@ mod tests {
             assert_eq!(axes(&chart), (Some(axis), vec!["count"], Some(split)));
             assert!(chart.ignored.is_empty(), "{groups:?}");
         }
-        // What the groups are is not known, so they stay in their order.
-        let mut output = grouped(&[status, month]);
-        output.definition = Err(Unfit::Shape("a test question"));
-        let chart = of("bar", &json!({}), Some(&output));
-        assert_eq!(chart.config.x.as_deref(), Some("status"));
+    }
+
+    #[test]
+    fn a_date_is_known_by_its_type_also_where_the_builder_cannot_write_the_question() {
+        let catalog = Catalog::from_json(
+            json!([
+                {"id": 1, "name": "status", "table_id": 10, "base_type": "type/Text"},
+                {"id": 2, "name": "day", "table_id": 10, "base_type": "type/Date"}
+            ]),
+            json!([{"id": 10, "name": "orders", "db_id": 2}]),
+        );
+        let count = json!([["count", {}]]);
+        let mut card: Card = serde_json::from_value(json!({
+            "id": 1, "name": "c", "display": "line", "visualization_settings": {},
+            "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+                {"source-table": 10, "aggregation": count,
+                 "breakout": [["field", {}, 1], ["field", {}, 2]]},
+                {"aggregation": count,
+                 "breakout": [["field", {}, "status"], ["field", {}, "day"]]}
+            ]}
+        }))
+        .unwrap();
+        card.database_id = Some(2);
+        let targets = Targets::from([(2, Target::mysql(1, "shop".into(), "shop".into()))]);
+        let context = Context::new(&catalog, std::slice::from_ref(&card));
+        let native = builder::translate(&card, &[], &context, &targets).unwrap();
+        let output = native.builder.unwrap();
+        assert!(output.definition.is_err());
+        let chart = moved(&card, Some(&output));
+        assert_eq!(axes(&chart), (Some("day"), vec!["count"], Some("status")));
     }
 
     #[test]
