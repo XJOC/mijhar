@@ -194,7 +194,7 @@
   "roles.loading": "Rollen werden geladen",
   "roles.failed_title": "Die Rollen konnten nicht geladen werden",
   "roles.name": "Rollenname",
-  "roles.name_hint": "Rollenname, z. B. Vertriebsteam",
+  "roles.name_hint": "Rollenname, z. B. Vertrieb",
   "roles.name_long": "Ein Name darf höchstens 60 Zeichen lang sein.",
   "roles.name_taken": "Eine Rolle hat diesen Namen bereits. Wählen Sie einen anderen.",
   "roles.save": "Rolle speichern",

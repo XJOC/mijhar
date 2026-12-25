@@ -194,7 +194,7 @@
   "roles.loading": "Roller yükleniyor",
   "roles.failed_title": "Roller yüklenemedi",
   "roles.name": "Rol adı",
-  "roles.name_hint": "Satış ekibi gibi bir rol adı",
+  "roles.name_hint": "Satış gibi bir rol adı",
   "roles.name_long": "Bir ad en fazla 60 karakter olabilir.",
   "roles.name_taken": "Bu ada sahip bir rol zaten var. Başka bir ad yazın.",
   "roles.save": "Rolü kaydet",

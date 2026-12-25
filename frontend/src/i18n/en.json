@@ -723,7 +723,7 @@
   "roles.loading": "Loading roles",
   "roles.failed_title": "The roles did not load",
   "roles.name": "Role name",
-  "roles.name_hint": "Role name, such as Sales team",
+  "roles.name_hint": "Role name, such as Sales",
   "roles.name_long": "A name is 60 characters at most.",
   "roles.name_taken": "A role already has this name. Write another.",
   "roles.save": "Save role",

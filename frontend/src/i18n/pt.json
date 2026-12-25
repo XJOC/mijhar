@@ -201,7 +201,7 @@
   "roles.loading": "Carregando funções",
   "roles.failed_title": "Não foi possível carregar as funções",
   "roles.name": "Nome da função",
-  "roles.name_hint": "Nome da função, como Equipe de vendas",
+  "roles.name_hint": "Nome da função, como Vendas",
   "roles.name_long": "O nome deve ter no máximo 60 caracteres.",
   "roles.name_taken": "Já existe uma função com este nome. Escolha outro nome.",
   "roles.save": "Salvar função",

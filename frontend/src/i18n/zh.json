@@ -187,7 +187,7 @@
   "roles.loading": "正在加载角色",
   "roles.failed_title": "无法加载角色",
   "roles.name": "角色名称",
-  "roles.name_hint": "角色名称，例如销售团队",
+  "roles.name_hint": "角色名称，例如销售",
   "roles.name_long": "名称最多 60 个字符。",
   "roles.name_taken": "已有同名角色。请输入其他名称。",
   "roles.save": "保存角色",

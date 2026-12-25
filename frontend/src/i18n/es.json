@@ -201,7 +201,7 @@
   "roles.loading": "Cargando roles",
   "roles.failed_title": "No se pudieron cargar los roles",
   "roles.name": "Nombre del rol",
-  "roles.name_hint": "Nombre del rol, como Equipo de ventas",
+  "roles.name_hint": "Nombre del rol, como Ventas",
   "roles.name_long": "El nombre puede tener como máximo 60 caracteres.",
   "roles.name_taken": "Ya existe un rol con este nombre. Escriba otro.",
   "roles.save": "Guardar rol",

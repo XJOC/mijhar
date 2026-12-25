@@ -187,7 +187,7 @@
   "roles.loading": "ロールを読み込み中",
   "roles.failed_title": "ロールを読み込めませんでした",
   "roles.name": "ロール名",
-  "roles.name_hint": "ロール名（例：営業チーム）",
+  "roles.name_hint": "ロール名（例：営業）",
   "roles.name_long": "名前は60文字以内で入力してください。",
   "roles.name_taken": "この名前のロールは既に存在します。別の名前を入力してください。",
   "roles.save": "ロールを保存",
