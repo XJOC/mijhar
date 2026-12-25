@@ -179,6 +179,17 @@ function HeaderActions(props: ActionsProps) {
   );
 }
 
+/** The folders down to a dashboard, unless the open sidebar already shows where it sits; on a phone that is in a drawer. */
+export function BoardCrumbs({ dashboardId }: { dashboardId: number }) {
+  const { columnShown } = useShell();
+  const crumbs = useDashboardCrumbs(dashboardId);
+  return (
+    <div className={`mb-2 ${columnShown ? 'hidden max-phone:block' : ''}`}>
+      <Breadcrumbs items={crumbs} />
+    </div>
+  );
+}
+
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader(props: HeaderProps) {
   const privateBoard = props.dashboard.widgets.some(isPrivateCard);
@@ -188,16 +199,11 @@ export function DashboardHeader(props: HeaderProps) {
 
 function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
   const { dashboard, admin, tab, applied, running, privateBoard } = props;
-  const { columnShown } = useShell();
-  const crumbs = useDashboardCrumbs(dashboard.id);
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
   return (
     <>
-      {/* The open sidebar already shows where the dashboard sits; on a phone it is in a drawer. */}
-      <div className={`mb-2 ${columnShown ? 'hidden max-phone:block' : ''}`}>
-        <Breadcrumbs items={crumbs} />
-      </div>
+      <BoardCrumbs dashboardId={dashboard.id} />
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

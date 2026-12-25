@@ -6,7 +6,7 @@ import type { DashboardView, FilterValues, Tab, Widget } from '../../api/types';
 import { buttonClass } from '../../components/Button';
 import { EmptyBlock } from '../../components/EmptyState';
 import { Icon } from '../../components/icons';
-import { Skeleton } from '../../components/Skeleton';
+import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { newCardAddress } from '../create/newChoices';
@@ -16,7 +16,7 @@ import { BoardHost } from './arrange/BoardHost';
 import { createLookStore } from './arrange/store';
 import { useArrangeEntry, type ArrangeTarget } from './arrange/useArrangeEntry';
 import { BoardBar } from './BoardBar';
-import { DashboardHeader } from './DashboardHeader';
+import { BoardCrumbs, DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
@@ -111,6 +111,18 @@ interface ViewHeadProps {
   onArrange: (target: ArrangeTarget) => void;
 }
 
+/** The board's name while its linked filters are checked, with the lines its header will fill, so it stays where it is. */
+function HeadUntilChecked({ dashboard }: { dashboard: DashboardView }) {
+  return (
+    <>
+      <BoardCrumbs dashboardId={dashboard.id} />
+      <h1 className="page-title wrap-anywhere">{dashboard.title}</h1>
+      <SkeletonBar className="mt-2.5 mb-1 w-48" />
+      <SkeletonBar className="mt-3 h-12 phone:hidden" />
+    </>
+  );
+}
+
 /** Where the dashboard is and what is open on it, above the board. */
 function ViewHead({ dashboard, shown, tab, missing, applied, linked, onApply, admin, saved, onArrange }: ViewHeadProps) {
   const [params, setParams] = useSearchParams();
@@ -120,7 +132,7 @@ function ViewHead({ dashboard, shown, tab, missing, applied, linked, onApply, ad
       {applied ? (
         <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} running={runningCards(shown)} applied={applied} saved={saved} onArrange={onArrange} />
       ) : (
-        <h1 className="page-title mt-2 wrap-anywhere">{dashboard.title}</h1>
+        <HeadUntilChecked dashboard={dashboard} />
       )}
       <BoardBar title={dashboard.title}>
         {dashboard.filters.length > 0 && (

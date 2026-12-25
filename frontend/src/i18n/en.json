@@ -190,6 +190,7 @@
   "placementUi.visibility": "Authorized dashboard viewers see the result. The card follows metric updates and source permissions stay the same.",
   "placementUi.submit": "Add card and open dashboard",
   "linkReturn.back": "Back to the source dashboard",
+  "linkReturn.back_to": "Back to {title}",
   "linkReturn.unavailable": "Destination unavailable",
   "linkReturn.expired": "This navigation could not be verified. Open the dashboard from the dashboard list.",
   "linkReturn.failed": "Could not verify access to the dashboard.",

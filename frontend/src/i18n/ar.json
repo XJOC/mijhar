@@ -190,6 +190,7 @@
   "placementUi.visibility": "يرى مشاهدو اللوحة المأذون لهم النتيجة. تتبع البطاقة تحديثات المقياس وتبقى صلاحيات المصدر كما هي.",
   "placementUi.submit": "أضف البطاقة وافتح اللوحة",
   "linkReturn.back": "العودة إلى لوحة المصدر",
+  "linkReturn.back_to": "العودة إلى «{title}»",
   "linkReturn.unavailable": "الوجهة غير متاحة",
   "linkReturn.expired": "تعذّر التحقق من الانتقال. افتح اللوحة من قائمة اللوحات.",
   "linkReturn.failed": "تعذّر التحقق من الوصول إلى اللوحة.",
