@@ -97,7 +97,7 @@ export function QuickChoice({ onPick, children }: { onPick: () => void; children
     onPick();
   };
   return (
-    <button type="button" onClick={pick} className="inline-flex min-h-field min-w-0 items-center rounded-sm border border-(--step)/45 px-3.5 text-start text-control font-semibold text-(--step) transition-colors duration-150 ease-standard hover:border-(--step) hover:bg-(--step)/15">
+    <button type="button" data-quick onClick={pick} className="inline-flex min-h-field min-w-0 items-center rounded-sm border border-(--step)/45 px-3.5 text-start text-control font-semibold text-(--step) transition-colors duration-150 ease-standard hover:border-(--step) hover:bg-(--step)/15">
       <span className="min-w-0 wrap-anywhere">{children}</span>
     </button>
   );

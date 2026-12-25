@@ -55,7 +55,7 @@ export function DatabaseSelect({ value, databases, onChange, usedOnly }: Databas
       <label htmlFor={id} className="shrink-0 text-label font-medium text-ink-2">
         {t('editor.database')}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))}
+      <select id={id} data-database value={value} onChange={(event) => onChange(Number(event.target.value))}
         className={`${SETTINGS_SELECT} min-w-0 flex-1`}>
         {databases.map((database) => (
           <option key={database.id} value={database.id}>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Skeleton } from '../../components/Skeleton';
+import { Skeleton, SkeletonBar } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import type { Zone } from './columnActions';
 import { useStepsFace } from './stepsFace';
@@ -94,7 +94,7 @@ export function StepsLoading({ database }: { database?: ReactNode }) {
   const bar = (name: StepName, lead?: ReactNode) => <Step name={name}>{lead ?? <Skeleton lines={1} />}</Step>;
   return (
     <div aria-busy="true" aria-label={t('builder.loading_schema')} className={wide ? 'contents' : STEPS}>
-      {bar('table', database)}
+      {bar('table', database && <Pills>{database}<SkeletonBar className="w-24" /></Pills>)}
       <StepPair>{bar('measure')}{bar('breakdown')}</StepPair>
       {bar('condition')}
       {!wide && bar('sort')}

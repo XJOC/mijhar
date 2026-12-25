@@ -152,28 +152,36 @@ function useAnswerFocus(asking: boolean, root: RefObject<HTMLDivElement | null>)
 }
 
 interface UnreadProps extends Pick<DeskLayoutProps, 'schema' | 'shape' | 'head' | 'database'> {
+  ref: Ref<HTMLDivElement>;
   /** It was tried again already, and failed again. */
   again: boolean;
   onRetry: () => void;
 }
 
 /** The tables could not be read, so there is neither a step nor an answer: the reason has the sheet, under the way to another database. */
-function Unread({ schema, shape, head, database, again, onRetry }: UnreadProps) {
+function Unread({ schema, shape, head, database, again, onRetry, ref }: UnreadProps) {
   return (
-    <DeskFrame shape={shape} onBoard={false} head={head} side={null}>
-      <div className={SIDE_DATABASE}>{database}</div>
+    <DeskFrame ref={ref} shape={shape} onBoard={false} head={head} side={null}>
+      <div className={`${SIDE_DATABASE} flex`}>{database}</div>
       <RunFailure error={schema.error} leads again={again} onRerun={onRetry} />
     </DeskFrame>
   );
 }
 
-/** What was pressed to come here is gone, the start page's row or a retry, so focus goes on to the first step. */
+/** What was pressed to come here is gone, the start page's row or a retry, so focus goes on to the first step, at what it offers. */
 function useFocusSteps(arrived: boolean, root: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     if (arrived && document.activeElement === document.body) {
-      root.current?.querySelector<HTMLElement>('[data-zone="measure"] [data-add]')?.focus();
+      root.current?.querySelector<HTMLElement>('[data-zone="measure"] :is([data-quick], [data-add])')?.focus();
     }
   }, [arrived, root]);
+}
+
+/** Another database starts the desk over, and its select with it, so focus goes back to the select that was changed. */
+function useFocusDatabase(moved: boolean, { isPending, isError }: DeskLayoutProps['schema'], root: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    if (moved && document.activeElement === document.body) root.current?.querySelector<HTMLElement>('[data-database]')?.focus();
+  }, [moved, isPending, isError, root]);
 }
 
 interface OpenColumn {
@@ -185,13 +193,15 @@ interface OpenColumn {
 interface DeskStage {
   /** The question came from the start page. */
   fromStart: boolean;
+  /** Another database was chosen since. */
+  moved: boolean;
   /** Its steps have the page, and the answer was not asked for yet. */
   asking: boolean;
   onAsked: () => void;
 }
 
 /** The question's name, under it its steps in one column, and beside them its answer. The open editor sits above them all. */
-function Desk({ fromStart, asking, onAsked, ...props }: DeskLayoutProps & DeskStage) {
+function Desk({ fromStart, moved, asking, onAsked, ...props }: DeskLayoutProps & DeskStage) {
   const { def, shape, missing, onDef } = props;
   const root = useRef<HTMLDivElement>(null);
   const panel = useOpenPanel(def, root);
@@ -201,7 +211,8 @@ function Desk({ fromStart, asking, onAsked, ...props }: DeskLayoutProps & DeskSt
   const settings = useDisplaySettings(props.display, root);
   const [retried, setRetried] = useState(false);
   const ready = props.schema.data !== undefined;
-  useFocusSteps((fromStart || retried) && ready, root);
+  useFocusSteps(((fromStart && !moved) || retried) && ready, root);
+  useFocusDatabase(moved, props.schema, root);
   const more = ready ? <DeskMore entries={props.entries} blocked={missing.length > 0 && !def.source} /> : null;
   // A second press on the head whose menu is open closes it.
   const onColumn: DeskControls['onColumn'] = (ref, anchor, onLabels) => setColumn((current) => (current?.anchor === anchor ? null : { column: ref, anchor, onLabels }));
@@ -209,7 +220,7 @@ function Desk({ fromStart, asking, onAsked, ...props }: DeskLayoutProps & DeskSt
     setRetried(true);
     void props.schema.refetch();
   };
-  if (!ready && props.schema.isError) return <Unread {...props} again={retried} onRetry={retry} />;
+  if (!ready && props.schema.isError) return <Unread {...props} ref={root} again={retried} onRetry={retry} />;
   const show = () => {
     panel.setOpen(null);
     onAsked();
@@ -239,13 +250,16 @@ function Desk({ fromStart, asking, onAsked, ...props }: DeskLayoutProps & DeskSt
 export default function DeskLayout(props: DeskLayoutProps) {
   const chosen = hasTable(props.def);
   const [fromStart] = useState(!chosen);
+  const [on, setOn] = useState({ database: props.projectId, moved: false });
+  // On the start page the select stays where it is.
+  if (on.database !== props.projectId) setOn({ database: props.projectId, moved: chosen });
   // Settled as the table is chosen, and held here so that another database does not ask for the answer by itself. One
   // that came with its calculation, from a ready question or a model, is asked already.
   const [asking, setAsking] = useState<boolean | null>(null);
   if (chosen === (asking === null)) setAsking(chosen ? props.isNew && !hasSummary(props.def) : null);
   return (
     <BuilderEnvProvider value={builderOf(props)}>
-      {chosen ? <Desk key={props.projectId} fromStart={fromStart} asking={asking === true} onAsked={() => setAsking(false)} {...props} /> : <Start {...props} />}
+      {chosen ? <Desk key={props.projectId} fromStart={fromStart} moved={on.moved} asking={asking === true} onAsked={() => setAsking(false)} {...props} /> : <Start {...props} />}
     </BuilderEnvProvider>
   );
 }
