@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from 're
 import { useLocation, useNavigate } from 'react-router';
 
 import { Icon } from '../../components/icons';
+import { useIsPhone } from '../../components/useIsPhone';
 import { plural, t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { formatNumber } from '../dashboards/charts/format';
@@ -84,6 +85,7 @@ interface SearchInputProps {
 
 /** The field that drives the list, with Escape's name beside it, or "cancel" on a phone. */
 function SearchInput({ find, prompt, listId, active, tabsShown, onKeyDown, onDismiss, inputRef }: SearchInputProps) {
+  const phone = useIsPhone();
   return (
     <div className={`flex h-13 shrink-0 items-center gap-2.5 ps-4 pe-3 max-phone:h-14 max-phone:border-b max-phone:border-seam max-phone:ps-3.5 max-phone:pe-1.5 ${tabsShown ? '' : 'border-b border-seam'}`}>
       <Icon name="search" className="text-muted" />
@@ -98,7 +100,8 @@ function SearchInput({ find, prompt, listId, active, tabsShown, onKeyDown, onDis
         aria-activedescendant={active}
         aria-autocomplete="list"
         aria-label={prompt}
-        placeholder={prompt}
+        // A phone has no room for the whole of it, which the page under the field says.
+        placeholder={phone ? t('find.label') : prompt}
         autoComplete="off"
         spellCheck={false}
         className="h-full min-w-0 flex-1 bg-transparent text-title text-ink outline-none placeholder:text-muted"
