@@ -14,7 +14,7 @@ import type { Preview } from './usePreview';
 type TabId = 'viewer' | 'values';
 
 const TAB =
-  'border-b-2 border-transparent pt-2 pb-1.75 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink';
+  'min-h-control border-b-2 border-transparent text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink';
 
 /** The sentence with each `{name}` drawn as an LTR column name, so Latin names keep their place in Arabic text. */
 function withNames(template: string, names: Readonly<Record<string, string>>): ReactNode[] {
@@ -101,7 +101,7 @@ function PreviewList({ label, multiple, list, columns }: PreviewListProps) {
         <p className="text-control text-ink-2">{t('filters.values_empty')}</p>
       ) : (
         <>
-          <div role="tablist" aria-label={t('filters.values_tabs')} className="flex gap-5 border-b border-seam">
+          <div role="tablist" aria-label={t('filters.values_tabs')} className="flex flex-wrap gap-x-5 border-b border-seam">
             {tabButton('viewer', t('filters.values_tab_viewer'))}
             {tabButton('values', t('filters.values_tab_values'))}
           </div>

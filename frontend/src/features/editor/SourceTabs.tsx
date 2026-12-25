@@ -117,12 +117,13 @@ export function SourceTabs({ sql, run, draft, schema, tab, onTab, extra }: Sourc
   const alone = tabs.length === 1;
   return (
     <div className="shrink-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2 max-phone:px-4">
-        {alone ? <h2 className="text-control font-semibold">{words('editor.sql_tab')}</h2> : (
+      {/* On phones a tab's own padding stands in for part of the line's, which leaves three tabs their one line. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2 max-phone:px-2">
+        {alone ? <h2 className="text-control font-semibold max-phone:px-2">{words('editor.sql_tab')}</h2> : (
           <EditorTabs id={id} label={words('editor.source_tabs')} open={open} onOpen={onTab}
             tabs={tabs.map((which) => ({ id: which, word: <TabLabel tab={which} extra={extra} written={written} /> }))} />
         )}
-        {open !== 'rows' && <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1">{run}</div>}
+        {open !== 'rows' && <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1 max-phone:px-2">{run}</div>}
       </div>
       {tabs.map((which) => (
         <div key={which} {...(alone ? {} : tabPanel(id, which))} hidden={open !== which}>

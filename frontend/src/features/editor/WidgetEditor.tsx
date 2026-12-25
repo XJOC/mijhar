@@ -43,8 +43,7 @@ function Workbench({ onSubmit, children }: { onSubmit: () => void; children: Rea
         onSubmit();
       }}
       className="builder-workbench flex h-full flex-col [&>:last-child]:min-h-0 [&>:last-child]:flex-1 max-phone:h-auto
-        max-phone:[&_[role=tablist]]:flex-wrap max-phone:[&_[role=tablist]]:overflow-visible
-        max-phone:[&_[role=tab]]:min-w-11 max-phone:[&_[role=tab]]:min-h-11 max-phone:[&_button.underline]:min-h-11
+        max-phone:[&_[role=tab]]:min-w-11 max-phone:[&_button.underline]:min-h-11
         max-phone:[&_button.h-control]:min-h-11 max-phone:[&_button.h-control]:h-auto max-phone:[&_button.h-control]:whitespace-normal
         max-phone:[&_:focus]:scroll-mt-topbar max-phone:[&_:focus]:scroll-mb-2"
     >

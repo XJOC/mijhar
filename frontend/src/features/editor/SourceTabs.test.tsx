@@ -23,6 +23,10 @@ test('one run action is reachable outside both panels and the tab list', () => {
   expect(run).toBeLessThan(html.indexOf('role="tabpanel"'));
 });
 
+test('the tabs wrap within the work area where a phone is too narrow for their one line', () => {
+  expect(/<div role="tablist"[^>]*class="([^"]*)"/.exec(render('bar'))?.[1]?.split(' ')).toContain('flex-wrap');
+});
+
 test('a type with no marks has its query alone, named, with the run still beside it', () => {
   const html = render('kpi');
   expect(html).not.toContain('role="tab');

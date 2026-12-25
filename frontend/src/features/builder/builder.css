@@ -110,13 +110,6 @@
 }
 
 @media (max-width: 760px) {
-  .builder-workbench [role="tablist"] {
-    column-gap: calc(var(--spacing) * 2.5);
-  }
-  .builder-workbench [role="tab"] {
-    white-space: normal;
-    text-wrap: balance;
-  }
   .builder-workbench :is(.desk button, select, [role="group"] > button),
   .builder-panel button {
     min-block-size: calc(var(--spacing) * 11);

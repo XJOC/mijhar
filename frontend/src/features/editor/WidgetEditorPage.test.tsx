@@ -113,9 +113,8 @@ test('returning focus to the name clears the sticky phone top bar', () => {
   expect(html).not.toContain('max-phone:[&amp;_:focus]:scroll-my-2');
 });
 
-test('phone builder lets wide actions and tab lists wrap within the work area', () => {
+test('phone builder lets wide actions wrap within the work area', () => {
   const html = render('/dashboards/3/cards/new');
-  expect(html).toContain('max-phone:[&amp;_[role=tablist]]:flex-wrap');
   expect(html).toContain('max-phone:[&amp;_button.h-control]:whitespace-normal');
 });
 
