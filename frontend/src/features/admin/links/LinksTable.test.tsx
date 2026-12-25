@@ -43,6 +43,11 @@ test('a row names the dashboard, its path, who made the link and how it is fixed
   expect(html).toContain('2024-01-01');
 });
 
+test('an account without a name is said to have none, in the row and on its button', () => {
+  const html = render([link(1, { created_by_name: '' })]);
+  expect(html.split(t('share.nameless')).length - 1).toBe(3);
+});
+
 test('a row has no copy and no open action, since the server keeps no address to give back', () => {
   const html = render([link(1, {})]);
   expect(html).not.toContain(t('share.copy'));

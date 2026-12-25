@@ -2285,6 +2285,7 @@
   "share.list_error_text": "لم نستطع قراءة روابط هذه اللوحة. لم يتغير شيء، وما أُنشئ منها ما زال يعمل.",
   "share.loading": "جارٍ تحميل الروابط",
   "share.row_by": "أنشأه {name}، {date}",
+  "share.nameless": "حساب بلا اسم",
   "share.row_opened": "فُتح {when}",
   "share.row_never": "لم يُفتح بعد",
   "share.new": "رابط جديد بالفلاتر الحالية",

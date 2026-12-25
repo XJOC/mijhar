@@ -7,6 +7,7 @@ import { t } from '../../../i18n';
 import { buttonClass } from '../../../components/Button';
 import { FilterChips } from '../../public/FilterChips';
 import { frozenFilters } from '../../public/frozenFilters';
+import { madeBy } from '../../public/linkMaker';
 import { ageWords, clockWords, dayWords, parseServerTime } from '../../public/linkTime';
 import { RevokeConfirm } from '../../public/RevokeConfirm';
 import { useNow } from '../../public/useNow';
@@ -35,7 +36,7 @@ function LinkRow({ link, labelOf, onRevoked }: RowProps) {
         <div className="flex flex-col gap-2 border-b border-seam py-3 first:pt-0">
           <div className="flex flex-wrap gap-1.5">{frozen.length === 0 ? <span className="text-label text-muted">{t('share.no_frozen')}</span> : <FilterChips filters={frozen} />}</div>
           <p className="text-label text-muted">
-            {fill(t('share.row_by'), { name: link.created_by_name, date: created })} <span className="font-figure text-figure-small">{clockWords(parseServerTime(link.created_at))}</span> · {opened}
+            {fill(t('share.row_by'), { name: madeBy(link), date: created })} <span className="font-figure text-figure-small">{clockWords(parseServerTime(link.created_at))}</span> · {opened}
           </p>
           {revoke.asking ? (
             <RevokeConfirm pending={revoke.pending} failed={revoke.failed} onConfirm={revoke.confirm} onUndo={revoke.undo} />
@@ -43,7 +44,7 @@ function LinkRow({ link, labelOf, onRevoked }: RowProps) {
             <div>
               <button
                 type="button"
-                aria-label={fill(t('share.revoke_label'), { name: link.created_by_name, date: created })}
+                aria-label={fill(t('share.revoke_label'), { name: madeBy(link), date: created })}
                 onClick={revoke.ask}
                 className={REVOKE_BUTTON}
               >

@@ -2137,6 +2137,7 @@
   "share.list_error_text": "We could not read this dashboard’s links. Nothing changed, and the links already made still work.",
   "share.loading": "Loading the links",
   "share.row_by": "Made by {name}, {date}",
+  "share.nameless": "an unnamed account",
   "share.row_opened": "Opened {when}",
   "share.row_never": "Not opened yet",
   "share.new": "New link with the current filters",

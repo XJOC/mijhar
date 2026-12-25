@@ -6,6 +6,7 @@ import { bodyCellClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { frozenFilters } from '../../public/frozenFilters';
+import { madeBy } from '../../public/linkMaker';
 import { ageWords, clockWords, dayWords, isStale, parseServerTime, wasNeverOpened } from '../../public/linkTime';
 import { RevokeConfirm } from '../../public/RevokeConfirm';
 import { useRevoke } from '../../public/useRevoke';
@@ -88,13 +89,13 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
             <Fixed link={link} />
           </span>
           <span className="mt-1 hidden text-label text-muted max-phone:block">
-            {link.created_by_name} · {day} · <Opened link={link} now={now} />
+            {madeBy(link)} · {day} · <Opened link={link} now={now} />
           </span>
         </td>
         <td className={`${cell} text-label text-ink-2`}>
           <Fixed link={link} />
         </td>
-        <td className={`${cell} whitespace-nowrap`}>{link.created_by_name}</td>
+        <td className={`${cell} whitespace-nowrap`}>{madeBy(link)}</td>
         <td className={`${cell} whitespace-nowrap`}>
           {day} <span className="font-figure text-figure-small">{clockWords(created)}</span>
           <span className="block text-label text-muted">{ageWords(created, now)}</span>
@@ -107,7 +108,7 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
             ref={button}
             type="button"
             aria-expanded={revoke.asking}
-            aria-label={fill(t('share.revoke_label'), { name: link.created_by_name, date: day })}
+            aria-label={fill(t('share.revoke_label'), { name: madeBy(link), date: day })}
             onClick={revoke.ask}
             className={REVOKE_BUTTON}
           >
