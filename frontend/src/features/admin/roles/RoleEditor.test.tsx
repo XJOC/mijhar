@@ -89,7 +89,7 @@ test.each(['تقارير المبيعات', 'QuarterlySalesReports'])('narrow ro
   const row = html.slice(html.lastIndexOf('<li', html.indexOf('</li>')), html.indexOf('</li>'));
   expect(row).toContain(`>${name}</span>`);
   expect(row).toContain('wrap-anywhere');
-  expect(row).toContain('@max-[360px]:grid-cols-1');
+  expect(row).toContain('@max-[400px]:grid-cols-1');
   expect(row).toContain(`role="radiogroup" aria-label="${name}"`);
   expect(row).toContain('@max-[220px]:grid-cols-1');
   expect(row.match(/role="radio"/g)).toHaveLength(3);
