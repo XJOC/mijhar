@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_engine::limits::Output;
@@ -11,7 +9,7 @@ use super::tests::{board, cached, make_link, open, run};
 use crate::query::cache::Owner;
 use crate::query::filters::FilterValues;
 use crate::routes::input::PathParams;
-use crate::test_support::{self, fixtures};
+use crate::test_support::{self, fixtures, queued};
 
 #[tokio::test]
 async fn an_unrelated_lock_preserves_the_link_and_cache_until_revocation() {
@@ -91,13 +89,10 @@ async fn a_visitor_who_waited_for_the_turn_is_served_from_what_the_one_before_le
     let (_dir, state) = test_support::state().await.unwrap();
     let (project, dashboard, widget) = board(&state).await;
     let (_id, token) = make_link(&state, dashboard, json!({ "city": ["Riyadh"] })).await;
-    let turn = state.public_turn.take().await.unwrap();
 
-    let waiting = {
-        let (state, token) = (state.clone(), token.clone());
-        tokio::spawn(async move { run(&state, &token, widget).await })
-    };
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let waiting = run(&state, &token, widget);
+    tokio::pin!(waiting);
+    queued(|| state.public_turn.take(), waiting.as_mut()).await;
     let owner = Owner {
         widget_id: widget,
         dashboard_id: dashboard,
@@ -109,9 +104,8 @@ async fn a_visitor_who_waited_for_the_turn_is_served_from_what_the_one_before_le
         &state,
     )
     .await;
-    drop(turn);
 
-    let sent = waiting.await.unwrap();
+    let sent = waiting.await;
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["rows"], json!([[7]]));
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
@@ -123,20 +117,14 @@ async fn protection_while_waiting_for_a_shared_slot_stops_the_engine() {
     state.slots = crate::query::slot::Slots::new(1);
     let (project, dashboard, widget) = board(&state).await;
     let (_, token) = make_link(&state, dashboard, json!({})).await;
-    let slot = state.slots.take().await.unwrap();
     let waiting = run(&state, &token, widget);
     tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .is_err()
-    );
+    queued(|| state.slots.take(), waiting.as_mut()).await;
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
         .bind(project)
         .execute(&state.pool)
         .await
         .unwrap();
-    drop(slot);
     let sent = waiting.await;
     assert_eq!(sent.status, StatusCode::NOT_FOUND);
     assert_eq!(sent.body, json!({"code":"public_link_not_found"}));
@@ -154,14 +142,9 @@ async fn protecting_another_card_blocks_waiting_and_cached_runs_and_the_page() {
     let card = fixtures::sql_widget(pool, dashboard.id, source.id, "SELECT 1").await;
     fixtures::widget(pool, dashboard.id, other.id, "Other", 1).await;
     let (_, token) = make_link(&state, dashboard.id, json!({})).await;
-    let turn = state.public_turn.take().await.unwrap();
     let waiting = run(&state, &token, card.id);
     tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .is_err()
-    );
+    queued(|| state.public_turn.take(), waiting.as_mut()).await;
     let owner = Owner {
         widget_id: card.id,
         dashboard_id: dashboard.id,
@@ -173,7 +156,6 @@ async fn protecting_another_card_blocks_waiting_and_cached_runs_and_the_page() {
         .execute(pool)
         .await
         .unwrap();
-    drop(turn);
 
     for sent in [
         waiting.await,
@@ -191,17 +173,11 @@ async fn a_changed_query_cannot_run_after_waiting_even_without_field_sources() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (_, dashboard, widget) = board(&state).await;
     let (_, token) = make_link(&state, dashboard, json!({})).await;
-    let turn = state.public_turn.take().await.unwrap();
     let waiting = run(&state, &token, widget);
     tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .is_err()
-    );
+    queued(|| state.public_turn.take(), waiting.as_mut()).await;
     sqlx::query("UPDATE questions_all SET sql_query = 'SELECT 2' WHERE id = (SELECT question_id FROM widgets WHERE id = ?)")
         .bind(widget).execute(&state.pool).await.unwrap();
-    drop(turn);
     let sent = waiting.await;
     assert_eq!(sent.status, StatusCode::NOT_FOUND);
     assert_eq!(sent.body, json!({"code":"public_link_not_found"}));
@@ -249,14 +225,9 @@ async fn moving_the_card_then_protecting_its_old_source_keeps_only_new_requests_
     let (old, dashboard, widget) = board(&state).await;
     let new = fixtures::project(&state.pool, "beta", true).await;
     let (_, token) = make_link(&state, dashboard, json!({})).await;
-    let turn = state.public_turn.take().await.unwrap();
     let waiting = run(&state, &token, widget);
     tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .is_err()
-    );
+    queued(|| state.public_turn.take(), waiting.as_mut()).await;
     sqlx::query("UPDATE questions_all SET project_id = ? WHERE id = (SELECT question_id FROM widgets WHERE id = ?)")
         .bind(new.id).bind(widget).execute(&state.pool).await.unwrap();
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
@@ -264,7 +235,6 @@ async fn moving_the_card_then_protecting_its_old_source_keeps_only_new_requests_
         .execute(&state.pool)
         .await
         .unwrap();
-    drop(turn);
     let sent = waiting.await;
     assert_eq!(sent.status, StatusCode::NOT_FOUND);
     assert_eq!(sent.body, json!({"code":"public_link_not_found"}));
