@@ -68,6 +68,8 @@ const FORBIDDEN_FUNCTIONS: &[&str] = &[
     // `tablefunc` and `xml2`: read the table named in the first argument.
     "connectby",
     "xpath_table",
+    // `TREAT(x AS f)` calls `f`, which the parser reads as a label.
+    "treat",
 ];
 
 /// Keywords that answer who the connection is, with or without parentheses.

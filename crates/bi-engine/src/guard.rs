@@ -832,6 +832,8 @@ mod tests {
                 "SELECT * FROM orders WHERE id = (SELECT pg_sleep(1)::text::int)",
                 "SELECT sales.pg_sleep(1)",
                 "SELECT pg_catalog.pg_sleep(1)",
+                "SELECT TREAT('/' AS pg_ls_dir)",
+                "SELECT * FROM treat(1 AS pg_sleep) AS s",
             ] {
                 rejects(sql, EngineError::SqlForbiddenFunction);
             }
