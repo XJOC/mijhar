@@ -5,7 +5,7 @@ import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types
 import { boardLinkValues } from './boardLink';
 import { BarList } from './charts/BarList';
 import { toChartData } from './charts/chartData';
-import { actionsOf, canSendRows, columnTargets, drillTarget, fill, isChosen, isLit, pointOf, stepIndex, valuesAfterClick, type MarkTarget } from './drill';
+import { actionsOf, canSendRows, columnTargets, drillTarget, fill, isChosen, isLit, opensMenu, pointOf, seriesTarget, splitTargets, stepIndex, valuesAfterClick, type MarkTarget } from './drill';
 import { CardContext, DrillContext, useMarks } from './drillContext';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
@@ -238,5 +238,34 @@ describe('a card that can filter and show rows', () => {
       </CardContext>,
     );
     expect(html).not.toContain('data-mark');
+  });
+});
+
+describe('a chart split by a second column', () => {
+  const pay: DashboardFilter = { name: 'pay', label: 'الدفع', kind: 'text', multiple: false, allowed_values: [] };
+  // The last cell is the folded rest, which stands for no one value.
+  const series = { column: 'pay', cells: ['نقدي', 'بطاقة', null] };
+  const rows: QueryResult = { columns: ['city', 'n'], rows: [['جدة', 1], [null, 2]], truncated: false };
+
+  it('has one mark per label and series, and none where the label has no value', () => {
+    const marks = splitTargets(rows, 'city', series, [], true);
+    expect(marks.map((one) => one && [one.value, one.split?.value])).toEqual([['جدة', 'نقدي'], ['جدة', 'بطاقة'], null, null, null, null]);
+  });
+
+  it('opens no rows for the folded rest, which would be more rows than its figure counts', () => {
+    const marks = splitTargets(rows, 'city', series, filters, true);
+    expect(actionsOf(marks[0] as MarkTarget)).toEqual(['filter', 'rows']);
+    expect(actionsOf(marks[2] as MarkTarget)).toEqual(['filter']);
+  });
+
+  it('filters by the series too, and says so in a menu even when it is the only action', () => {
+    const only = splitTargets(rows, 'city', series, [pay], false)[1] as MarkTarget;
+    expect(actionsOf(only)).toEqual(['split']);
+    expect(opensMenu(only)).toBe(true);
+    expect(valuesAfterClick(seriesTarget(only) as MarkTarget, {})).toEqual({ pay: ['بطاقة'] });
+  });
+
+  it('does no work for a card whose marks can do nothing', () => {
+    expect(splitTargets(rows, 'city', series, [], false)).toEqual([]);
   });
 });

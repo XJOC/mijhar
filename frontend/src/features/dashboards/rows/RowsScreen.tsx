@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { ApiError } from '../../../api/client';
 import { canRetry, readErrorMessage } from '../../../api/errors';
 import { accessDenied, accessKey, subscribeAccess } from '../../../api/session';
-import type { DashboardView, FilterValues, RowsBy, Widget } from '../../../api/types';
+import type { DashboardView, FilterValues, RowsRequest, Widget } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
@@ -14,7 +14,7 @@ import { fill } from '../drill';
 import { readFilterValues } from '../filters';
 import { linkedPair } from '../linkedFilters';
 import { boardPath, readRowsClick, readRowsState, type RowsState as Jump } from '../rowsLink';
-import { clickedLabel, filtersInForce } from '../rowsText';
+import { clickedLabel, filtersInForce, markText } from '../rowsText';
 import { lostProof } from '../useLinkedBatch';
 import { useRows } from '../useRows';
 import { LinkedRowsGate, type RowsProof } from './LinkedRowsGate';
@@ -96,7 +96,7 @@ export function RowsScreen({ dashboard }: { dashboard: DashboardView }) {
   } else {
     const pair = linkedPair(dashboard.filters);
     const input = readFilterValues(dashboard.filters, params);
-    const props = { dashboard, board, card, jump, by: { column: click.column, value: click.value } };
+    const props = { dashboard, board, card, jump, mark: { by: { column: click.column, value: click.value }, ...(click.split !== undefined && { split: click.split }) } };
     body = pair === undefined ? <RowsContent {...props} applied={input} /> : (
       <LinkedRowsGate dashboard={dashboard} access={access} pair={pair} board={board} input={input}>
         {(applied, proof) => <RowsContent {...props} applied={applied} proof={proof} />}
@@ -111,13 +111,13 @@ interface RowsContentProps {
   board: string;
   card: Widget;
   jump: Jump | null;
-  by: RowsBy;
+  mark: Pick<RowsRequest, 'by' | 'split'>;
   applied: FilterValues;
   proof?: RowsProof;
 }
 
-function RowsContent({ dashboard, board, card, jump, by, applied, proof }: RowsContentProps) {
-  const rows = useRows(card.id, applied, by, true);
+function RowsContent({ dashboard, board, card, jump, mark, applied, proof }: RowsContentProps) {
+  const rows = useRows(card.id, applied, mark, true);
   const renew = rows.isFetchedAfterMount && lostProof(rows.error) ? proof?.onConflict : undefined;
   useEffect(() => {
     renew?.();
@@ -130,6 +130,7 @@ function RowsContent({ dashboard, board, card, jump, by, applied, proof }: RowsC
   }
   if (!rows.isSuccess) return <RowsLoading />;
 
+  const clicked = mark.split === undefined ? [mark.by] : [mark.by, mark.split];
   const hasRows = rows.data.rows.length > 0;
   return (
     <>
@@ -137,20 +138,20 @@ function RowsContent({ dashboard, board, card, jump, by, applied, proof }: RowsC
         dashboard={dashboard}
         card={card}
         jump={jump}
-        by={by}
+        mark={mark}
         applied={applied}
         hasRows={hasRows}
         refreshing={rows.isFetching}
         onRefresh={() => void rows.refetch()}
       />
       <RowsScope
-        clicked={{ label: clickedLabel(by.column, dashboard.filters), text: by.value }}
+        clicked={clicked.map(({ column, value }) => ({ label: clickedLabel(column, dashboard.filters), text: value }))}
         filters={filtersInForce(dashboard.filters, proof?.labels ?? applied)}
       />
       {hasRows ? (
-        <RowsTable result={rows.data} clicked={by.column} readAt={rows.dataUpdatedAt} />
+        <RowsTable result={rows.data} clicked={clicked.map(({ column }) => column)} readAt={rows.dataUpdatedAt} />
       ) : (
-        <Empty value={by.value} board={boardPath(dashboard.id, dashboard.filters, applied)} />
+        <Empty value={markText({ value: mark.by.value, split: mark.split })} board={boardPath(dashboard.id, dashboard.filters, applied)} />
       )}
     </>
   );

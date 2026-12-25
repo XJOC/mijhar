@@ -3,7 +3,7 @@ import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'r
 import type { BoardLink, DashboardFilter, FilterValues, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
 import { focusHeading } from './boardReturnFocus';
-import { columnTargets, fill, isChosen, isLit, opensMenu, pointOf, type MarkTarget, type Point } from './drill';
+import { columnTargets, fill, isChosen, isLit, opensMenu, pointOf, splitTargets, type MarkTarget, type Point, type SeriesCells } from './drill';
 
 /** What a click asks of the dashboard: one value, said by one card, and what it can do. */
 export interface PickRequest {
@@ -140,16 +140,20 @@ export function hintKey(target: MarkTarget, applied: FilterValues) {
 /**
  * The marks of a card whose category is `column`: which can filter the
  * dashboard, which is lit by the filter's value, and the click. `folded` is
- * the number of real rows before a pie's "other" slice.
+ * the number of real rows before a pie's "other" slice. With `series` there
+ * is one mark per row and series, the series of a row together.
  */
-export function useMarks(result: QueryResult, column: string | null, folded?: number, action: 'all' | 'rows' = 'all'): Marks {
+export function useMarks(result: QueryResult, column: string | null, folded?: number, action: 'all' | 'rows' = 'all', series?: SeriesCells): Marks {
   const { filters, applied, pick, links } = useContext(DrillContext);
   const card = useContext(CardContext);
   const [stop, setStop] = useState<number | null>(null);
   const named = card.off || action === 'rows' ? NO_FILTERS : filters;
   const rows = cardRows(card);
   const link = card.off || card.id === null || action === 'rows' ? undefined : links?.get(card.id);
-  const targets = useMemo(() => columnTargets(result, column, named, folded, rows, link), [result, column, named, folded, rows, link]);
+  const targets = useMemo(
+    () => (series === undefined ? columnTargets(result, column, named, folded, rows, link) : splitTargets(result, column, series, named, rows, link)),
+    [result, column, named, folded, rows, link, series],
+  );
   const returning = useReturningIndex(card.id, targets);
   return useMemo(() => {
     const at = (index: number) => targets[index] ?? null;

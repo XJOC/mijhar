@@ -8,6 +8,7 @@ import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useSubjectText } from '../questions/words';
 import { EditorTabs, tabPanel } from './EditorTabs';
+import { plotSettings } from './plotSettings';
 import { shownAxes } from './previewInput';
 import { hasMarks } from './rowsSource';
 import type { CardDraft } from './useCardDraft';
@@ -46,6 +47,7 @@ function RowsPanel({ draft, schema }: Pick<SourceProps, 'draft' | 'schema'>) {
         values={values}
         schema={schema}
         column={shownAxes(preview.lastGood?.result ?? null, form.chart_type, form.visual_config).visual.x}
+        split={plotSettings(form.chart_type, form.visual_config).col_col}
       />
     </Suspense>
   );

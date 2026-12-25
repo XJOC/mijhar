@@ -5,6 +5,7 @@ import type { DashboardView, FilterValues } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { t } from '../../../i18n';
 import { member, resolveLinked, type LinkedPair } from '../linkedFilters';
+import { CLICK_NAMES } from '../rowsLink';
 import { useDashboard } from '../useDashboard';
 import { useFilterValues } from '../useFilterValues';
 import { lostProof } from '../useLinkedBatch';
@@ -112,7 +113,7 @@ export function LinkedRowsGate({ dashboard, access, pair, ...props }: GateProps)
   const definition = useDashboard(dashboard.id, false);
   const location = useLocation();
   // The click overwrites these parameters in rowsPath, so the original selection is ambiguous.
-  if (!pair || dashboard.filters.some(({ name }) => ['card', 'col', 'value'].includes(name))) {
+  if (!pair || dashboard.filters.some(({ name }) => CLICK_NAMES.includes(name))) {
     return <Blocked board={props.board} message={t('rowsGate.review')} />;
   }
   if (definition.isError) return <Blocked board={props.board} message={t('filterView.denied')} />;

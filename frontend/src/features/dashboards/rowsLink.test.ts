@@ -45,6 +45,20 @@ describe('the rows page address', () => {
     expect(readRowsClick(new URLSearchParams('card=1&col=c&value='))).toEqual({ card: 1, column: 'c', value: '' });
   });
 
+  it('carries both values of a split mark, and opens nothing with half of the second', () => {
+    const click = { card: 3, column: 'city', value: 'جدة', split: { column: 'pay', value: 'نقدي' } };
+    const params = new URL(rowsPath(7, click, [filter('split_col')], { split_col: ['x'] }), 'http://x').searchParams;
+    expect(params.getAll('split_col')).toEqual(['pay']);
+    expect(readRowsClick(params)).toEqual(click);
+    params.delete('split_value');
+    expect(readRowsClick(params)).toBeNull();
+  });
+
+  it('leaves no second condition in the address of a mark that has one value', () => {
+    const params = new URL(rowsPath(7, { card: 3, column: 'city', value: 'جدة' }, [filter('split_col')], { split_col: ['x'] }), 'http://x').searchParams;
+    expect(readRowsClick(params)).toEqual({ card: 3, column: 'city', value: 'جدة' });
+  });
+
   it('goes back to the dashboard with the same filters and none of the click', () => {
     expect(boardPath(7, filters, { city: ['جدة'] })).toBe(`/dashboards/7?city=${encodeURIComponent('جدة')}`);
     expect(boardPath(7, filters, {})).toBe('/dashboards/7');

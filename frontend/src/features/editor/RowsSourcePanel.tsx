@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import { errorMessage } from '../../api/errors';
-import type { DashboardFilter, FilterValues, Schema } from '../../api/types';
+import type { DashboardFilter, FilterValues, QueryResult, Schema } from '../../api/types';
 import { Button } from '../../components/Button';
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
@@ -23,10 +23,12 @@ interface RowsSourcePanelProps {
   schema: Schema | undefined;
   /** The category column a click is by; the rows query's result must hold it. */
   column: string | null;
+  /** The second column of a split chart, which the click is by as well. */
+  split: string | undefined;
 }
 
 /** Under the editor: what the server adds, then whether the last preview holds the column the click needs. */
-function Foot({ error, check, column }: { error: unknown; check: boolean | null; column: string | null }) {
+function Foot({ error, result, column, split }: { error: unknown; result: QueryResult | null; column: string | null; split: string | undefined }) {
   const words = useSubjectText();
   if (error !== null) {
     return (
@@ -40,11 +42,14 @@ function Foot({ error, check, column }: { error: unknown; check: boolean | null;
       <p className="text-label-small text-muted">
         {column === null ? words('editor.rows_hint_no_column') : fill(t('editor.rows_hint'), { column })}
       </p>
-      {check !== null && column !== null && (
-        <p role="status" className={`text-label ${check ? 'text-up' : 'text-down'}`}>
-          {fill(t(check ? 'editor.rows_has_column' : 'editor.rows_missing_column'), { column })}
-        </p>
-      )}
+      {[column, split ?? null].map((name) => {
+        const check = rowsColumnCheck(result, name);
+        return check !== null && name !== null && (
+          <p key={name} role="status" className={`text-label ${check ? 'text-up' : 'text-down'}`}>
+            {fill(t(check ? 'editor.rows_has_column' : 'editor.rows_missing_column'), { column: name })}
+          </p>
+        );
+      })}
     </>
   );
 }
@@ -55,7 +60,7 @@ function Foot({ error, check, column }: { error: unknown; check: boolean | null;
  * route. The server wraps it with the clicked value's condition, so the
  * preview shows the query as written, with the trial filter values.
  */
-export function RowsSourcePanel({ sql, onSql, projectId, filters, values, schema, column }: RowsSourcePanelProps) {
+export function RowsSourcePanel({ sql, onSql, projectId, filters, values, schema, column, split }: RowsSourcePanelProps) {
   const words = useSubjectText();
   const labelId = useId();
   const preview = usePreview();
@@ -73,7 +78,7 @@ export function RowsSourcePanel({ sql, onSql, projectId, filters, values, schema
         </div>
       </div>
       <SqlEditor value={sql} onChange={onSql} labelId={labelId} filterNames={filters.map((filter) => filter.name)} schema={schema} onRun={run} />
-      <Foot error={preview.error} check={rowsColumnCheck(preview.result, column)} column={column} />
+      <Foot error={preview.error} result={preview.result} column={column} split={split} />
       <p className="text-label-small text-muted">{blank ? words('editor.rows_empty') : t('editor.rows_preview_hint')}</p>
       {preview.result !== null && <DataTable result={preview.result} variant="framed" />}
     </section>

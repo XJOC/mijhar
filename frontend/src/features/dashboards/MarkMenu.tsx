@@ -4,9 +4,10 @@ import { Icon } from '../../components/icons';
 import { MENU, MENU_ROW, MENU_ROW_TALL } from '../../components/menu';
 import { t } from '../../i18n';
 import { BoardLinkAction, type BoardLinkState } from './BoardLinkAction';
-import { actionsOf, fill, isChosen, stepIndex, type DrillAction } from './drill';
+import { actionsOf, fill, isChosen, seriesTarget, stepIndex, type DrillAction, type MarkTarget } from './drill';
 import type { PickRequest } from './drillContext';
 import type { FilterValues } from '../../api/types';
+import { markText } from './rowsText';
 
 // Pixels: the menu's width cap, its gap under the pointer, and its room from the screen's edge.
 const WIDTH = 310;
@@ -74,6 +75,20 @@ function Item({ icon, label, hint, onChoose }: ItemProps) {
   );
 }
 
+/** Sets the dashboard's filter to one value of the mark, or clears it when it already holds just that. */
+function FilterItem({ target, applied, onChoose }: { target: MarkTarget; applied: FilterValues; onChoose: () => void }) {
+  const chosen = isChosen(target, applied);
+  const values = { value: target.value, filter: target.filter?.label ?? '' };
+  return (
+    <Item
+      icon={chosen ? 'close' : 'check'}
+      label={fill(t(chosen ? 'drill.menu_remove' : 'drill.menu_filter'), values)}
+      hint={fill(t(chosen ? 'drill.menu_remove_hint' : 'drill.menu_filter_hint'), values)}
+      onChoose={onChoose}
+    />
+  );
+}
+
 function menuKey(event: React.KeyboardEvent<HTMLElement>, dismiss: () => void) {
   if (event.key === 'Escape' || event.key === 'Tab') {
     event.preventDefault();
@@ -114,8 +129,7 @@ function useMenuPosition({ point }: PickRequest, board: BoardLinkState | undefin
 export function MarkMenu({ request, applied, board, onChoose, onClose }: MarkMenuProps) {
   const { target, point, figure, returnTo } = request;
   const { menu, openedAt } = useMenuPosition(request, board, onClose);
-  const chosen = isChosen(target, applied);
-  const values = { value: target.value, filter: target.filter?.label ?? '' };
+  const value = markText(target);
   function dismiss() {
     onClose();
     returnTo?.focus();
@@ -132,12 +146,12 @@ export function MarkMenu({ request, applied, board, onChoose, onClose }: MarkMen
       ref={menu}
       role="menu"
       tabIndex={-1}
-      aria-label={fill(t('drill.menu_label'), values)}
+      aria-label={fill(t('drill.menu_label'), { value })}
       onKeyDown={(event) => menuKey(event, dismiss)}
       className={`fixed z-50 overflow-y-auto overscroll-contain wrap-anywhere ${MENU}`}
     >
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pt-1 pb-1.5 text-control text-muted">
-        <bdi className="min-w-0">{target.value}</bdi>
+        <bdi className="min-w-0">{value}</bdi>
         {figure !== null && (
           <span dir="ltr" className="font-figure text-figure text-ink">
             {figure}
@@ -147,19 +161,13 @@ export function MarkMenu({ request, applied, board, onChoose, onClose }: MarkMen
       {actionsOf(target).map((action) =>
         action === 'board' ? (
           <BoardLinkAction key={action} board={board ?? { kind: 'loading' }} choose={choose(action)} />
-        ) : action === 'filter' ? (
-          <Item
-            key={action}
-            icon={chosen ? 'close' : 'check'}
-            label={fill(t(chosen ? 'drill.menu_remove' : 'drill.menu_filter'), values)}
-            hint={fill(t(chosen ? 'drill.menu_remove_hint' : 'drill.menu_filter_hint'), values)}
-            onChoose={choose(action)}
-          />
+        ) : action === 'rows' ? (
+          <Item key={action} icon="table" label={t('drill.menu_rows')} hint={fill(t('drill.menu_rows_hint'), { value })} onChoose={choose(action)} />
         ) : (
-          <Item key={action} icon="table" label={t('drill.menu_rows')} hint={fill(t('drill.menu_rows_hint'), values)} onChoose={choose(action)} />
+          <FilterItem key={action} target={(action === 'split' ? seriesTarget(target) : null) ?? target} applied={applied} onChoose={choose(action)} />
         ),
       )}
-      {!target.filter && !target.rows && (board?.kind === 'invalid' || board?.kind === 'unavailable') && (
+      {actionsOf(target).every((action) => action === 'board') && (board?.kind === 'invalid' || board?.kind === 'unavailable') && (
         <button type="button" role="menuitem" onClick={dismiss} className={MENU_ROW}>
           {t('action.close')}
         </button>

@@ -19,6 +19,8 @@ interface ChartTooltipProps {
   dir: Direction;
   /** Per series: drawn as bars, so its swatch is a square instead of a short line. */
   squares?: readonly boolean[];
+  /** The series the keyboard is on, in a split chart. */
+  current?: number | null;
   /** The last line, after a seam: what a click on this mark does. Absent where the mark does nothing. */
   hint?: string | null;
 }
@@ -32,9 +34,10 @@ interface TipRow {
   decimals: number | null;
   /** Its part of the pile, where the plot draws shares. */
   share: string | null;
+  current: boolean;
 }
 
-function tipRows({ tip, data, colors, pie, squares = [] }: ChartTooltipProps): TipRow[] {
+function tipRows({ tip, data, colors, pie, squares = [], current = null }: ChartTooltipProps): TipRow[] {
   const rows = tip.points.map((point) => {
     const series = data.series[pie ? 0 : point.series];
     const share = data.stack === 'percent' ? pileShare(data.series, point.series, point.index) : null;
@@ -46,6 +49,7 @@ function tipRows({ tip, data, colors, pie, squares = [] }: ChartTooltipProps): T
       money: series?.money === true,
       decimals: series?.decimals ?? null,
       share: share === null ? null : shareText(share),
+      current: point.series === current,
     };
   });
   // A value with no row here is not one that is empty.
@@ -57,7 +61,7 @@ function totalRow({ tip, data }: ChartTooltipProps): TipRow | null {
   const index = tip.points[0]?.index;
   const [first] = data.series;
   const total = data.stack === undefined || index === undefined ? null : pileTotal(data.series, index);
-  return total === null || first === undefined ? null : { name: t('chart.total'), color: undefined, square: false, value: total, money: first.money, decimals: first.decimals, share: null };
+  return total === null || first === undefined ? null : { name: t('chart.total'), color: undefined, square: false, value: total, money: first.money, decimals: first.decimals, share: null, current: false };
 }
 
 function TipValue({ row }: { row: TipRow }) {
@@ -136,7 +140,7 @@ export function ChartTooltip(props: ChartTooltipProps) {
         <>
           {first !== undefined && <p className="text-label-small whitespace-normal text-muted wrap-anywhere">{label}</p>}
           {rows.map((row, index) => (
-            <p key={index} className="flex items-center gap-1.5 text-label text-ink-2">
+            <p key={index} className={`flex items-center gap-1.5 text-label ${row.current ? 'font-semibold text-ink' : 'text-ink-2'}`}>
               <Swatch row={row} />
               <span className="min-w-0 truncate">{row.name}</span>
               <span dir="ltr" className={FIGURE}>

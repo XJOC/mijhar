@@ -15,14 +15,15 @@ function Chip({ condition, clicked = false }: { condition: Condition; clicked?: 
 }
 
 interface RowsScopeProps {
-  clicked: Condition;
+  /** The clicked value, and its series' own on a split chart. */
+  clicked: readonly Condition[];
   /** The dashboard's filters in force. */
   filters: readonly Condition[];
 }
 
 /**
  * Under the header: the conditions the rows were read with, as the filter
- * chip is drawn but without its chevron. The clicked one comes first, with the
+ * chip is drawn but without its chevron. The clicked ones come first, with the
  * accent border; there are no controls, because the filters are the
  * dashboard's own and the clicked value cannot be removed (another is one Back away).
  */
@@ -30,7 +31,9 @@ export function RowsScope({ clicked, filters }: RowsScopeProps) {
   return (
     <div className="my-3.5 flex flex-wrap items-center gap-2">
       <ul aria-label={t('rows.scope')} className="m-0 flex list-none flex-wrap gap-2 p-0">
-        <Chip condition={clicked} clicked />
+        {clicked.map((condition, index) => (
+          <Chip key={index} condition={condition} clicked />
+        ))}
         {filters.map((condition) => (
           <Chip key={condition.label} condition={condition} />
         ))}

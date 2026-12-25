@@ -4,7 +4,7 @@ import { useLocation } from 'react-router';
 
 import type { DashboardFilter, FilterValues } from '../../api/types';
 import { linksFor } from './boardJump';
-import { opensMenu, type DrillAction } from './drill';
+import { opensMenu, seriesTarget, type DrillAction } from './drill';
 import { DrillContext, NoteContext, type DrillApi, type PickRequest } from './drillContext';
 import { MarkMenu } from './MarkMenu';
 import { useBoardLink } from './useBoardLink';
@@ -39,7 +39,7 @@ function ActionMenu(props: MenuProps) {
     }
     onClose();
     run(request, action);
-    if (action === 'filter') request.returnTo?.focus();
+    if (action !== 'rows') request.returnTo?.focus();
   }
   return <MarkMenu request={request} applied={applied} board={board} onClose={onClose} onChoose={choose} />;
 }
@@ -56,7 +56,14 @@ export function DrillProvider({ dashboardId, filters, applied, onChange, childre
   const { filterBy, noteApi, strip } = useFilterNote({ dashboardId, widgets, links, filters, applied, onChange });
   const showRows = useShowRows(dashboardId, filters, applied);
   const run = useCallback(
-    (request: PickRequest, action: LocalAction) => (action === 'filter' ? filterBy(request) : showRows(request)),
+    (request: PickRequest, action: LocalAction) => {
+      if (action === 'rows') {
+        showRows(request);
+        return;
+      }
+      const target = action === 'split' ? seriesTarget(request.target) : request.target;
+      if (target !== null) filterBy({ ...request, target });
+    },
     [filterBy, showRows],
   );
   const pick = useCallback(

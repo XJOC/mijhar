@@ -10,9 +10,12 @@ export interface MarkTarget {
   /** The card has a rows source and the value can be sent to the rows route. */
   rows: boolean;
   link?: BoardLink;
+  /** The series' own value on a chart split by a second column. Absent where the series stands for no one value. */
+  split?: Pick<MarkTarget, 'column' | 'value' | 'filter'>;
 }
 
-export type DrillAction = 'filter' | 'rows' | 'board';
+/** `split` filters the dashboard by the series' value, `filter` by the category's. */
+export type DrillAction = 'filter' | 'split' | 'rows' | 'board';
 
 // The rows route's bounds on `by` (PROJECT_PLAN section 8): a longer value or name is refused there.
 const MAX_ROWS_COLUMN = 64;
@@ -68,14 +71,66 @@ export function drillTarget(
 export function actionsOf(target: MarkTarget): DrillAction[] {
   const actions: DrillAction[] = [];
   if (target.filter !== null) actions.push('filter');
+  if (target.split?.filter) actions.push('split');
   if (target.rows) actions.push('rows');
   if (target.link) actions.push('board');
   return actions;
 }
 
-/** A board jump always needs a preview, even if it's the only action. */
+/**
+ * A board jump always needs a preview, even if it's the only action. So does a
+ * filter by the series: the menu says which of the thin parts was hit.
+ */
 export function opensMenu(target: MarkTarget, touch = false): boolean {
-  return touch || target.link !== undefined || (target.filter !== null && target.rows);
+  return touch || target.link !== undefined || Boolean(target.split?.filter) || (target.filter !== null && target.rows);
+}
+
+/** The mark as its series' value alone, for the filter of the second column. */
+export function seriesTarget({ split }: MarkTarget): MarkTarget | null {
+  return split === undefined ? null : { ...split, rows: false };
+}
+
+/** What the series of a split chart stand for, one cell per series. */
+export interface SeriesCells {
+  column: string;
+  cells: readonly Cell[];
+}
+
+/**
+ * The rows of a split mark need both of its values: with one of them they would
+ * be another mark's rows too, under this mark's figure.
+ */
+function splitMark(axis: MarkTarget | null, series: MarkTarget | null, rows: boolean): MarkTarget | null {
+  if (axis === null) {
+    return null;
+  }
+  const target: MarkTarget = { ...axis, rows: rows && axis.rows && series?.rows === true };
+  if (series !== null) {
+    target.split = { column: series.column, value: series.value, filter: series.filter };
+  }
+  return actionsOf(target).length === 0 ? null : target;
+}
+
+/** One target per label and series of a split chart, the series of a label together; empty when no mark can do anything. */
+export function splitTargets(
+  result: QueryResult,
+  column: string | null,
+  series: SeriesCells,
+  filters: readonly DashboardFilter[],
+  rows: boolean,
+  link?: BoardLink,
+): (MarkTarget | null)[] {
+  const named = filters.some(({ name }) => name === column || name === series.column);
+  if (column === null || !(rows || named || link?.column === column)) {
+    return [];
+  }
+  const index = result.columns.indexOf(column);
+  // Asked as if rows could open, so each side says whether its value can be sent.
+  const parts = series.cells.map((cell) => drillTarget(series.column, cell, filters, true));
+  return result.rows.flatMap((row) => {
+    const axis = drillTarget(column, row[index] ?? null, filters, true, link);
+    return parts.map((part) => splitMark(axis, part, rows));
+  });
 }
 
 /**

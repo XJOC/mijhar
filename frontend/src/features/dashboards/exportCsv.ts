@@ -1,7 +1,7 @@
 import { apiDownload, apiGet } from '../../api/client';
 import { queryClient } from '../../api/queryClient';
 import { accessDenied, accessKey, currentAccessKey, subscribeAccess } from '../../api/session';
-import type { FilterValues, Me, RowsBy, RowsRequest, RunRequest, Widget } from '../../api/types';
+import type { FilterValues, Me, RowsRequest, RunRequest, Widget } from '../../api/types';
 import { ME_QUERY_KEY } from '../auth/useMe';
 
 // Refused in file names on Windows or macOS.
@@ -101,10 +101,10 @@ export function exportWidgetCsv(widget: CsvCard, filters: FilterValues, signal: 
 }
 
 /** The rows behind a clicked mark up to the project limit, including rows beyond the current page. */
-export function exportRowsCsv(widget: CsvCard, filters: FilterValues, by: RowsBy, signal: AbortSignal): Promise<ExportSummary> {
+export function exportRowsCsv(widget: CsvCard, filters: FilterValues, mark: Pick<RowsRequest, 'by' | 'split'>, signal: AbortSignal): Promise<ExportSummary> {
   return downloadCsv(
-    csvFileName(`${widget.title} ${by.value}`, widget.id),
-    (active) => apiDownload(`/widgets/${String(widget.id)}/rows.csv`, { filters, by } satisfies RowsRequest, active),
+    csvFileName([widget.title, mark.by.value, ...(mark.split === undefined ? [] : [mark.split.value])].join(' '), widget.id),
+    (active) => apiDownload(`/widgets/${String(widget.id)}/rows.csv`, { filters, ...mark } satisfies RowsRequest, active),
     signal,
   );
 }

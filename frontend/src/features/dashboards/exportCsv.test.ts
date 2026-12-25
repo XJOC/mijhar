@@ -56,7 +56,7 @@ function prepare() {
 
 describe.each([
   { name: 'widget', run: (signal: AbortSignal) => exportWidgetCsv(card, {}, signal) },
-  { name: 'rows', run: (signal: AbortSignal) => exportRowsCsv(card, {}, by, signal) },
+  { name: 'rows', run: (signal: AbortSignal) => exportRowsCsv(card, {}, { by }, signal) },
 ])('$name CSV', ({ run }) => {
   it('aborts the request and discards a late blob even when fetch ignores cancellation', async () => {
     const { click, fetcher, controller } = prepare();
@@ -110,7 +110,7 @@ it('does not overwrite a replacement account with a late session response', asyn
     queryClient.setQueryData(ME_QUERY_KEY, next);
     return Response.json({ ...user, access_revision: 'r2' });
   });
-  await expect(exportRowsCsv(card, {}, by, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(exportRowsCsv(card, {}, { by }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
   expect(queryClient.getQueryData(ME_QUERY_KEY)).toEqual(next);
   expect(click).not.toHaveBeenCalled();
 });

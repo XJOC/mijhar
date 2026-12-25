@@ -45,8 +45,8 @@ export function RowsLoading() {
 
 interface RowsTableProps {
   result: QueryResult;
-  /** The clicked column stays, in muted ink, because the CSV carries it. */
-  clicked: string;
+  /** The clicked columns stay, in muted ink, because the CSV carries them. */
+  clicked: readonly string[];
   /** When the rows were read, in epoch milliseconds. */
   readAt: number;
 }
@@ -54,7 +54,7 @@ interface RowsTableProps {
 /** The rows as the explorer draws them, without sorting: the order is the rows source's own. */
 export function RowsTable({ result, clicked, readAt }: RowsTableProps) {
   function renderCell(column: string, _cell: Cell, _raw: boolean, shown: ReactNode) {
-    return column === clicked ? <span className="text-muted">{shown}</span> : shown;
+    return clicked.includes(column) ? <span className="text-muted">{shown}</span> : shown;
   }
   return (
     <PanelFrame

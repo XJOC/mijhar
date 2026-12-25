@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { BoardLink, DashboardFilter } from '../../api/types';
 import { boardPreview } from './boardJump';
 import type { BoardLinkState } from './BoardLinkAction';
-import { actionsOf, columnTargets, drillTarget, opensMenu, type MarkTarget } from './drill';
+import { actionsOf, columnTargets, drillTarget, opensMenu, splitTargets, type MarkTarget } from './drill';
 import { BoardReturnContext, CardContext, DrillContext, useMarks, type PickRequest } from './drillContext';
 import { DrillProvider } from './DrillProvider';
 import { MarkButton } from './MarkButton';
@@ -34,6 +34,17 @@ describe('the mark menu', () => {
     const html = menu(drillTarget('city', 'الرياض', [city], true) as MarkTarget, { city: ['الرياض'] });
     expect(html).toContain('إزالة فلتر «الرياض»');
     expect(html).not.toContain('فلترة اللوحة بـ');
+  });
+
+  it('names both values of a split mark, and offers a filter for each', () => {
+    const pay: DashboardFilter = { ...city, name: 'pay', label: 'الدفع' };
+    const [mark] = splitTargets({ columns: ['city'], rows: [['جدة']], truncated: false }, 'city', { column: 'pay', cells: ['نقدي'] }, [city, pay], true);
+    const html = menu(mark as MarkTarget, { pay: ['نقدي'] });
+    expect(html).toContain('جدة، نقدي');
+    expect(html).toContain('فلترة اللوحة بـ «جدة»');
+    expect(html).toContain('إزالة فلتر «نقدي»');
+    expect(html).toContain('صفوف «جدة، نقدي»');
+    expect(html.match(/role="menuitem"/g)).toHaveLength(3);
   });
 
   it('has one item when the mark has one action', () => {

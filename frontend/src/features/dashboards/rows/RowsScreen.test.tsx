@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../../api/client';
 import { accessKey } from '../../../api/session';
-import type { DashboardView, Me, QueryResult, Widget } from '../../../api/types';
+import type { DashboardView, Me, QueryResult, RowsBy, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { ME_QUERY_KEY } from '../../auth/useMe';
 import { readFilterValues } from '../filters';
@@ -38,12 +38,12 @@ const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin', acce
 
 type Seed = { data: QueryResult } | { error: ApiError } | null;
 
-function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, filters, applied), state: unknown = null, view = dashboard): string {
+function render(card: number, seed: Seed, path = rowsPath(3, { card, ...by }, filters, applied), state: unknown = null, view = dashboard, split?: RowsBy): string {
   const { pathname, search, searchParams } = new URL(path, 'https://example.test');
   // A seeded failure is shown as it is; by default a mounted failed query would start again.
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   client.setQueryData(ME_QUERY_KEY, admin);
-  const key = ['widgets', card, 'rows', readFilterValues(view.filters, searchParams), by];
+  const key = ['widgets', card, 'rows', readFilterValues(view.filters, searchParams), by, ...(split === undefined ? [] : [split])];
   if (seed !== null && 'data' in seed) {
     client.setQueryData(key, seed.data);
   } else if (seed !== null) {
@@ -78,7 +78,7 @@ function expectHidden(html: string) {
 }
 
 describe('rows access and history', () => {
-  it.each(['region', 'card', 'col', 'value', 'missing'])('withholds warm rows on a linked address with parent %s', name => {
+  it.each(['region', 'card', 'col', 'value', 'split_col', 'split_value', 'missing'])('withholds warm rows on a linked address with parent %s', name => {
     const field = { name, kind: 'text' as const, multiple: false, allowed_values: [], values_query: { project_id: 3 } };
     const parent = { ...field, label: 'Region' };
     const city = { ...field, name: 'city', label: 'City', depends_on: name };
@@ -190,6 +190,18 @@ describe('the row of actions and the cells of the rows page', () => {
     expect(row).toContain(t('rows.short_back'));
     expect(row).toContain(t('rows.csv'));
     expect(row).not.toContain('border-seam-strong');
+  });
+
+  it('names both values of a split mark, asks for the rows of both, and mutes both columns', () => {
+    const split = { column: 'pay', value: 'نقدي' };
+    const data: QueryResult = { columns: ['id', 'city', 'pay'], rows: [[1, 'الرياض', 'نقدي']], truncated: false };
+    const path = rowsPath(3, { card: 5, ...by, split }, filters, applied);
+    const html = render(5, { data }, path, null, dashboard, split);
+    expect(html).toContain('الصفوف خلف «الرياض، نقدي»');
+    expect(html.match(/border-accent/g)).toHaveLength(2);
+    expect(html).toContain('<span class="text-muted">نقدي</span>');
+    // The rows of one value alone are another page's.
+    expect(render(5, { data }, path)).toContain('aria-busy="true"');
   });
 
   it('writes a column of months as months, also in the muted column that was clicked', () => {

@@ -8,6 +8,7 @@ import { useSubject, useSubjectText } from '../questions/words';
 import { routePlace } from '../workspace/currentProject';
 import { BoardLinkEditor } from './BoardLinkEditor';
 import { SettingsGroup } from './columnControls';
+import { plotSettings } from './plotSettings';
 import { shownAxes, usesBuilderSummary } from './previewInput';
 import { clickAllowed, connectionLine, hasMarks, withClick } from './rowsSource';
 import type { CardAccess } from './useBuilderCard';
@@ -44,6 +45,7 @@ function ClickSettings({ access, type, visual, onVisual, result, filters, hasRow
   const disabled = access === 'looks';
   const column = shownAxes(result, type, visual).visual.x;
   const line = connectionLine(column, filters);
+  const second = connectionLine(plotSettings(type, visual).col_col ?? null, filters);
   const hint = disabled ? 'build.other_database' : sourceId === null ? 'editor.click_hint' : 'linkDraft.offHint';
   return (
     <SettingsGroup title={t('editor.click_group')}>
@@ -54,6 +56,7 @@ function ClickSettings({ access, type, visual, onVisual, result, filters, hasRow
       {allowed && line !== null && (!disabled || line.key !== 'editor.click_no_filter') && (
         <p className="text-control text-ink-2">{fill(t(sourceId !== null && line.key === 'editor.click_no_filter' ? 'linkDraft.noLocal' : line.key), line.values)}</p>
       )}
+      {allowed && second?.key === 'editor.click_filters' && <p className="text-control text-ink-2">{fill(t(second.key), second.values)}</p>}
       {allowed && hasRows && <p className="text-control text-ink-2">{t('editor.click_rows')}</p>}
       {allowed && sourceId !== null && (
         <BoardLinkEditor sourceId={sourceId} visual={visual} onVisual={onVisual} column={column}

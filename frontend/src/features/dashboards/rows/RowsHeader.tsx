@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import type { DashboardView, FilterValues, RowsBy, Widget } from '../../../api/types';
+import type { DashboardView, FilterValues, RowsRequest, Widget } from '../../../api/types';
 import { Breadcrumbs } from '../../../components/Breadcrumbs';
 import { WAITING } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
@@ -16,6 +16,7 @@ import { ExportNotice } from '../ExportNotice';
 import { copyPageLink } from '../pageLink';
 import { RefreshAction } from '../RefreshAction';
 import { boardPath, type RowsState } from '../rowsLink';
+import { markText } from '../rowsText';
 
 /** Back goes to the previous page when that was the board, so the mark's place and focus return; else to the board by address. */
 function BackLink({ to, fromBoard }: { to: string; fromBoard: boolean }) {
@@ -42,7 +43,7 @@ interface RowsHeaderProps {
   dashboard: DashboardView;
   card: Pick<Widget, 'id' | 'title'>;
   jump: RowsState | null;
-  by: RowsBy;
+  mark: Pick<RowsRequest, 'by' | 'split'>;
   applied: FilterValues;
   /** The table has rows to refresh and to download. */
   hasRows: boolean;
@@ -51,7 +52,7 @@ interface RowsHeaderProps {
 }
 
 /** The breadcrumb, the headline that names the value, where it comes from, and the page's actions. */
-export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refreshing, onRefresh }: RowsHeaderProps) {
+export function RowsHeader({ dashboard, card, jump, mark, applied, hasRows, refreshing, onRefresh }: RowsHeaderProps) {
   const crumbs = useDashboardCrumbs(dashboard.id);
   const board = boardPath(dashboard.id, dashboard.filters, applied);
   const location = useLocation();
@@ -61,7 +62,7 @@ export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refres
   const csv = useMutation({
     mutationFn: async () => {
       if (!download.current) throw new Error('no card');
-      return exportRowsCsv(card, applied, by, download.current.signal);
+      return exportRowsCsv(card, applied, mark, download.current.signal);
     },
   });
   function startCsv() {
@@ -77,7 +78,7 @@ export function RowsHeader({ dashboard, card, jump, by, applied, hasRows, refres
       <Breadcrumbs items={[...crumbs, { label: dashboard.title, to: board }, { label: t('rows.crumb') }]} />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className={NAME_ROOM}>
-          <h1 className="page-title wrap-anywhere">{fill(t('rows.title'), { value: by.value })}</h1>
+          <h1 className="page-title wrap-anywhere">{fill(t('rows.title'), { value: markText({ value: mark.by.value, split: mark.split }) })}</h1>
           {source !== '' && <p className="mt-0.5 text-control text-muted text-pretty">{source}</p>}
         </div>
         <div role="group" aria-label={t('dashboard.actions')} data-many="" className={NAMED_ACTIONS}>
