@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { endPlace, onBody } from './plotWords';
+import { endPlace, leaning, onBody } from './plotWords';
 
 const room = { chartWidth: 500, floor: 200, font: 12, taken: null };
 
@@ -21,4 +21,13 @@ test('a word over a solid area takes the colour that is read on it', () => {
   expect(onBody([{ x: 460, y: 60 }, { x: 480, y: 62 }, { x: 500, y: 190 }], at, 12)).toBe(false);
   expect(onBody([{ x: 440, y: 58 }, { x: 460, y: 60 }, { x: 480, y: 62 }, { x: 500, y: 190 }], at, 12)).toBe(true);
   expect(onBody([{ x: 400, y: 200 }, { x: 500, y: 190 }], at, 12)).toBe(false);
+});
+
+test('the words of a mark on a slope lean to its open side, those of a peak or a valley stay over it', () => {
+  // Canvas heights grow downwards.
+  expect(leaning([{ y: 20 }, { y: 60 }, { y: 90 }], 1)).toBe(1);
+  expect(leaning([{ y: 90 }, { y: 60 }, { y: 20 }], 1)).toBe(-1);
+  expect(leaning([{ y: 90 }, { y: 20 }, { y: 60 }], 1)).toBe(0);
+  expect(leaning([{ y: 20 }, { y: 90 }, { y: 60 }], 1)).toBe(0);
+  expect(leaning([{ y: 20 }, { y: 60 }], 0)).toBe(0);
 });

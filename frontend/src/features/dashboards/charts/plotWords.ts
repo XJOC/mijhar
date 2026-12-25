@@ -181,14 +181,29 @@ function overlap(a: Box, b: Box, line: number): boolean {
   return Math.abs(a.y - b.y) < line && a.left < b.left + b.width + 8 && b.left < a.left + a.width + 8;
 }
 
-/** The highest point's period and value above it; returns what they cover. */
-function peakWords(ctx: CanvasRenderingContext2D, theme: ChartTheme, words: PlotWords, peak: { x: number; y: number }, chartWidth: number): Box {
+/**
+ * Which way the words over a point lean from it, so the line does not pass through them: towards the side a slope leaves
+ * open, 1 after a fall and -1 before a rise. The highest point has nothing above it, a mark that a filter holds may.
+ */
+export function leaning(points: readonly { y: number }[], index: number): -1 | 0 | 1 {
+  const [before, at, after] = [points[index - 1], points[index], points[index + 1]];
+  if (before === undefined || at === undefined || after === undefined) {
+    return 0;
+  }
+  if (before.y < at.y && at.y < after.y) {
+    return 1;
+  }
+  return before.y > at.y && at.y > after.y ? -1 : 0;
+}
+
+/** The leading point's period and value above it; returns what they cover. */
+function peakWords(ctx: CanvasRenderingContext2D, theme: ChartTheme, words: PlotWords, peak: { x: number; y: number }, lean: number, chartWidth: number): Box {
   const name = words.names[words.leading] ?? '';
   const figure = amount(ctx, theme, words, words.leading, null);
   ctx.font = wordFont(theme, false);
   const nameWidth = ctx.measureText(name).width;
   const width = nameWidth + 8 + figure;
-  const left = held(peak.x, width, chartWidth);
+  const left = held(peak.x + lean * (width / 2 + WORD_GAP), width, chartWidth);
   const y = peak.y - WORD_GAP - 3;
   ctx.fillStyle = theme.text;
   ctx.textAlign = 'left';
@@ -253,7 +268,7 @@ export function pointWords(theme: ChartTheme, face: PlotFace, solid: boolean): P
       ctx.direction = theme.dir;
       let taken: Box | null = null;
       if (peak !== undefined && words.leading !== last) {
-        taken = peakWords(ctx, theme, words, peak, chart.width);
+        taken = peakWords(ctx, theme, words, peak, leaning(points, words.leading), chart.width);
         dot(ctx, peak.x, peak.y, theme);
       }
       if (end !== undefined) {
