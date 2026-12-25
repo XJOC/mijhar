@@ -62,7 +62,7 @@ export function ValuePanelShell({ id, label, shape, onClose, children }: ValuePa
         <div aria-hidden="true" className="mx-auto mt-2 mb-0.5 hidden h-1 w-9 shrink-0 rounded-xs bg-seam-strong max-phone:block" />
         <div className="hidden min-h-10 shrink-0 items-center justify-between ps-4 pe-2 max-phone:flex">
           <h2 className="text-title font-semibold">{label}</h2>
-          <IconButton label={t('valuelist.close')} onClick={onClose} className="size-10">
+          <IconButton label={t('valuelist.close')} onClick={onClose}>
             <Icon name="close" />
           </IconButton>
         </div>

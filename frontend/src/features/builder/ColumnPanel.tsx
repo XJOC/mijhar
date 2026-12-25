@@ -52,7 +52,7 @@ function Columns({ columns, join = null, action, onPick, indent = false }: Colum
 }
 
 const TABLE_ROW =
-  'flex min-h-10 w-full items-center gap-2.5 px-3 py-1 text-start text-control font-medium transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] max-phone:min-h-11';
+  'flex min-h-control w-full items-center gap-2.5 px-3 py-1 text-start text-control font-medium transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px]';
 
 interface OtherTableProps extends Pick<ColumnPanelProps, 'action' | 'onPick'> {
   group: PickGroup;

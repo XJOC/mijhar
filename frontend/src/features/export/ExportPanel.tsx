@@ -88,7 +88,7 @@ function Head({ title, onClose }: { title: string; onClose: () => void }) {
         <h2 className="text-title font-semibold">{t('export.panel_title')}</h2>
         <p className="truncate text-label text-muted">{title}</p>
       </div>
-      <button type="button" aria-label={t('receipt.close')} onClick={onClose} className="hidden size-10 shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-nav-hover max-phone:grid">
+      <button type="button" aria-label={t('receipt.close')} onClick={onClose} className="hidden size-control shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-nav-hover max-phone:grid">
         <Icon name="close" />
       </button>
     </header>

@@ -29,14 +29,14 @@ function note({ save, changes }: Pick<ChromeProps, 'save' | 'changes'>): string 
   return save.error === null ? changeNote(changes) : t('arrange.failed_note');
 }
 
-function SaveButtons({ save, changes, onSave, onCancel, size = '' }: ChromeProps & { size?: string }) {
+function SaveButtons({ save, changes, onSave, onCancel }: ChromeProps) {
   const ready = changes > 0 && !save.pending;
   return (
     <>
-      <Button className={size} disabled={save.pending} onClick={onCancel}>
+      <Button disabled={save.pending} onClick={onCancel}>
         {t('action.cancel')}
       </Button>
-      <Button className={size} variant={ready ? 'primary' : 'secondary'} disabled={!ready} onClick={onSave}>
+      <Button variant={ready ? 'primary' : 'secondary'} disabled={!ready} onClick={onSave}>
         {save.pending ? t('form.saving') : t('arrange.save')}
       </Button>
     </>
@@ -161,10 +161,10 @@ export function BottomBar(chrome: ChromeProps) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-12 hidden items-center gap-2 border-t border-seam-strong bg-panel px-3.5 py-2.5 max-phone:flex max-[360px]:flex-wrap max-[360px]:justify-end">
       <span className="min-w-0 flex-1 text-label text-muted max-[360px]:basis-full">{note(chrome)}</span>
-      <Button aria-label={t('arrange.undo')} title={t('arrange.undo')} disabled={!chrome.canUndo} onClick={chrome.onUndo} className="size-10">
+      <Button aria-label={t('arrange.undo')} title={t('arrange.undo')} disabled={!chrome.canUndo} onClick={chrome.onUndo} className="w-control px-0!">
         <UndoIcon />
       </Button>
-      <SaveButtons {...chrome} size="h-10" />
+      <SaveButtons {...chrome} />
     </div>
   );
 }

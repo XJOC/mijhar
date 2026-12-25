@@ -26,7 +26,7 @@ interface EditorTabStripProps {
 }
 
 const ETAB =
-  'group relative flex h-10 flex-none items-center rounded-t-sm ps-2 pe-0.5 text-muted transition-colors duration-150 ease-standard hover:bg-panel-2/60 hover:text-ink aria-[current=true]:text-ink aria-[current=true]:after:absolute aria-[current=true]:after:inset-x-0 aria-[current=true]:after:bottom-0 aria-[current=true]:after:h-0.5 aria-[current=true]:after:rounded-t-sm aria-[current=true]:after:bg-accent';
+  'group relative flex h-control flex-none items-center rounded-t-sm ps-2 pe-0.5 text-muted transition-colors duration-150 ease-standard hover:bg-panel-2/60 hover:text-ink aria-[current=true]:text-ink aria-[current=true]:after:absolute aria-[current=true]:after:inset-x-0 aria-[current=true]:after:bottom-0 aria-[current=true]:after:h-0.5 aria-[current=true]:after:rounded-t-sm aria-[current=true]:after:bg-accent';
 
 function RenameInput({ tab, onRename, onCancel }: { tab: Tab; onRename: EditorTabStripProps['onRename']; onCancel: () => void }) {
   // Enter and blur both commit; once the field has been left, it must not send the name again.

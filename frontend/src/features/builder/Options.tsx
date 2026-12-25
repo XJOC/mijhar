@@ -38,7 +38,7 @@ interface OptionProps {
 
 // 40px, 44 on phones.
 export const OPTION =
-  'flex min-h-10 w-full min-w-0 items-center gap-2.5 py-1 pe-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-checked:bg-accent-wash max-phone:min-h-11';
+  'flex min-h-control w-full min-w-0 items-center gap-2.5 py-1 pe-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-checked:bg-accent-wash';
 
 /** A row that picks one thing. */
 export function OptionRow({ onPick, children, indent = false, checked }: OptionProps) {

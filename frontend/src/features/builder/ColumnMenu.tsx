@@ -27,7 +27,7 @@ function ActionIcon({ zone }: { zone: Zone }) {
 }
 
 const ROW =
-  'flex min-h-10 w-full items-center gap-2.5 px-3 py-1.5 text-start text-control hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] max-phone:min-h-11';
+  'flex min-h-control w-full items-center gap-2.5 px-3 py-1.5 text-start text-control hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px]';
 
 interface ActionListProps {
   item: ColumnItem;

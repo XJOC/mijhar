@@ -69,7 +69,7 @@ export function PanelShell({ id, title, subtitle, bodyKey, onClose, children }: 
             <h2 className="text-title font-semibold">{title}</h2>
             <p className="truncate text-label text-muted">{subtitle}</p>
           </div>
-          <button type="button" aria-label={t('share.close')} onClick={onClose} className="hidden size-10 shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-nav-hover max-phone:grid">
+          <button type="button" aria-label={t('share.close')} onClick={onClose} className="hidden size-control shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-nav-hover max-phone:grid">
             <Icon name="close" />
           </button>
         </header>
