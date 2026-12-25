@@ -1,14 +1,15 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 
 import type { BuilderDef, ColumnRef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, Layout, Schema } from '../../api/types';
+import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { RunFailure } from '../editor/RunFailure';
 import { BuilderEnvProvider, type BuilderEnv } from './BuilderContext';
 import type { Zone } from './columnActions';
 import { ColumnMenu } from './ColumnMenu';
-import { hasTable } from './defOps';
+import { hasSummary, hasTable } from './defOps';
 import { DeskFrame } from './DeskFrame';
 import { DeskMore, StageLine, type MoreEntry } from './DeskMore';
 import { DeskSide, SIDE_DATABASE, useDisplaySettings, type DisplaySettings } from './DeskSide';
@@ -18,6 +19,7 @@ import { PanelRouter, type OpenState } from './Panels';
 import { pillKeyOf, type OpenPanel } from './panelState';
 import { QuestionSteps } from './QuestionSteps';
 import { StepsLoading } from './Step';
+import { StepsPage } from './StepsPage';
 import { TableStart } from './TableStart';
 import { useValueSuggestions } from './useValueSuggestions';
 
@@ -57,6 +59,10 @@ export interface DeskLayoutProps {
   answer: (desk: DeskControls) => ReactNode;
   /** The answer is a card, shown in its board's row. */
   onBoard: boolean;
+  /** Not saved yet: it is asked on a page of its steps, and only then stands beside its answer. */
+  isNew: boolean;
+  /** The answer was asked for, which runs a question that does not run by itself. */
+  onShow: () => void;
   /** Absent for whoever writes no SQL. */
   onSql: (() => void) | undefined;
 }
@@ -109,6 +115,44 @@ function Side({ missing, ready, panel }: Pick<DeskLayoutProps, 'missing'> & { re
   );
 }
 
+interface AskingProps extends Pick<DeskLayoutProps, 'missing' | 'shape' | 'head' | 'database' | 'drawer'> {
+  /** The tables are read; until then skeletons stand for the steps. */
+  ready: boolean;
+  panel: ReturnType<typeof useOpenPanel>;
+  onShow: () => void;
+  ref: Ref<HTMLDivElement>;
+}
+
+/** A new question: its steps, large and one under another, and the one button that leads to the answer. */
+function Asking({ missing, shape, head, database, drawer, ready, panel, onShow, ref }: AskingProps) {
+  return (
+    <StepsPage ref={ref} shape={shape} head={head} database={database}>
+      {drawer}
+      {ready ? (
+        <>
+          <QuestionSteps openKey={panel.openKey} onOpen={panel.onOpen} missing={missing} />
+          <Button variant="primary" onClick={onShow} className="min-h-13 min-w-64 self-start text-title! font-bold! max-phone:w-full">{t('desk.show_answer')}</Button>
+        </>
+      ) : <StepsLoading />}
+    </StepsPage>
+  );
+}
+
+/** Whether a question is still being asked. Its button leaves with that page, so focus goes on to the answer's first tool. */
+function useAsking(starts: boolean, root: RefObject<HTMLDivElement | null>) {
+  const [asking, setAsking] = useState(starts);
+  const was = useRef(asking);
+  useEffect(() => {
+    if (was.current === asking) return;
+    was.current = asking;
+    const answer = root.current?.querySelector<HTMLElement>('[data-answer]');
+    // A phone has the steps over the answer, and it is the answer that was asked for.
+    answer?.scrollIntoView({ block: 'start' });
+    answer?.querySelector('button')?.focus({ preventScroll: true });
+  }, [asking, root]);
+  return [asking, () => setAsking(false)] as const;
+}
+
 interface UnreadProps extends Pick<DeskLayoutProps, 'schema' | 'shape' | 'head' | 'database'> {
   /** It was tried again already, and failed again. */
   again: boolean;
@@ -145,6 +189,8 @@ function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean })
   const { def, shape, missing, onDef } = props;
   const root = useRef<HTMLDivElement>(null);
   const panel = useOpenPanel(def, root);
+  // One that came with its calculation, from a ready question or a model, is asked already.
+  const [asking, showAnswer] = useAsking(props.isNew && !hasSummary(def), root);
   const [column, setColumn] = useState<OpenColumn | null>(null);
   const suggestions = useValueSuggestions(props.projectId, props.admin);
   const settings = useDisplaySettings(props.display, root);
@@ -159,16 +205,21 @@ function Desk({ fromStart, ...props }: DeskLayoutProps & { fromStart: boolean })
     void props.schema.refetch();
   };
   if (!ready && props.schema.isError) return <Unread {...props} again={retried} onRetry={retry} />;
+  const show = () => {
+    panel.setOpen(null);
+    showAnswer();
+    props.onShow();
+  };
   return (
     <>
-      <DeskFrame ref={root} shape={shape} onBoard={props.onBoard} head={props.head} side={
+      {asking ? <Asking {...props} ref={root} ready={ready} panel={panel} onShow={show} /> : <DeskFrame ref={root} shape={shape} onBoard={props.onBoard} head={props.head} side={
         <DeskSide settings={settings} database={props.database} display={props.display} back={t('desk.back_steps')}>
           <Side missing={missing} ready={ready} panel={panel} />
         </DeskSide>
       }>
         {props.drawer}
         {props.answer({ settings, more, onColumn: ready ? onColumn : undefined })}
-      </DeskFrame>
+      </DeskFrame>}
       {settings.panel}
       {ready && panel.open !== null && <PanelRouter open={panel.open} setOpen={panel.setOpen} onDef={onDef} suggestions={suggestions} />}
       {ready && column !== null && <ColumnMenu {...column} onStep={panel.goTo} onOpen={panel.onOpen} onClose={() => setColumn(null)} />}

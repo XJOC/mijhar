@@ -141,9 +141,11 @@ describe('NewQuestionPage SQL entry', () => {
 
   it('starts from the current MySQL table and never carries it to a fallback database or SQL', () => {
     const address = '/questions/new?folder=2&table=order+items&database=';
-    // Only the chosen view (with an unknown row count) requires a manual preview.
+    // A new question is asked on its own page of steps, before there is an answer.
+    const steps = 'data-zone="table"';
     const ready = render(address + '3');
-    expect(ready).toContain(t('builder.wait_view'));
+    expect(ready).toContain(steps);
+    expect(ready).not.toContain('data-answer');
     // Its own words are its name until one is written, so nothing asks for one before the save.
     expect(ready).not.toContain(t('question.note_blank_title'));
     expect(ready).toContain('placeholder="order items"');
@@ -152,7 +154,7 @@ describe('NewQuestionPage SQL entry', () => {
     expect(ready).not.toContain(t('question.builder_note_blank'));
     expect(render(address + '999')).toContain(t('shelf.start_title'));
     for (const suffix of ['999', '3&sql=1', '4']) {
-      expect(render(address + suffix)).not.toContain(t('builder.wait_view'));
+      expect(render(address + suffix)).not.toContain(steps);
     }
   });
 

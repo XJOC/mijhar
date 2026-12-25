@@ -1,7 +1,8 @@
 import type { Missing } from './missing';
 import type { OpenPanel } from './panelState';
-import { Steps } from './Step';
+import { StepPair, Steps } from './Step';
 import { BreakdownStep, ConditionStep, MeasureStep, SortStep } from './StepChoices';
+import { useStepsFace } from './stepsFace';
 import { TableStep } from './TableStep';
 
 export interface StepProps {
@@ -15,10 +16,13 @@ export function QuestionSteps(props: StepProps) {
   return (
     <Steps>
       <TableStep {...props} />
-      <MeasureStep {...props} />
-      <BreakdownStep {...props} />
+      <StepPair>
+        <MeasureStep {...props} />
+        <BreakdownStep {...props} />
+      </StepPair>
       <ConditionStep {...props} />
-      <SortStep {...props} />
+      {/* The order is a matter of the answer, so it waits until there is one. */}
+      {!useStepsFace() && <SortStep {...props} />}
     </Steps>
   );
 }

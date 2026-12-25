@@ -1634,6 +1634,8 @@
   "desk.remove_condition": "Remove this condition",
   "desk.preview_after": "Preview: {step}",
   "desk.preview_join": "Preview the join with {table}",
+  "desk.by": "by",
+  "desk.show_answer": "Show the answer",
   "desk.row_breakdown": "Group by",
   "desk.row_condition": "Filter to",
   "desk.row_measure": "Calculate",

@@ -9,6 +9,7 @@ import { RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { hasTable } from '../builder/defOps';
+import { useStepsFace } from '../builder/stepsFace';
 import { LINE_ACTION } from '../dashboards/cardTools';
 import { useSubjectText } from '../questions/words';
 import { HistoryButtons } from './HistoryButtons';
@@ -99,6 +100,8 @@ function Name({ draft: { form, setForm, builder } }: Pick<EditorHeaderProps, 'dr
 function Head({ draft, cancelTo, crumbs, refusal, waits = false, failure, beside }: EditorHeaderProps) {
   const words = useSubjectText();
   const { status, save, builder } = draft;
+  const leads = status.primary === 'save' && !waits;
+  const steps = useStepsFace();
   return (
     <div className="relative flex flex-col gap-y-1 px-6 pt-3 max-phone:px-3.5 max-phone:pt-2.5">
       {crumbs !== undefined && <Breadcrumbs items={crumbs} />}
@@ -111,7 +114,7 @@ function Head({ draft, cancelTo, crumbs, refusal, waits = false, failure, beside
           <Cancel to={cancelTo} />
           <Button
             type="submit"
-            variant={status.primary === 'save' && !waits ? 'primary' : 'secondary'}
+            variant={leads && !steps ? 'primary' : 'secondary'}
             disabled={status.saveDisabled || save.pending}
             className={`ms-1 max-phone:ms-auto ${HEADER_ACTION}`}
           >

@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 
 import { Icon } from '../../components/icons';
 import { useLink } from './BuilderContext';
+import { useStepsFace } from './stepsFace';
 
 interface PillProps {
   /** Ties the pill to the lines of SQL its choice wrote; null for a pill with no lines. */
@@ -26,16 +27,23 @@ function ring({ open, bad, lit }: { open: boolean; bad: boolean; lit: boolean })
 }
 
 const FILL = 'rounded-sm bg-(--step)/15 text-(--step)';
+// On a page of steps the bar has the tint already, so what was chosen stands on it filled. The table was chosen before it.
+const SOLID = 'rounded-sm bg-(--step) text-panel';
 const WORDS = 'inline-flex min-h-field min-w-0 items-center gap-2 rounded-sm py-1 ps-3.25 text-start text-control font-semibold';
+
+/** The pressed button leaves with the change it makes, so focus moves first to the one that stays in the step. */
+function focusStays(pressed: HTMLElement) {
+  pressed.closest('[data-zone]')?.querySelector<HTMLElement>('[data-add]')?.focus();
+}
 
 /** One choice of the question, in its step's colour: its words open its editor, and its "×" takes it away. */
 export function Pill({ linkKey, open = false, bad = false, select = false, remove, onOpen, children }: PillProps) {
   const link = useLink();
+  const fill = useStepsFace() && !select ? SOLID : FILL;
   const lit = linkKey !== null && link.lit === linkKey;
   const light = (on: boolean) => () => linkKey !== null && link.setLit(on ? linkKey : null);
   const drop = (event: MouseEvent<HTMLElement>) => {
-    // The button goes with its pill, so focus moves first to the one that stays in the step.
-    event.currentTarget.closest('[data-zone]')?.querySelector<HTMLElement>('[data-add]')?.focus();
+    focusStays(event.currentTarget);
     remove?.run();
   };
   return (
@@ -44,7 +52,7 @@ export function Pill({ linkKey, open = false, bad = false, select = false, remov
       onMouseLeave={light(false)}
       onFocus={light(true)}
       onBlur={light(false)}
-      className={`inline-flex max-w-full items-stretch transition-shadow duration-150 ease-standard ${bad ? 'rounded-sm bg-down-wash text-down' : FILL} ${ring({ open, bad, lit })}`}
+      className={`inline-flex max-w-full items-stretch transition-shadow duration-150 ease-standard ${bad ? 'rounded-sm bg-down-wash text-down' : fill} ${ring({ open, bad, lit })}`}
     >
       <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={(event) => onOpen(event.currentTarget)} className={`${WORDS} ${remove ? 'pe-1.25 max-phone:pe-0' : 'pe-3.25'}`}>
         <span className="min-w-0 wrap-anywhere">{children}</span>
@@ -80,6 +88,19 @@ interface AddProps {
   look: keyof typeof ADD_LOOK;
   onOpen: (anchor: HTMLElement) => void;
   children: string;
+}
+
+/** A choice offered before anyone looks for one, which one press makes. */
+export function QuickChoice({ onPick, children }: { onPick: () => void; children: ReactNode }) {
+  const pick = (event: MouseEvent<HTMLElement>) => {
+    focusStays(event.currentTarget);
+    onPick();
+  };
+  return (
+    <button type="button" onClick={pick} className="inline-flex min-h-field min-w-0 items-center rounded-sm border border-(--step)/45 px-3.5 text-start text-control font-semibold text-(--step) transition-colors duration-150 ease-standard hover:border-(--step) hover:bg-(--step)/15">
+      <span className="min-w-0 wrap-anywhere">{children}</span>
+    </button>
+  );
 }
 
 /** "+ عدد أو مجموع": opens a picker. Beside a choice it is the mark alone, which says its words to a pointer and a reader. */
