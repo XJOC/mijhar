@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import type { Alert, VisualConfig } from '../../../api/types';
-import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, plainLimit, previewKey, saveProblem, sentLimit, toBody, underWithToday, type CardRef } from './alertDraft';
+import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, plainLimit, previewKey, saveProblem, sentLimit, toBody, typedLimit, underWithToday, type CardRef } from './alertDraft';
 
 const VISUAL: VisualConfig = { x: 'day', y: ['revenue'], money: ['revenue'] };
 
@@ -103,6 +103,8 @@ describe('on a German page', () => {
     expect(german.groupLimit('-1250000,5')).toBe('-1.250.000,5');
     expect(german.plainLimit('-1.250.000,5')).toBe('-1250000,5');
     expect(german.sentLimit({ op: 'gt', limit: `${german.plainLimit('1.000')}0` })).toBe('10000');
+    expect(german.typedLimit('10.000', 6)).toEqual({ limit: '10000', caret: 5 });
+    expect(german.typedLimit('10,000', 6)).toEqual({ limit: '10,000', caret: 6 });
     // The server's own "10.500" is ten and a half, never ten thousand five hundred.
     const draft = german.draftFromAlert(SAVED);
     expect(draft.limit).toBe('10,500');
@@ -188,6 +190,33 @@ test('a limit is typed without its separators, so a digit more or less is a digi
   }
   expect(plainLimit('12abc')).toBe('12abc');
   expect(plainLimit('')).toBe('');
+});
+
+test('separators typed by hand leave with the last digit of a thousand, and decimals keep their sign', () => {
+  // "<" is the Backspace key.
+  const typing: [keys: string, field: string][] = [
+    ['10,000', '10000'],
+    ['10,000<', '1000'],
+    ['1,250,0000', '12500000'],
+    ['1,250,000.75', '1250000.75'],
+    ['1250,5', '1250,5'],
+    ['0,500', '0,500'],
+    ['\u0661\u0660\u066c\u0660\u0660\u0660<', '\u0661\u0660\u0660\u0660'],
+  ];
+  for (const [keys, field] of typing) {
+    const typed = [...keys].reduce((before, key) => {
+      const text = key === '<' ? before.slice(0, -1) : `${before}${key}`;
+      return typedLimit(text, text.length).limit;
+    }, '');
+    expect(typed, keys).toBe(field);
+  }
+});
+
+test('the caret stays beside its digit when the separators leave', () => {
+  expect(typedLimit('1,250,000', 5)).toEqual({ limit: '1250000', caret: 4 });
+  expect(typedLimit('1,250,000', 9)).toEqual({ limit: '1250000', caret: 7 });
+  expect(typedLimit('1,250,000.75', 5)).toEqual({ limit: '1,250,000.75', caret: 5 });
+  expect(typedLimit('12abc', 3)).toEqual({ limit: '12abc', caret: 3 });
 });
 
 test('a limit is worth the same with its separators and without, and rows appear has none', () => {
