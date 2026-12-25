@@ -91,3 +91,9 @@ What is not carried over, with the import report naming each card:
 3. **The gauge's direction.** The proposal fills clockwise, from the left, like a physical dial, while the progress bar and horizontal bars grow from the right. Is a right-to-left gauge preferred?
 4. **Three bands only.** Metabase allows any number of gauge segments with free colours. Three fixed bands keep the colours meaningful; should more be allowed?
 5. **Stacked bars** in "أعمدة أفقية" and "مركّب" are not in this proposal. Needed?
+
+## KPI over a time series
+See `DESIGN.md`, "KPI over a time series": the value box stands in the top layer, and a finger's press marks a point until a press elsewhere or a scroll.
+
+## Bars with a line
+See `DESIGN.md`, "Bars with a line": axes are as wide as their widest label, the periods are named as in "Plots that write their own values", «المحور الأيمن» leaves the legend on cards up to 300px, and on paper the legend says the line's side and unit.

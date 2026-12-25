@@ -94,7 +94,7 @@ The sidebar lists the settings pages under "الإعدادات" (the groups belo
 | (no label) | عام | `/settings/general` | new: the card shape for the organisation |
 | | الهوية | `/settings/identity` | new (`identity.md`) |
 | الأشخاص والصلاحيات | الأشخاص | `/settings/people` | `/admin/users` |
-| | الصلاحيات | `/settings/permissions` | `/admin/permissions` |
+| | الأدوار | `/settings/people/roles` | a view of the same page |
 | البيانات | قواعد البيانات | `/settings/databases`, `/settings/databases/:id` | `/admin/projects`, `/admin/projects/:id` (without its folders section) |
 | المشاركة والمتابعة | الروابط العامة | `/settings/public-links` | new (`share.md`) |
 | | التقارير المجدولة | `/settings/reports` | new (`schedule.md`) |
@@ -136,7 +136,7 @@ Old routes redirect with `replace`, keeping their query string:
 | --- | --- |
 | `/admin`, `/admin/users` | `/settings/general`, `/settings/people` |
 | `/admin/projects`, `/admin/projects/:id` | `/settings/databases`, `/settings/databases/:id` |
-| `/admin/permissions` | `/settings/permissions` |
+| `/admin/permissions` | `/settings/people` |
 | `/admin/dashboards` | `/` |
 | `/admin/dashboards/:id` | `/dashboards/:id/edit` |
 | `/admin/dashboards/:id/widgets/new`, `/admin/widgets/:id` | `/dashboards/:id/cards/new`, `/cards/:id/edit` |

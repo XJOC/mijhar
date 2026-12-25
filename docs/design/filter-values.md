@@ -78,39 +78,10 @@ A filter with a list opens a panel of values under its chip. The list comes from
   - The footer wraps: the freshness line and refresh first, then "إلغاء" and a full-width "تطبيق", 44px tall.
 
 ### Filter values source (dashboard editor)
-The dashboard editor's filter list becomes a workbench like the card editor:
-- **Layout:**
-  - A 300px filter list at inline-start (260px at 1240px and below). Each item shows the label, its source in muted words, the SQL name in mono, and a source icon. The current item takes the accent wash and inset ring. "إضافة فلتر" ends the list.
-  - The form is in the middle.
-  - A 420px preview column is at inline-end (340px at 1240px and below).
-  - The header carries the status note, "إلغاء", and "حفظ الفلاتر".
-- **The filter group:** "العنوان الظاهر للمشاهد", "الاسم في SQL" (mono, LTR, with the hint "تكتبه البطاقات `{{city}}`"), "نوع القيمة" (نص، رقم، تاريخ), and "الاختيار" (قيمة واحدة، أكثر من قيمة). Both choices are segmented controls.
-- **The source group:** a segmented control with "يكتبها المشاهد", "قائمة ثابتة", and "من استعلام", and one line under it on what each source means.
-  - *Fixed list:* the textarea, one value per line, as today.
-  - *Query:*
-    - "المشروع" is a select, with the note that the query runs on that project's database, limits, and timeout.
-    - Then comes the SQL block (132px, resizable, syntax colours), under a run bar: the last preview time and value count, then "معاينة القيم" with ⌘↵ or Ctrl ↵.
-    - The hint under the block states the column rule. It also says the query cannot use dashboard filters such as `{{region}}`.
-    - A failed preview replaces the hint with the cause in coral, and a wavy coral underline marks the token when it is known.
-- **Preview column:**
-  - For a query, the column first says which column is sent and which is shown.
-  - It then has two tabs, as in the card editor: "كما يراها المشاهد" draws the chip and the panel inert, with real rows and footer, and "القيم" shows a table with the columns "يُرسل إلى البطاقات" and "يظهر للمشاهد" (the first 8 rows, then a count of the rest).
-  - A result over 1,000 rows adds a warn box: the list keeps the first 1,000 in the query's order, and the admin can narrow the query or switch to a typed field.
-  - The preview runs with the project's limits and never uses the cache. The rule matches the card editor's preview.
-- **One primary at a time:**
-  - "معاينة القيم" is primary when there is no preview yet, when the SQL is newer than the last preview, and after a failed preview.
-  - Otherwise "حفظ الفلاتر" is primary whenever there are unsaved changes.
-  - While the SQL is stale, the run-bar time turns warn ("معاينة 09:14، قبل آخر تعديل"), and the preview dims to 50%.
-  - Save is disabled only while the query is empty. After a failed preview, saving is allowed, and the note says that viewers will see the list's error.
-- **Period filter:** shows its fixed values in one line, and has no source.
-- **Phone:**
-  - The filter list becomes a horizontal row of 44px items.
-  - The form and the preview stack in one column.
-  - The segmented controls span the width.
-  - The header actions move to a sticky bottom bar, as in the card editor.
+Filters and their value sources are set on the board edit page: see `DESIGN.md`, "Board edit page", Filter values source.
 
 ### The Editor-Only SQL Rule (proposed new wording)
-> **The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the dashboard editor's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
+> **The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the board edit page's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
 
 The values query is SQL that only an admin writes. It lives in the same kind of workbench as the card's SQL, with the same SQL block, run bar, and error line. The filter settings already show each filter's SQL name and its `{{city}}` hint today (`filters.intro` and `filters.name_hint`), so the new wording names what the screens already do and adds the values query to it. Nothing else widens: the value panel shows only the values and their labels.
 

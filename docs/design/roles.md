@@ -28,18 +28,14 @@ On a phone the sheet is one column; two panes would become a drill-down and the 
 
 | Screen | Route | Notes |
 | --- | --- | --- |
-| Roles | `/settings/roles` | In the sidebar's settings pages, after "الأشخاص" |
-| Role editor | `/settings/roles/new`, `/settings/roles/:id` | |
+| Roles | `/settings/people/roles` | A view of "الأشخاص والصلاحيات" |
+| Role page | `/settings/people/roles/new`, `/settings/people/roles/:id` | |
 | People | `/settings/people` | Existing screen; the role select gains the written roles |
-| One person's permissions | `/settings/permissions?user=` | Existing route, renamed "صلاحيات الأشخاص" so it is not confused with "الأدوار" |
+| One person's access | a dialog on their row | Read only |
 
 ## Roles list
 
-- Header: "الأدوار", one line on what a role decides, and the primary "دور جديد". At 100 roles the button is off beside "بلغت 100 دور. احذف دوراً لتكتب آخر."
-- Two groups: **"أدوارك"** (written, by name, "6 من 100") and **"جاهزة"** (مدير, مشاهد, with a lock; "لا تُعدَّل ولا تُحذف").
-- A row is two lines, not a table row: the name (600), then **the role sentence**; at inline-end the holder count with their first names, and edit and delete. The whole row opens the editor.
-- Delete never opens a modal. With no holders: a strip under the row, "حذف دور «…» نهائياً؟ لا أحد له هذا الدور", a danger button and "إلغاء" (focus). With holders it is refused in the same place: why, and each holder with email, a "معطّل" tag when disabled, and "غيّر دوره" to their row on the people screen. A `409 role_in_use` that arrives after the strip opened shows the same strip.
-- States: skeleton rows; error with retry; no written roles yet (what a role is for, one example, "اكتب أول دور"); data.
+One list: written roles, then the admin role. A row is the role's name, its sentence and its holders, and opens the role's page. See `DESIGN.md`, "Roles".
 
 ## The role sentence
 
@@ -69,7 +65,7 @@ One sentence says what a role (or a person) can do, in three parts: **views**, *
 - A granted folder with folders under it says "ويشمل 10 مجلدات تحته، وما يُنشأ لاحقاً". A folder above a grant says "يرى اسمه فقط". A row whose grant is removed stays on screen until save.
 - The foot always says "المنحة على مجلد تشمل كل ما تحته، ومنه ما يُنشأ لاحقاً.", and in "ما يمنحه" how many projects are outside the role.
 - **Databases ("تصفح الجداول"):** one switch per database, with its engine. Independent of folders. The warning of the sentence repeats under the list.
-- **Beside the tree:** the holders (links to their permissions), and four lines on what building allows and does not.
+- **Beside the tree:** the databases, the holders (links to their rows on the people page) and, for a role that builds, what building allows. Under them, what the assistant may see through the role, and deletion, refused with its reason while someone holds it. The admin role's page shows its holders and the assistant line.
 - States: skeleton; error ("لم تصل المجلدات وقواعد البيانات") with retry; a new role (every project, collapsed, nothing granted); a role that grants nothing in "ما يمنحه"; data.
 
 ## People

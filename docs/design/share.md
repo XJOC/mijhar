@@ -1,6 +1,6 @@
 # Export and public links: proposed rules and needs
 
-> Proposal, not a decision. The design session moves the rules below into `DESIGN.md` once the owner accepts `docs/design/share-comp.html`, and the manager moves the data, API and import needs into `PROJECT_PLAN.md`. Nothing here is built yet.
+> An earlier proposal for what is built since. `DESIGN.md` (The PDF page, Public link, Public links list) holds where they differ.
 
 Why: PROJECT_PLAN 2.14 item 7. Today a card exports CSV and nothing else, and a dashboard reaches only people with an account. Managers send numbers to people outside the screen (a PDF in a message, an Excel to a colleague), and some dashboards must be read by a partner with no account.
 

@@ -264,7 +264,7 @@ A board reads like a printed page: one number stands on the brand's colour, huge
 
 The **frame** (`bg`) is tinted: the top bar, the sidebar and the ground. What a page stands on is `page`: the frame's ground, or on a joined board one sheet of panel (`.on-sheet`). At the start of the screen sits one sidebar of places: home, favourites, projects with their nested folders, and the way to the databases. The page shows what is in the place (the One List Rule, under Navigation). An admin sees the same clean board as a viewer, and opens a card's editor from the card itself.
 
-**The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the dashboard editor's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
+**The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the board edit page's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
 
 Text is 14 to 16px nominal, set for Arabic, and colour is spent on meaning. Arabic is its native language.
 
@@ -320,7 +320,7 @@ A second colour is refused when its chroma is below 0.04, because it would merge
 - **Grid** (grid): chart gridlines and the row rules inside tables. **Skeleton** (skel): loading bars.
 
 ### Named Rules
-**The Accent Answers Rule.** The accent marks an answer (the lead card, the leading mark, the first series), the selected ring, the active-tab underline, links and focus. It is never a button's fill (sign-in excepted), a background of the frame, a navigation state or a status colour.
+**The Accent Answers Rule.** The accent marks an answer (the lead card, the leading mark, the first series), the selected ring, the active-tab underline, links and focus. It is never a button's fill (sign-in excepted), a background of the frame, a navigation state or a status colour. The builder's steps have colours of their own (The Step Colour Rule, under Question builder).
 
 **The Three-Token Accent Rule.** The accent is never one value. Each theme carries a fill, a text variant, and an on-accent colour, and a client-chosen accent is accepted only when all three pass WCAG AA in both themes.
 
@@ -330,7 +330,7 @@ A second colour is refused when its chroma is below 0.04, because it would merge
 
 ## Typography
 
-**UI and figure font:** Alyamama, from Google Fonts, 400 to 700, for Arabic script and for the digits and number signs (`font-ui`, `font-figure`). The digits come from a small file of their own and are all one width. Latin letters and punctuation in interface text use the Latin of IBM Plex Sans Arabic, bundled at 400/500/600 (then system-ui, sans-serif)
+**UI Font.** The UI and figure face is Alyamama, from Google Fonts, 400 to 700, for Arabic script and for the digits and number signs (`font-ui`, `font-figure`). The digits come from a small file of their own and are all one width. Latin letters and punctuation in interface text use the Latin of IBM Plex Sans Arabic, bundled at 400/500/600 (then system-ui, sans-serif)
 **Code:** JetBrains Mono (with ui-monospace, monospace), for code, SQL, table and column names, ids in code, emails and keys. Arabic letters inside mono text (a column alias, a string in SQL) fall back to Alyamama at its optical size, never to a system face
 
 **Character:** Alyamama, the owner's chosen face, makes a figure and its sentence one voice. Its Latin reads as a serif, so Latin words in interface text ("CSV", initials, Latin user names) use the Latin of IBM Plex Sans Arabic.
@@ -374,9 +374,9 @@ Each dashboard tab is a board of its own that follows every rule here. A heading
 
 Arrange mode sets card place and size; the card editor sets size too. A card of an arranged tab sits in its saved column and row, and the cells it leaves free stay blank: panel on the seamed board, ground on the spaced one. A tab nobody has arranged flows its cards in order. On phones every board reads in order, row by row from inline-start. `width` spans 1 to 24 units. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. The row unit is 192px. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit, but a row that holds a figure card or a text card grows with its words; charts, lists and tables never stretch a row.
 
-A cell is padded 14px on top and 18px underneath, and at each side 20px on a spaced card (16px on phones) or 24px on the sheet (14px on phones). A table and a trend run past this padding to the card's edges, and a table's outer columns start under the card's title. The page is padded 18px on top, 24px at the sides and underneath (14px at the sides on phones). A single fixed choice applies at once unless an edit is pending. Typing and multiple fixed choices wait for Apply, which submits the draft together. Clear filters appears with an applied value and leaves the open tab and unrelated URL parameters intact.
+A cell is padded 14px on top and 18px underneath, and at each side 20px on a spaced card (16px on phones) or 24px on the sheet (14px on phones). A table and a trend run past this padding to the card's edges, and a table's outer columns start under the card's title. The page is padded 18px on top, 24px at the sides and underneath; on phones 14px on top and at the sides, the editors included. A single fixed choice applies at once unless an edit is pending. Typing and multiple fixed choices wait for Apply, which submits the draft together. Clear filters appears with an applied value and leaves the open tab and unrelated URL parameters intact.
 
-Control heights are tokens in `tokens.css`: `topbar` 60px, `field` 44px (inputs and filter chips), `control` 40px (buttons, search, nav rows), `option` 36px (segmented options) and `tool` 32px (card actions). Phones keep their own larger touch steps (40 to 52px).
+Control heights are tokens in `tokens.css`: `topbar` 60px, `field` 44px (inputs and filter chips), `control` 40px (buttons, search, nav rows), `option` 36px (segmented options) and `tool` 32px (card actions). On phones `h-control` and `h-option` are 44px, because a finger needs more room than a pointer: the tokens themselves change.
 
 Responsive behaviour:
 - **1240px and below:** the sidebar narrows to 228px; map grids drop a column (tiles five to four).
@@ -387,7 +387,7 @@ Direction: the page is RTL. The SQL block, result previews, keyboard hints, and 
 
 ## Elevation & Depth
 
-The only `box-shadow` uses are inset rings that mark state (selection and the pressed segment) and a panel-coloured halo around a chart dot. **What floats is the page's own white** (`FLOATING` in `components/menu.ts`): menus, popovers, value lists, side panels and chart tooltips are panel behind a 1px strong seam with 10px corners. A menu's rows are 44px, an icon and its words, and light with `nav-hover`; focus goes back to the button that opened it. A bottom sheet, a dialog and the drawer separate from the page with a scrim. The toast alone is ink with panel text, because it speaks over any ground.
+The only `box-shadow` uses are inset rings that mark state (selection and the pressed segment) and a panel-coloured halo around a chart dot. **What floats is the page's own white** (`FLOATING` in `components/menu.ts`): menus, popovers, value lists, side panels and chart tooltips are panel behind a 1px strong seam with 10px corners. A menu is as wide as its rows, up to 20rem (`Popover`); the menus of the top bar and of a page's actions are bottom sheets over a dimmed page on phones. A menu's rows are 44px, an icon and its words, and light with `nav-hover`; focus goes back to the button that opened it. A bottom sheet, a dialog and the drawer separate from the page with a scrim. The toast alone is ink with panel text, because it speaks over any ground.
 
 ### Named Rules
 **The Tone-Not-Line Rule.** A card has no border and no shadow. Depth and separation come from tone (frame, panel, raised panel) and space, or one shared hairline. Lines separate rows and joined cells, and outline controls and floating panels.
@@ -408,11 +408,18 @@ A button is a bordered label until it is the one primary action.
 - **Secondary (default):** panel fill, 1px strong-seam border, ink text. Hover fills with the raised panel.
 - **Primary:** ink fill and border with panel text. Hover is `ink-hover`. One per region at most; in the editor it is "تشغيل" or "حفظ البطاقة", never both.
 - **Sign-in:** the one button in the accent with on-accent text, 44px and the card's width. Hover mixes 14% ink into the accent.
-- **Danger:** a dashed border in coral at 60%, with coral text. Hover turns the border solid and adds a 12% coral wash. It always sits apart from the other actions, next to a line that says what deletion touches.
+- **Danger:** a dashed border in coral at 60%, with coral text. Hover turns the border solid and adds a 12% coral wash. It is for one taking-away button that stands apart, next to a line that says what it touches.
+- **Quiet danger** (`danger-row`): coral words with no frame, for the taking-away button on each row of a list, where a frame on every row would draw the eye to what is pressed least.
 - **Icon button:** 40px square (32px on a card), raised-panel hover. Each icon button has an Arabic `aria-label`.
-- **Named action** (`NAMED_ACTION`, and `LINE_ACTION` alone on a line): icon and word in ink-2 with no border, 40px tall, `nav-hover` under the pointer. On phones a row of them is one line of columns as wide as their words, 48px tall, the icon over its word.
+- **Named action** (`NAMED_ACTION`, and `LINE_ACTION` alone on a line): icon and word in ink-2 with no border, 40px tall, `nav-hover` under the pointer. Stacked, a row of them is one line of columns as wide as their words, at least 48px tall.
 - **One of a few choices** (`CHOICE`): the same quiet words, the chosen one filled with `nav-on` at 600. The forms of an answer, a card's sizes and the parts of an editor are chosen this way; a tray (below) is for the choices of a form.
-- **Focus:** every interactive element uses a 2px accent outline with a 2px offset.
+- **Focus:** every interactive element uses a 2px accent outline with a 2px offset, and the focus is never dropped:
+  - A button waiting on its request is dimmed and keeps the focus (`WAITING`, `aria-disabled`).
+  - A refused form puts the focus in its first wrong field.
+  - A question asked in the page (delete, remove) takes the focus on its safe answer, and Escape answers no.
+  - A menu takes the focus as it opens and answers the arrows; Escape gives it back (`menuFocus.ts`).
+  - The first Tab of a page starts at its top.
+- **A page's row of actions** (`NAMED_ACTIONS`, a dashboard's head, a question's page and the rows page): for somebody who builds, under 1190px the words shorten (`short-words`) and a long row drops the refresh time, which the button's name still says; under 990px and on phones each icon stands over its word (`stacked`). A reader's few actions stay as they are on wide screens. The page's name stands on one line before the actions keep its side (`NAME_ROOM`); past that they go under it.
 - **Transitions:** colour, 150ms.
 
 ### Segmented control (tray)
@@ -426,7 +433,7 @@ Controls with their own chevron keep it. Multi-selects and list boxes keep their
 
 ### Filter select
 - **Style:** a 44px panel chip with 8px corners and a 1px strong-seam border. The muted field name comes first and the current value second at 600 ("المدينة كل المدن"), with a muted chevron at the end. Hover fills with the raised panel. A linked filter is the same chip.
-- **Phones:** the chip is 52px, the name in label-small over the value, two chips in a row; one left over takes the whole row.
+- **Phones:** the chip is 52px, the name in label-small over the value. As many share a row as their words allow, three short ones on one, and the room left is shared out.
 
 ### Period filter
 Two `date` filters of a dashboard that the admin paired (`range_to`) show as one chip, first in the filter bar. Pairing changes nothing in the cards' SQL: the two filters keep their names, so a Metabase dashboard works as moved. A dashboard without a pair keeps its two date fields.
@@ -503,7 +510,7 @@ A filter whose values come from a query opens a panel of values under its chip. 
     - A list cut at 1,000 does not raise this state: the value may sit past the cut.
 - **Applying:** applying a list updates the link and runs again every card that uses the filter. Each card shows its skeleton meanwhile. A list filter applies from its own panel, together with any typed value waiting in the bar. The bar’s "تطبيق" is for pending text, individual date fields and multiple fixed choices.
 - **Phone (760px and below):**
-  - The chips share rows two by two.
+  - The chips share rows as under Filter select.
   - The panel is a bottom sheet 86vh tall over the scrim, with a grab handle, 18px top corners, a 16px title row with a 40px close button, and a 44px search field.
   - Rows are 48px.
   - The chosen pane becomes a wrap of outlined tokens above the footer, with the pending-change line above the tokens.
@@ -514,7 +521,7 @@ Three screens show an answer: a question's page, the question builder and a dash
 
 - **The answer is the largest thing on the screen.** At 1440 by 900 a question's answer takes at least 60% of the height, and the builder's at least 45% with a measure, a breakdown and a condition chosen. A single figure fills its stage; it is never small text in an empty panel.
 - **Every common action shows its name** (see Named action), and one is primary at most. Only rare or destructive actions go in "…". Nothing a person needs appears on hover alone.
-- **One place for each thing.** A page's name and its actions share the first line. The name keeps at least 240px beside them; one longer than 28 letters asks for 384px and so takes a line of its own on a laptop (`nameRoom`). Under them one line holds the filters, a board's tabs or a question's facts (rows, period, "الصفوف غير مكتملة"), the forms of the answer and, last, "تحديث". The answer is the rest. No panel repeats what another shows.
+- **One place for each thing.** A page's name and its actions share the first line (see Buttons, a page's row of actions). Under them one line holds a board's tabs and filters, or a question's facts (rows, period, "الصفوف غير مكتملة"), the forms of the answer and, last, "تحديث". The answer is the rest. No panel repeats what another shows.
 - **Freshness is on its button.** "تحديث 09:14" says when what is on the screen arrived and asks for it again; its accessible name says what it covers. No page has a line of its own for the time.
 - **Several numbers in one row** (see KPI cell) stand one under another on the stage, between hairlines, all in one size.
 - **The answer stage** (`.answer-stage` in `tokens.css`): the box an answer fills. It sets `--figure-max`, and the figure grows with its container up to it (`min(232px, 26dvh)`; see Card figure). A stage that holds a number stands on the field and writes in `on-field`, its trend included (see The lead card). Its padding is 24px at the sides (16px on phones) and 18px underneath.
@@ -523,8 +530,9 @@ Three screens show an answer: a question's page, the question builder and a dash
 
 ### Cards / Containers (board cells)
 - **Shape:** spaced, a borderless card with 18px corners; seamed, a square cell with its hairline (see Layout).
+- **On phones** a half-width card with no neighbour takes the whole row, and its number is written as large as those that share a row.
 - **Background:** panel, or field for the lead card. A query card does not change on hover.
-- **Header:** the card title, then in muted text the period of a KPI series ("ديسمبر 2026"), or the year and the unit a chart's labels leave out ("2026، بالريال"), then two buttons at inline-end that are always there: "كبّر", which opens the card on the answer stage over the page, and "⋯" (`aria-label` "إجراءات البطاقة") with every other action by name. An active alert bell stands before them. They draw at 32px with 18px icons, lighter until the pointer or the keyboard is in the card, and are 44px targets. In a card half a phone wide "كبّر" is the first row of the menu, so the title keeps the line. The menu keeps one order: for whoever edits, "تعديل البطاقة" (it opens the card editor), then the card's question, refresh, the download formats after a seam ("تنزيل CSV", "تنزيل Excel", "تنزيل PDF"), and the alert. Its foot says when the card's result arrived. A card of a shared metric or of a comparison of periods has no download, no saving and no alert, enlarged too.
+- **Header:** the card title, then in muted text the period of a KPI series ("ديسمبر 2026"), or the year and the unit a chart's labels leave out ("2026، بالريال"), then two buttons at inline-end that are always there: "كبّر", which opens the card large over the page, and "⋯" (`aria-label` "إجراءات البطاقة") with every other action by name. An active alert bell stands before them. They draw at 32px with 18px icons, lighter until the pointer or the keyboard is in the card, and are 44px targets. A narrow tile (200px and less, such as one of two on a phone) has "…" alone, with "كبّر" first inside it, and its head is as tall as two title lines, 60px on computers and 56px on phones, so the figures of neighbours share a line. On a phone a period with no room beside its title goes under it. The menu keeps one order: for whoever edits, "تعديل البطاقة", then the card's question, refresh, the download formats after a seam ("تنزيل CSV", "تنزيل Excel", "تنزيل PDF"), and the alert. Its foot says when the card's result arrived. A card of a shared metric or of a comparison of periods has no download, no saving and no alert, enlarged too.
 - **Freshness:** the board's "تحديث" carries the time of the oldest answer on show. A card carries no time of its own.
 - **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in one Arabic sentence and offers "إعادة المحاولة"; an admin also gets "فتح في المحرر". It shows no machine code (the Editor-Only SQL Rule). *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
 
@@ -534,7 +542,8 @@ The first card of a tab that runs a query, in the board's order, when it is a KP
 ### Plots that write their own values
 A plot of one series writes names and values on its marks instead of drawing axes and grid lines:
 - **Columns:** value above and name inside the foot (`flat`), name below columns too short (`flat-under`), or both inside, reading up, when flat words do not fit (`upright`). The leading column (the longest, or the one a filter holds) takes the series' colour and the rest are `pale`; the one under the pointer takes the colour too. A column takes 84% of its slot, up to 112px. One period alone stands as a column, since a line of one point says nothing.
-- **Line and area:** on zero (`body`), a lone line over a 16% fill and an area solid, periods named at the foot. The highest point is dotted and named; the last is written beside the plot's end, over its period from 420px.
+- **Line and area:** on zero (`body`), a lone line over a 16% fill and an area solid, periods named at the foot. The highest point is dotted and named; the last value is written beside the plot's end, in the colour read on an area where it stands on one. Words over a mark that a filter holds lean to the side its slope leaves open.
+- **Foot names:** the first and last period are always named where they fit, the rest an equal step apart. Days or weeks that run over several months are named by those months (`foot.ts`).
 - **Axes:** every other plot: several series, a negative value, columns too thin for words, under 220 by 96px, or a line whose lowest value is over half its highest, which keeps its own range.
 - **Words:** bold, in the unit of the largest, three digits that matter ("413 ألف", "1.26 مليون"; plain below 100,000). Tooltip and table hold the exact figure. Money carries the riyal symbol; where no value does, "بالريال" stands beside the plot.
 - **Rule:** `pale` never marks a mark with no value written on or beside it.
@@ -544,9 +553,11 @@ The card title, then the figure, then the change as one sentence: "أعلى بـ
 
 - **Which number:** the column the card names (`y`), else `current_value`, measured against `previous_value`. When nothing says which, every column of the first row is a number of its own under its name (the person's for it, in their order), all in one size. A one-row card reads them across and a taller one down, side by side only where each has 136px; on a phone they stand one under another. The page, the print, the email and the alert read the same rule (`kpi.ts`, `reports/rows.rs`).
 - **A value that is not a number** is written smaller; a date in words.
+- **A figure that is not zero never reads as zero.** One too small for its decimals is written from its first digits, a mark too small for the unit of its axis takes its own unit, and a change or share under a tenth of a percent keeps one digit.
+- **How a comparison was reckoned** is written with every digit, so that the sum holds.
 
 ### Line chart
-One series takes its face from "Plots that write their own values". With axes, a lone line is 3px; several are 2.5px, and a comparison series is 1.5px in prev; strokes do not scale. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart when there are two series or more. Hovering shows a 1px strong-seam crosshair, a 10px accent dot and the tooltip, a floating panel with the date and each value; with one series it is one line, the name and the value. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
+One series takes its face from "Plots that write their own values". With axes, a lone line is 3px; several are 2.5px, and a comparison series is 1.5px in prev; strokes do not scale. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart when there are two series or more, on phones too. Hovering shows a 1px strong-seam crosshair, a 10px accent dot and the tooltip, a floating panel with the date and each value; with one series it is one line, the name and the value. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف"). Words on an axis are drawn in their own direction.
 
 ### Pie ring
 
@@ -578,7 +589,8 @@ The KPI type gains a mode. "قيمة واحدة" is today's KPI (one row, one co
   - 1 row and 400px of content or wider: beside the figure block, at inline-end.
   - 1 row, narrower: a short body under the figure when 8px or more are left, otherwise none.
   - 2 rows or more: under the figure, across the cell.
-  - Hovering marks a pair: the point under the pointer filled, the one before hollow in `prev`, joined by a dashed `prev` rule at the earlier height, and a tooltip with both values and the change. The tooltip sits beside the pair, never over it: after the current point, or before the previous one past 55% of the width, and at the plot's bottom when the pair is in its upper half.
+  - On the answer stage, from 150px tall, the highest period is named above its point while nothing is marked.
+  - Hovering marks a pair: the point under the pointer filled, the one before hollow in `prev`, joined by a dashed `prev` rule at the earlier height, and a tooltip with both values and the change. The tooltip sits beside the pair, never over it: after the current point, or before the previous one past 55% of the width, and at the plot's bottom when the pair is in its upper half. It stands in the top layer, where a small card cannot cut it. A finger's press marks the point until it presses elsewhere or the page scrolls.
 - **Rows:** fewer than 2 rows shows the figure without a change line. A NULL value takes the KPI's NULL rule.
 
 ### Progress bar
@@ -603,18 +615,18 @@ A new type for ranked categories, many rows, or up to five series. The bar list 
 - **Rows:** each row has the label, then the bars. One series draws the bar list's bar with its value at its end: the leading bar in the series' colour and the rest pale. Two to five series draw 10px bars stacked inside the row, each with its own small value; a comparison series (`previous_*`) draws in `prev` and its value in muted, and the others take the Chart Palette slots.
 - **Long labels:** the label column is as wide as its longest label up to 40% of the cell, and a longer label is cut at its end with an ellipsis and shows whole in its title.
 - **Narrow cell (under 320px):** each row stacks, as in the bar list: the label (and, with one series, its value) on one line, then the bars across the row.
-- **Order and length:** rows keep the query's order (sorting belongs to the SQL). The card shows whole rows only: rows that do not fit are dropped from the end and counted on a muted last line ("و3 غيرها"), never cut in half. The CSV and the editor's rows tab carry every row. This replaces the scroll-inside-the-card rule for this type.
+- **Order and length:** rows keep the query's order (sorting belongs to the SQL). The stage scrolls them, at most 200, and says how many are left; the table has them all. The card shows whole rows only: rows that do not fit are dropped from the end and counted on a muted last line ("و3 غيرها"), never cut in half. The CSV and the editor's rows tab carry every row. This replaces the scroll-inside-the-card rule for this type.
 - **Legend and footer:** the legend sits above the rows when there are two series or more and the cell is 2 rows tall or more, on the phone too, because no axis mark names the series. The footer carries the first series' total over every row, shown or not; a 1-row cell drops the footer so the rows get the room.
 
 ### Bars with a line
 - **One plot, LTR:** time or categories run left to right, as in every Chart.js chart.
 - **Which is which:** the editor sets each value column to "أعمدة" or "خط". By default the first value column is bars and the rest are lines. Bars draw first; lines draw over them with a 6px panel-coloured halo under a 2.5px stroke, so a line stays readable where it crosses a bar.
 - **Colours:** the Chart Palette slots in series order (slot 1 the first bars, slot 2 the first line); a comparison column takes `prev`.
-- **Axes:** one axis when every series shares it. When a line is set "على محور ثانٍ", the bars' axis stays at the left and the line's axis goes to the right, both with the Chart axes rules (at most 4 labels, one unit per axis, 3 labels in a 1-row card), and the gridlines follow the left axis, the right axis's labels sitting on the same gridlines. The editor turns the second axis on by itself when the largest values differ by more than 10 times, and the admin can turn it off.
+- **Axes:** an axis is as wide as its widest label. One axis when every series shares it. When a line is set "على محور ثانٍ", the bars' axis stays at the left and the line's axis goes to the right, both with the Chart axes rules (at most 4 labels, one unit per axis, 3 labels in a 1-row card), and the gridlines follow the left axis, the right axis's labels sitting on the same gridlines. The editor turns the second axis on by itself when the largest values differ by more than 10 times, and the admin can turn it off.
 - **Naming the axes:** above each axis sits the swatch of its series (a square for bars, a short line for a line) and its unit (the riyal symbol, "%"). These marks stay in a 1-row card, where the legend is hidden, so the two scales are never confused.
-- **Legend:** above the plot at inline-start; a line on the second axis adds "المحور الأيمن" in muted.
+- **Legend:** above the plot at inline-start; a line on the second axis adds "المحور الأيمن" in muted, which leaves the legend on cards up to 300px, where the marks above the axes say it. On paper the legend gives the line's side and each series' unit.
 - **Hover:** one crosshair, the hovered bars at full colour and the rest at 55%, a dot on each line, and one tooltip with every series' value. The tooltip flips past 55% of the width, as in the line chart.
-- **Narrow plot (under 260px):** the time axis shows only its first and last labels, anchored to the plot's ends.
+- **Foot:** periods are named as in "Plots that write their own values".
 
 ### Funnel
 - **Rows (default):** each step is a line with its name at inline-start, its count, and its share of the first step at 500 at inline-end ("17.4%"); under it a 10px track in `grid`, the full width of the first step, with the step's accent fill from inline-start. The empty part of each track is what that step has lost since the first.
@@ -637,15 +649,16 @@ Each card that draws on canvas or SVG carries `role="img"` and one Arabic senten
 Each new type follows the board's four states, with skeletons in its own shape: a 24px figure bar and a 12px line (KPI, progress, with a 12px track for progress); a pulsing `skel` arc (gauge); label and bar rows (horizontal bars); name and track pairs (funnel); a block (bars with a line). KPI, progress and gauge are KPI-like: in a 1-row cell their empty and error states are one short sentence and one button, and they do not take the 290px minimum. The others follow the non-KPI rule.
 
 ### Data table
-- **Header:** 44px, 14px muted text at 500, a seam bottom rule. A name stands over its values: text at the start, numbers at the end, in both directions and in every table (card, explorer, previews). Sortable headers are ink-2 buttons whose chevron shows on hover, on focus and while sorted; touch screens show it always.
+- **Header:** 44px, 14px muted text at 500, a seam bottom rule. A name stands over its values: text at the start, numbers at the end, in both directions and in every table (card, explorer, previews). Sortable headers are ink-2 buttons whose chevron shows while sorted. The button is 44px tall, and an order asked at a head replaces the one before.
+- **Widths:** a column of words or amounts takes the room its longest value or name asks, between 22 and 48 spacing units. A column of dates fits its values and its name (up to 200px), and an identifier its values. A width a person set wins.
 - **Rows:** 44px, 15px text, 14px inline padding, grid-colour rules between rows. Hover fills with the raised panel. The outer columns start and end on the padding of the card that holds the table, under its title: the card's own on a board, 20px elsewhere. A selected row is filled with `nav-on`.
-- **Values:** numbers are in the figures' face at 500 and end-aligned; an amount is written with two digits, the exact one on hover. An identifier is a label: as stored, at the start, selectable whole, and its column fits its longest value up to 20 characters. An identifier is `id`, a name ending `_id`, an Arabic name opening with "رقم", or a key from the schema.
+- **Values:** numbers are in the figures' face at 500 and end-aligned; an amount is written with two digits, the exact one on hover. An identifier is a label: as stored, at the start, selectable whole, and its column fits its longest value up to 20 characters. An identifier is `id`, a name ending `_id`, an Arabic name opening with "رقم" before one thing (not before a plural, and not a column marked as an amount), or a key from the schema.
 - **Dates:** a reader's table (a card, an answer, the rows page, the PDF) writes them in words ("20 ديسمبر 2026 21:56", seconds only when not zero). A builder's table (the explorer and the editor's previews) shows them as MySQL prints them. A column whose dates are all the first of a month is written as months ("ديسمبر 2026"), with the exact date on hover. A column of dates fits its longest value. Copy and CSV keep the value as returned.
 - **Other:** a foreign-key value is a link. Status is a 7px dot plus a word. A table on a page of its own sits in an 18px-cornered panel.
 - **Lists of tables** (a database's page, the tables beside the SQL): those a person named first, then those that hold rows, then the empty ones, each by name (`usefulFirst`).
 
 ### Coloured table
-One measure over two breakdowns is a table whose cells carry the measure's strength: `accent` from 5% to 38% of the way to the highest over panel, the one highest cell in the full accent, blanks and negatives without colour (`matrix.ts`). Cells are 4px apart with 5px corners. The names of both axes and the totals stay in sight while it scrolls, and the column side's name with the unit stands over its names. Rows and columns keep the question's order, dates in their own. A name a filter knows has a light dotted underline and is pressed for the filter; the cells are not pressed one by one. Totals stand only under values that make one.
+One measure over two breakdowns is a table whose cells carry the measure's strength: `accent` from 5% to 38% of the way to the highest over panel, the one highest cell in the full accent, blanks and negatives without colour (`matrix.ts`). Cells are 4px apart with 5px corners. The names of both axes and the totals stay in sight while it scrolls, and the column side's name stands over its names; the unit is said by the card's title. A column cut at the edge dissolves over up to 48px and drops its words. A line over the names says how many columns are out of view on each side and leads to them (`columnsInView.ts`). Rows and columns keep the question's order, dates in their own. A name a filter knows has a light dotted underline and is pressed for the filter; the cells are not pressed one by one. Totals stand only under values that make one.
 
 ### Pivot in levels
 The design is `docs/design/pivot-levels.md`. It is drawn as the other tables, without colour. The table scrolls inside its own frame, at most 24rem tall. The column names stay at its top, and in a frame of 16rem or more the row names stay at its side, so no figure is read without both. A row opens and closes with a button 44px tall.
@@ -656,9 +669,10 @@ Each has its own design in `docs/design/`: `data-models.md`, `shared-metrics.md`
 ### Click on a mark (filter and rows)
 A mark filters the dashboard when its card's category column has the SQL name of one of the dashboard's filters and the filter accepts the value. It opens the rows behind it when its card has a rows source (`rows: true` in the dashboard reply) and the value can be sent (up to 1,000 characters; the column name up to 64). The name is the whole mapping; there is no mapping screen, and a click is never configured per click. A card whose `click` is `"off"` has neither action. The KPI, progress bar and gauge have no category and are never clickable. Neither is a NULL or blank value, the folded "أخرى" slice, a comparison series, or a table cell of a column no filter names. A mark that can do neither is plain: no pointer, no hover fill, no tab stop. A table has no category column: its cells open rows only in a column a filter is named after, or in the card's x when it sets one.
 - **Hit area:** a column's whole slot and its label; a bar-list, horizontal-bar or funnel row, whole; a pie slice or its name row; a line's nearest point; a table cell's text, 44px on touch.
-- **Mouse:** one action runs at once, with the pointer cursor; two (filter and rows) open the menu below. The hover tooltip gains a last line after a seam in label-small muted: "انقر لفلترة اللوحة بـ «الرياض»", "انقر لإزالة فلتر «الرياض»" when the filter already holds it, "انقر لعرض الصفوف" for rows alone, or "انقر لعرض الخيارات" when there are two. A row or a column takes `nav-hover` under the pointer; a table cell has a dotted underline and takes the raised panel. A mark with two actions is `aria-haspopup="menu"`.
+- **Mouse:** one action runs at once (a link to another board always opens the menu first), with the pointer cursor; two (filter and rows) open the menu below. The hover tooltip gains a last line after a seam in label-small muted: "انقر لفلترة اللوحة بـ «الرياض»", "انقر لإزالة فلتر «الرياض»" when the filter already holds it, "انقر لعرض الصفوف" for rows alone, or "انقر لعرض الخيارات" when there are two. A row or a column takes `nav-hover` under the pointer; a table cell has a dotted underline and takes the raised panel. A mark with two actions is `aria-haspopup="menu"`.
 - **Touch:** a tap never runs an action. It opens the menu, even for one action, because there is no hover to preview it. The menu is a floating panel (see Elevation) up to 310px wide, centred on the pointer and 12px below it, flipped above when the screen ends first. Its first line is the value (600) and the card's figure in muted text; each item is a two-line menu row with an icon, a verb and a muted line saying where it lands ("عرض الصفوف", "صفوف «الرياض» بفلاتر اللوحة نفسها"); the filter comes first and rows second. A `menu` of `menuitem`s: it takes focus on the first item, Up, Down, Home and End move, Esc closes and returns focus to the mark, and a press outside, scrolling or Tab closes it. The click a tap sends after the menu opened is ignored for 350ms; a menu opened by mouse or keyboard has no such delay.
 - **Writes:** the value replaces the filter's value, as one history entry, so Back undoes it. The same value again clears the filter ("إزالة فلتر «الرياض»").
+- **In the builder** a press on a mark opens its rows in the preview's place, under the names a person gave them, newest first where the table has a date. The drawing stays mounted, and going back returns the focus to the mark.
 - **The lit mark:** while the filter holds a value of this card, that mark stays at full strength and the others drop to 55%, with `aria-current="true"` on it. A line keeps the dot on the lit point; written columns and ranked bars give it the series' colour. In a table the chosen cell is 600 with the inset accent ring.
 - **The note:** one line under the filter bar, drawn as the tab notice is: "فُلترت اللوحة: المدينة الرياض، من «الطلبات حسب المدينة»." with "تراجع" (one level, to the value before the click) and a close button, `role="status"`. It stays until the filter changes another way or it is closed; there is no timer. Undo and clearing, which leave no note, are read from a hidden status line.
 - **Keyboard:** a list, funnel or pie name list is one tab stop (roving tabindex, the lit mark first, else the first); Up and Down move, Home and End jump, Enter or Space clicks. A table moves by cell with the four arrows. A canvas chart (columns, line, area, pie, bars with a line) is one focusable `role="group"` with `aria-roledescription="رسم قابل للنقر"`: Left and Right move along it and show that row's tooltip and highlight, Enter clicks, and a polite line reads "الرياض، 3,120. انقر لفلترة اللوحة بـ «الرياض»". Focus stays on the mark after a click.
@@ -666,7 +680,7 @@ A mark filters the dashboard when its card's category column has the SQL name of
 
 ### The rows page
 Rows are a page of their own, `/dashboards/:id/rows?card=&col=&value=` with the dashboard's filters in the address, so the link reproduces it. It loads on demand and reads its rows in one request when it opens; it keeps nothing once left, so coming back is a fresh read.
-- **Header:** the breadcrumb ends with "الصفوف". The headline names the value ("الصفوف خلف «الرياض»"). One muted line says where it comes from and, when the click came from the board, the card's figure for the value ("من بطاقة «الطلبات حسب المدينة». قيمتها في اللوحة 3,120."); a link opened directly omits the figure. At inline-end: "رجوع إلى اللوحة", "نسخ الرابط مع الفلاتر", a refresh icon button, and "تنزيل CSV". Back goes to the previous page when that was the board, so the mark's place and focus return; otherwise to the board by address.
+- **Header:** the breadcrumb ends with "الصفوف". Its actions are the same named row as the board's (see Buttons). The headline names the value ("الصفوف خلف «الرياض»"). One muted line says where it comes from and, when the click came from the board, the card's figure for the value ("من بطاقة «الطلبات حسب المدينة». قيمتها في اللوحة 3,120."); a link opened directly omits the figure. The actions are "رجوع إلى اللوحة", "نسخ الرابط", "تحديث" and "تنزيل CSV". Back goes to the previous page when that was the board, so the mark's place and focus return; otherwise to the board by address.
 - **Conditions:** a row of read-only chips in the filter chip's shape without its chevron: the clicked condition first, with the accent border, then the dashboard's filters that hold a value. A muted line says they are the dashboard's own. The page has no filter controls, and the clicked condition cannot be removed.
 - **Table:** the card's table in an 18px-cornered panel, without sorting or search, because the order is the rows source's own. Every column the source returns stays, in its order; the clicked column is muted. The panel scrolls inside itself: at most 560px, at least 300px (on a phone it takes the screen under the header, and scrolls both ways).
 - **Footer:** the count ("284 صفاً"), or at the limit "أول 1,000 صف. ملف CSV يحوي صفوفاً أكثر، حتى حد القاعدة." (the server cuts at 1,000 rows or 256 KB and says so), and "جُلبت 09:14:08".
@@ -677,7 +691,7 @@ Rows are a page of their own, `/dashboards/:id/rows?card=&col=&value=` with the 
 ### Dashboard tabs
 A dashboard is either one board, as today, or a set of two or more named tabs. Each tab is a board of its own. Filters belong to the whole dashboard, never to a tab.
 
-- **Place:** the filter bar and tabs share a row when both fit, with the dashboard-wide filters at the start and tabs at the end. At narrower widths, the tabs sit below the filters. Phones keep the sticky strip above the board. Filter actions on phones get their own row so the selected values stay readable.
+- **Place:** the tabs stand before the filters on the board's one bar (`BoardBar`, see Navigation, Dashboard head), and the two wrap onto two lines when they do not fit. On phones the strip sticks above the board.
 - **No tabs, no strip:** a dashboard with no tabs shows no strip and no empty space for one. A dashboard is never left with a single tab: deleting the second-to-last tab returns it to an untabbed board.
 - **Strip:** a 44px row with a seam bottom rule across the main column. Tabs are text buttons with 22px between them, in 15px muted text; hover turns ink. The open tab is ink at weight 600, with a 2px accent underline that sits on the seam. The underline slides to a newly opened tab over 200ms with the standard ease, and reduced motion snaps it.
 - **Long names:** a tab name stays on one line, up to 26ch, then ends in an ellipsis; the full name is its `title` and appears whole in the all-tabs menu. The strip never wraps to a second row.
@@ -687,7 +701,7 @@ A dashboard is either one board, as today, or a set of two or more named tabs. E
 - **Keyboard:** the strip is a `tablist`. Arrow keys move focus between tabs (in RTL, ArrowLeft goes toward inline-end), Home and End jump to the ends, and Enter or Space opens the focused tab. Activation is manual, so arrowing past a tab never runs its queries.
 - **Phone (760px and below):** the strip sticks under the 52px top bar on the page's colour and bleeds to the screen edges. Tabs are 44px tall in 16px text, names end in an ellipsis at 22ch, and "كل التبويبات" shows only its count and chevron.
 - **States:**
-  - *Empty tab:* a 290px panel with 18px corners: "لا بطاقات في هذا التبويب بعد" and a line that says where the cards are. An admin also gets "إضافة إلى «<tab>»", which opens the dashboard editor on that tab. The refresh button and freshness line are hidden.
+  - *Empty tab:* a 290px panel with 18px corners: "لا بطاقات في هذا التبويب بعد" and a line that says where the cards are. An admin also gets "إضافة إلى «<tab>»", which opens the board edit page on that tab. The refresh button and freshness line are hidden.
   - *Text-only tab:* no skeletons, no freshness line, and no refresh button, because nothing runs.
   - *Dashboard loading:* skeleton bars for the breadcrumb, title, description, two filters, four tab names on the strip's seam, and the board's cells.
   - *Dashboard error:* the breadcrumb stays; a 290px panel says "تعذّر تحميل اللوحة" with the cause in one sentence and "إعادة المحاولة". No strip is drawn, because the tabs are unknown.
@@ -698,7 +712,7 @@ A heading names a section of a tab's board.
 - **Shape:** it is not a cell. The board breaks at a heading: the cards before it close one board segment, the heading sits on the ground, and the cards after it open a new segment. This holds for both shapes.
 - **Type:** Title (600, 18px, 1.45, balanced wrapping) in ink. 26px above it (22px on phones), 10px below; 4px above when it opens the tab.
 - **Size:** always the full width of the board and one line of its own. It has no width or height setting.
-- **No tools:** no edit, refresh, download, freshness, or run time. An admin edits it from the dashboard editor.
+- **No tools:** no edit, refresh, download, freshness, or run time. An admin edits it from the board edit page.
 - **Text:** plain, one line, up to 120 characters, no formatting.
 
 ### Text card
@@ -707,7 +721,7 @@ A text card is a note on the board: how a figure is counted, where the data come
 - **Shape:** a board cell like any other, in the board's shape and padding. Width 1 to 24 and height 1 to 3 rows, as for query cards. It has no card title or header.
 - **Type:** body (16px, 1.7) in ink-2, measure up to 68ch. Bold is weight 600 in ink. Italic is the face's italic. Headings inside the text are 18px 600 (`###`) or 15px 600 (`####`) in ink, 14px above and 8px below. Paragraphs are 8px apart. Lists indent 1.3em at inline-start, with muted markers. Links use the accent text with the standard underline offset and open in a new tab.
 - **Overflow:** text longer than the cell scrolls inside it, as other content does. On phones a text card takes the height of its text, so nothing scrolls inside it.
-- **Tools:** none of the query tools (no refresh, download, or run time). An admin sees one quiet 32px "تعديل النص" action, always there, at the cell's top inline-end corner. On phones it is hidden; the dashboard editor is the way in.
+- **Tools:** none of the query tools (no refresh, download, or run time). An admin sees one quiet 32px "تعديل النص" action, always there, at the cell's top inline-end corner. On phones it is hidden; the board edit page is the way in.
 - **States:** a text card has no loading, empty, or error state: its text comes with the dashboard.
 
 ### Allowed formatting (no library)
@@ -726,26 +740,25 @@ The author writes plain text with a small set of marks, and the board renders it
 
 The same marks are the storage format, so an imported Metabase card keeps its text as written.
 
-The dashboard header names its actions in this order: edit (primary) and add card, arrange, copy link, "تنزيل", public link, refresh, "…". Edit and add card are not on phones; the others there stand as an icon over its word.
+### Board edit page
+`/dashboards/:id/edit` (`DashboardEditorPage`), for whoever builds in the folder: the board drawn small, where every part is pressed to change it. What a press opens stands under it in a white panel (`OpenPanel`), outlined on the seamed page.
+- **Head** (`BoardAbout`): the name, the description and «عرض اللوحة», which opens the board on the tab open here. One pencil after the name changes name and description together.
+- **Filters** (`FiltersSection`): the chips a reader sees, closed until pressed, then «أضف فلتراً». The open filter's settings stand under them with «إلغاء», «إزالة» and «حفظ الفلاتر», which saves them all and stays while anything is unsaved. A save that finds a wrong filter opens it.
+- **Plan** (`PlanHead`, `BoardPlan`): the open tab in the board's columns and card shape, each card in its place, the lead on the field. A tile (`PlanTile`) has the card's name, which covers the tile and leads to its editor or its saved question, its type's sign and word (see Arrange mode), and its tools. Sizes and order change here nowhere: «رتّب» over the plan does that, and the line under the tabs says so. «أضف بطاقة» is the primary: a query card, a saved question, a text or a heading.
+- **Card tools** (`TileTools`): an icon that moves the card to another tab through the device's own list, and a bin. The delete is confirmed in a panel beside the bin, which says how many alerts go with the card. A locked card has a lock in place of both.
+- **Tabs** (`EditorTabStrip`, `TabMenu`): an untabbed board has «تبويب جديد», which puts its cards in a first tab «عام», adds an empty second one and opens the first name for editing. A tab is renamed by a double click or its menu (Enter saves, Esc cancels; 1 to 60 characters, unique), and moved by dragging or by «نقل قبل» and «نقل بعد» in the menu (WCAG 2.5.7). «حذف التبويب» asks under the strip whether its cards move to another tab (the default) or go with it, and warns when one tab would remain, which makes the board untabbed again. Every tab change saves at once, and a status line says what was saved or why not.
+- **Foot** (`DeleteDashboardSection`): «نقل اللوحة إلى المهملات», confirmed on the folder page, or the lock's sentence.
 
-### Dashboard editor: tabs and cards
-The dashboard editor (`/admin/dashboards/:id`) keeps its sections. Its cards section becomes "التبويبات والبطاقات".
-
-- **Untabbed dashboard:** a card says "اللوحة بلا تبويبات." with a secondary "تقسيم إلى تبويبات". Splitting puts every current card into a first tab named "عام" and adds an empty second tab, then opens the first name for editing.
-- **Strip:** the same strip as the board, in edit form. Each tab is a 40px button with its name; the open tab shows a 32px "⋯" button beside its name (other tabs show it on hover or focus). After the last tab, a quiet "تبويب جديد" button adds a tab at the end, opens it, and puts its name into edit.
-- **Rename:** double-click a name, or "إعادة التسمية" in its menu. The name becomes a 30px input with an accent border. Enter saves and Esc cancels. Names are 1 to 60 characters and unique within the dashboard. An empty or taken name keeps the field open with the reason in coral under the strip. Leaving the field with an invalid name keeps the old name and says so.
-- **Order:** drag a tab along the strip; the tab under the pointer takes the accent wash and inset accent ring as the drop target. The menu also has "نقل قبل «<tab>»" and "نقل بعد «<tab>»", so order changes without dragging (WCAG 2.5.7).
-- **Delete:** "حذف التبويب" in the menu, in coral, below a seam. It opens an inline panel under the strip (strong-seam border, panel): "حذف تبويب «<tab>»؟" and the card count in words. When the tab has cards, the admin chooses "انقلها إلى تبويب" with a select of the other tabs (the default), or "احذفها معه نهائياً". Moved cards join the end of the chosen tab at their own sizes. When only one tab would remain, a warn line says the dashboard returns to an untabbed board. The panel ends with the danger "حذف التبويب" and "إلغاء".
-- **Card list:** below the strip, "بطاقات «<tab>»" with its count, and the region's one primary action, "إضافة إلى هذا التبويب", which opens a menu: "بطاقة استعلام" (the card editor), "نص", and "عنوان" (the text editor). Each row (60px) has the type icon, the title (a text card shows its first line), and a muted line with the type and size in words ("مؤشر، عمود واحد وصف واحد"). At inline-end: a "التبويب" select that moves the card, the card's size, and a delete button that confirms in place.
-- **Move a card:** choosing another tab in the row's select moves the card to the end of that tab, fades the row out over 160ms, and says "نُقلت «<card>» إلى آخر «<tab>»." The card editor gains the same "التبويب" select in its settings column, above "الحجم في اللوحة".
-- **Saving:** every tab change saves at once, as card rows do today. A status line under the strip names what was saved, in up green; failures name the cause in coral.
-- **Phone:** the strip scrolls and fades as on the board, and "تبويب جديد" becomes a 40px plus button with its `aria-label`. Each card row stacks: icon, title and delete on the first line, then the full-width "التبويب" select.
+**Filter values source.** A filter's fields are its name in SQL (LTR, with the hint of how cards write it), the label a viewer reads, the value's kind, one or several, and the period it closes. Then the source: «يكتبها المشاهد», «قائمة ثابتة» (one value per line) or «من استعلام», with a line on what each means. A filter sends only the source it shows, and switching keeps what the others held until the save.
+- **A query** has its database, a short SQL block (see SQL block) and «معاينة القيم» with the time and count of the last preview. Its hint says it cannot use dashboard filters such as `{{region}}`.
+- **The preview** runs the unsaved SQL, never from the cache, and stands beside the form where both fit. It says which column is sent and which shown, then «كما يراها المشاهد», the chip and panel drawn inert, or «القيم», a table of the first rows. Over 1,000 values it says the list is cut; a wrong number of columns gets the viewer's own sentence; older than the SQL, it dims.
+- The preview button leads before the first preview, after an edit of the SQL and after a failure; else the save leads while there is something unsaved. The two are never both primary.
 
 ### Text editor
-Text and heading cards have their own editor (`/admin/dashboards/:id/widgets/new?kind=text` or `kind=heading` for a new card, and `/admin/widgets/:id` for a saved one, which opens the editor that fits the card). It is the card editor's workbench without a database, SQL, or run. Text and headings need neither, so nothing on this screen runs a query.
+Text and heading cards have their own editor (`/dashboards/:id/cards/new?kind=text` or `kind=heading` for a new card, and `/cards/:id/edit` for a saved one, which opens the editor that fits the card). It is the card editor's desk (`DeskFrame`) with a text in the question's place. It has no database, SQL or run, because nothing on this screen runs a query.
 
-- **Focus and header:** as in the card editor: no sidebar above 760px, a breadcrumb back to the dashboard editor, and a headline naming the task ("بطاقة نص جديدة", "تعديل بطاقة عنوان"). At inline-end: the note, "إلغاء", and "حفظ البطاقة", primary only when there is an unsaved change. Save is disabled while the text is empty, and the note says why.
-- **Settings column** (304px, 272px at 1240px and below):
+- **Focus and header:** as in the card editor: no sidebar above 760px, a breadcrumb back to the board edit page, and a headline naming the task ("بطاقة نص جديدة", "تعديل بطاقة عنوان"). At inline-end: the note, "إلغاء", and "حفظ البطاقة", primary only when there is an unsaved change. Save is disabled while the text is empty, and the note says why.
+- **Side** (368px, 320px at 1240px and below):
   - *النوع:* "نص | عنوان" as a full-width segmented control, for a new card only.
   - *التبويب:* the tab select, when the dashboard has tabs.
   - *الحجم في اللوحة:* six width presets and height صغير/متوسط/كبير for text. For a heading, one line: it spans the board in a line of its own.
@@ -755,7 +768,7 @@ Text and heading cards have their own editor (`/admin/dashboards/:id/widgets/new
 - **Phone:** one column: writing, preview, then settings. Cancel, Save, and the note sit in the sticky bottom bar. The preview line adds that on phones the card takes the screen's width and the text's full height.
 
 ### SQL block
-The card editor, a SQL question, the builder's "عرض SQL" and the dashboard editor's filter source show it, and nothing else does. The SQL block is a panel inside a strong-seam frame with 10px corners. It is always LTR, 14px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. The field one writes in opens at 5 lines, grows with the text to 10, then scrolls. It uses the syntax token set.
+The card editor, a SQL question, the builder's "عرض SQL" and the board edit page's filter source show it, and nothing else does. The SQL block is a panel inside a strong-seam frame with 10px corners. It is always LTR, 14px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. The field one writes in opens at 5 lines, grows with the text to 10, then scrolls. It uses the syntax token set.
 
 ### Navigation
 The full rules, routes and needs are in `docs/design/navigation.md`. There is no reference page for the sidebar: this section is the design.
@@ -786,20 +799,20 @@ The full rules, routes and needs are in `docs/design/navigation.md`. There is no
 - **Databases page:** `/data` is a grid of the databases the person may browse: the monogram, the name as a link covering the cell, the engine in code, and "معطّلة" for an admin's database that is off. Under the headline, the count; at inline-end for an admin, "اتصالات قواعد البيانات" to `/settings/databases`. No filter and no sort, and listing them reads no schema. With none, an admin reads where to add the first and anyone else is sent home. Loading is five skeleton cells; an error is the message with "إعادة المحاولة".
 - **Database page** (`/data/:id`). The "استعلام SQL" action sits opposite the database name. It opens a new SQL question with that database already selected when the user can query it and has a folder to save in. The "تصفية الجداول" field has its own row directly above the tables and fills the available width on phones. Named tables come first, then those that hold rows, then the empty ones, each by name. A cell shows the person's name for the table with its own in code beside it, "نحو 128,400 صف", and a 2px muted rule of its row count on a log scale against the largest table. A table is a page of its rows. Both pages start their trail with "قواعد البيانات", a link to `/data`.
 - **Map grids:** the grids of home, a folder page, `/data` and `/data/:id`, their skeletons included, follow the organisation's card shape. Seamed: tiles and cells share their seams in a grid as wide as its cells, and a short last row is its own strip under the grid's start side, so no empty cell is ever drawn. Spaced: borderless cards with 18px corners, as far apart as a spaced board's. A page or a board with nothing on it is one 18px-cornered panel at least 384px tall (290px on phones) that says what that means, what to do, and offers the way to do it to whoever can (`EmptyBlock`); a page that is missing or failed takes the same panel. Tables of rows and the settings screens keep their own shape. While a page loads or after it fails, its headline stands alone: no counts for data that has not arrived.
-- **Dashboard head:** the title with its star and public tag, and on its line the actions by name: "تعديل اللوحة" (primary), "أضف بطاقة", "رتّب", "تنزيل", "مشاركة", "تحديث" with its time, and "…" for the rest. A viewer has "نسخ الرابط", "تنزيل" and "تحديث". The description, when there is one, is a muted line under the title. The filters and the tabs share the next line, and it stays at the top of the board while it scrolls, with the dashboard's name joining it once the title has left, before the filters where they leave it room. When it would take more than a quarter of the window, the phone's top bar counted, the filters scroll away and the name and tabs stay.
-- **Enlarged card:** "كبّر" opens a card on the answer stage in a full-window native dialog: its title, the applied filters in words, the forms of its answer, its actions by name, and "إغلاق". It draws the result already on the board and sends no query. Escape closes it and focus returns to the card. A card that shows a saved question also has "افتح السؤال".
+- **Dashboard head:** the title, whose star follows its last word, with the public tag, and on its line the actions by name: "تعديل اللوحة" (primary), "أضف بطاقة", "رتّب", "تنزيل", "رابط عام", "تحديث" with its time, and "…" for the rest. A viewer has "نسخ الرابط", "تنزيل" and "تحديث". On phones "رتّب" moves into "…". The description, when there is one, is a muted line under the title. The tabs and the filters share the next line, and it stays at the top of the board while it scrolls, with the dashboard's name joining it once the title has left, before the filters where they leave it room. Presses go through the bar's empty room to what is under it. When it would take more than a quarter of the window, the phone's top bar counted, the filters scroll away and the name and tabs stay.
+- **Enlarged card:** "كبّر" opens a card on the answer stage in a full-window native dialog: its title, the applied filters in words, the forms of its answer, its actions by name, and "إغلاق". It draws the result already on the board and sends no query. Escape closes it and focus returns to the card. A card that shows a saved question also has "افتح السؤال". On phones the links to the editor and the question are one word each.
 - Page titles are Board title (Headline on phones). The breadcrumb is left out while the sidebar shows the place, except on phones. The star and public link status sit beside the dashboard name. Refresh stays visible for tabs with runnable cards. Folders and dashboards have distinct glyphs and the databases link has its own divider.
 - **Settings:** the pages are listed in the sidebar while one of them is open (above). Folders are managed on their own pages, not on a database's page. The people page shows the permissions each person receives from their role. Administrators edit folder and database grants in the role editor.
 
 ### Search
-Search finds a dashboard, a card, a table, or a folder by name and shows where it lives. It is one dialog, opened from the top bar or by ⌘K on Apple devices and Ctrl K elsewhere; the shortcut also closes it. It creates nothing and runs no commands. The reference page is `docs/design/find-comp.html`; where they differ, this section holds.
+Search finds a dashboard, a saved question, a card, a table, or a folder by name and shows where it lives. It is one dialog, opened from the top bar or by ⌘K on Apple devices and Ctrl K elsewhere; the shortcut also closes it. It creates nothing and runs no commands. The reference page is `docs/design/find-comp.html`; where they differ, this section holds.
 
-- **Trigger:** the top-bar field (up to 480px) reads "ابحث عن لوحة أو بطاقة أو جدول أو مجلد", and drops "أو جدول" when the person may browse no database. The hint is an LTR kbd. At 760px and below it is a 40px icon.
-- **Dialog:** a native modal, 640px wide and 72px from the top, on the panel with a strong-seam border, 10px corners and the 50% scrim, with no shadow. At most `min(600px, 100vh − 104px)` tall, and only the list scrolls. It settles from 6px above over 180ms. The input row is 52px with 18px text and "Esc" at its end. On phones it fills the screen: a 56px input row ending with "إلغاء", and no keyboard footer. Escape, the scrim, or "إلغاء" close it, and focus returns to the trigger.
+- **Trigger:** the top-bar field (up to 480px) reads "ابحث عن لوحة أو سؤال أو جدول", and drops "أو جدول" when the person may browse no database. The hint is an LTR kbd. At 760px and below it is a 44px icon.
+- **Dialog:** a native modal, 640px wide and 72px from the top, on the panel with a strong-seam border, 10px corners and the 50% scrim, with no shadow. At most `min(600px, 100vh − 104px)` tall, and only the list scrolls. It settles from 6px above over 180ms. The input row is 52px with 18px text and "Esc" at its end. On phones it fills the screen: a 56px input row, whose field says «البحث», ending with "إلغاء", and no keyboard footer. Escape, the scrim, or "إلغاء" close it, and focus returns to the trigger.
 - **Index:** one request on the first opening, kept for the session and asked again after a change to what it names. Typing sends nothing. The dialog's code loads on the first opening.
 - **Before typing:** "آخر ما فتحته" is the server's recent list (up to 8 dashboards and tables, from every device), placed by the workspace tree, so it shows without waiting for the index. With nothing opened, two lines say what search covers. No tabs.
-- **Type tabs:** with the first letter: الكل، لوحات، بطاقات، جداول، مجلدات, each with a count, the open one with the 2px accent underline. "جداول" is absent when the person may browse no database. A type with no match dims to 55% and Tab skips it; on phones it hides, except "الكل" and the open one. Tab and Shift+Tab walk them while focus stays in the input.
-- **Groups:** by project (the top folder), the current one first and the others by name; inside a project the dashboard blocks, then the folders. Tables stand apart after the projects, under their database ("جداول …"), because a database belongs to no project. A database that could not be read says so in its place, after the others, with "إعادة المحاولة".
+- **Type tabs:** with the first letter: الكل، لوحات، أسئلة، بطاقات، جداول، مجلدات, each with a count, the open one with the 2px accent underline. "جداول" is absent when the person may browse no database. A type with no match dims to 55% and Tab skips it; on phones it hides, except "الكل" and the open one. Tab and Shift+Tab walk them while focus stays in the input.
+- **Groups:** by project (the top folder), the current one first and the others by name; inside a project the dashboard blocks, the saved questions, then the folders. Tables stand apart after the projects, under their database ("جداول …"), because a database belongs to no project. A database that could not be read says so in its place, after the others, with "إعادة المحاولة".
 - **Location first:** a dashboard row shows its folders under the project in muted text. Its matching cards sit under it on a strong-seam elbow connector, each with its type icon and word. A dashboard that did not match but holds matching cards is drawn muted, as context; so is every dashboard row of the cards tab. In the dashboards tab dashboards stand alone. A block shows 4 cards, then "و… بطاقات أخرى في هذه اللوحة", which opens in place.
 - **Rows:** the kind word at the end. A table shows its name in code and its approximate row count ("view" for a view); a folder row shows how many dashboards are under it. A recent row shows its whole path.
 - **Matching:** names only, never SQL or values. Every word of the query must appear, in any order. Arabic is folded as in the Filter value list (tashkeel and tatweel dropped; أ إ آ ٱ to ا, ة to ه, ى to ي, ؤ to و, ئ to ي), a leading "ال" on a query word longer than 3 letters is ignored, Latin ignores case, and `_` and `-` count as spaces.
@@ -817,22 +830,22 @@ Search finds a dashboard, a card, a table, or a folder by name and shows where i
 In the data browser, both new questions and SQL inherit the active database. Starting a question on a MySQL table preselects that table if the database is available.
 - **Who:** admins, and whoever builds in a folder (`can_build` from the server). Anyone else sees no button, and the search keeps its width.
 - **Button and menu:** a secondary "جديد" with a plus (a 40px plus on phones). The menu is 300px wide under it, aligned to its inline-end edge, a floating panel with 6px padding. On phones it is a bottom sheet with a grab handle, 48px rows and the scrim.
-- **Items:** an icon, a label, and a muted line saying where it lands.
-  1. "لوحة جديدة": the open folder, or the open dashboard's, when they build there; else the first they build in. Before the first project it is off ("أنشئ مشروعاً أولاً").
-  - "سؤال", second, for whoever also uses a database: the folder it would be saved in, found as a dashboard's is.
-  2. "بطاقة في هذه اللوحة": the new-card editor, on the open tab. Off away from a dashboard ("افتح لوحة أولاً") and on a dashboard whose folder they do not build in ("لا تبني في مجلد هذه اللوحة").
-  3. "مجلد جديد", admins only: into the open folder, else the first project. Before the first project it makes one.
+- **Items:** one line each, an icon and a label, in three groups parted by seams (`newItems`): "بطاقة في هذه اللوحة" while a dashboard is on screen; then "سؤال" and "استعلام SQL" (for whoever uses a database, SQL where it is allowed), "لوحة" and "مجلد"; then importing a draft. An item that cannot be made here is off and says why on a second line.
+- **Where it lands** is asked by the thing's own dialog or editor. It starts at the open folder, or the open dashboard's, when they build there, else at the first folder they build in.
 - **Keyboard:** ArrowDown on the button opens the menu on its first item; the arrows wrap; Escape closes and returns focus to the button; Tab closes.
 - **Create dialog:** a 420px modal (on phones a bottom sheet, the primary lowest): the title, "الاسم", then a select of full folder paths ("المجلد" for a dashboard, "داخل المجلد" for a folder). "إنشاء" is primary and off while the name is empty, with "اكتب اسماً أولاً."; while saving it reads "جارٍ الإنشاء" and Escape and cancel wait. A failure is one Arabic sentence. Success opens the new dashboard or folder; cancel returns focus to the button.
+
+### Assistant page
+"ربط المساعد" is one white sheet (`Assistant`): what to share through the person's role, the link and its two files, then the importing of a draft. The first setup of the client is folded inside it.
 
 ### Saved questions
 A question is a card's content saved in a folder (PROJECT_PLAN 2.33). It is edited in one place, read on its own page, and placed on any dashboard. Questions never enter the sidebar.
 
 - **Mark:** a bookmark glyph. On a board card it is a 14px muted glyph after the title, named "سؤال محفوظ" for screen readers; beside the page title it is a 22px outlined tag with the same words. The New menu, the add-card menu, and a folder's tallies use the same glyph.
-- **Board card:** no "تعديل". Whoever sees the question's folder gets "افتح السؤال", which carries the board's filter values to the page. A card with its own query offers "احفظ كسؤال" to whoever may change it and uses its database; the dialog asks for the folder alone. The dashboard editor's row links to the question and its delete asks "إزالة البطاقة من اللوحة؟ يبقى السؤال محفوظاً.".
+- **Board card:** no "تعديل". Whoever sees the question's folder gets "افتح السؤال", which carries the board's filter values to the page. A card with its own query offers "احفظ كسؤال" to whoever may change it and uses its database; the dialog asks for the folder alone. Its tile on the board edit page links to the question and its delete asks "إزالة البطاقة من اللوحة؟ يبقى السؤال محفوظاً.".
 - **Page** (`/questions/:id`): the folder trail, the title with the tag, then the actions by name: "تعديل السؤال" (primary), "أضف إلى لوحة", "نسخ النتائج", "تنزيل", "نسخ الرابط", and "…" (the model setup, the assistant's edit, trash). The second line holds the filters, "الرسم | الجدول", the row count and the period, and "تحديث" with its time (see The Answer Leads). The form is a switch of this visit alone kept in the address (`?view=table`), absent when the question is a table. The rest of the window is the answer stage: a plot, a list or a table fills it and scrolls inside, and a figure fills it as a figure. "في اللوحات" follows below the fold: one line per dashboard in the browse cells with its folders under the name, and how many others are unseen. Marks on this page do nothing.
 - **Delete:** inline, under the header. A question that is on a board is not deleted: the strip names the boards the person sees, counts the rest, and says to remove its card first.
-- **Editor:** the card editor, with the folder beside the title in place of a dashboard, no size group, a "فلاتر السؤال" tab beside the query (the dashboard editor's filter workbench), and "التعديل يغيّر لوحتين." under the title when boards show it. The preview is the card alone, as the page draws it. With looks alone there is no folder, filters, or click switch.
+- **Editor:** the card editor, with the folder beside the title in place of a dashboard, no size group, a "فلاتر السؤال" tab beside the query (the board edit page's filter workbench), and "التعديل يغيّر لوحتين." under the title when boards show it. The preview is the card alone, as the page draws it. With looks alone there is no folder, filters, or click switch.
 - **Folder page:** "الأسئلة" after the dashboards, in the browse cells, as many across as fit at 17rem each: the type glyph, the title, and "على لوحتين · عُدّل أمس". Lines, not tiles, so they read apart from dashboards. A section or chip of an inner folder tallies its questions with the bookmark glyph, drops a zero dashboard count beside it, and is not called empty for holding questions alone.
 - **Dialogs** (add to a dashboard, add a saved question, save as question): 500px, a bottom sheet on phones; a list of names with their places, with a search field past six rows; cancel then the primary.
 
@@ -841,171 +854,64 @@ No board carries a sample-data tag, because Mijhar ships no demonstration data. 
 - **Mobile:** a menu button opens the drawer behind the scrim: the brand and its own close button, then the sidebar as it is (focus enters on the current item). Choosing a link closes it; closed, it is hidden from focus. Tiles become rows, and every grid takes one column.
 
 ### Card editor
+A question, saved or on a card, is edited on one desk, whether the builder writes it or SQL does (`WidgetEditor`, `DeskFrame`). It has no sidebar above 760px, and leaving with unsaved changes asks once, «تخرج بلا حفظ؟», with «ابقَ» as the primary.
+- **Head:** the breadcrumb on a card. The name is a 26px heading to write in, as wide as its words, with a pencil after them. At the end of its line: the status note, undo and redo (builder), «إلغاء» and the save. Under it: a saved question's folder and how many dashboards a save changes, or the dashboard select of a card begun from a table.
+- **Side and answer:** the side at inline-start (368px, 320px at 1240px and below) holds what the question is written from: the database select, then the builder's steps or the SQL's tables. Beside it is the answer. Both card shapes apply (see The Answer Leads).
+- **Answer line** (`AnswerLine`): one line of tools over the answer: how to see it, then its rows, period and cut, then the tools at the end.
+- **The answer in hand stays.** While the next is on its way the last one stays, at half strength, so the stage is never emptied between two answers.
+- **«الأشكال والخيارات»** takes the side's place, with «تم» to go back, and is a sheet on phones. It holds `SettingsColumn`:
+  - *نوع العرض:* 15 tiles in three columns, each a drawn icon over its name, the chosen one filled with `nav-on`. A tile carries no tick; one line under the grid says which other types fit the result.
+  - *الأعمدة:* what the type reads. An empty axis shows the column the result picked, marked «تلقائي», and is saved only once somebody changes it.
+    - *مؤشر:* «قيمة واحدة | سلسلة زمنية»; the series adds the date column, the value and «الاتجاه الأفضل».
+    - *تقدم:* the value, «الهدف» as a number or a column, and the direction. *عدّاد:* the value, «المدى», the two band boundaries and the direction.
+    - *أعمدة أفقية:* the label and up to 5 values. *مركّب:* the x column, «أعمدة | خط» per value, and «الخط على محور ثانٍ». *قمع:* the step and the value, in the query's order.
+    - The other types as in `docs/design/rare-charts.md` and Pivot in levels. Amounts have their riyal checklist, and number fields are LTR.
+  - *النقر على العلامات:* for a type with marks, the switch «السماح بالنقر على هذه البطاقة», then a sentence saying what a click will do.
+  - *الحجم في اللوحة* (cards only): six widths and three heights, with the sizes the type suits. It never changes a size by itself.
+  - *لقارئ الشاشة:* the sentence the card gives assistive technology.
 
-The SQL header offers an optional table browser. It searches the current schema by table and column names. Expand a table to read the exact column names and types. Escape returns focus to the trigger. On narrow screens the list moves below the editor.
-The owner approved this screen in `docs/design/editor-comp.html`. It is a workbench, not a long form.
-- **Focus:** above 760px the screen has no sidebar, so the workbench takes the full width beside nothing but the top bar; the breadcrumb is the way back. On phones the menu button still opens the drawer.
-- **Header:** a breadcrumb back to the dashboard. The card title is an inline-editable 26px headline, with a dashed seam underline on hover and an accent underline on focus. At inline-end sit the status note, "إلغاء", and "حفظ البطاقة".
-- **Settings column:** 320px on the panel at inline-start, 280px at 1240px and below. Seams separate its groups, and each group has a 14px ink-2 heading:
-  - *نوع العرض:* a 3 by 4 grid of 50px tiles, 11 types, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring. The tiles are grouped by row: مؤشر, تقدم, عدّاد (one figure); خطي, مساحة, أعمدة (time); أعمدة أفقية, مركّب, قمع (categories and steps); دائري, جدول. The grid has four rows, the last with two tiles.
-  - *الأعمدة:* an x-axis select, then the value checklist, then the amount checklist with its riyal hint. A pie takes labels and one value. KPI and table show their one-line rule instead of axes. Before the first run, the group says to run the query first. An empty axis shows the column the result picked, marked "تلقائي", and is saved only once the admin changes it; a reset button returns the axes to automatic.
-    - *مؤشر:* "يقرأ المؤشر" as a full-width segmented control, "قيمة واحدة | سلسلة زمنية". The series mode adds the date column (a select), the value column (radios), and "الاتجاه الأفضل" ("الارتفاع | الانخفاض") with a line that says what it does to the colours.
-    - *تقدم:* the value column; "الهدف" as "رقم ثابت | من عمود", then a number field or a column select; "الاتجاه الأفضل".
-    - *عدّاد:* the value column; "المدى" from and to; "النطاقات" as two number fields, "يبدأ «متوسط» من" and "يبدأ «جيد» من"; "الاتجاه الأفضل".
-    - *أعمدة أفقية:* the label column; the value columns (checkboxes, up to 5); a line on order and on `previous_` columns.
-    - *مركّب:* the x column; one row per value column with "أعمدة | خط"; "الخط على محور ثانٍ" with the reason the editor proposed it.
-    - *قمع:* the step column; the value column; a line that the query's order is the funnel's order.
-    - Every type keeps the amount checklist where it has amounts.
-    - **Number fields** (goal, range, boundaries) are 44px fields, LTR, in figures, end-aligned.
-  - *النقر على العلامات:* for a type that has marks, the switch "السماح بالنقر على هذه البطاقة" (on by default; off saves `click: "off"`, which turns off both the filter and the rows), its muted hint, and under it one sentence per fact: "النقر على «city» يفلتر «المدينة»." when a dashboard filter has the category column's SQL name, or "لا فلتر باسم «city». سمِّ الفلتر city ليعمل النقر." when none does (SQL names are allowed here, in the editor), and "والنقر يفتح الصفوف من استعلام «الصفوف عند النقر»." when the card has one. Nothing is said once the switch is off.
-  - *الحجم في اللوحة:* six width presets with proportional bars and the height choices صغير, متوسط, كبير. Under them, one muted line names the sizes the type suits ("يناسبه نصف العرض وصفّان"); it never changes the size by itself.
-  - *قيم الفلاتر للمعاينة:* the filter chips, marked as not saved.
-  - *لقارئ الشاشة:* a last group that shows the sentence the card gives assistive technology, written from the result. Admins see what a screen-reader user hears.
-- **SQL editor:** the SQL block, 252px tall and resizable vertically. The run bar has the label at start. At end it shows the last run time and row count, then "تشغيل" with its shortcut: ⌘↵ on Apple and Ctrl ↵ elsewhere, in an LTR kbd. The filter-syntax hint sits under the block. A failed run replaces the hint with the cause in coral and, when the token is known, puts a wavy coral underline under it.
-- **Rows on click:** over the SQL area two tabs, "استعلام البطاقة" and "الصفوف عند النقر" (the second carries an accent dot when the card has a rows query, and is offered only for a type with marks). The second has the same SQL block with its own "تشغيل", which previews the query as written with the trial filter values, since the server adds the clicked value's condition itself. Under it: one line says the result must hold the category column, then in up green "نتيجة المعاينة فيها العمود «city»." or in down red that it lacks it, then the preview as a table. "إزالة استعلام الصفوف" empties it, and saving an empty one sends `null`. The tab loads when it opens.
-- **Preview:** two tabs, "البطاقة" and "الصفوف" with a row count. "نسخ" and "تنزيل" sit at the row's inline-end (see Result copy and download).
-  - The card renders at its true board proportion inside a ghost of its dashboard row. The row unit scales with the column width: 192px at a 287px column.
-  - The cards that share its row render as dimmed ghost cells: their titles and two faint placeholder bars, never their data.
-  - Segmented controls and inputs inside the settings column sit on the `bg` colour, with 14px labels, so they read against the panel.
-  - A line above names the size and the neighbours ("في اللوحة: ثلاثة أرباع وصفّان، بجانب ...").
-  - The header tools render inert and follow the board's rule for each type.
-- **One primary at a time:**
-  - "تشغيل" is primary while the SQL is newer than the last run, before the first run, and after a failed run. Otherwise "حفظ البطاقة" is primary whenever there are unsaved changes.
-  - Save is never silently blocked. It is disabled only while the title or the SQL is empty, and the note says why.
-  - While the SQL is stale, the preview stamp turns warn ("معاينة 09:14، قبل آخر تعديل") and the card body dims to 50%.
-- **Phone (760px and below):** one column, in this order:
-  1. the preview tabs with one shared run button for the chart and the rows
-  2. the settings
-  3. the SQL, folded behind "عرض الاستعلام" or "إخفاء الاستعلام" with its line count
+**SQL editor** (`SqlDesk`). Beside the SQL the side lists the tables: those the SQL read when the list opened, then as in Data table's list of tables. A search reads table and column names; a table opens its column names and types, exactly as SQL writes them. A tab line holds «استعلام البطاقة», a saved question's filters and «الصفوف عند النقر», with the last run and the one «تشغيل» at its end (⌘↵ or Ctrl ↵). Under the SQL block (see SQL block) stands the filter-syntax hint, or the database's error sentence. Over the answer the question's filters that the SQL names hold values to try, which are not saved; Enter runs.
+- **Rows on click:** the second tab has its own SQL block, «تشغيل» and «إزالة استعلام الصفوف», says whether the result holds the category column, and shows the rows as a table. An accent dot on the tab says a rows query is written.
+- Where only a card's looks are a person's, a lock line with the reason and «تشغيل» stand in place of the SQL.
+- **Phones:** the side is the database select alone. The SQL folds behind «عرض الاستعلام» with its line count, and while it is open «الجداول» beside it opens the tables as a sheet.
 
-  Cancel, Save, and the note sit in a sticky bottom bar. The size line adds how the card renders on the phone.
+**Preview.** A saved question's answer is drawn on the stage its page uses. Over SQL, «البطاقة | الصفوف» switches between the drawing and the rows as returned, and the line's end has the settings, copy and download. A card stands on its board's row at its true proportion, beside dimmed ghost cells that carry a title and a type sign, under a line that names its size and neighbours. Its own tools are not drawn, and it is stamped with when the result arrived.
+
+**One primary at a time:**
+- Over SQL, «تشغيل» leads before the first run, after a failed one and while the SQL is newer than the last; else the save leads when there are changes.
+- Save is off only while the name or the SQL is empty, and the note says why.
+- The builder has its own clause (see Card editor (update)).
 
 ### Question builder
-The same builder handles questions and dashboard cards on MySQL and MariaDB. Start with the data, read the result and open SQL when needed. A saved SQL question keeps its text editor.
-- **Desk:** three parts, no page scroll above 760px. The side panel at inline-start (304px, 272px at 1240px and below), the four rows, and the answer under them on the stage. The name, the folder, "إلغاء" and "حفظ السؤال" stay in the head.
-- **Side panel:** two tabs, "الأعمدة" and "الشكل". The second holds the display settings, so opening them never hides the question or its answer.
-- **Start:** a page of its own in place of the desk: "من أي جدول تبدأ؟", a search, then one row per table: its name, up to six of its column names, and its row count. Under them up to three ready questions, "ابدأ من سؤال محفوظ" and "اكتب SQL بنفسك". The database select is on this page and at the head of the side panel.
-- **Column shelf** ("الأعمدة"): the table's name with "غيّر الجدول", a column search, then the table's columns, and after them each linked table's columns under its name, joined or not. A column shows its type glyph, the admin's name with the original in code, and a dot when the question uses it. Pressing a column opens a menu of what it does, by name (مجموع، متوسط، قسّم حسب، احصر في، رتّب), and a choice applies at once; a condition opens its editor. A column can also be dragged to a row: the rows that take it say so while it moves, and one that does not says why. Picking a column of a linked table joins it. At the foot: "عمود محسوب" and "اربط جدولاً". On phones the shelf is one sideways strip above the rows, with "كل الأعمدة" opening it as a sheet.
-- **Rows:** "احسب", "قسّم حسب", "احصر في", "رتّب", two by two above 1060px of desk and one under another below it. Each holds its pills and one add button. With nothing in "احسب" and "قسّم حسب" the answer is the rows as they are, and "احسب" holds the pill of the columns shown. The limit is the last pill of "رتّب".
-- **Tools line:** between the rows and the answer: undo, redo, the suggested shapes as named buttons, "كل الأشكال" (the "الشكل" tab), "عرض SQL", the last run and "تشغيل".
-- **More:** the question's filters, the rows behind a clicked mark, a next stage and a preview of a step stay reachable from the tools line's "المزيد", each by name.
-- **Leaving:** "إلغاء", a crumb or the browser's back with unsaved changes asks once, "تخرج بلا حفظ؟", with "ابقَ" and "اخرج بلا حفظ".
-- **Pills:** each choice is a button, 36px tall (44px on phones), on the `bg` colour with a 1px seam border and 8px corners.
-  - Raw table and column names are JetBrains Mono, LTR and isolated. The joining words between them ("هو", "في", "من فلتر", "مجموع") are Arabic in muted text.
-  - **Names the admin wrote** (PROJECT_PLAN 2.23) show in the UI face with the original beside them in code. One function picks what to show, so a pill, a picker row, and the explorer agree. SQL keeps the original name. The result table can have local display names.
-  - A column from a joined table carries its table ("customers.city"); a base-table column does not.
-  - Hover and the linked state fill with the raised panel and a strong seam. The pill whose editor is open takes the inset accent ring.
-  - A pill is removed from inside its editor ("إزالة"), never by a small "×" on the pill.
-- **Result names:** measures and breakdowns get a default result name in English snake case (`sum_total`, `month`), which the person may rename, in Arabic too.
-- **Type marks:** every column in a picker carries a 14px drawn icon and an Arabic type word: نص، رقم، تاريخ، JSON، غير ذلك. There is no "نعم أو لا" type: the schema does not tell `TINYINT(1)` from `TINYINT`, so it reads as a number. `JSON` and other types take only empty and not empty.
-- **Pickers and editors** use a strong seam, 10px corners and a width of 24rem or 25.5rem on wide screens. Join comparisons have 34rem and stage samples can grow to 52rem.
-  - A small pointer connects the panel to its trigger. Open below or above when there is room, beside the trigger on short screens, and centred if no side fits. Reposition on resize and outside scroll. Keep the panel within the viewport. It rises 4px over 180ms and lives in `body` outside the card form.
-  - Keep the title, search and actions accessible while the list scrolls. Rows grow to fit every line, including long identifiers. Keep the search field in place as the list filters.
-  - Phones use a bottom sheet, 18px top corners, rows at least 44px high and a scrim. Name fields wrap the displayed identifier and reserve space at the inline end for a chevron.
-  - On phones the question and display switch fills one row. The database and its label share the next. Allow the query tabs to wrap their text so all three remain reachable on narrow screens.
-  - Esc and a click outside close it without changing anything, and "تم" or "إزالة" give focus back to the pill. Enter in a field confirms.
-  - An editor keeps its own copy of the choice until "تم", so the SQL and the preview change only after a confirmed choice.
-  - Its footer has "إزالة" (the danger button) at start and "تم" (primary) at end. A popover is its own region, so its "تم" does not compete with the header's save.
-- **Column picker:**
-  - A search field over groups: the base table, each joined table ("مربوط"), computed columns, then "من جداول مرتبطة".
-  - The related group lists each table that a foreign key reaches but that is not joined yet, headed by its key ("coupons عبر coupon_id"), with its columns indented. Picking one of those columns adds the join and the condition, measure, or breakdown in one step, when its editor says "تم". This is how a person who does not know what a join is still reaches the customer's city from an order.
-  - A sum or an average lists only numeric columns, a minimum or maximum numeric and date columns, and a count of different values any column. A breakdown hides JSON columns.
-- **Joins:**
-  - "ربط جدول" groups suggested tables under the source they join to. Each row shows the table, its original name if renamed, and a left-to-right key pair. The arrow points from the foreign key to the referenced column. Reverse matches warn that rows can repeat.
-  - Include both directions from all tables already in the question, each new table once. Search table names, display labels and join keys. Distinguish an empty search from a source that has no suggested joins.
-  - "ربط يدوي" opens a separate step with a back button. The user picks the additional table explicitly or starts from an unrelated search result. Pair each table with its own column and show the equality before confirmation. On phones, stack comparison fields in expression order.
-  - Choose the side to keep by name and diagram. Keep the source by default, keep matches alone, or keep all rows from the added table. Each alternative explains how it treats missing rows.
-  - Each pair shows the source column, comparison and added column in reading order. Equality is the default. All pairs must hold. Up to nine more pairs allow ranges and compound keys.
-  - The join check runs on demand. It compares the preserved side, the outer join and matching pairs before later filters. It reports extra rows and offers a sample of unmatched rows. A potential repeat offers a distinct count when the base has a single key.
-  - Removing a join removes its dependent joins and choices.
-- **More analysis**
-  - Start from a saved question using the table chooser. Search by title within the database, then confirm the independent copy. Only editable builder definitions without filter bindings qualify.
-  - Continue from a result for up to five stages. The next stage reads the preceding query with its joins, groups, sorting and limit. Returning to a previous stage is undoable.
-  - A new numeric field offers the four basic operations and a percentage discount, using another field or a fixed number. Leave expression editing available. A field added to ungrouped rows joins the projection when it fits.
-  - Standard deviation joins the numeric measures. Show summary options for a single numeric or date grouping. Numeric ranges show the lower bound. Cumulative sums and counts follow the grouping order.
-- **Working with results**
-  - Preview up to ten rows at a step without changing the question. Fold the steps to give the result more space. Undo and redo retain the last thirty changes to the question definition.
-  - Select a text cell in a row query to filter by the stored value, count by that field or edit its display. In a supported chart with a single grouping, select a mark to inspect up to 100 underlying rows and return to the summary.
-  - Keep the menu chevron beside the header text and leave the resize handle at the opposite edge. Select the header to rename, reorder or hide the field, set its width or label sampled values. Show originals for comparison. Labels belong to this question or card. SQL, filters, raw exports and click targets keep the source values.
-  - ID fields start compact. Select a key as text. Drag a separator or use its arrow keys to set a width between 64 and 420px. Double-click restores automatic sizing.
+The builder writes questions and dashboard cards on MySQL and MariaDB. A saved SQL question keeps its SQL editor.
+- **Start** (`TableStart`): a page of its own, «من أي جدول تأخذ الجواب؟». One line holds the search, which takes the focus where there is a pointer, and the database select. Under it one list of tables, a line each: name, column names (named ones first) and row count. Tables a person named come first, then the larger. The first few show, with «كل الجداول» for the rest. Then ready questions, and the other ways: a saved question, a model, «اكتب SQL».
+- **Steps** stand in one column in the side: «الجدول», «احسب», «قسّم حسب», «احصر في», «رتّب». Each holds its pills and an add button; an empty step is that button alone, as wide as the step. The join and computed-column actions are under the table's pills, and the limit is in «رتّب».
+- **Pills** (`Pill`): a choice in its step's colour, 44px. Its words open its editor and its «×» takes it away.
+- **The Step Colour Rule.** In the builder «احسب» and «قسّم حسب» share one colour (`step-sum`), «احصر في» has another (`step-filter`), and the table and order are ink. It is the companion to The Accent Answers Rule: the accent stays on the answer, and the builder alone needs colour to tell the parts of a question apart at a glance.
+- **A step's editor** (`Panel`) opens under its pill where there is room, else beside it, 24rem or 25.5rem wide, with a pointer to the pill. On phones it is a bottom sheet. Esc or a press outside closes it and gives the focus back. A pick from a list or a select changes the answer at once; typed text and ticked values wait for «تم», which also takes a value that still stands in its field (`withTyped`). A field never adds or moves anything as it loses the focus, because that moves the button from under the pointer.
+- **Column picker** (`ColumnPanel`): one list: the table's own columns, then a line per linked table that opens to its columns, then the keys. The search reads both names of every column. Picking a column of an unlinked table joins it.
+- **A column's head** over the rows opens what the column can do (`ColumnMenu`): sum it, split by it, filter by it, sort by it, and «التسميات والعرض». A sum or average lists numbers only, and a key is counted, never added up.
+- **Order** starts from its natural end: the largest, the newest, or «من أ إلى ي».
+- **Names:** a name written by the admin shows with the original beside it, one function picking for every place. A joined table's column carries its table. A column that points at a named key reads by the key's name. A name written for a result («الاسم في النتيجة») is the one shown everywhere.
+- **Answer line:** the suggested drawings as words beside icons, the answer's own first; then «الأشكال والخيارات», «عرض SQL» and «المزيد». «المزيد» holds the question's filters, the rows behind a mark, a new run, copy and download, the next stage and the sample after each step.
 - **Conditions by column type:**
-  - *Text:* هو، ليس (several values, entered as chips with Enter)، يحتوي، يبدأ بـ، فارغ، غير فارغ. Values compare as stored; the field says so. "ليس" keeps rows where the column is empty (NULL), as Metabase does.
-  - *Number:* يساوي، لا يساوي (several values)، أكبر من، أكبر من أو يساوي، أصغر من، أصغر من أو يساوي، بين، فارغ، غير فارغ.
-  - *Date:* فترة، بين تاريخين، في يوم، قبل، بعد، فارغ، غير فارغ. The nine period buttons (اليوم، أمس، آخر 7 أيام، آخر 30 يوماً، آخر 90 يوماً، هذا الشهر، الشهر الماضي، آخر 12 شهراً، هذه السنة) are written as one general period (`last`: a unit, a count, and whether the running unit is the first of them), and "فترة أخرى" writes any count of days, months, quarters, or years. A period moves with the days and counts from the database's date. "آخر N أيام" is today and the N − 1 days before it, as in `find.md`; "آخر 12 شهراً" is this month and the 11 before it.
+  - *Text:* هو، ليس (several values)، يحتوي، يبدأ بـ، فارغ، غير فارغ. «ليس» keeps empty rows, as Metabase does.
+  - *Number:* equals and not (several values), the four comparisons, بين, empty and not.
+  - *Date:* a period, between two dates, on, before, after, empty and not. Ready-made periods and «فترة أخرى» move with the database's date.
   - *Other types:* فارغ، غير فارغ.
-  - *Value source:* a segmented "قيمة ثابتة / من فلتر اللوحة" heads the editor of a condition when the dashboard has a filter the column can read.
-    - A text or number column picks one filter by its label.
-    - A date column uses the "من" and "إلى" pair (either one alone is enough), or one date filter that picks a month.
-    - The pill shows a funnel icon and "من فلتر المدينة".
-    - The editor says that the condition is skipped when the viewer picks no value. The `{{name}}` syntax shows only in the generated SQL.
-  - *Existing values:* in a text condition, a "القيم الموجودة" button reads the column's distinct values on demand (one query, 200 values at most) as a checklist; nothing is read until it is pressed, and the lists of the last 20 columns are kept in the editor.
-  - Every field checks its text as the server does (no backtick, `{{ }}`, `[[ ]]`, or backslash in a value; no `%` or `_` in a search; real dates from year 1 to 9999), and "تم" waits until the condition is valid.
-- **Summary:**
-  - Measures: عدد الصفوف، عدد القيم المختلفة في، مجموع، متوسط، أصغر قيمة في، أكبر قيمة في. A measure's editor holds the function, the column, and "الاسم في النتيجة".
-  - Breakdowns by a column, or by a date at يوم، أسبوع، شهر، ربع، سنة (a segmented control, month by default). The week starts on Sunday.
-  - The first date breakdown also adds a sort on it, ascending, as a visible pill.
-  - Removing a measure or a breakdown removes the sort that used its name. One summary stage only: no question on a question.
-- **Computed column:** a name, a one-row SQL expression (`` `orders`.`total` - `orders`.`discount` ``), and its type (number, text, or date), written by someone who knows SQL.
-  - Everyone else sees a pill with its name and "عمود محسوب", and uses it in conditions and measures like any column, listed under "أعمدة محسوبة" in the picker. Its type decides the operations of its conditions.
-  - The editor refuses `;`, `--`, `/*`, and `SELECT`; everything else is left to the guard when the query runs.
-- **Generated SQL:** the toolbar reveals a folded, read-only SQL block titled "SQL المولَّد" with "يكتبه المنشئ، للقراءة".
-  - The toolbar keeps the run status and "تشغيل" visible when SQL is folded. "تحرير SQL" sits beside the expanded title. Its footnote reads "مرّر المؤشر على أي اختيار في السؤال ليظهر سطره هنا".
-  - Every name is between backticks. The block fits its lines up to 236px (resizable) on desktop, and folds behind "عرض الاستعلام" with its line count on phones, as in the editor.
-- **The pill-to-SQL link (signature):**
-  - Hovering or focusing a pill washes the SQL lines it wrote with the accent wash, and hovering a SQL line lights its pill.
-  - When a choice changes, its new lines wash once over 1.4s.
-  - Reduced motion keeps the wash on hover and drops the fade.
-- **Preview:** the builder reruns the preview by itself after a confirmed change, under the contract's limits, because every preview is a query on the card's database (PROJECT_PLAN 2.23).
-  - **When:** after "تم", a picked column, or a picked table, once 400ms pass with no other change, so a run of choices is one request. It never runs on a keystroke.
-  - **One at a time:** cancelling in the browser does not stop the query in MySQL, so no request is sent while one is open. A change during a run waits for it, and then only the newest is sent.
-  - **No repeats:** a text equal to the last successful preview is not sent. A change of type or size does not change the text.
-  - **Big tables:** over about a million rows in the question's tables together, or with a view among them, the preview does not run by itself. "تشغيل" becomes primary and a line under the SQL says why.
-  - **Rows:** a question with no summary previews its first 100 rows, and the card's stamp says "أول 100 صف". The saved SQL is not changed.
-  - The meta reads "تحدّثت وحدها 09:14، 12 صفاً". "تشغيل" stays as a secondary button to refresh and always sends.
-  - A SQL card keeps the manual run and the editor's one-primary rule.
-- **Suggested type:**
-  - The rule follows the summary's shape:
-    - a date breakdown suggests خطي
-    - a text or number breakdown suggests أعمدة
-    - one measure and no breakdown suggests مؤشر
-    - two breakdowns, several measures with no breakdown, or no summary, suggest جدول
-  - Until the person picks a type, the suggestion is applied, and "العرض" says why ("اختير خطي لأن التلخيص مقسّم بتاريخ").
-  - After they pick, the line reads "المقترح: أعمدة" with "استعمله", and nothing changes on its own. A saved card has been picked already.
-  - The x axis follows the first breakdown, the values the first measure, and amounts the money measures (sums, averages, minimums, and maximums of `DECIMAL` columns and of computed numbers).
-- **Moving to SQL:**
-  - "تحرير SQL", or typing in the read-only block, opens an inline warning band above the SQL. It uses the warn colour at 55% for its border and 7% for its fill, with a warning glyph: "تحرير النص يفصل البطاقة عن المنشئ. بعد الحفظ تبقى استعلام SQL فقط، ولا تُفتح في المنشئ مرة أخرى."
-  - The band's buttons are "البقاء في المنشئ" and "فصل وتحرير SQL". It is not a modal.
-  - After detaching:
-    - the column loses the switch and shows the display groups
-    - the SQL becomes editable, with the manual run
-    - the note reads "مفصولة عن المنشئ، لم تُحفظ بعد"
-    - the footnote offers "رجوع إلى المنشئ"
-  - Until the card is saved, "رجوع إلى المنشئ" throws away the hand edits and restores the question. Saving sends no definition, so the card is a plain SQL card and carries no mark of where it came from.
-- **From the table explorer:**
-  - The table header gains "سؤال من هذا الجدول" (secondary, before "تصدير CSV"), for admins, on MySQL databases.
-  - It opens `/editor/new?project=&table=`: a new card in the builder, the table chosen, and no summary, so the preview shows the table's rows.
-  - The breadcrumb reads "مستعرض الجداول / orders". A required "اللوحة" select sits beside the title, warn-bordered until chosen. Save stays disabled with the note "اختر اللوحة التي تُحفظ فيها البطاقة", and the size line says to choose a dashboard to see the neighbours. Cancel goes back to the table.
-- **States:**
-  - *Loading the schema:* each step shows skeleton bars, the pickers stay closed, and the meta reads "جارٍ قراءة الجداول". The schema and the admin's names are read together once for each opening of the editor and kept for five minutes.
-  - *Schema error:* the cause with "إعادة المحاولة" in place of the steps.
-  - *Running:* the editor's card skeleton.
-  - *Database error:* the cause in one Arabic sentence under the SQL, with the next step ("انتهت مهلة قاعدة البيانات بعد 30 ثانية قبل أن تُرجع النتيجة. ضيّق الفترة في الشروط، أو أزل ربط جدول لا تحتاجه، ثم أعد التشغيل."). "تشغيل" becomes primary, and the card offers "إعادة المحاولة". No machine code (the Editor-Only SQL Rule).
-  - *No rows:* "لا صفوف تطابق الشروط. جرّب فترة أطول، أو أزل شرطاً من السؤال."
-  - *No foreign keys:* "ربط جدول" shows no count. The data step says the table has no foreign keys and nothing points to it, and offers the manual join.
-  - *Definition out of step with the schema or the dashboard:*
-    - A pill whose table, column, or dashboard filter is gone turns coral: its name is struck through and it reads "حُذف".
-    - The step explains it in coral ("العمود channel لم يعد في orders، فلا يعمل السؤال. أزل الشرط أو اختر له عموداً آخر.").
-    - The line in the SQL takes the wavy coral underline, the card says the question cannot run, and "تشغيل" and save are disabled until it is fixed. The server checks neither the schema nor the filters, since both change after saving.
-- **Phone:**
-  - Building works on the phone, because the builder is the path for people without SQL, and they use phones as much as desktops.
-  - The switch and steps come before the result. SQL starts folded and can be expanded above the result.
-  - Pickers and editors are bottom sheets, and pills and rows grow to 44px. Cancel and save stay in the sticky bottom bar.
-- **Who** — Editors with permission to build on the database. Appearance-only access keeps the question closed.
+  - A condition can read a dashboard filter instead of a fixed value; the pill says «من فلتر …» and the condition is skipped while the filter is empty. Existing values are ticked from the column's distinct values, 200 at most.
+- **Joins:** suggested tables first, with their key pair and a warning where rows can repeat, or a manual join with up to ten comparisons. Which rows are kept is chosen by name. Removing a join removes what depends on it.
+- **Computed column:** a name, one SQL expression and its type, for whoever may write SQL. Others see a pill with its name.
+- **Generated SQL:** «عرض SQL» opens a read-only block under the answer line.
+- **The pill-to-SQL link:** hovering or focusing a pill washes the SQL lines it wrote, and the other way round; new lines wash once. Reduced motion drops the fade.
+- **Preview rules:** it runs by itself 400ms after a confirmed change, one request at a time, never the same text twice. Over about a million rows, or with a view, it waits: the reason and «تشغيل» stand in the middle of the empty stage. A question with no summary previews its first 100 rows and says so.
+- **Suggested type:** a date breakdown suggests خطي, another breakdown أعمدة, one number مؤشر, the rest a table. It applies until a type is picked, and the type tiles say why.
+- **A picked drawing follows its question** (`heldDrawing.ts`): it holds while it still shows every measure and breakdown. What is calculated anew takes its unit from the question, columns with a line go back to the suggestion when one of the two is gone, and a goal or a mark's link follows its renamed column.
+- **Moving to SQL:** «تحرير SQL», or typing in the block, shows a warn band, not a modal: «البقاء في المنشئ» or «فصل وتحرير SQL». Until the save, «رجوع إلى المنشئ» drops the hand edits.
+- **States:** skeleton steps while the tables are read. When they cannot be read, the reason and a retry stand alone on the sheet under the database select. A database error is one sentence under the answer line with a retry. A pill whose table, column or filter is gone turns coral and holds back run and save.
 
 ### Card editor (update)
-- The SQL block in a builder card is read-only and carries the builder's title, as above. Typing in it, or "تحرير SQL", opens the warning band instead of editing.
-- The switch "السؤال / العرض" sits in the builder toolbar for both questions and cards.
-- The "one primary at a time" rule gains a builder clause: a builder card has no stale SQL, so "حفظ البطاقة" is primary whenever there are unsaved changes and the last run did not fail. "تشغيل" is primary after a failed run, and before the first run when the preview does not run by itself. A question that cannot run holds both back and the note says why.
+A builder card has no stale SQL, so its save leads whenever there are changes and the last run did not fail. «تشغيل» leads after a failed run, and while a big table's preview waits for it. A question that cannot run holds both back, and the note says why.
 
 ### Matching Metabase layouts
 
@@ -1018,12 +924,12 @@ The review separates ready, unchanged and skipped dashboards. All ready dashboar
 ### Arrange mode
 A builder places a tab's cards on the board itself: each card's column and row, its width (1 to 24 units) and its height (1 to 3 rows). The approved reference is `docs/design/arrange-comp.html`; where it differs from this section (the board shape switch, the conflict choice, the sidebar), this section holds.
 
-- **On the dashboard:** "ترتيب" next to "تعديل" opens layout editing for builders on unlocked boards. The URL, open tab, filters, workspace navigation and board width stay in place. A history entry makes Back leave editing. The sticky header keeps undo, cancel and save in reach. Selecting a card replaces the drag hint with width and height selectors, retaining any custom width. On phones the same button opens the tap map and bottom actions. The desktop map stays unmounted while editing directly.
-- **Full map:** "ترتيب البطاقات" in the dashboard's "…" menu. It stays on an empty board, where the mode says to add a card first and links to a new one. The mode has its own address (`/dashboards/:id/arrange`), so Back leaves it.
+- **On the dashboard:** on a wide screen, "رتّب" among the page's actions arranges the cards on the board itself, for builders on unlocked boards. The URL, open tab, filters, navigation and board width stay in place, and Back leaves. The sticky header keeps undo, cancel and save in reach. Selecting a card replaces the drag hint with width and height selectors, and with «توحيد عرض المؤشرات» on a number while the tab's numbers differ in width (`MatchWidths`). On phones the way in is a row of the "…" menu instead, never both, and it opens the full map.
+- **Full map:** its own address (`/dashboards/:id/arrange`), so Back leaves it. It is the phone's way of arranging. On a wide screen nothing leads to it, since the board itself is the map there, but its address still opens. It stays on an empty board, where it says to add a card first and links to a new one. The points below about its focus, header and columns are about it.
 - **Focus in the full map:** as in the card editor, the sidebar leaves the screen. The filter bar and the tab strip are hidden: the mode arranges the open tab under the applied filters, and every card keeps its data. Next to the title, a muted 14px "ترتيب البطاقات" (with "تبويب «…»" on a dashboard with tabs) names the mode.
 - **Header:** at inline-end the change note ("تغييران غير محفوظين"; "لا تغييرات بعد"), "إلغاء", and "حفظ الترتيب", which is primary only when there is a change and disabled otherwise. The note counts the cards whose place or size changed.
 - **Toolbar** (where the filter bar was): a panel strip with a seam border and 10px corners, holding a segmented "البيانات | المخطط" switch and a secondary "تراجع" (⌘Z or Ctrl Z, the last 50 changes). At inline-end a muted hint, hidden at 1240px and below.
-- **Cards:** each shows a 6-dot grip at the start of its title and a resize corner at block-end inline-end (two nested angles of 2px strokes in a 40px area). Card tools are hidden and the card's content takes no pointer or focus; the whole card is the drag handle. A selected card takes the inset accent ring (the accent border on the spaced board) and its grip and corner turn accent-text.
+- **Cards:** each shows a 6-dot grip at the start of its title and a resize corner at block-end inline-end: the card's own edge drawn thick, in a 40px area, covering nothing. Card tools are hidden and the card's content takes no pointer or focus; the whole card is the drag handle. A selected card takes the inset accent ring (the accent border on the spaced board) and its grip and corner turn accent-text.
 - **Headings:** a heading is a card of its own in the one grid, as wide as the board and one row high. It moves up and down and cannot be sized.
 - **Free cells:** consecutive free units form tap targets up to a quarter board wide at 40% panel over the `bg` colour with a dashed `prev` outline (inset 6px; filling the cell with 18px corners on the spaced board), and one extra empty row follows the last card. With a card selected, a hovered slot takes the accent outline and an 8% wash.
 - **Drag:** a press that moves more than 4px. A copy of the card follows the pointer (accent border, 10px corners, 92% opacity, no shadow) with a chip naming the landing place, and the card's own cell becomes the footprint (12% accent wash, inset ring, content at 18%). The target is the cell under the centre of the card's first cell. The board previews the result, displaced cards gliding over 200ms; Esc cancels.
@@ -1032,31 +938,24 @@ A builder places a tab's cards on the board itself: each card's column and row, 
 - **Two clicks** (WCAG 2.5.7): a click selects a card, a click on a free cell (board or map) moves it there, pulled back when it would pass inline-end. The end column previews six widths using proportional bars. "توحيد عرض المؤشرات" matches KPI, gauge and progress widths to the selected indicator in the current tab in one undoable step. A flowing board repacks in order. Manual groups stay anchored around other cards and headings.
 - **Keyboard:** every card is a tab stop in reading order, labelled with its column, row, width and height. Space or Enter picks it up (2px inset ring, 7% wash) and drops it; arrows move it one cell and Shift with arrows sizes it (in RTL, ArrowRight goes toward inline-start); Esc returns it. A full-width card ignores sideways arrows and says why. Each change is said in an assertive live region.
 - **End column, "خريطة اللوحة"** (360px; 300px at 1240px and below), on the panel: the board at 48px rows with 3px gaps and ruler numbers, each block holding the card's title (two lines per row, never cut inside a word), dragged and clicked like cards; the selected card's title, type, place, size controls and its place on the phone; and the keys.
-- **Blueprint ("المخطط"):** the same board and gestures, each card showing its grip and title, its kind's glyph and name, a quiet silhouette, and its width label and row count, with column and row numbers around the board.
+- **Blueprint ("المخطط"):** the same board and gestures, each card showing its grip and title, its type's sign and name (`CardSign`, one per type, shared with the phone list and the board edit page), and its width label and row count, with column and row numbers around the board.
 - **Save:** both buttons wait and the note reads "جارٍ حفظ الترتيب". Success leaves the mode and shows a green "حُفظ الترتيب" in the title row for 4 seconds. A failure keeps the mode and every change under a banner (55% coral border, 8% wash) with the cause in one sentence and "إعادة المحاولة". When the tab's cards changed meanwhile, the banner offers "إعادة التحميل", which starts over; there is no merge between two admins, and the last save wins.
 - **Size changed elsewhere:** the card editor and the card list apply the same placement rule on an arranged tab. The list has no up and down buttons there and points to arrange mode.
-- **Phone (760px and below):** no drag. The title, a one-line hint, then the map pinned under the top bar (48px rows, no row ruler, scrolling inside itself past 23dvh), then the cards in phone reading order, each a row of 54px or more with glyph, title and desktop size. Tapping a row selects it and opens the size controls below the map; a tap on a free map cell moves it. A sticky bottom bar holds the note, "تراجع", "إلغاء" and "حفظ الترتيب".
+- **Phone (760px and below):** no drag. The title, a one-line hint, then the map pinned under the top bar (48px rows, no row ruler, scrolling inside itself past 23dvh), then the cards in phone reading order, each a row of 54px or more with its sign, title and desktop size. Tapping a row selects it and opens the size controls below the map; a tap on a free map cell moves it. A sticky bottom bar holds the note, "تراجع", "إلغاء" and "حفظ الترتيب".
 - **Motion:** only the 200ms glide of displaced cards, by `transform`; none with reduced motion.
 
-### Filter values source (dashboard editor)
-Each filter of the dashboard editor's filter list carries a source for the values the viewer picks from. The filter's own fields come first: "العنوان الظاهر للمشاهد", "الاسم في SQL" (code, LTR, with the hint "تكتبه البطاقات `{{city}}`"), "نوع القيمة" and "يقبل أكثر من قيمة".
-- **The source group:** a segmented control with "يكتبها المشاهد", "قائمة ثابتة", and "من استعلام", and one line under it on what each source means. A filter sends only the source it shows: the fixed values or the query, never both. Switching source keeps what the other sources held until the filter is saved.
-  - *Typed by the viewer:* nothing more to set.
-  - *Fixed list:* the textarea, one value per line.
-  - *Query:*
-    - "قاعدة البيانات" is a select, with the note that the query runs on that database, within its limits and timeout. A new query starts on the database the board's first card reads.
-    - Then comes the SQL block (132px, resizable, 170px on phones, syntax colours), under a run bar: the last preview time and value count, then "معاينة القيم".
-    - The hint under the block states the column rule. It also says the query cannot use dashboard filters such as `{{region}}`.
-    - On the question desk a failed run is said once, on the stage where the answer would stand: the cause, whose sentence carries its own next step, and "إعادة المحاولة" as the one primary. The line over the answer then drops "تشغيل". On phones it stands at the top of the stage. For a card, the preview shows the cause in coral under the SQL's preview and says that saving is still allowed, because viewers will see the list's error.
-    - Saving with an empty query, or with no database, stops before sending and says why under the block.
-- **Preview:** it runs the unsaved SQL through the card editor's preview route, with the database's limits, and never uses the cache. It keeps the first 1,000 values.
-  - It first says which column is sent and which is shown, with each column name in LTR code.
-  - It then has two tabs: "كما يراها المشاهد" draws the chip and the first rows of the panel inert, with the panel's own rows and footer, and "القيم" shows a table with the columns "يُرسل إلى البطاقات" and "يظهر للمشاهد" (the first 8 rows, then a count of the rest).
-  - A result over 1,000 values adds a bordered note: the list keeps the first 1,000 in the query's order, and the admin can narrow the query or switch to a typed field.
-  - A result that is not one or two columns shows the same Arabic sentence the viewer would get, and no list.
-  - While the SQL is newer than the last preview, the run-bar time turns warn ("آخر معاينة 09:14، قبل آخر تعديل") and the preview dims to 50%.
-- **Phone:** the source control stacks its label over the tray, and the form and the preview stay in one column.
-- **Workbench:** the editor is up to three columns by its own width: the filter list (260px, 300px when wide), the selected filter's form, and for a query a preview column (340px, wider when there is room). On phones the list is a row of 44px items and the rest stacks. The preview button and "حفظ الفلاتر" are never both primary: the preview leads before the first preview, after an edit of the SQL, and after a failure; otherwise save leads while there are unsaved changes. Not built: the sticky bottom bar on phones, and the status note in the header (it sits beside "إلغاء" under the workbench).
+### Settings pages
+One shape serves the settings that are read and changed line by line (`AdminPage`, `SettingSheet`, `SettingLine`).
+- **Header:** the page's name, one sentence under it and one action at its end. All stand on the grey page ground in both card shapes, and share one width (`max-w-5xl`).
+- **A list** is one white sheet with a line per thing: its name, what it is, and what is out of the ordinary about it (`RowNote`). What is as expected says nothing.
+- **A thing's own page or row** is a sheet of lines: name, present state, the way to change it, and a note under it (`LineNote`). What cannot be changed from here shows a lock and why (`Locked`). Red is only for what takes away.
+- **States:** a sheet of rows while loading (`RowsLoading`); on failure one box that says what failed, with retry (`FailedBox`).
+- A breadcrumb stands only on a page that is under a section, such as a role's.
+
+### People, sign-in and databases
+- **People:** each person is one row with their role and what it gives. A press opens their settings under it, one row at a time: role (saved as it is picked, with "تراجع"), "what they can access" in a read-only dialog, password, sign-in link and account.
+- **Sign-in:** one sheet, a line for each way in, then who may use the provider's. Connecting Google is three numbered steps in that line: make the client at Google, copy the return address, paste the ID and secret.
+- **Databases:** a list, a page for adding one, and a page for each with its connection form, its test, then the lines for table and column permissions, disabling and deletion.
 
 ### Auth card (first-run setup and sign-in)
 One centred card serves both pages, so a second visit looks like the first with fewer fields. No split screen, no illustration. The reference is `docs/design/setup-comp.html`.
@@ -1080,11 +979,11 @@ One centred card serves both pages, so a second visit looks like the first with 
 **The Plural-Minutes Rule.** Minutes use the language's plural forms, not a hand-built switch: Arabic "دقيقة" (1), "دقيقتين" (2, written after "بعد"), "3 دقائق" to "10 دقائق", "11 دقيقة"; English "1 minute", "n minutes".
 
 ### Set-password dialog (Users screen)
-- **Password column** between Status and Actions: a dot and a word ("معيّنة" with the up dot, "غير معيّنة" with the muted dot), never colour alone. The row action is "تعيين كلمة مرور" (or "تغيير كلمة المرور" when one exists), a secondary button in the wrapping row of "تعطيل"; the admin may set their own password.
-- **Dialog:** a native modal `<dialog>`, 440px, on the panel with a strong-seam border and 10px corners, over a `brightness(.5)` scrim, a real `<form>` (Enter saves). Title, the user's name and email (code), the password field with quiet "توليد كلمة" (and "نسخ" once generated) in the label row, the length hint and counter, the session line, then "حفظ كلمة المرور" (primary) and "إلغاء". A generated password (20 characters in four hyphen-joined groups, from an unambiguous alphabet, via `crypto.getRandomValues`) is shown unmasked with "copy it now, it is not shown again".
-- **Focus:** the trap holds in every state. Tab from outside the dialog (focus dropped by a disabled control) goes to the first control, Shift+Tab to the last. Closing returns focus to the row button that opened it.
-- **While saving:** the input is read-only (not disabled) and focus rests on the Save button, which is `aria-disabled` and still focusable. Esc and "إلغاء" are ignored until the request ends, so a closed dialog can never report a success the user did not see. A failure shows an alert in the dialog and the button reads "إعادة المحاولة".
-- **Phone:** the dialog is a bottom sheet (18px top corners) with full-width 44px buttons, the primary at the bottom within thumb reach and "إلغاء" above it.
+- **Where:** the password line of a person's row says "معيّنة" or not, with "تعيين كلمة مرور" or "تغيير كلمة المرور" (see People, sign-in and databases). The admin may set their own.
+- **Dialog:** a native modal `<dialog>`, 440px, on the panel with a strong-seam border and 10px corners, over a `brightness(.5)` scrim, a real `<form>` (Enter saves). Title, the person's name and email, the password field with quiet "توليد كلمة" (and "نسخ" once generated) in the label row, the length hint and counter, the session line, then "حفظ كلمة المرور" (primary) and "إلغاء". A generated password (20 characters in four hyphen-joined groups, from an unambiguous alphabet, via `crypto.getRandomValues`) is shown unmasked with "copy it now, it is not shown again".
+- **Focus:** the trap holds in every state, and closing returns focus to the button that opened it.
+- **While saving:** the input is read-only and focus rests on the Save button, which is `aria-disabled`. Esc and "إلغاء" are ignored until the request ends, so a closed dialog never reports a success the person did not see. A failure shows an alert in the dialog and the button reads "إعادة المحاولة".
+- **Phone:** the dialog is a bottom sheet (18px top corners) with full-width 44px buttons.
 
 ### Card download
 A card's file is one action with a format to choose, not one button per format.
@@ -1121,7 +1020,7 @@ The file is made in the browser (takumi-pdf, loaded only when "PDF" is first pre
 
 - **Page:** A4 landscape, 34px margins at the top and 38px at the sides, 50px at the foot for the footer. The light palette always, because it is printed, whatever theme the screen is in. The faces are the screen's: Alyamama for Arabic and every figure, IBM Plex Sans Arabic for Latin, JetBrains Mono for code.
 - **Header (the first page of each tab):** the dashboard title (24px 700) with its period beside it, under it the tab's name (16px 600, ink-2) when the dashboard has tabs, then "الفلاتر المطبّقة:" with each applied name in muted and its value, at 12.5px. At inline-end: "صُدِّر الأربعاء 9 ديسمبر 2026، 14:52", "بواسطة …" (only when the account has a name) and "آخر تحديث" with its time, in muted. On the seamed board a hairline closes the header. The pages after it carry one line: the title and the tab.
-- **Board:** the board's grid and shape: 24 units, rows of 174px (the printed page's own, sized to its smaller type), the same card sizes, filled in the order of the board. Each tab's lead card is on the field. Spaced cards have 18px corners on a tinted ground; seamed cells share hairlines. Every card draws as on screen without its tools. Charts are Chart.js drawn into a 2x image with no animation; a pie has a selectable total and caption in its centre. Its key goes below the ring on narrow cards and beside it on wider ones. Fit rows between 18 and 22px, keeping the combined slice visible. If the full key does not fit, show a note and print the complete breakdown on the following pages under the same tab and card titles. A table prints the rows its card has room for, with a muted line under it ("تظهر أول 9 من 222. الملف الكامل في CSV."). A card that failed shows its cause in its cell and nothing else. A text card keeps its marks; a link is written out with its address.
+- **Board:** the board's grid and shape: 24 units, rows of 174px (the printed page's own, sized to its smaller type), the same card sizes, filled in the order of the board. Each tab's lead card is on the field. Spaced cards have 18px corners on a tinted ground; seamed cells share hairlines. Every card draws as on screen without its tools. Charts are Chart.js drawn into a 2x image with no animation; a pie has a selectable total and caption in its centre. Its key goes below the ring on narrow cards and beside it on wider ones. Fit rows between 18 and 22px, keeping the combined slice visible. If the full key does not fit, show a note and print the complete breakdown on the following pages under the same tab and card titles. A list of bars prints exact figures, and a gauge prints as a straight bar. A pivot, a sankey, a map and a waterfall print as tables. A table prints the rows its card has room for, with a muted line under it ("تظهر أول 9 من 222. الملف الكامل في CSV."). A card that failed shows its cause in its cell and nothing else. A text card keeps its marks; a link is written out with its address.
 - **Footer:** "بواسطة مجهر" at inline-start and the page ("1 من 5") at inline-end, on every page.
 - **Page breaks:** a card is never cut between pages: one that does not fit moves whole to the next page. Each tab starts a new page. A heading card moves to the next page with the card after it.
 - **A card's own PDF:** the same page with the card's title as the header and the card across the full width. A table continues across pages with its header row repeated, for every row its run returned.
@@ -1140,9 +1039,9 @@ For admins only; the button and the tag sit in the dashboard header, and the pan
 - **Focus:** the first harmless control of each body (the box, the copy button, "رابط جديد"), never a destructive one. Escape closes the panel and returns focus to the button.
 
 ### Public links list (Admin)
-- **Page:** "الروابط العامة" with "روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه." At inline-end the time the list was read and a refresh icon button. Until the admin sidebar gains the entry, the page is reached from the share panel and from the dashboards list in Admin.
+- **Page:** "الروابط العامة" with "روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه." At inline-end the time the list was read and a refresh icon button.
 - **Toolbar:** a segmented control "كل الروابط | لم تُفتح منذ 30 يوماً" with counts (`aria-pressed`), and a muted count line ("رابطان عامان على لوحة واحدة"). A stale link is one last opened, or created when never opened, 30 days ago or more. The address holds `?filter=stale`.
-- **Table:** an 18px-cornered panel with the data table's header and row rules: the dashboard (title 600, "المشروع › المجلد" in 14px muted, a link to the dashboard), the fixed filters as one line with each pair kept whole (a filter is named by its variable name here, because a link does not keep the dashboard's titles), the creator, the date with its time and the age under it, and the last open ("لم يُفتح بعد", or "لم يُفتح قط" once it is 30 days old, or its age). A stale link adds an amber dot and "لم يُفتح منذ أكثر من 30 يوماً". The action is the ghost coral "إلغاء الرابط". There is no copy or open action.
+- **Table:** an 18px-cornered panel with the data table's header and row rules: the dashboard (title 600, "المشروع › المجلد" in 14px muted, a link to the dashboard), the fixed filters as one line with each pair kept whole (a filter is named by its variable name here, because a link does not keep the dashboard's titles), the creator, the date with its time and the age under it, and the last open ("لم يُفتح بعد", or "لم يُفتح قط" once it is 30 days old, or its age). A stale link adds an amber dot and "لم يُفتح منذ أكثر من 30 يوماً". The action is the quiet danger "إلغاء الرابط". There is no copy or open action.
 - **Revoking:** the row takes the raised panel and a full-width confirmation row opens under it with the same text, buttons and focus rule as in the panel. Escape closes it and returns focus to the row's "إلغاء الرابط". The row fades over 160ms on success.
 - **Phones:** the table keeps its first and last cells: the first stacks the dashboard, the path, the filters and "من · متى · آخر فتح", and the action is 40px.
 - **States:** loading (four skeleton rows in the table's shape), empty ("لا روابط عامة مفتوحة" with a check, and where links are made), empty under the stale filter ("لا روابط راكدة" with "عرض كل الروابط"), error ("تعذّر تحميل الروابط العامة" with "إعادة المحاولة").
@@ -1202,7 +1101,7 @@ An alert watches one number on one card and emails its recipients when a conditi
 
 **The page behind the email's stop link** (`/alerts/<id>/leave`). Any signed-in recipient, no admin tree. It asks ("إيقاف وصول «اسم التنبيه» إليك؟") and stops on the one button. A person who is not a recipient, and an alert that does not exist, get one sentence and the way home.
 
-**The card's delete confirmation** (dashboard editor) says how many alerts go with the card: "حذف البطاقة نهائياً؟ يحذف أيضاً تنبيهين عليها."
+**The card's delete confirmation** (board edit page) says how many alerts go with the card: "حذف البطاقة نهائياً؟ يحذف أيضاً تنبيهين عليها."
 
 ### Scheduled reports
 A scheduled report emails one dashboard's cards on a fixed rhythm, with the filter values saved on it, to Mijhar users who may see every card in it. Only admins make and manage reports. The screens are the alert screens' world. The sentence, recipients picker, email frame, relative dates, mail-off note and stop page are shared with Alerts, not copied.
@@ -1221,23 +1120,32 @@ A scheduled report emails one dashboard's cards on a fixed rhythm, with the filt
 - **Stop page** (`/schedules/<id>/leave`): the alerts' stop page with the report's words.
 
 ### Roles
-One role per person holds every permission (PROJECT_PLAN 2.32): folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, the databases the role uses (browse or build visually, optionally with SQL). People, roles and folders are three views of one settings page, "الأشخاص والصلاحيات". The visual reference is `docs/design/roles-comp.html`; its personal grants and its separate pages are superseded.
+One role per person holds every permission: folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, the databases the role uses. People and roles are two views of one settings page, "الأشخاص والصلاحيات". `docs/design/roles-comp.html` is an earlier drawing; where they differ this section holds.
 
-**View access.** The action below each person's role opens a read-only dialog. Show the person's name, email and role. A disabled account carries a notice that the list only applies when active. Search matches names along a folder path or a database name. Mark ancestors that only provide a path as “Name only” and name the source of inherited access. Show allowed actions next to each active database, keeping the role’s build scope even when a search hides its folders. Disabled databases show their status. The role editor remains the only place to change grants.
+**View access.** A person's row opens a read-only dialog of what their role reaches. A disabled account says the list applies only when active. Search matches folder paths and database names; an ancestor that only gives a path is marked "Name only", and inherited access names its source. The role page is the only place to change grants.
 
 **The Said-Once Rule.** A grant is chosen on one folder and shown there. Everything under it reads as inherited and quiet.
 
-**The Build Mark Rule.** Building is one glyph, the pencil on a square, wherever it appears: the level control, the sidebar row where building starts, the folder head's "تبني هنا" tag, and the edit buttons. Viewing is the eye. A selected "يبني" takes the accent wash; an inherited view carries no icon.
+**The Build Mark Rule.** Building is one glyph, the pencil on a square, wherever it appears. Viewing is the eye. A selected "يبني" takes the accent wash; an inherited view carries no icon.
 
-**The Role Sentence Rule.** What a role can do is one sentence in three parts, views, builds and uses, naming one or two folders or databases and counting from three. It is a three-cell strip in the editor, and one line in lists and under a role select.
+**The Role Sentence Rule.** What a role can do is one sentence in three parts, views, builds and uses, naming one or two folders or databases and counting from three. It is a three-cell strip on the role page, and one line in lists and under a person's role.
 
-- **Folder tree.** One nested tree with a level control per row: "لا | يشاهد | يبني" where nothing above is granted, "يشاهد | يبني" under a view, a still "يبني" under a build. Projects are tinted rows with a monogram; each level indents by one guide line (22px, 12px on phones). A switch "ما يمنحه | كل المجلدات" filters to the granted branches without changing any control, and a search shows matches with the folders above them.
-- **Databases.** One “لا وصول | المنشئ | مع SQL” control per database beside the folder tree. PostgreSQL and SQLite use “تصفّح” for the middle choice. A downgrade from SQL names the affected databases before saving.
-- **Role editor.** The name is a 26px field in the header. The header, the sentence and the loss warning stick to the top on desktop; on phones a sticky bottom bar carries save, cancel and the loss. A save that takes something from holders says how many lose what. Leaving with a draft asks first.
-- **Roles list.** Two-line rows (name, role sentence), holders by count and first name, the admin role locked ("كل شيء"). Delete confirms in a strip under the row; with holders the same strip refuses and lists them.
-- **Builders.** Create and edit controls appear only where they build, folders under theirs included. The middle level on MySQL and MariaDB opens the visual builder. SQL text, free expressions, row sources and handwritten filter queries require the highest level. A saved query outside the grant keeps its query and row source when its title or display changes.
-- **Locks** (public link, alert, scheduled report, SQL outside the role’s SQL grants) are always a lock glyph and one sentence in the place of the control, never a missing button and never a machine code.
-- **States.** Every screen has skeleton, empty that teaches, error with retry (nothing partial is shown for permissions) and data.
+- **List.** One list: each row has the role's name, its sentence, and its holders by count and first names, and opens the role's page from anywhere on it. The admin role stands last, marked as not editable.
+- **Role page.** The name is the title field, with save and cancel beside it; they and the sentence stick while the page scrolls, and on phones save and cancel are at the foot. A save that takes something from holders says how many lose what, and leaving with a draft asks first.
+- **Folder tree.** One nested tree with a level control per row: "لا | يشاهد | يبني", fewer where something above already grants. A switch filters to the granted folders, and search shows matches with the folders above them.
+- **Beside the tree:** the databases (one "لا وصول | المنشئ | مع SQL" control each; PostgreSQL and SQLite say "تصفّح" for the middle), the holders (six, and the rest once asked for), and, for a role that builds, what building allows.
+- **Under them:** what the assistant may see through the role, then deletion, which is refused with its reason while someone holds the role.
+- **The admin role's page** has one sentence, its holders and the assistant line.
+- **Builders.** Create and edit controls appear only where they build. The middle database level on MySQL and MariaDB opens the visual builder; SQL, free expressions, row sources and handwritten filter queries need the highest level.
+- **Locks** (public link, alert, scheduled report, SQL outside the role's grants) are a lock and one sentence in the control's place, never a missing button or a machine code.
+
+### Table and column permissions
+For MySQL and MariaDB, on a page under the database ("صلاحيات الجداول والأعمدة").
+- **State first:** whether protection is off, on or suspended, and what that means for the people who read, heads the sheet.
+- **Roles:** one row each, saying what it sees now and what is chosen; one is open at a time. Its three choices are "كل الجداول والأعمدة", "أعمدة مختارة" and "لا شيء", each with a sentence. A role that does not use the database is named under the list.
+- **Picker:** tables, then a table's columns, each with search.
+- **Impact:** "معاينة الأثر" shows the whole effect on one page, grouped by role, and the save at its end waits for two ticks. A role loses also when only a dashboard or a question it holds closes, the admin's role included.
+- **After a save** one line beside the state says so, once: not again when the page is read again.
 
 ### Query log
 `/settings/query-log` (admins; `/admin/query-log` redirects there). The design is `docs/design/querylog.md` and `docs/design/querylog-comp.html`; this section is what was built. It is a triage queue, not a log dump: cards that need attention lead, each with its run history in one line.
