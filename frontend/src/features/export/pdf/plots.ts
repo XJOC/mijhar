@@ -1,6 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
-import { toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
+import { seriesLabel, toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
 import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../dashboards/charts/chartConfig';
 import { computeCombo, type Combo } from '../../dashboards/charts/combo';
 import { comboConfig, NARROW_PLOT } from '../../dashboards/charts/comboConfig';
@@ -67,7 +67,7 @@ function axisPlot(data: ChartData, type: PlotType, box: Box, rows: number, paint
   const { face, size, named } = printedFace(data, type, box, chartRoom(rows).legend, theme);
   const config = chartConfig(data, type, theme, () => undefined, rows, undefined, face);
   const colors = plotColors(theme, data, type);
-  const series = data.series.map((one, index) => ({ name: one.name, color: colors[index] ?? theme.accent }));
+  const series = data.series.map((one, index) => ({ name: seriesLabel(one), color: colors[index] ?? theme.accent }));
   // The unit is in the card's header, as on screen.
   const legend = named ? legendRow(series, false, paint) : null;
   return div('display:flex;flex-direction:column;gap:4px', [legend, img(drawChart(config, size), size.width, size.height)]);
@@ -92,7 +92,7 @@ export function plotBody(type: PlotType, result: QueryResult, visual: VisualConf
 function comboLegend(combo: Combo, theme: ChartTheme, paint: Paint): Html {
   const colors = plotColors(theme, combo.data, 'bar');
   const money = !combo.secondAxis && combo.data.series.every((series) => series.money);
-  return legendRow(combo.data.series.map((series, index) => ({ name: series.name, color: colors[index] ?? theme.accent, line: combo.kinds[index] === 'line' })), money, paint);
+  return legendRow(combo.data.series.map((series, index) => ({ name: seriesLabel(series), color: colors[index] ?? theme.accent, line: combo.kinds[index] === 'line' })), money, paint);
 }
 
 export function comboBody(result: QueryResult, visual: VisualConfig, box: Box, rows: number, paint: Paint, theme: ChartTheme): Html {

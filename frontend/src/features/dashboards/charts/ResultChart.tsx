@@ -11,7 +11,7 @@ import { ChartCanvas } from './ChartCanvas';
 import type { ChartDrill } from './chartDrill';
 import { figureText } from './figure';
 import { chartConfig, chartRoom, pieNames } from './chartConfig';
-import { drawnAs, toChartData, type ChartData, type PlotType, type Series } from './chartData';
+import { drawnAs, seriesLabel, toChartData, type ChartData, type PlotType, type Series } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
@@ -86,7 +86,7 @@ function CanvasPlot({ data, type, label, cols, rows, marks }: CanvasPlotProps) {
   const bleed = (type === 'line' || type === 'area') && face !== 'axes';
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} />}
+      {pie === null && legend && data.series.length >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} />}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
           one row tall gives it what is left, so nothing is cut. Keyed by the reading
           of the tokens and the face, because its plugins keep what they were made with. A pie's names sit beside that

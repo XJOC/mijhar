@@ -1,5 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { plural, t } from '../../../i18n';
+import { seriesLabel } from '../../dashboards/charts/chartData';
 import { formatFigure } from '../../dashboards/charts/figure';
 import { figureEm } from '../../dashboards/charts/figureWidth';
 import { formatCell, formatNumber, formatShare } from '../../dashboards/charts/format';
@@ -112,7 +113,7 @@ export function barsBody(result: QueryResult, visual: VisualConfig, box: Box, pa
   const { data } = hbar;
   const { colors } = paint;
   const layout = layoutOf(hbar, box, colors);
-  const legend = layout.multi && rows >= 2 ? barLegend(data.series.map((series) => series.name), layout.colors, colors.ink2) : null;
+  const legend = layout.multi && rows >= 2 ? barLegend(data.series.map(seriesLabel), layout.colors, colors.ink2) : null;
   const room = box.height - FOOT - (legend === null ? 0 : LEGEND);
   const least = (layout.stacked ? STACKED_PITCH : MIN_PITCH) * (layout.multi ? data.series.length : 1);
   const shown = Math.min(data.labels.length, Math.max(Math.floor(room / least), 1));

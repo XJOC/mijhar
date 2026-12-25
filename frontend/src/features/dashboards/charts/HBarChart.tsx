@@ -7,6 +7,7 @@ import { moveMarkFocus } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
 import { resolveAxes } from './axes';
 import { barStyle, BarValue, ListFoot, longestFigure, QUIET_BAR, ROW_BAR, ROW_LIGHTS, ROWS_LIST, STAGE_FIGURE, STAGE_NAME, useOnStage } from './BarList';
+import { seriesLabel } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { formatNumber } from './format';
@@ -105,7 +106,7 @@ function Body({ hbar, title, rows, marks }: { hbar: HBar; title: string; rows: n
   const more = dropped > 0 ? plural('hbar.more', dropped, formatNumber(dropped)) : '';
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
-      {rows >= 2 && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} squares />}
+      {rows >= 2 && <ChartLegend names={data.series.map(seriesLabel)} colors={colors} squares />}
       <ul
         ref={list}
         aria-label={hbarText(title, hbar)}

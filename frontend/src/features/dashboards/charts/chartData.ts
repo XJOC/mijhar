@@ -9,7 +9,10 @@ import type { ChartProblem } from './problem';
 export type PlotType = Extract<ChartType, 'line' | 'bar' | 'area' | 'pie'>;
 
 export interface Series {
+  /** The result's column, which says what kind of series it is. */
   name: string;
+  /** What the person calls that column, when it is another word. */
+  label?: string;
   /** null where the cell is NULL or not a number: the chart leaves a gap. */
   values: (number | null)[];
   /** Listed in `visual_config.money`: its values are riyal amounts. */
@@ -32,6 +35,11 @@ export interface ChartData {
 
 /** The data while series and slices are folded; the shown labels follow from the result. */
 type Folding = Omit<ChartData, 'shown'>;
+
+/** A series as a legend, a tooltip or a sentence names it. */
+export function seriesLabel({ label, name }: Series): string {
+  return label ?? name;
+}
 
 // DESIGN.md, Chart Palette: five slots; a sixth series and beyond fold into one.
 const PALETTE_SLOTS = 5;
@@ -74,8 +82,10 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
   const labels = axisLabels(result, x);
   const series = y.map((name) => {
     const cells = columnValues(result, result.columns.indexOf(name));
+    const label = visual.table_columns?.find((column) => column.name === name)?.label;
     return {
       name,
+      ...(label === undefined ? {} : { label }),
       values: cells.map(toNumber),
       money: visual.money.includes(name),
       decimals: columnDecimals(cells),

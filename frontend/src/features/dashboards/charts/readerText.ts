@@ -1,6 +1,7 @@
 import type { Cell } from '../../../api/types';
 import { plural, t, type MessageKey } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
+import { seriesLabel } from './chartData';
 import type { Combo } from './combo';
 import { formatFigure } from './figure';
 import { formatFixed, formatNumber, formatShare } from './format';
@@ -112,7 +113,7 @@ export function hbarText(title: string, hbar: HBar): string {
       : say('reader.hbar_series', {
           categories,
           series: plural('chart.series_count', data.series.length, formatNumber(data.series.length)),
-          names: joined(data.series.map((series) => series.name)),
+          names: joined(data.series.map(seriesLabel)),
         });
   const head = say('reader.hbar', { title, counts });
   const ends = extremes(first?.values ?? []);
@@ -128,7 +129,7 @@ export function hbarText(title: string, hbar: HBar): string {
 
 export function comboText(combo: Combo): string {
   const { data, kinds } = combo;
-  const named = (kind: 'bar' | 'line') => data.series.filter((_, index) => kinds[index] === kind).map((series) => series.name);
+  const named = (kind: 'bar' | 'line') => data.series.filter((_, index) => kinds[index] === kind).map(seriesLabel);
   const firstLabel = data.shown[0] ?? '';
   const lastLabel = data.shown[data.shown.length - 1] ?? '';
   const sentence = say('reader.combo', {
@@ -145,7 +146,7 @@ export function comboText(combo: Combo): string {
     return sentence;
   }
   const value = formatFixed(bars.values[ends.high] ?? 0, bars.decimals);
-  return `${sentence} ${say('reader.combo_top', { name: bars.name, value: amount(value, bars.money), at: data.shown[ends.high] ?? '' })}`;
+  return `${sentence} ${say('reader.combo_top', { name: seriesLabel(bars), value: amount(value, bars.money), at: data.shown[ends.high] ?? '' })}`;
 }
 
 export function funnelText(funnel: Funnel): string {

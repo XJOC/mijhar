@@ -1,5 +1,5 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
-import { toChartData, type ChartData } from './chartData';
+import { seriesLabel, toChartData, type ChartData } from './chartData';
 import type { ChartProblem } from './problem';
 
 export type SeriesKind = 'bar' | 'line';
@@ -15,12 +15,12 @@ export interface Combo {
 export type ComboResult = { ok: true; combo: Combo } | { ok: false; problem: ChartProblem };
 
 // The largest values differing by more than this many times turn the second axis on.
-const SECOND_AXIS_RATIO = 10;
+export const SECOND_AXIS_RATIO = 10;
 
 /** The series of one kind with the largest values, and how large they get. */
 function peak(data: ChartData, kinds: readonly SeriesKind[], kind: SeriesKind): { name: string; top: number } {
   const peaks = data.series.flatMap((series, index) =>
-    kinds[index] === kind ? [{ name: series.name, top: Math.max(0, ...series.values.map((value) => Math.abs(value ?? 0))) }] : [],
+    kinds[index] === kind ? [{ name: seriesLabel(series), top: Math.max(0, ...series.values.map((value) => Math.abs(value ?? 0))) }] : [],
   );
   return peaks.reduce((best, one) => (one.top > best.top ? one : best), peaks[0] ?? { name: '', top: 0 });
 }

@@ -7,6 +7,7 @@ import { t } from '../../../i18n';
 import { resolveAxes } from './axes';
 import { CanvasMarks } from './CanvasMarks';
 import { ChartCanvas } from './ChartCanvas';
+import { seriesLabel } from './chartData';
 import { figureText } from './figure';
 import { chartRoom } from './chartConfig';
 import { ChartProblemView } from './ChartProblemView';
@@ -44,7 +45,7 @@ function Legend({ combo, colors }: { combo: Combo; colors: readonly string[] }) 
         return (
           <li key={series.name} className="flex items-center gap-1.5">
             <Swatch kind={kind} color={colors[index]} />
-            {series.name}
+            {seriesLabel(series)}
             {combo.secondAxis && kind === 'line' && <span className="text-muted">{t('combo.right_axis')}</span>}
           </li>
         );

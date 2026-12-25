@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { FLOATING } from '../../../components/menu';
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
-import type { ChartData } from './chartData';
+import { seriesLabel, type ChartData } from './chartData';
 import type { Direction } from './chartConfig';
 import { formatFixed } from './format';
 import { tipLeft, type ChartTip } from './tooltip';
@@ -35,7 +35,7 @@ function tipRows({ tip, data, colors, pie, squares = [] }: ChartTooltipProps): T
   return tip.points.map((point) => {
     const series = data.series[pie ? 0 : point.series];
     return {
-      name: series?.name ?? '',
+      name: series === undefined ? '' : seriesLabel(series),
       color: colors[pie ? point.index : point.series],
       square: squares[point.series] === true,
       value: point.value,
