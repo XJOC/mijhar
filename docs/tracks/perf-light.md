@@ -18,7 +18,7 @@
 - `crates/bi-server/src/`: `main.rs` و`heap.rs` (جديد) و`cleanup.rs` و`state.rs` و`auth/attempts.rs` و`query/log.rs` و`query/mod.rs` (سطر واحد في `logged`) و`assets.rs` (وسم الصفحة بعد وكيل يضغطها). واختبار `crates/bi-server/tests/heap.rs` (جديد).
 - `crates/bi-engine/src/`: `source.rs` و`lending.rs` (جديد: متى يُعار الاتصال ومتى يُستعاد) و`lib.rs` (سطره) و`mysql/session.rs` و`postgres/session.rs` و`postgres/read.rs` و`postgres/types.rs` و`sqlite/session.rs` و`sqlite/types.rs` و`sqlite/authorizer.rs` (سطر في تعليقه) و`mysql/read.rs` و`mysql/catalog.rs` (اتصال غادر صاحبه في منتصف الجواب). واختباراته في `crates/bi-engine/tests/`: `leaving/mod.rs` (جديد) و`live_session.rs` و`live_postgres.rs` و`sqlite_defence.rs`.
 - `crates/bi-store/`: `src/db.rs` و`src/repos/query_logs.rs`، و`Cargo.toml` (سطر `libsqlite3-sys`، وهي في القسم 3 ومستعملة في المحرك)، و`tests/db.rs` (اختبار أن القراءة المتكررة لا تُحلَّل من جديد). و`Cargo.lock` يتبع.
-- `Cargo.toml` (قسم `[profile.release]` وحده) و`Dockerfile`، إن أثبتت تجارب الحجم نفعها.
+- `Cargo.toml` (قسم `[profile.release]` وحده)، و`Dockerfile` (سطر يوقف على ARM خطوة في LLVM تضاعف ذاكرة البناء، وتعليقه).
 - `frontend/vite.config.ts` و`frontend/tsconfig.json`، و`frontend/src/startup.ts`، و`frontend/src/api/session.ts`، و`frontend/src/i18n/` (`index.ts` و`index.test.ts` و`languages.ts`).
 - `frontend/src/features/auth/`: `useMe.ts` و`useMe.test.ts` (جديد) و`AuthGuard.test.tsx`.
 - `frontend/src/components/`: `DataTable.tsx` و`DataTableWindow.ts` و`DataTableWindow.test.ts`.
