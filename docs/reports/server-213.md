@@ -29,6 +29,9 @@
 - `tools/metabase-import/src/fetch/cards.rs` و`scripts/metabase-export.jq`: إبقاء مفتاح التكديس القديم في التصدير.
 - `tools/metabase-import/src/builder.rs`: أي عمود تجميع تاريخ، من نوعه في كتالوج Metabase.
 - `crates/bi-server/src/reports/rows.rs`: كل سطر في بريد الرسم ذي البُعد الثاني يحمل قيمتي العمودين.
+- `crates/bi-engine/src/drill.rs` و`executor.rs` و`executor/checked.rs`: صفوف العلامة المنقورة بشرط أو شرطين.
+- `crates/bi-server/src/routes/drill.rs` و`crates/bi-server/src/query/mod.rs`: الحقل الاختياري `split` في طلب الصفوف وملفها.
+- `crates/bi-engine/tests/sqlite_explorer.rs` و`live_postgres.rs`، و`crates/bi-server/src/routes/drill_tests.rs` و`drill_live_tests.rs`: اختباراته.
 
 **نسخ اللوحة**
 
@@ -48,7 +51,7 @@
 
 - `crates/bi-server/src/error.rs`: `wrong_password` و`copy_not_allowed`.
 - `frontend/src/i18n/ar.json` و`en.json`: ترجمة الرمزين.
-- `frontend/src/api/types.ts`: `has_password` و`stack`.
+- `frontend/src/api/types.ts`: `has_password` و`stack` و`split` في طلب الصفوف.
 - `PROJECT_PLAN.md`: سطور المسارات والعقد.
 - `docs/tracks/server-213.md`: من ينسخ، وقفل اللوحة، وفتح الجلسة، والبُعد الثاني، وقائمة الملفات، بطلب المدير.
 
@@ -116,7 +119,7 @@
 ## للمسار الذي يبني الواجهة
 
 - محرر البطاقة الحالي (`typeConfig.ts`) يُسقط `stack` و`goal` و`col_col` من الرسم عند حفظ بطاقة.
-- `toChartData` يصنع اليوم سلسلة لكل عمود `y`. مع `col_col` يصنع سلسلة لكل قيمة: خمسًا على الأكثر والباقي «أخرى»، ولا تُجمع «أخرى» من متوسطات أو عدد مميز. والنقر على علامة يحمل العمودين معًا.
+- `toChartData` يصنع اليوم سلسلة لكل عمود `y`. مع `col_col` يصنع سلسلة لكل قيمة: خمسًا على الأكثر والباقي «أخرى»، ولا تُجمع «أخرى» من متوسطات أو عدد مميز. والنقر على علامة يحمل العمودين معًا: `by` للمحور و`split` للسلسلة، في الطلب وفي عنوان صفحة الصفوف. وسطر المحرر الذي يقول أي عمود يلزم مصدر الصفوف يذكر العمودين.
 - مراجع التصميم يفحص رسالة تقرير فيها رسم مقسّم: الاسم صار أطول («2026-12-24 · مدفوع»)، والجوال أضيق مكان له.
 - البطاقات التي نُقلت من Metabase قبل 2.13 لا تتغير بإعادة النقل، فيُختار لها العمود الثاني من المحرر.
 - يُخفى خيار كلمة المرور حين تقول `GET /auth/methods` إن الدخول بالكلمة متوقف.
