@@ -1,9 +1,12 @@
 //! Small text helpers for a message: escaping for HTML, digit grouping, the
 //! Arabic date and time, and percent-encoding for a link.
 
+use bi_store::repos::settings;
+use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
 use crate::dates::{self, UtcOffset};
+use crate::error::AppError;
 
 const MONTHS: [&str; 12] = [
     "يناير",
@@ -46,6 +49,16 @@ pub fn clip(text: &str, max: usize) -> String {
     let mut cut: String = text.chars().take(max.saturating_sub(1)).collect();
     cut.push('…');
     cut
+}
+
+/// What follows an amount in a message, with its space. The riyal has its
+/// Arabic letters, and every other currency its ISO code, which no reader
+/// takes for another country's dollar or pound.
+pub async fn amount_unit(pool: &SqlitePool) -> Result<String, AppError> {
+    Ok(match settings::currency(pool).await? {
+        Some(code) => format!(" {code}"),
+        None => " ر.س".to_owned(),
+    })
 }
 
 /// A decimal number with its whole part grouped by thousands: `1234567.50`

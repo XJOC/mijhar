@@ -3,7 +3,7 @@
 
 use bi_store::decimal::Decimal;
 
-use super::{Facts, ReportMail, change_words, unit_of};
+use super::{Facts, ReportMail, change_words};
 use crate::mail::format::{clip, escape, grouped};
 use crate::mail::frame::{ACCENT, CORAL, INK_2, MAX_CELL_CHARS, MUTED, PANEL_2, Page, SEAM};
 use crate::reports::blocks::{Bars, Body, Number, Pair, Section, Table};
@@ -89,7 +89,7 @@ fn sections(page: &mut Page, mail: &ReportMail) -> usize {
                 if long {
                     flush(page, &mut cells);
                 }
-                cells.push(number_cell(title, unit_of(*money), number));
+                cells.push(number_cell(title, mail.unit_of(*money), number));
                 if long || cells.len() == 2 {
                     flush(page, &mut cells);
                 }
@@ -111,7 +111,7 @@ fn sections(page: &mut Page, mail: &ReportMail) -> usize {
                     &format!("font-size:14px;font-weight:500;color:{INK_2};margin-top:20px;"),
                     &escape(&clip(title, MAX_CELL_CHARS)),
                 );
-                card_body(page, mail, unit_of(*money), body);
+                card_body(page, mail, mail.unit_of(*money), body);
             }
         }
     }
@@ -123,7 +123,7 @@ fn card_body(page: &mut Page, mail: &ReportMail, unit: &str, body: &Body) {
     match body {
         Body::Bars(bars) => bars_block(page, bars, unit),
         Body::Series(points) => rows_block(page, points, None, unit),
-        Body::Table(table) => table_block(page, table),
+        Body::Table(table) => table_block(page, table, &mail.amount_unit),
         Body::Failed(code) => failed_block(page, mail, code),
         Body::Number(_) => {}
     }
@@ -266,7 +266,7 @@ fn empty_line(page: &mut Page) {
     );
 }
 
-fn table_block(page: &mut Page, table: &Table) {
+fn table_block(page: &mut Page, table: &Table, unit: &str) {
     if table.rows.is_empty() {
         empty_line(page);
         return;
@@ -288,7 +288,7 @@ fn table_block(page: &mut Page, table: &Table) {
         for (cell, money) in row.iter().zip(&table.money) {
             // A missing amount, or one the card names, is no number to put a unit beside.
             let text = if *money && Decimal::parse(cell).is_some() {
-                format!("{}{}", grouped(cell), unit_of(true))
+                format!("{}{}", grouped(cell), unit)
             } else {
                 cell.clone()
             };

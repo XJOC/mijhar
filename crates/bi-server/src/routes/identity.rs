@@ -25,6 +25,7 @@ pub struct IdentityView {
     primary_color: Option<Rgb>,
     second_color: Option<Rgb>,
     chart_mode: ChartMode,
+    currency: String,
     /// `null` for Mijhar's own colour.
     tokens: Option<Themed<Tokens>>,
     logos: Logos,
@@ -52,6 +53,7 @@ pub struct IdentityUpdate {
     primary_color: Option<String>,
     second_color: Option<String>,
     chart_mode: ChartMode,
+    currency: String,
 }
 
 impl From<Brand> for IdentityView {
@@ -62,6 +64,7 @@ impl From<Brand> for IdentityView {
             primary_color: brand.primary,
             second_color: brand.second,
             chart_mode: brand.chart_mode,
+            currency: brand.currency,
             tokens: brand.tokens,
         }
     }
@@ -108,11 +111,15 @@ pub async fn update(
         body.second_color.as_deref(),
         body.chart_mode,
     )?;
+    if !identity::is_currency(&body.currency) {
+        return Err(AppError::InvalidInput);
+    }
     let stored = IdentitySettings {
         product_name: Some(name.to_owned()),
         primary_color: colors.primary.map(|color| color.to_string()),
         second_color: colors.second.map(|color| color.to_string()),
         chart_mode: body.chart_mode,
+        currency: (body.currency != identity::RIYAL).then_some(body.currency),
     };
     settings::set_identity(&state.pool, &stored).await?;
     view(&state).await

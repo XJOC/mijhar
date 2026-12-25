@@ -24,6 +24,7 @@ async fn save(state: &AppState, name: &str, primary: Option<&str>) {
         primary_color: primary.map(str::to_owned),
         second_color: None,
         chart_mode: ChartMode::Follow,
+        currency: None,
     };
     settings::set_identity(&state.pool, &stored).await.unwrap();
 }
@@ -183,6 +184,7 @@ fn the_real_page_is_personalised() {
         primary: None,
         second: None,
         chart_mode: ChartMode::Follow,
+        currency: "SAR".to_owned(),
         tokens: None,
         logos: Vec::new(),
     };
@@ -210,4 +212,18 @@ async fn personalising_the_page_is_cheap() {
     }
     let per_load = started.elapsed() / LOADS;
     assert!(per_load.as_millis() < 20, "{per_load:?}");
+}
+
+#[tokio::test]
+async fn a_chosen_currency_is_on_the_page_and_changes_nothing_else() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_, _, built) = get(&state, "/", None).await;
+    let stored = IdentitySettings {
+        currency: Some("USD".to_owned()),
+        ..IdentitySettings::default()
+    };
+    settings::set_identity(&state.pool, &stored).await.unwrap();
+    let (_, _, page) = get(&state, "/", None).await;
+    assert!(page.contains("<html data-currency=\"USD\""), "{page}");
+    assert_eq!(page.replacen(" data-currency=\"USD\"", "", 1), built);
 }

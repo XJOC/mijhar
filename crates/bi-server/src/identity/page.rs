@@ -6,7 +6,7 @@ use bi_store::models::{LogoMeta, LogoSlot};
 use sha2::{Digest, Sha256};
 
 use super::palette::{self, Themed, Tokens};
-use super::{Brand, DEFAULT_NAME, logo_url};
+use super::{Brand, DEFAULT_NAME, RIYAL, logo_url};
 use crate::auth::hex;
 
 /// Where the tab icon is served when no square logo can be it.
@@ -15,11 +15,21 @@ pub const ICON_PATH: &str = "/identity-icon.svg";
 /// `None` while the identity is Mijhar's: the page is served as built.
 pub fn personalise(page: &str, brand: &Brand) -> Option<String> {
     let logo = brand.logos.iter().find(|logo| logo.slot == LogoSlot::Light);
-    if brand.name == DEFAULT_NAME && brand.primary.is_none() && logo.is_none() {
+    let own = brand.name == DEFAULT_NAME && brand.primary.is_none() && logo.is_none();
+    if own && brand.currency == RIYAL {
         return None;
     }
     let titled = replace(page, "<title>", "</title>", &escape(&brand.name));
-    let mut page = with_icon(&titled, &icon_link(brand, logo));
+    let mut page = if own {
+        titled
+    } else {
+        with_icon(&titled, &icon_link(brand, logo))
+    };
+    if brand.currency != RIYAL {
+        // On the root before any script runs, so no amount is drawn in riyals first.
+        let root = format!("<html data-currency=\"{}\"", escape(&brand.currency));
+        page = page.replacen("<html", &root, 1);
+    }
     if let Some(tokens) = &brand.tokens
         && let Some(end) = page.find("</head>")
     {

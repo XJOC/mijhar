@@ -8,6 +8,7 @@ use bi_store::repos::{dashboards, public_links, tabs, widgets};
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::AppError;
+use crate::mail::format::amount_unit;
 use crate::query::unattended::{require_independent, require_mail_card};
 use crate::rbac::content::unprotected_dashboard;
 use crate::routes::access::project_name;
@@ -27,6 +28,8 @@ pub(crate) struct Loaded {
     pub(super) revision: i64,
     /// The name of the project the dashboard is in.
     pub project_name: String,
+    /// What follows an amount (`amount_unit`).
+    pub(super) amount_unit: String,
     /// The cards that run a query, each with its database.
     pub cards: Vec<Card>,
     pub items: Vec<Item>,
@@ -144,6 +147,7 @@ pub(crate) async fn load(
     let loaded = Loaded {
         revision,
         project_name: project_name(pool, dashboard.folder_id).await?,
+        amount_unit: amount_unit(pool).await?,
         dashboard,
         cards,
         items,

@@ -32,6 +32,8 @@ pub struct Scope<'a> {
     pub target: &'a Target,
     /// The name of the project the card's dashboard is in.
     pub project_name: &'a str,
+    /// What follows an amount (`amount_unit`).
+    pub amount_unit: &'a str,
 }
 
 pub fn compose(
@@ -47,6 +49,7 @@ pub fn compose(
         card,
         target,
         project_name,
+        amount_unit,
     } = *scope;
     let money = match shape(rule, target) {
         Shape::Column { name, .. } => card
@@ -75,7 +78,7 @@ pub fn compose(
         repeat: about.repeat,
         reading: measured.reading.clone(),
         previous,
-        money,
+        unit: if money { amount_unit } else { "" }.to_owned(),
         filters: links::filter_lines(&card.dashboard, &measured.values),
         open_url: links::dashboard_url(state, &card.dashboard, &measured.values),
         leave_url: about.leave_url.clone(),
