@@ -500,7 +500,7 @@ async fn the_rows_behind_a_click_are_the_cards_rows_wrapped_in_one_condition() {
         ("status", "paid%", vec![]),
     ] {
         let by = RowsBy { column, value };
-        let execution = execute_by(&sources, &QueryLimiter::new(4), &sales(6), &query, &by).await;
+        let execution = execute_by(&sources, &QueryLimiter::new(4), &sales(6), &query, &[by]).await;
         assert_eq!(
             execution.status,
             Status::Ok,
@@ -522,7 +522,7 @@ async fn the_rows_behind_a_click_are_the_cards_rows_wrapped_in_one_condition() {
         column: "nope",
         value: "1",
     };
-    let execution = execute_by(&sources, &QueryLimiter::new(4), &sales(6), &query, &by).await;
+    let execution = execute_by(&sources, &QueryLimiter::new(4), &sales(6), &query, &[by]).await;
     assert_eq!(execution.error, Some(EngineError::QueryFailed));
     // The source's last line may be a comment.
     let commented = Query {
@@ -534,8 +534,44 @@ async fn the_rows_behind_a_click_are_the_cards_rows_wrapped_in_one_condition() {
         column: "id",
         value: "2",
     };
-    let execution = execute_by(&sources, &QueryLimiter::new(4), &sales(6), &commented, &by).await;
+    let execution = execute_by(
+        &sources,
+        &QueryLimiter::new(4),
+        &sales(6),
+        &commented,
+        &[by],
+    )
+    .await;
     assert_eq!(column_of(&execution), [2].map(Value::from));
+}
+
+#[tokio::test]
+async fn a_mark_of_a_split_chart_keeps_the_rows_of_both_its_values() {
+    let query = Query {
+        sql: "SELECT id, status, id % 2 AS half FROM orders",
+        vars: &[],
+        format: Format::Json,
+    };
+    for (half, status, expected) in [
+        ("1", "paid", vec![1, 3]),
+        ("0", "paid", vec![6]),
+        ("1", "nobody", vec![]),
+    ] {
+        let by = [
+            RowsBy {
+                column: "half",
+                value: half,
+            },
+            RowsBy {
+                column: "status",
+                value: status,
+            },
+        ];
+        let limiter = QueryLimiter::new(4);
+        let execution = execute_by(&Sources::new(), &limiter, &sales(6), &query, &by).await;
+        let expected: Vec<_> = expected.into_iter().map(Value::from).collect();
+        assert_eq!(column_of(&execution), expected, "{half} {status}");
+    }
 }
 
 fn column_of(execution: &Execution) -> Vec<Value> {

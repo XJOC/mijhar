@@ -299,7 +299,7 @@ async fn rows_by(sql: &str, column: &str, value: &str, upto: &str) -> Execution 
         &QueryLimiter::new(4),
         &roomy(),
         &query,
-        &by,
+        &[by],
     )
     .await
 }

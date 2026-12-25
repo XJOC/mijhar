@@ -1,6 +1,7 @@
 //! The rows behind a clicked mark: the card's rows source wrapped in one
-//! more condition. The column is quoted as the explorer quotes a name and
-//! the value is bound, so neither can change the shape of the query.
+//! more condition for each value the mark stands for. A column is quoted as
+//! the explorer quotes a name and a value is bound, so neither can change
+//! the shape of the query.
 
 use crate::EngineError;
 use crate::dialect::{marker, quote};
@@ -11,7 +12,7 @@ use crate::template::{BindValue, Rendered};
 /// collide with one in the rows source, whose own aliases stay inside.
 const ALIAS: &str = "mijhar_rows";
 
-/// The condition a click adds: rows whose `column` equals `value`.
+/// A condition a click adds: rows whose `column` equals `value`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RowsBy<'a> {
     pub column: &'a str,
@@ -23,15 +24,15 @@ pub struct RowsBy<'a> {
 /// the closing parenthesis ends a `--` comment on the source's last line,
 /// which would otherwise swallow it.
 ///
-/// The marker follows the source's own variables, so PostgreSQL numbers it
-/// after the last of them. PostgreSQL declares the bound text as `text` and
+/// The markers follow the source's own variables, so PostgreSQL numbers them
+/// after the last of those. PostgreSQL declares the bound text as `text` and
 /// does not compare it with a number or a date, so the column is cast to
 /// text there, and in SQLite, where a column the source computes has no type
 /// to turn the text into the number it holds. A column the source does not
 /// return is the database's error.
 pub(crate) fn wrap(
     rendered: Rendered,
-    by: &RowsBy<'_>,
+    by: &[RowsBy<'_>],
     kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
     let Rendered { sql, mut binds } = rendered;
@@ -39,17 +40,19 @@ pub(crate) fn wrap(
     if source.trim().is_empty() {
         return Err(EngineError::SqlEmpty);
     }
-    let column = format!("{ALIAS}.{}", quote(by.column, kind));
-    let column = match kind {
-        SourceKind::MySql => column,
-        SourceKind::Postgres => format!("CAST({column} AS text)"),
-        SourceKind::Sqlite => format!("CAST({column} AS TEXT)"),
-    };
-    let sql = format!(
-        "SELECT * FROM (\n{source}\n) AS {ALIAS} WHERE {column} = {}",
-        marker(kind, binds.len())
-    );
-    binds.push(BindValue::Text(by.value.to_owned()));
+    let mut conditions = Vec::with_capacity(by.len());
+    for RowsBy { column, value } in by {
+        let column = format!("{ALIAS}.{}", quote(column, kind));
+        let column = match kind {
+            SourceKind::MySql => column,
+            SourceKind::Postgres => format!("CAST({column} AS text)"),
+            SourceKind::Sqlite => format!("CAST({column} AS TEXT)"),
+        };
+        conditions.push(format!("{column} = {}", marker(kind, binds.len())));
+        binds.push(BindValue::Text((*value).to_owned()));
+    }
+    let conditions = conditions.join(" AND ");
+    let sql = format!("SELECT * FROM (\n{source}\n) AS {ALIAS} WHERE {conditions}");
     Ok(Rendered { sql, binds })
 }
 
@@ -64,8 +67,8 @@ mod tests {
         }
     }
 
-    fn by<'a>(column: &'a str, value: &'a str) -> RowsBy<'a> {
-        RowsBy { column, value }
+    fn by<'a>(column: &'a str, value: &'a str) -> [RowsBy<'a>; 1] {
+        [RowsBy { column, value }]
     }
 
     fn text(value: &str) -> BindValue {
@@ -183,6 +186,37 @@ mod tests {
                 .sql
                 .ends_with("CAST(mijhar_rows.\"a\"\"b\" AS text) = $1")
         );
+    }
+
+    #[test]
+    fn a_mark_of_two_values_adds_both_conditions_in_order() {
+        let mark = [by("day", "2026-12-24"), by("status", "مدفوع")].concat();
+        for (kind, variable, conditions) in [
+            (
+                SourceKind::MySql,
+                "?",
+                "mijhar_rows.`day` = ? AND mijhar_rows.`status` = ?",
+            ),
+            (
+                SourceKind::Postgres,
+                "$1",
+                "CAST(mijhar_rows.\"day\" AS text) = $2 \
+                 AND CAST(mijhar_rows.\"status\" AS text) = $3",
+            ),
+            (
+                SourceKind::Sqlite,
+                "?",
+                "CAST(mijhar_rows.\"day\" AS TEXT) = ? \
+                 AND CAST(mijhar_rows.\"status\" AS TEXT) = ?",
+            ),
+        ] {
+            let source = format!("SELECT * FROM t WHERE a = {variable}");
+            let out = wrap(rendered(&source, vec![BindValue::Int(1)]), &mark, kind).unwrap();
+            let whole = format!("SELECT * FROM (\n{source}\n) AS mijhar_rows WHERE {conditions}");
+            assert_eq!(out.sql, whole);
+            let binds = [BindValue::Int(1), text("2026-12-24"), text("مدفوع")];
+            assert_eq!(out.binds, binds, "{kind:?}");
+        }
     }
 
     #[test]

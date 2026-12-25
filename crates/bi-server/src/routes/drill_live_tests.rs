@@ -85,6 +85,25 @@ async fn the_clicked_value_returns_its_rows_alone_and_the_board_filter_narrows_t
 }
 
 #[tokio::test]
+async fn a_mark_of_a_split_chart_returns_the_rows_of_both_its_values() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (cookie, widget) = seed(&state, ORDERS, 5000).await;
+    for (customer, note, upto, expected) in [
+        ("6", "50% off", None, vec![25, 75]),
+        ("1", "50% off", None, vec![50, 100]),
+        ("1", "50% off", Some("60"), vec![50]),
+        ("6", "a_b", None, vec![]),
+        ("1", "x' OR '1'='1", None, vec![]),
+    ] {
+        let mut body = click("customer_id", customer, upto);
+        body["split"] = json!({ "column": "note", "value": note });
+        let sent = rows(&state, &cookie, widget, body).await;
+        assert_eq!(sent.status, StatusCode::OK, "{customer} {note}");
+        assert_eq!(ids(&sent), expected, "{customer} {note}");
+    }
+}
+
+#[tokio::test]
 async fn a_value_with_quotes_and_comment_marks_is_data_and_never_sql() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (cookie, widget) = seed(&state, ORDERS, 5000).await;

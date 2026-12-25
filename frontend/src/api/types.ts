@@ -445,7 +445,7 @@ export type PreviewSource =
 /** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
 export type PreviewSqlBody = PreviewSource & { filters: DashboardFilter[]; values: FilterValues };
 
-/** The mark a rows request is about: the card's category column and the clicked value, sent as text and bound by the server. */
+/** A value of the clicked mark and the column it is in, sent as text and bound by the server. */
 export interface RowsBy {
   column: string;
   value: string;
@@ -454,6 +454,8 @@ export interface RowsBy {
 /** The body of POST /widgets/:id/rows and POST /widgets/:id/rows.csv (PROJECT_PLAN 2.24). The reply is a `QueryResult`. */
 export interface RowsRequest extends RunRequest {
   by: RowsBy;
+  /** The mark's value in `col_col`, on a chart split by it. */
+  split?: RowsBy;
 }
 
 /** Filter values by name, always strings. An absent filter or an empty list means "no value". */
