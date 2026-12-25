@@ -700,10 +700,10 @@ Rows are a page of their own, `/dashboards/:id/rows?card=&col=&value=` (and `spl
 - **Back to the board:** focus and scroll return to the mark that opened the page, or to the card's plot when the mark is a canvas.
 
 ### Auto refresh and full screen
-«العرض», beside «تحديث», opens a menu for viewers too: how often the board refreshes itself (بلا, 1, 5, 15, 30 or 60 minutes) and «ملء الشاشة». While an interval runs, the control reads it in words.
+«العرض», beside «تحديث», opens a menu for viewers too: how often the board refreshes itself (بلا, 1, 5, 15, 30 or 60 minutes) and «ملء الشاشة». While an interval runs, the control reads it in words, and in a narrow row in short ("5 د", "5 min") under its whole name.
 - **Interval:** it lives in the address (`refresh=`), so a wall screen that restarts comes back with it; «نسخ الرابط» leaves it out. It waits while the page is hidden and catches up on return. A filter named `refresh` owns the parameter, and that board offers full screen alone.
 - **A failed refresh** keeps the card's last numbers under a warning line with their time. A refused one, and a private card, show the error, since their answer must be checked against today's access.
-- **Full screen** leaves the name, tabs, filters, cards, the time of the last answer and «الخروج من ملء الشاشة»; Esc closes what is open first, then leaves.
+- **Full screen** leaves the name, tabs, filters, cards, the time of the last answer and «الخروج من ملء الشاشة»; Esc closes what is open first, then leaves. Leaving returns the focus to «العرض». Once its line scrolls off, the way out floats at the foot's end corner, 44px high, since a phone has no Esc.
 
 ### Dashboard tabs
 A dashboard is either one board, as today, or a set of two or more named tabs. Each tab is a board of its own. Filters belong to the whole dashboard, never to a tab.

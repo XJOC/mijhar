@@ -28,10 +28,18 @@ export function enterFullBoard(pathname: string) {
   document.documentElement.requestFullscreen().then(() => (native = true)).catch(() => undefined);
 }
 
-export function leaveFullBoard() {
+function leaveFullBoard() {
   native = false;
   set(null);
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+}
+
+/** Leaves by the reader's own act. What held the focus may be gone with the view; the control that opened it, drawn again, takes it back. */
+export function leaveToBoard() {
+  leaveFullBoard();
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-display] button')?.focus();
+  });
 }
 
 export function useFullBoard(pathname: string): boolean {
@@ -51,10 +59,10 @@ export function useFullBoardExits(pathname: string) {
   }, [pathname]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && filled !== null && !somethingOpen()) leaveFullBoard();
+      if (event.key === 'Escape' && filled !== null && !somethingOpen()) leaveToBoard();
     };
     const onChange = () => {
-      if (native && !document.fullscreenElement) leaveFullBoard();
+      if (native && !document.fullscreenElement) leaveToBoard();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('fullscreenchange', onChange);

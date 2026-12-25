@@ -7,8 +7,10 @@ import { Icon } from '../../components/icons';
 import { MENU_ROW } from '../../components/menu';
 import { Popover } from '../../components/Popover';
 import { plural, t } from '../../i18n';
+import { ActionWords } from './ActionWords';
 import { readRefresh, refreshOffered, REFRESH_MINUTES, writeRefresh } from './autoRefresh';
 import { NAMED_ACTION } from './cardTools';
+import { fill } from './drill';
 import { enterFullBoard } from './fullBoard';
 
 export const everyText = (minutes: number): string => plural('refresh.every', minutes, String(minutes));
@@ -38,13 +40,13 @@ export function DisplayMenu({ filters }: { filters: readonly DashboardFilter[] }
   const { minutes, choose } = useRefreshChoice(filters);
   const word = minutes === null ? t('display.short') : everyText(minutes);
   return (
-    <div data-display="" className="flex justify-center stacked:items-stretch stacked:[&>div]:w-full stacked:[&_button[aria-controls]]:h-full stacked:[&_button[aria-controls]]:w-full">
+    <div data-display="" className="flex justify-center stacked:min-w-11 stacked:items-stretch stacked:[&>div]:w-full stacked:[&_button[aria-controls]]:h-full stacked:[&_button[aria-controls]]:w-full">
       <Popover
         label={minutes === null ? t('display.title') : `${t('display.title')}: ${word}`}
         trigger={
           <>
             <Icon name="clock" />
-            <span>{word}</span>
+            {minutes === null ? <span>{word}</span> : <ActionWords full={word} short={fill(t('refresh.short'), { count: String(minutes) })} />}
           </>
         }
         triggerClassName={NAMED_ACTION}

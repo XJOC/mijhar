@@ -1,28 +1,37 @@
 // What stands where the actions were while the board fills the screen: how fresh it is, and the way out.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { DashboardFilter } from '../../api/types';
 import { Button } from '../../components/Button';
+import { FLOATING } from '../../components/menu';
 import { t } from '../../i18n';
 import { useOldestAnswer } from './BoardRefresh';
 import { everyText, useRefreshChoice } from './DisplayMenu';
-import { leaveFullBoard } from './fullBoard';
+import { leaveToBoard } from './fullBoard';
 import { formatClock } from './runTime';
 
-/** The control that opened full screen is drawn again after leaving it, and takes the focus back. */
-function leave() {
-  leaveFullBoard();
-  requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-display] button')?.focus());
+/** Whether the line has scrolled off. */
+function useScrolledOff() {
+  const line = useRef<HTMLDivElement>(null);
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (line.current === null || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => setOff(entry?.isIntersecting === false));
+    observer.observe(line.current);
+    return () => observer.disconnect();
+  }, []);
+  return { line, off };
 }
 
 export function FullBoardLine({ filters, widgets }: { filters: readonly DashboardFilter[]; widgets: readonly number[] }) {
   const oldest = useOldestAnswer(widgets);
   const { minutes } = useRefreshChoice(filters);
+  const { line, off } = useScrolledOff();
   const exit = useRef<HTMLButtonElement>(null);
   useEffect(() => exit.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-control text-muted">
+    <div ref={line} className="flex min-h-control flex-wrap items-center justify-end gap-x-4 gap-y-2 text-control text-muted">
       {oldest !== null && (
         <span>
           {t('board.updated')}{' '}
@@ -32,7 +41,8 @@ export function FullBoardLine({ filters, widgets }: { filters: readonly Dashboar
         </span>
       )}
       {minutes !== null && <span>{everyText(minutes)}</span>}
-      <Button ref={exit} onClick={leave} className="max-phone:min-h-11">
+      {/* A phone has no Escape, so the way out stays within the thumb's reach however far the board scrolls. */}
+      <Button ref={exit} onClick={leaveToBoard} className={off ? `fixed end-4 bottom-4 z-20 min-h-11 ${FLOATING}` : 'max-phone:min-h-11'}>
         {t('display.leave')}
       </Button>
     </div>

@@ -8,7 +8,7 @@ import { Icon } from '../../../components/icons';
 import { AlertBlock, COPY_PATH, PasswordField, PathIcon } from '../../auth/authUi';
 import { generatePassword, passwordProblem } from '../../auth/passwordRules';
 import { adminKeys, useAdminMutation } from '../adminQueries';
-import { trapTab } from './focusTrap';
+import { trapTab } from '../../../components/focusTrap';
 
 interface PasswordDialogProps {
   user: User;

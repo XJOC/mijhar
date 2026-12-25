@@ -1261,6 +1261,7 @@
   "display.leave": "الخروج من ملء الشاشة",
   "refresh.title": "التحديث التلقائي",
   "refresh.off": "بلا تحديث تلقائي",
+  "refresh.short": "{count} د",
   "refresh.every.zero": "كل {count} دقيقة",
   "refresh.every.one": "كل دقيقة",
   "refresh.every.two": "كل دقيقتين",

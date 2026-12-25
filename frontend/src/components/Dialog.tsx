@@ -1,4 +1,6 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+
+import { trapTab } from './focusTrap';
 
 const DIALOG =
   'm-auto flex max-h-[85vh] w-full max-w-125 flex-col rounded-md border border-seam-strong bg-panel p-0 text-ink backdrop:backdrop-brightness-50 max-phone:mt-auto max-phone:mb-0 max-phone:max-h-[90vh] max-phone:max-w-none max-phone:rounded-t-sheet max-phone:rounded-b-none';
@@ -18,7 +20,8 @@ interface DialogProps {
 /**
  * A short task that needs a choice before anything changes: a modal with its
  * title, its body that scrolls when it must, and its buttons. A bottom sheet on
- * phones. Closing gives focus back to what opened it.
+ * phones. Tab stays inside, or it would reach the browser's own bar and the page would take that for leaving it.
+ * Closing gives focus back to what opened it.
  */
 export function Dialog({ title, busy = false, onClose, onSubmit, actions, children }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -27,9 +30,23 @@ export function Dialog({ title, busy = false, onClose, onSubmit, actions, childr
   // A layout effect, so the dialog is closed while it is still on the page and the browser restores focus.
   useLayoutEffect(() => {
     const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
+    if (!element) return undefined;
+    element.showModal();
+    const onKey = (event: KeyboardEvent) => trapTab(event, element);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      element.close();
+    };
   }, []);
+  // The pressed button is disabled while its request is out and drops the focus; a refusal gives it back.
+  useEffect(() => {
+    if (!busy) return undefined;
+    const element = dialog.current;
+    return () => {
+      if (element?.isConnected === true && document.activeElement === document.body) element.querySelector<HTMLElement>('[type="submit"]')?.focus();
+    };
+  }, [busy]);
 
   return (
     <dialog

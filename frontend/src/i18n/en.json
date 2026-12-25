@@ -1177,6 +1177,7 @@
   "display.leave": "Exit full screen",
   "refresh.title": "Auto refresh",
   "refresh.off": "No auto refresh",
+  "refresh.short": "{count} min",
   "refresh.every.one": "Every minute",
   "refresh.every.other": "Every {count} min",
   "tabs.missing_notice": "The tab in the link is no longer in this dashboard, so the first tab is shown.",
