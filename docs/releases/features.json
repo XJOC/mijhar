@@ -95,5 +95,17 @@
     ["Period comparisons on KPI cards", "مقارنة الفترات في بطاقات الأرقام"],
     ["Multi-level pivot tables", "الجداول المحورية متعددة المستويات"],
     ["Question result copy and download", "نسخ نتائج السؤال وتنزيلها"]
+  ],
+  "v2.20.0": [
+    ["Chart series split by a second column", "سلسلة لكل قيمة في عمود ثانٍ"],
+    ["Stacked and 100% charts", "التكديس ونسبة 100% في الرسوم"],
+    ["Goal lines on charts", "خط الهدف على الرسوم"],
+    ["Rows and filters from one part of a chart", "فتح صفوف جزء من الرسم والتصفية به"],
+    ["Card table ordering by its reader", "ترتيب القارئ لجدول البطاقة"],
+    ["Dashboard and question copies", "نسخ اللوحات والأسئلة"],
+    ["Dashboard auto refresh", "التحديث التلقائي للوحة"],
+    ["Full-screen dashboards", "عرض اللوحة بملء الشاشة"],
+    ["Password change by its owner", "تغيير المستخدم لكلمة مروره"],
+    ["Organization currency", "عملة المؤسسة"]
   ]
 }

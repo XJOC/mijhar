@@ -22,9 +22,18 @@ Build interactive dashboards on your own server. Connect to your databases with 
   <img src="docs/assets/dashboard-light.png" width="900" alt="Sample store dashboard with sales, orders, new customers, returns, daily sales and a breakdown by city" />
 </picture>
 
-Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/assets/mobile-light.png)
+Sales by channel · Sample data · [Phone&nbsp;view](docs/assets/mobile-light.png)
 
 </div>
+
+## New in v2.20
+
+Every screen has a new look. A question’s answer fills its page, text and buttons are larger, and the visual builder starts with a few large steps.
+
+- **Charts:** draw a series for each value of a second column, stack the parts or show their shares, and add a goal line. Click one part to open its rows or filter the dashboard.
+- **Dashboards:** copy one, let it refresh itself, or fill a wall screen with it. Anyone can order a card’s table by its column heads.
+
+[Everything new in v2.20](docs/releases/v2.20.0.md#mijhar-v2200)
 
 ## Analytics in v2.12.0
 
@@ -34,12 +43,12 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 ## Quick start
 
-MijaScope is [open source](LICENSE) with **no per-user fees**. The v2.12 app and installation guides still say **Mijhar**. The executable and Docker image keep the name `mijhar`.
+MijaScope is [open source](LICENSE) with **no per-user fees**. The app and installation guides still say **Mijhar**. The executable and Docker image keep the name `mijhar`.
 
-To install [v2.12.3](https://github.com/XJOC/mijhar/releases/tag/v2.12.3) locally, start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
+To install [v2.20.0](https://github.com/XJOC/mijhar/releases/tag/v2.20.0) locally, start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
 
 ```sh
-docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.3
+docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.20.0
 ```
 
 1. Open <http://localhost:8080> using that exact address. Create the admin account with your name, email and a password of 10 to 128 characters.
@@ -55,7 +64,7 @@ Only this computer can reach MijaScope with these settings. The `mijhar-data` vo
 
 - **Build one dashboard from several databases.** Write SQL for any supported database or use the visual builder for MySQL and MariaDB. Save questions, choose from 15 visualizations and arrange cards across tabs.
 - **Explore a number.** Click a chart to filter the dashboard or inspect its rows. Follow relationships in the table explorer, then send a link with your filters intact.
-- **Work in your language.** The interface ships complete in English and Arabic, with machine translations in German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese. A new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
+- **Work in your language.** The interface ships complete in English and Arabic, with machine translations in German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese. A new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. Amounts carry your organization’s currency, chosen from twenty, with the drawn Saudi riyal symbol as the default. SQL stays left to right.
 - **Keep the team informed.** Eligible dashboards support email alerts, scheduled reports, public links and exports to Excel, PDF and CSV. [Check sharing limits](docs/analytics.md#sharing-and-revocation)
 - **Run a single executable.** MijaScope stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
 - **Control access.** Each person has one role with folder and database permissions. Select **Builds** for a folder and **Builder** for a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. MijaScope opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
@@ -76,9 +85,11 @@ The [v2.12.3 release](https://github.com/XJOC/mijhar/releases/tag/v2.12.3) inclu
 
 [Measurements by release](docs/releases/history.md) · [Earlier MySQL load test](docs/reports/readme-281.md) · [Historical Docker comparison with Metabase](docs/reports/readme-launch.md)
 
-## Upgrading to v2.12
+## Upgrading to v2.20
 
-[2.12.3](docs/releases/v2.12.3.md#mijhar-v2123) keeps the hidden columns of a table out of mail and PDF files, and fixes the alert editor and the review of drafts. [2.12.2](docs/releases/v2.12.2.md#mijhar-v2122) opens dashboards sooner and holds about half the memory after a busy period. [2.12.1](docs/releases/v2.12.1.md#mijhar-v2121) closes gaps in how SQL queries are checked, and keeps a very long or complex one from stopping the server. Upgrading from any 2.12 version needs no migration. From an earlier version, [back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
+[2.20](docs/releases/v2.20.0.md#mijhar-v2200) needs no migration from any 2.12 version. No setting brings the old look back. Before rolling back to 2.12.3, remove stacking from every card or restore your backup, because 2.12 cannot read a dashboard that holds a stacked card.
+
+[2.12.3](docs/releases/v2.12.3.md#mijhar-v2123) keeps the hidden columns of a table out of mail and PDF files, and fixes the alert editor and the review of drafts. [2.12.2](docs/releases/v2.12.2.md#mijhar-v2122) opens dashboards sooner and holds about half the memory after a busy period. [2.12.1](docs/releases/v2.12.1.md#mijhar-v2121) closes gaps in how SQL queries are checked, and keeps a very long or complex one from stopping the server. From a version before 2.12, [back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
 
 ## Draft questions and dashboards with your assistant
 

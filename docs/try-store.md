@@ -42,7 +42,7 @@ PY
     -e PUBLIC_URL=http://localhost:18080 \
     --mount "type=bind,src=$PWD/mijascope-trial/orders.db,dst=/orders.db,readonly" \
     -e SALES_DB_FILE=sqlite:///orders.db \
-    ghcr.io/xjoc/mijhar:v2.12.3
+    ghcr.io/xjoc/mijhar:v2.20.0
 )
 ```
 
