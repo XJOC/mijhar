@@ -23,7 +23,10 @@ interface PopoverProps {
 }
 
 const SHEET_PHONE =
-  'max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:top-auto max-phone:mt-0 max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:p-2 max-phone:pb-5';
+  'max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:top-auto max-phone:mt-0 max-phone:w-auto max-phone:max-w-none max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:p-2 max-phone:pb-5';
+
+// Its containing block is its button's own small box, which would break every row that is longer than the least width.
+const MENU_WIDTH = 'w-max max-w-[min(20rem,calc(100vw-1.75rem))]';
 
 /** Whether the panel is open. Escape closes it and gives the focus back to its button; a press outside only closes it. */
 function useOpenPanel(menu: boolean) {
@@ -94,13 +97,14 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', cla
       >
         {trigger}
       </button>
+      {open && sheet && <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 z-30 hidden bg-scrim max-phone:block" />}
       {open && (
         <div
           ref={panel}
           id={panelId}
           tabIndex={menu ? -1 : undefined}
           onKeyDown={menu ? moveMenuFocus : undefined}
-          className={`absolute top-full z-30 mt-1 min-w-56 ${MENU} ${align === 'start' ? 'start-0' : 'end-0'} ${sheet ? SHEET_PHONE : ''}`}
+          className={`absolute top-full z-30 mt-1 min-w-56 ${MENU} ${menu ? MENU_WIDTH : ''} ${align === 'start' ? 'start-0' : 'end-0'} ${sheet ? SHEET_PHONE : ''}`}
         >
           {children(close)}
         </div>
