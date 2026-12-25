@@ -27,14 +27,17 @@
 
 ## 2. خيارات الرسم
 
-في `VisualConfig`، وكلاهما يُترك خارج JSON حين يغيب:
+في `VisualConfig`، وكل حقل منها يُترك خارج JSON حين يغيب:
 
-- `stack`، قيمته `stacked` أو `percent`: للأعمدة (`bar`) والمساحات (`area`) ولأعمدة `combo`. يلزمه عمودا `y` على الأقل، وفي `combo` عمودان على الأقل غير مرسومين خطوطًا. مرفوض في غير ذلك.
+- `stack`، قيمته `stacked` أو `percent`: للأعمدة (`bar`) والمساحات (`area`) ولأعمدة `combo`. يلزمه عمودا `y` على الأقل، وفي `combo` عمودان على الأقل غير مرسومين خطوطًا، أو بُعد ثانٍ في `col_col`. مرفوض في غير ذلك.
+- `col_col` الموجود في الجدول المحوري يصير اختياريًا في `bar` و`line` و`area`: كل قيمة فيه سلسلة، مثل المبيعات حسب اليوم لكل حالة. يلزمه `x` و`y` واحد، والأسماء الثلاثة مختلفة وغير فارغة. لا حقل جديد، فإصدار 2.12 يقرأ البطاقة ويرسمها بلا تقسيم. أضيف بقرار المدير (2026-12-25)، لأنه أكثر ما يُستعمل له التكديس، ولأن النقل من Metabase كان يُسقطه بلا ذكر.
 - `goal` الموجود: يبقى إلزاميًا في `progress`، ويصير اختياريًا في `bar` و`line` و`area` و`combo` بقيمة ثابتة وحدها (`Goal::Value`)، لا بعمود. مرفوض مع `stack: percent`، لأن محوره نسبة.
 - تُفحص في `widget_rules.rs` وحده، فيسري على الحفظ والنقل والأسئلة معًا.
-- لا أثر على SQL ولا الكاش ولا البريد ولا Excel.
+- لا أثر على SQL ولا الكاش ولا Excel. وفي البريد تُرسل البطاقة ذات البُعد الثاني جدولًا قصيرًا كالجدول المحوري، لأن أعلى خمسة أو آخر سبعة يُسقط العمود الثاني (`reports/rows.rs`).
 - **النقل من Metabase** (`tools/metabase-import/src/charts.rs`): `stackable.stack_type` بقيمة `stacked` أو `normalized` يصير `stack` حيث يُقبل، و`graph.show_goal` مع `graph.goal_value` يصير `goal`. حين يغيب `stackable.stack_type` يُقرأ `stackable.stacked` الذي حفظته الإصدارات القديمة، كما يفعل Metabase. وما لا يُقبل يبقى في التقرير كما هو اليوم (`Ignored::Stacking`)، ولا يصير الرسم بطاقة رقم بسببه.
-- **نوع كل سلسلة يحدد الرسم** (`charts/series.rs`)، لأن Metabase يحفظ للسلسلة نوعًا قد يخالف نوع بطاقتها. الأعمدة ومعها خط أو مساحة تصير `combo`، والأعمدة وحدها `bar`، والمساحات وحدها `area`، وما عدا ذلك `line`. وبطاقة `combo` بلا نوع محفوظ أول سلسلة فيها خط وما بعدها أعمدة. البطاقة ذات البُعدين تبقى كما كانت، لأن سلاسلها قيم في الصفوف لا أعمدة.
+- **نوع كل سلسلة يحدد الرسم** (`charts/series.rs`)، لأن Metabase يحفظ للسلسلة نوعًا قد يخالف نوع بطاقتها. الأعمدة ومعها خط أو مساحة تصير `combo`، والأعمدة وحدها `bar`، والمساحات وحدها `area`، وما عدا ذلك `line`. وبطاقة `combo` بلا نوع محفوظ أول سلسلة فيها خط وما بعدها أعمدة.
+- **البُعد الثاني** (`charts/split.rs`): البُعد الأول في `graph.dimensions` محور والثاني `col_col`، ويُرسم المقياس الأول وحده كما في Metabase. وسؤال المنشئ الذي لم يحفظ أبعادًا، أو حفظ أبعادًا لم تعد في نتيجته، يُؤخذ من تجميعَيه، والتاريخ محور وإن جاء ثانيًا. بطاقتا `combo` و`row` ببُعدين تصيران أعمدة، ويذكر التقرير ما تُرك (`Ignored::ChartOptions`).
+- **ما يذكره التقرير أيضًا:** تجميع في الصفوف أكثر مما يعرضه الرسم، ومنه الدائري ببُعدين، لأن الاسم يتكرر على عدة صفوف. ومحور أيمن لبعض السلاسل خارج `combo`. وقيمة في البُعد الثاني لها نوع أو محور يخصها.
 - يكدّس Metabase الأعمدة على الأعمدة والمساحات على المساحات. المساحات التي تُرسم هنا خطوطًا تفقد تكديسها، فيذكره التقرير.
 
 ## 3. نسخ لوحة
@@ -68,11 +71,12 @@
 - `crates/bi-server/src/error.rs`: الرمزان `wrong_password` و`copy_not_allowed`
 - `crates/bi-server/src/routes/admin/dashboards.rs` و`crates/bi-server/src/routes/admin/dashboards/copy.rs` (جديد) واختباراته
 - `crates/bi-server/src/routes/build.rs`: إتاحة قراءة صلاحيات المحتوى المحفوظة للطلب
-- `crates/bi-server/src/routes/visual_config_tests.rs` و`visual_config_tests/goal_and_stack.rs` (جديد): عقد الهدف والتكديس من المسار
+- `crates/bi-server/src/routes/visual_config_tests.rs` و`visual_config_tests/goal_and_stack.rs` (جديد): عقد الهدف والتكديس والبُعد الثاني من المسار
 - `crates/bi-server/src/routes/admin/widgets/` و`crates/bi-server/src/routes/catalog/placement.rs` وملفاته: إتاحة فحص موجود لا نسخه
 - `crates/bi-store/src/repos/users.rs`، و`crates/bi-store/src/repos/dashboards/copy.rs` (جديد) و`crates/bi-store/src/repos/dashboards.rs`، و`crates/bi-store/src/repos/widgets/`، و`crates/bi-store/src/repos/catalog/metrics/placements.rs`، و`crates/bi-store/src/repos/tabs.rs`
 - `crates/bi-store/src/json_fields.rs` و`crates/bi-store/src/widget_rules.rs`، واختباراتهما في `crates/bi-store/tests/`
-- `tools/metabase-import/src/charts.rs` و`tools/metabase-import/src/charts/series.rs` (جديد) و`tools/metabase-import/src/export.rs` واختباراتها
+- `tools/metabase-import/src/charts.rs` و`tools/metabase-import/src/charts/series.rs` (جديد) و`tools/metabase-import/src/charts/split.rs` (جديد) و`tools/metabase-import/src/export.rs` واختباراتها
+- `crates/bi-server/src/reports/rows.rs`: بريد البطاقة ذات البُعد الثاني
 - `tools/metabase-import/src/fetch/cards.rs` و`scripts/metabase-export.jq`: مفتاح التكديس القديم وحده
 - `crates/bi-server/src/routes/public/field_tests.rs` و`crates/bi-server/src/routes/widgets/analytics_pivot_tests.rs`: انتظار الطابور نفسه بالمساعد `queued` بدل مدة ثابتة، بعد أن فشل أحدها على جهاز GitHub بطيء
 - `frontend/src/i18n/ar.json` و`frontend/src/i18n/en.json`: سطرا الخطأين وحدهما

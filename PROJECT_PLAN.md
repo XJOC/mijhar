@@ -2274,7 +2274,9 @@ CREATE VIEW questions AS SELECT * FROM questions_all WHERE trashed_at IS NULL;
 //   goal: { "value": "500000" } أو { "column": "monthly_target" }، إلزامي في progress.
 //         value رقم عشري مكتوب نصاً وأكبر من صفر. column اسم عمود غير فارغ.
 //         وفي bar وline وarea وcombo خط اختياري بـvalue وحدها، إلا مع stack: "percent".
-//   stack: "stacked" | "percent"، في bar وarea وcombo: عمودا y على الأقل (في combo غير المرسومين خطوطاً).
+//   stack: "stacked" | "percent"، في bar وarea وcombo: عمودا y على الأقل (في combo غير المرسومين خطوطاً)، أو col_col.
+//   col_col: اسم عمود، إلزامي في pivot (عناوين أعمدته) واختياري في bar وline وarea (كل قيمة فيه سلسلة).
+//            معه x وy واحد، والأسماء الثلاثة مختلفة وغير فارغة. ممنوع في غيرها.
 //   range: { "min": "0", "max": "100", "cuts": ["60", "80"] }، إلزامي في gauge وممنوع في غيره.
 //          أرقام عشرية مكتوبة نصاً، وحدّان بالضبط، وmin < cuts[0] < cuts[1] < max.
 //   lines: ["rate"]، إلزامي في combo وممنوع في غيره: أعمدة من y تُرسم خطوطاً، غير فارغة وليست كل y.
@@ -2679,7 +2681,7 @@ ORDER BY `month` ASC
 * **إعادة المحاولة:** فشل الاتصال بالبريد أو بالقاعدة أو المهلة يضع `retry_at` بعد 10 دقائق، مرتين على الأكثر، وكل محاولة تشغيل جديد (`trigger = retry`). فشل المصادقة والإعداد وعمود مفقود لا يُعاد.
 * **حالة التنبيه:** `new` أو `ok` والشرط صحيح: `met` وبريد وحدث `fired`. `met` والشرط صحيح: لا شيء، أو بريد وحدث `reminded` إن كان `repeat = daily` ومضت 24 ساعة على آخر بريد. `met` والشرط خاطئ: `ok` وحدث `recovered` بلا بريد. فشل الفحص: `failed` وحدث `failed` مرة لكل سلسلة فشل، بلا بريد. `failed` ثم نجاح: الحالة الجديدة وحدث `resumed`.
 * **الرقم صفاً صفاً:** الفحص يقرأ الصفوف بـ`fetch` ولا يحفظ إلا ما يلزم: أول صف (kpi وprogress وgauge)، أو آخر قيمة، أو مجموع جارٍ بـ`DECIMAL`، أو أكبر أو أصغر قيمة، أو عدّاد يقف عند 1 (`rows`). يقارن بـ`DECIMAL` لا بـ`f64`. قيمة `NULL`: فشل `alert_value_empty`. عمود غير موجود: `alert_column_missing`.
-* **رسم التقرير صفاً صفاً:** بطاقة الرقم وprogress وgauge: أول صف. bar وhbar وpie وfunnel: أعلى 5 ومجموع جارٍ لـ"أخرى". line وarea وcombo: آخر 7 صفوف في حلقة. table: أول 5 صفوف و4 أعمدة ثم عدّاد حتى `max_rows`. heading: عنوان قسم. text: لا يُرسل. الرسالة في مخزن واحد بحد 256 KB، ومعها نص عادي (`multipart/alternative`). بطاقة فشلت تُذكر بسببها، وكل البطاقات فشلت: `failed` بالرمز `report_all_cards_failed`.
+* **رسم التقرير صفاً صفاً:** بطاقة الرقم وprogress وgauge: أول صف. bar وhbar وpie وfunnel: أعلى 5 ومجموع جارٍ لـ"أخرى". line وarea وcombo: آخر 7 صفوف في حلقة. table، وكل رسم له `col_col`: أول 5 صفوف و4 أعمدة ثم عدّاد حتى `max_rows`. heading: عنوان قسم. text: لا يُرسل. الرسالة في مخزن واحد بحد 256 KB، ومعها نص عادي (`multipart/alternative`). بطاقة فشلت تُذكر بسببها، وكل البطاقات فشلت: `failed` بالرمز `report_all_cards_failed`.
 * **رموز الخطة 2.25:** `409 mail_not_configured`، و`503 smtp_unavailable`، و`502 smtp_auth_failed`، و`422 recipient_forbidden`، و`smtp_recipient_rejected` و`report_all_cards_failed` و`alert_column_missing` و`alert_value_empty` (أسباب في التشغيلات والأحداث). لكل رمز سطر `errors.<code>` في `ar.json` و`en.json`.
 
 **مصادر `query_logs` (`enum QuerySource`):** `dashboard` و`explorer` و`editor` و`export` (الإصدار الأول)، و`drill` و`public` (الخطة 2.24)، و`schedule` و`alert` (الخطة 2.25، بلا مستخدم).
@@ -2929,6 +2931,8 @@ ORDER BY `month` ASC
   | `display` في Metabase | في مِجهَر | الإعدادات المقروءة |
   | --- | --- | --- |
   | `row` | `hbar` | `graph.dimensions` و`graph.metrics` |
+  | `bar` و`line` و`area` ببُعدين | الرسم نفسه، و`col_col` البُعد الثاني | `graph.dimensions`: الأول `x` والثاني `col_col`، وأول مقياس وحده. وسؤال المنشئ بلا أبعاد محفوظة يؤخذ من تجميعَيه، والتاريخ محور |
+  | `combo` و`row` ببُعدين | `bar` بـ`col_col` | كما سبق، ويذكر التقرير ما تُرك |
   | `bar` و`line` و`area` و`combo` | حسب نوع كل سلسلة | `graph.dimensions` و`graph.metrics`، و`series_settings.<عمود>.display` إن حُفظ وإلا نوع البطاقة. وفي `combo` بلا نوع محفوظ أول سلسلة خط والباقي أعمدة. أعمدة مع خط أو مساحة: `combo`، و`lines` ما ليس أعمدة، و`second_axis` حين يكون `axis` هو `right`. نوع واحد: رسمه. خطوط مع مساحات: `line` |
   | `funnel` | `funnel` | `funnel.dimension` و`funnel.metric` إن وُجدا |
   | `gauge` | `gauge` | `gauge.segments`: `min` من أول شريحة و`max` من آخرها، و`cuts` أول حد داخلي وآخر حد داخلي |
@@ -2939,7 +2943,7 @@ ORDER BY `month` ASC
 
   * إعداد لا يمر بفحص `visual_config` (شرائح أقل من ثلاث، أو هدف غير موجب) يجعل البطاقة `kpi`.
   * فحص `visual_config` وحدود نص البطاقة تنتقل إلى `bi-store` ليستعملها الخادم والأداة معاً، ولا تُنسخ.
-  * مقارنة غير "الفترة السابقة"، والألوان، لا تُنقل. تكديس أو خط هدف لا يقبله فحص `visual_config` يُترك ويذكره التقرير. الأنواع `object` و`map` و`pivot` و`sankey` و`scatter` و`waterfall` تبقى جدولاً.
+  * مقارنة غير "الفترة السابقة"، والألوان، لا تُنقل. تكديس أو خط هدف لا يقبله فحص `visual_config` يُترك ويذكره التقرير، ومثله تجميع أكثر مما يعرضه الرسم ومحور أيمن لبعض السلاسل خارج `combo`. الأنواع `object` و`map` و`pivot` و`sankey` و`scatter` و`waterfall` تبقى جدولاً.
 * **مصادر قيم الفلتر:** `values_source_type = static-list` يصير `allowed_values` (القيمة دون تسميتها). فلتر نصي بـ`values_query_type = list` وبلا مصدر، مربوط بعمود واحد، يصير `values_query` بنص `SELECT DISTINCT` على ذلك العمود في مشروع بطاقته. `isMultiSelect: false` يجعله باختيار واحد. في اللوحات الجديدة تُنقل القيم الافتراضية الثابتة الموافقة لنوع الفلتر وقائمته، والفترات النسبية من نوع `date/range` التي تمثّلها صيغ مجهر، من إعداد اللوحة إلى `default_values`. يُشترط توافق ربط الفلتر بين البطاقات واكتمال طرفي الفترة. تشمل الفترات النسبية الأيام السابقة حتى ٣٦٦ يومًا، مع اليوم إن اختير، والأشهر السابقة المكتملة حتى ٢٤ شهرًا، واليوم وأمس والشهر السابق. يذكر التقرير الفترات غير المدعومة والمصادر الديناميكية الصريحة. لا تعدّل إعادة النقل لوحة موجودة.
 * **مترجم الأسئلة المبنية بالواجهة:** يحوّل تعريف السؤال (`stages` بصيغة MBQL 5) إلى نص SQL واحد لـMySQL وMariaDB، فيصير بطاقة SQL كغيرها. **يرفض ولا يخمّن:** ما لا تغطيه القواعد يبقى في التقرير مع أول سبب.
   * **الأسماء والقيم:** كل اسم بين `` ` ``، واسم فيه `` ` `` يُرفض. القيم التي كتبها صاحب السؤال تدخل نصاً حرفياً مهرَّباً أو رقماً مفحوصاً، وقيمة فيها `{{` أو `[[` تُرفض.
