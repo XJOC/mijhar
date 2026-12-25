@@ -19,14 +19,14 @@ interface NumberPanelProps {
   note: ReactNode;
   /** What a manual check just found, under a seam. */
   result?: string | null;
-  /** The panel sits on the ground colour in the inspector and on the panel colour in the editor. */
+  /** The panel sits on the ground colour in the inspector and on the panel colour in the editor, whose own card is frame enough on a phone. */
   surface?: 'panel' | 'bg';
 }
 
 function Figure({ value, op, failed }: { value: string | null; op: NumberPanelProps['op']; failed: boolean }) {
   const none = value === null || failed;
   return (
-    <span dir="ltr" className={`font-mono text-figure-kpi font-medium ${none ? 'text-muted' : ''}`}>
+    <span dir="ltr" className={`min-w-0 font-mono text-figure-kpi font-medium wrap-anywhere ${none ? 'text-muted' : ''}`}>
       {none ? t('alert.no_number') : op === 'rows' ? plural('alert.ev.rows', Number(value), shownNumber(value)) : shownNumber(value)}
     </span>
   );
@@ -42,8 +42,8 @@ export function NumberPanel({ value, op, limit, failed = false, note, result = n
   const numeric = value !== null && !failed && op !== 'rows' && limit !== null && Number.isFinite(Number(value)) && Number.isFinite(Number(limit));
   const distance = distanceWords({ op, limit, last_value: value });
   return (
-    <section aria-label={t('alert.number_panel')} className={`rounded-md border border-seam px-3.5 pt-3 pb-3.5 ${surface === 'bg' ? 'bg-bg' : 'bg-panel'}`}>
-      <div className="flex items-baseline justify-between gap-2.5">
+    <section aria-label={t('alert.number_panel')} className={`rounded-md border border-seam px-3.5 pt-3 pb-3.5 ${surface === 'bg' ? 'bg-bg' : 'bg-panel max-phone:border-0 max-phone:p-0'}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
         <Figure value={value} op={op} failed={failed} />
         <span className="text-label text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>
       </div>
