@@ -101,15 +101,15 @@ interface CompareProps {
   better?: Better;
   previous: Cell;
   money: boolean;
-  /** The period the previous figure is of, when the card knows it. */
-  period?: string;
+  /** "in November": when the previous figure is of, where the card knows it. */
+  when?: string;
 }
 
 /**
  * What the figure is measured against, as one sentence: "أعلى بـ2.8% من 245,285.91 في نوفمبر". The words say which
  * way it moved, and their colour whether that is good news (`better`).
  */
-export function KpiCompare({ change, better = 'up', previous, money, period }: CompareProps) {
+export function KpiCompare({ change, better = 'up', previous, money, when }: CompareProps) {
   const [before = '', after = ''] = t(change < 0 ? 'kpi.lower' : 'kpi.higher').split('{change}');
   return (
     <p className={`mt-2 text-muted text-balance [text-align:var(--figure-text,start)] ${COMPARE_TEXT}`}>
@@ -131,7 +131,7 @@ export function KpiCompare({ change, better = 'up', previous, money, period }: C
           <Figure cell={previous} money={money} />
         </span>
       </span>
-      {period !== undefined && ` ${t('kpi.in')} ${period}`}
+      {when !== undefined && ` ${when}`}
     </p>
   );
 }

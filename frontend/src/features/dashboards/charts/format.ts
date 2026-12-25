@@ -317,6 +317,12 @@ export function formatDateLabels(labels: readonly string[]): string[] {
   });
 }
 
+/** Whether `formatDateLabels` writes these dates with their day: a month or a year has none. */
+export function writesDays(labels: readonly string[]): boolean {
+  const dates = labels.map(readDate).filter((date) => date !== null);
+  return dates.some((date) => date.hasDay) && !areMonths(dates);
+}
+
 /** The one year that every date among a chart's labels is of, which `formatDateLabels` leaves out; null when it writes the years itself. */
 export function omittedYear(labels: readonly string[]): string | null {
   const dates = labels.filter((label) => DATE_PARTS.test(label));

@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
-import { formatCell, formatPercent } from './format';
+import { t } from '../../../i18n';
+import { formatCell, formatPercent, writesDays } from './format';
 import { changeTone } from './kpi';
-import { computeKpiSeries, type KpiSeries } from './kpiSeries';
+import { computeKpiSeries, whenBefore, type KpiSeries } from './kpiSeries';
 
 function result(columns: string[], rows: Cell[][]): QueryResult {
   return { columns, rows, truncated: false };
@@ -35,6 +36,20 @@ test('a date column and a value column compare the last row with the one before'
   expect(one.previous?.shown).toBe('نوفمبر');
   expect(one.change).toBeCloseTo((1284500 - 1142700) / 1142700);
   expect(one.points).toHaveLength(3);
+});
+
+test('the figure before is of a month or of a day, which some languages say with other words', () => {
+  const when = (...dates: string[]) => {
+    const one = series(result(['month', 'revenue'], dates.map((date, index) => [date, index + 1])));
+    return one.previous === null ? null : whenBefore(one, one.previous);
+  };
+  const said = (key: 'kpi.in' | 'kpi.on', period: string) => t(key).replace('{period}', period);
+  expect(when('2026-11', '2026-12')).toBe(said('kpi.in', 'نوفمبر'));
+  expect(when('2026-11-01', '2026-12-01')).toBe(said('kpi.in', 'نوفمبر'));
+  expect(when('2026-12-06', '2026-12-13')).toBe(said('kpi.on', '6 ديسمبر'));
+  expect(writesDays(['2026-11', '2026-12'])).toBe(false);
+  expect(writesDays(['2026-11-01', '2026-12-01'])).toBe(false);
+  expect(writesDays(['2026-12-06', '2026-12-13'])).toBe(true);
 });
 
 test('rows are sorted by the date ascending in the browser, whatever order the query returned', () => {

@@ -10,7 +10,7 @@ import { ChartProblemView } from './ChartProblemView';
 import { UnverifiedPeriod } from './KpiCard';
 import { KpiCompare, KpiFigure } from './kpiParts';
 import type { KpiPeriods } from './kpiPeriods';
-import { computeKpiSeries, type KpiSeries } from './kpiSeries';
+import { computeKpiSeries, whenBefore, type KpiSeries } from './kpiSeries';
 import { PERIOD_NOTE, PeriodComparison } from './PeriodComparison';
 import { kpiSeriesText } from './readerText';
 import { kpiLineMode } from './trend';
@@ -33,7 +33,7 @@ function FigureBlock({ series, better }: { series: KpiSeries; better: 'up' | 'do
     <div className="flex min-w-0 flex-col">
       <KpiFigure cell={last.cell} money={series.money} />
       {previous !== null && change !== null && (
-        <KpiCompare change={change} better={better} previous={previous.cell} money={series.money} period={previous.shown} />
+        <KpiCompare change={change} better={better} previous={previous.cell} money={series.money} when={whenBefore(series, previous)} />
       )}
     </div>
   );

@@ -1,8 +1,9 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { t } from '../../../i18n';
 import { resolveAxes } from './axes';
 import { isTime } from './barLayout';
 import { columnValues } from './chartData';
-import { columnDecimals, formatDateLabels, toNumber } from './format';
+import { columnDecimals, formatDateLabels, toNumber, writesDays } from './format';
 import { changeRatio } from './kpi';
 import { computeKpiPeriods, type KpiPeriodOptions, type KpiPeriods } from './kpiPeriods';
 import { pivotValue } from './pivotTotals';
@@ -28,6 +29,11 @@ export interface KpiSeries {
   money: boolean;
   /** Digits after the point of a DECIMAL column, for the numbers the line computes. */
   decimals: number | null;
+}
+
+/** When the figure before the last is of, as its sentence says it: "in November", "on December 6". */
+export function whenBefore({ points }: Pick<KpiSeries, 'points'>, previous: SeriesPoint): string {
+  return t(writesDays(points.map((point) => point.label)) ? 'kpi.on' : 'kpi.in').replace('{period}', previous.shown);
 }
 
 type SeriesError = { ok: false; problem: ChartProblem };

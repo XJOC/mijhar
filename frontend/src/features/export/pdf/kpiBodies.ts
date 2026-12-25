@@ -4,7 +4,7 @@ import { formatFigure } from '../../dashboards/charts/figure';
 import { figureEm, splitFraction } from '../../dashboards/charts/figureWidth';
 import { formatCell, formatChange, formatFixed, isNumericCell } from '../../dashboards/charts/format';
 import { changeTone, computeKpi, isAmount, severalNumbers, widestFigure, type ChangeTone, type NamedNumber } from '../../dashboards/charts/kpi';
-import { computeKpiSeries, type KpiSeries } from '../../dashboards/charts/kpiSeries';
+import { computeKpiSeries, whenBefore, type KpiSeries } from '../../dashboards/charts/kpiSeries';
 import { across } from '../../dashboards/charts/numbersAcross';
 import { kpiLineMode } from '../../dashboards/charts/trend';
 import { problemBody, type Box, type Paint } from './bodies';
@@ -47,12 +47,12 @@ interface Comparison {
   better: Better;
   previous: Cell;
   money: boolean;
-  period?: string;
+  when?: string;
   size: number;
 }
 
 /** "أعلى بـ5.9% من 4,276,253.20 في نوفمبر": the words say which way it moved, their colour whether that is good news. */
-function compare({ change, better, previous, money, period, size }: Comparison, colors: PdfColors): Html {
+function compare({ change, better, previous, money, when, size }: Comparison, colors: PdfColors): Html {
   const [before = '', after = ''] = t(change < 0 ? 'kpi.lower' : 'kpi.higher').split('{change}');
   const moved =
     change === 0
@@ -66,7 +66,7 @@ function compare({ change, better, previous, money, period, size }: Comparison, 
       change === 0 ? null : span('', txt(t('kpi.than'))),
       figure(formatFigure(previous), money && isNumericCell(previous), colors.muted, size, 500),
     ]),
-    period === undefined ? null : span('', txt(`${t('kpi.in')} ${period}`)),
+    when === undefined ? null : span('', txt(when)),
   ]);
 }
 
@@ -126,7 +126,7 @@ export function kpiSeriesBody(result: QueryResult, visual: VisualConfig, room: F
   const mode = series.points.length < 2 ? 'none' : kpiLineMode(room);
   const side = mode === 'side';
   const size = figureSize(text, amount, side ? room.width * 0.45 : room.width, room.rows);
-  const line = previous === null || change === null ? null : compare({ change, better: visual.better ?? 'up', previous: previous.cell, money, period: previous.shown, size: compareSize(room) }, colors);
+  const line = previous === null || change === null ? null : compare({ change, better: visual.better ?? 'up', previous: previous.cell, money, when: whenBefore(series, previous), size: compareSize(room) }, colors);
   const number = block(bigFigure(text, amount, colors.ink, size), line);
   if (mode === 'none') return number;
   // The figure's line, and the sentence's with the gap before it.
