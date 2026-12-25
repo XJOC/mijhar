@@ -295,7 +295,7 @@ test.each([
   ['reduced', { mode: 'none' }],
 ] as const)('a role that is let in again is held against what it had: %s', (verdict, decision) => {
   const gained = { ...item, effect: 'gain' };
-  const own = { ...item, kind: 'role', id: 7, title: previous.name, effect: 'keep' };
+  const own = { ...item, kind: 'role', id: 7, title: previous.name, effect: verdict === 'returns' ? 'keep' : 'hide' };
   const html = renderToStaticMarkup(
     <ImpactList
       items={decision.mode === 'none' ? [own] : [gained, own]} settings={{ roles: [previous], state: 'suspended', revision: 3 }}
@@ -305,6 +305,14 @@ test.each([
   for (const words of ['returns', 'reduced', 'more', 'unchanged'] as const) {
     expect(html.includes(`>${t(`fieldImpact.${words}`)}<`)).toBe(words === verdict);
   }
+});
+
+test.each([['keep', 'returns'], ['hide', 'reduced']] as const)('only the server can compare two lists of columns: %s', (effect, verdict) => {
+  const saved: Role = { ...previous, mode: 'selected', builder_only: true };
+  const tables = [{ name: 'orders', columns: ['city'] }];
+  const html = renderRole([{ role_id: 7, mode: 'selected', builder_only: true, tables }], saved, 'suspended', effect);
+  expect(html).toContain(t(`fieldImpact.${verdict}`));
+  expect(html).not.toContain(t(`fieldImpact.${verdict === 'returns' ? 'reduced' : 'returns'}`));
 });
 
 test('opened again, a role that had nothing sees more, and the admin gets back what everyone lost', () => {

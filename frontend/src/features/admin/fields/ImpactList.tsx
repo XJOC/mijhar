@@ -103,12 +103,9 @@ type Verdict = 'reduced' | 'contentLoss' | 'more' | 'unchanged' | 'returns';
 function verdictOf({ impact: { role: item, contents }, role, decision, state }: Pick<RoleGroupProps, 'impact' | 'role' | 'decision' | 'state'>): Verdict {
   const has = (wanted: string) => contents.some(({ effect }) => effect === wanted);
   const wider = role !== undefined && grows(role, decision);
-  if (state === 'suspended' && role?.mode !== 'none') {
-    // Nobody sees the database now, so to the server all of them gain. A role is held against what it had before.
-    if (wider) return 'more';
-    return !role || unchanged(role, decision) || (role.mode === 'selected' && decision?.mode === 'selected') ? 'returns' : 'reduced';
-  }
   if (item?.effect === 'hide' || has('hide')) return role && !wider && !unchanged(role, decision) ? 'reduced' : 'contentLoss';
+  // Nobody sees a suspended database, so all of its content comes to a role anew. What counts is what the role had before.
+  if (state === 'suspended' && role?.mode !== 'none' && !wider) return 'returns';
   return wider || has('gain') ? 'more' : 'unchanged';
 }
 

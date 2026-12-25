@@ -1,8 +1,9 @@
-use super::super::{snapshot, write};
+use super::super::{model::Grant, snapshot, write};
 use super::*;
 use crate::test_support::{TestResult, call, signed_in, state};
 use axum::http::{Method, StatusCode};
 use bi_store::models::Role;
+use bi_store::repos::permissions::selection::{SelectedColumn, SelectedTable};
 use sqlx::Executor;
 
 async fn setup(conn: &mut SqliteConnection) -> TestResult<Plan> {
@@ -140,6 +141,44 @@ async fn second_source_must_already_be_visible_for_a_loss() -> TestResult<()> {
     tx.execute("UPDATE field_sources SET suspended=1 WHERE project_id=2")
         .await?;
     assert!(!board_loss(&assess(&mut tx, &plan, 0).await?));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_let_in_again_with_less_than_it_had_is_told_so() -> TestResult<()> {
+    let (_dir, state) = state().await?;
+    let mut tx = state.pool.begin().await?;
+    setup(&mut tx).await?;
+    tx.execute("INSERT INTO field_sources(project_id,source_revision,suspended) VALUES(1,1,1)")
+        .await?;
+    let mut plan = current_plan(&mut tx).await?;
+    assert_eq!(plan.before.state, State::Suspended);
+    let at = plan.before.roles.iter().position(|r| r.id == 81).unwrap();
+    let selected = |columns: &[&str]| Grant {
+        role_id: 81,
+        mode: Mode::Selected,
+        builder_only: Some(true),
+        tables: vec![SelectedTable {
+            name: "orders".into(),
+            columns: columns
+                .iter()
+                .map(|&name| SelectedColumn {
+                    name: name.into(),
+                    column_type: "int".into(),
+                })
+                .collect(),
+        }],
+    };
+    for (had, gets, said) in [
+        (&["city", "amount"][..], &["city"][..], "hide"),
+        (&["city"], &["city", "amount"], "keep"),
+        (&["city", "amount"], &["amount", "city"], "keep"),
+    ] {
+        plan.before.roles[at].grant = selected(had);
+        plan.after[at] = selected(gets);
+        let result = assess(&mut tx, &plan, 0).await?;
+        assert_eq!(effect(&result, 81, "role", 81), Some((said, 1)), "{had:?}");
+    }
     Ok(())
 }
 

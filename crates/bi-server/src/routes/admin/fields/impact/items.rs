@@ -131,8 +131,9 @@ fn summary(plan: &Plan, index: usize, content_loss: bool) -> Result<ImpactItem, 
         .get(index)
         .filter(|g| g.role_id == role.id)
         .ok_or(AppError::Conflict)?;
-    let loss =
-        content_loss || (plan.before.state != State::Suspended && reduced(&role.grant, grant));
+    // A suspended database shows nobody anything, so a role let in again is held
+    // against what was saved for it, and one that gets less is told so.
+    let loss = content_loss || reduced(&role.grant, grant);
     Ok(ImpactItem {
         kind: "role".into(),
         id: role.id,
