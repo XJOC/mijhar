@@ -27,6 +27,12 @@ use crate::routes::filter_values;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
+mod copy;
+
+pub use self::copy::copy;
+#[cfg(test)]
+pub(crate) use self::copy::{Checked, write};
+
 #[derive(Debug, Serialize)]
 pub struct DashboardBody {
     id: i64,

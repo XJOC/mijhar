@@ -4,7 +4,7 @@
 
 mod write;
 
-use sqlx::{AssertSqlSafe, SqliteConnection, SqlitePool};
+use sqlx::{AssertSqlSafe, SqliteConnection, SqliteExecutor, SqlitePool};
 
 use crate::builder::BuilderDef;
 use crate::error::StoreError;
@@ -120,15 +120,15 @@ pub async fn list(pool: &SqlitePool, dashboard_id: i64) -> Result<Vec<Widget>, S
 }
 
 /// `list` with each card's builder definition, for admins.
-pub async fn list_with_builder(
-    pool: &SqlitePool,
+pub async fn list_with_builder<'e>(
+    pool: impl SqliteExecutor<'e>,
     dashboard_id: i64,
 ) -> Result<Vec<Widget>, StoreError> {
     list_as(pool, dashboard_id, true).await
 }
 
-async fn list_as(
-    pool: &SqlitePool,
+async fn list_as<'e>(
+    pool: impl SqliteExecutor<'e>,
     dashboard_id: i64,
     with_builder: bool,
 ) -> Result<Vec<Widget>, StoreError> {

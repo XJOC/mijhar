@@ -98,9 +98,9 @@ pub(super) async fn sign_in(
     if !Provider::load(&state).await?.password_enabled() {
         return Err(StoreError::NotFound.into());
     }
+    let cookie = session::start_verified(&state.pool, &user).await?;
     state.attempts.succeeded(&input.email);
     tracing::info!(user_id = user.id, "signed in with a password");
-    let cookie = session::start(&state.pool, user.id).await?;
     let me = MeResponse::from(user);
     Ok((jar.add(cookie), Json(me)))
 }

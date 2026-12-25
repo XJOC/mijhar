@@ -6,16 +6,16 @@ use serde_json::json;
 use super::*;
 use crate::test_support::{self, fixtures, locks as pins, roles, signed_in};
 
-struct Sales {
-    board: Dashboard,
+pub(super) struct Sales {
+    pub(super) board: Dashboard,
     origin: i64,
-    published: Publication,
-    source: source::Source,
+    pub(super) published: Publication,
+    pub(super) source: source::Source,
     draft: NewPlacement,
 }
 
 impl Sales {
-    async fn new(pool: &SqlitePool) -> Self {
+    pub(super) async fn new(pool: &SqlitePool) -> Self {
         let origin = fixtures::folder(pool, "Origin", 0).await.id;
         let folder = fixtures::folder(pool, "Boards", 1).await;
         let board = fixtures::dashboard(pool, folder.id, "Daily").await;
@@ -35,7 +35,7 @@ impl Sales {
         }
     }
 
-    async fn save(
+    pub(super) async fn save(
         &self,
         pool: &SqlitePool,
         browser: &BrowserAccess,
@@ -152,7 +152,7 @@ async fn browser(state: &AppState, cookie: &str) -> BrowserAccess {
         .unwrap()
 }
 
-async fn author(state: &AppState, sales: &Sales) -> (BrowserAccess, BuildUser) {
+pub(super) async fn author(state: &AppState, sales: &Sales) -> (BrowserAccess, BuildUser) {
     use bi_store::repos::roles::{RoleDatabase, RoleFolder, RoleGrants, RoleInput, create};
 
     let input = RoleInput {

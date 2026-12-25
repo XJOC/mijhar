@@ -143,7 +143,7 @@ pub async fn run_logged_by(
     state: &AppState,
     source: &ProjectSource,
     query: &Query<'_>,
-    by: &RowsBy<'_>,
+    by: &[RowsBy<'_>],
     run: RunContext,
 ) -> Result<Output, AppError> {
     let execution = executor::execute_by(&state.sources, &state.limiter, source, query, by).await;

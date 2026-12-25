@@ -13,6 +13,7 @@ const COMMON: &[&str] = &[
     "pie.metric",
     "scalar.field",
     "stackable.stack_type",
+    "stackable.stacked",
     "graph.show_goal",
     "graph.goal_value",
     "funnel.dimension",
@@ -113,6 +114,8 @@ mod tests {
             {"display":"waterfall","visualization_settings":{
                 "waterfall.show_total":{"result_metadata":"PRIVATE"},"waterfall.metric":[{"x":"PRIVATE"}]}},
             {"display":"table","visualization_settings":{"sankey.source":"PRIVATE"}},
+            {"display":"bar","visualization_settings":{
+                "stackable.stacked":true,"graph.x_axis.title_text":"PRIVATE"}},
         ]);
         let exported = via_jq(&raw);
         let fetched: Vec<_> = raw
@@ -144,6 +147,10 @@ mod tests {
         assert_eq!(
             exported[5]["visualization_settings"],
             json!({"waterfall.show_total": null, "waterfall.metric": null})
+        );
+        assert_eq!(
+            exported[7]["visualization_settings"],
+            json!({"stackable.stacked": true})
         );
         assert_eq!(exported, Value::Array(fetched));
     }

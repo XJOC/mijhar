@@ -178,8 +178,13 @@ impl<'a> Reader<'a> {
 
     fn row(&mut self, cells: &[Cell]) {
         let value_at = value_column(&self.columns, self.config, self.single);
-        let label_at = label_column(&self.columns, self.config);
         let value_cell = value_at.and_then(|at| cells.get(at));
+        let named = || {
+            Some(Pair {
+                label: label(&self.columns, self.config, cells)?,
+                value: shown(value_cell?),
+            })
+        };
         match &mut self.keep {
             Keep::Number { first, goal, rows } => {
                 *rows += 1;
@@ -195,19 +200,17 @@ impl<'a> Reader<'a> {
                 latest.push_back(value_cell.map_or(Cell::Null, copy));
             }
             Keep::Bars { top, others } => {
-                let (Some(cell), Some(label)) = (value_cell, cells.get(label_at)) else {
-                    return;
-                };
-                add_bar(top, others, pair(label, cell));
+                if let Some(bar) = named() {
+                    add_bar(top, others, bar);
+                }
             }
             Keep::Series(points) => {
-                let (Some(cell), Some(label)) = (value_cell, cells.get(label_at)) else {
-                    return;
-                };
-                if points.len() == LAST {
-                    points.pop_front();
+                if let Some(point) = named() {
+                    if points.len() == LAST {
+                        points.pop_front();
+                    }
+                    points.push_back(point);
                 }
-                points.push_back(pair(label, cell));
             }
             Keep::Table { rows, count } => {
                 // A number card shows its first row alone.
@@ -299,11 +302,21 @@ fn shown(cell: &Cell) -> String {
     clip(&cell.text(), MAX_CELL_CHARS)
 }
 
-fn pair(label: &Cell, value: &Cell) -> Pair {
-    Pair {
-        label: shown(label),
-        value: shown(value),
-    }
+/// What a row is called: its label, and its value in the second dimension of
+/// a split chart, as several rows share one label there.
+fn label(columns: &[String], config: &VisualConfig, cells: &[Cell]) -> Option<String> {
+    let first = cells.get(label_column(columns, config))?;
+    let split = config.col_col.as_ref();
+    let split = split.and_then(|name| columns.iter().position(|column| column == name));
+    let Some(second) = split.and_then(|at| cells.get(at)) else {
+        return Some(shown(first));
+    };
+    // Half the length each: a long first name would push the second out.
+    let half = |cell: &Cell| match cell {
+        Cell::Null => "—".to_owned(),
+        cell => clip(&cell.text(), MAX_CELL_CHARS / 2 - 2),
+    };
+    Some(format!("{} · {}", half(first), half(second)))
 }
 
 fn fixed_goal(config: &VisualConfig) -> Option<String> {
@@ -612,6 +625,52 @@ mod tests {
             panic!()
         };
         assert_eq!(table.columns, ["id", "phone", "total", "status"]);
+    }
+
+    #[test]
+    fn a_split_chart_names_both_columns_of_each_row_it_keeps() {
+        let json = r#"{"columns":["day","status","total"],
+            "rows":[["d1","paid",5],["d1","late",9],["d2","paid",7]],"truncated":false}"#;
+        let mut cfg = config(Some("day"), &["total"]);
+        cfg.col_col = Some("status".to_owned());
+        let Body::Bars(bars) = read(json, ChartType::Bar, &cfg).body else {
+            panic!()
+        };
+        let ranked = [("d1 · late", "9"), ("d2 · paid", "7"), ("d1 · paid", "5")];
+        assert_eq!(bars.top, pairs(&ranked));
+        for kind in [ChartType::Line, ChartType::Area] {
+            let Body::Series(points) = read(json, kind, &cfg).body else {
+                panic!()
+            };
+            let recent = [("d1 · paid", "5"), ("d1 · late", "9"), ("d2 · paid", "7")];
+            assert_eq!(points, pairs(&recent), "{kind:?}");
+        }
+        // A result that no longer has the second column still has its labels.
+        cfg.col_col = Some("gone".to_owned());
+        let Body::Series(points) = read(json, ChartType::Line, &cfg).body else {
+            panic!()
+        };
+        assert_eq!(points[2].label, "d2");
+    }
+
+    #[test]
+    fn a_long_or_an_absent_name_leaves_the_other_one_in_the_line() {
+        let long = "ب".repeat(200);
+        let json = format!(
+            r#"{{"columns":["city","status","total"],"rows":[["{long}","paid",3],
+                ["Riyadh","{long}",2],["Riyadh",null,1]],"truncated":false}}"#
+        );
+        let mut cfg = config(Some("city"), &["total"]);
+        cfg.col_col = Some("status".to_owned());
+        let Body::Series(points) = read(&json, ChartType::Line, &cfg).body else {
+            panic!()
+        };
+        assert!(points[0].label.ends_with("… · paid"));
+        assert!(points[1].label.starts_with("Riyadh · ب"));
+        assert_eq!(points[2].label, "Riyadh · —");
+        for point in points {
+            assert!(point.label.chars().count() <= MAX_CELL_CHARS);
+        }
     }
 
     #[test]

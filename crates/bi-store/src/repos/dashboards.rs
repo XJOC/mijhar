@@ -1,4 +1,5 @@
 mod analytics;
+mod copy;
 
 use std::collections::HashSet;
 
@@ -14,6 +15,7 @@ use crate::repos::tabs::{self, TabError};
 use crate::repos::widgets::{self, WidgetInput};
 
 pub use analytics::placement_filters_fit;
+pub use copy::{BoardContent, MetricCopy};
 
 /// The editable fields of a dashboard, for both create and update.
 #[derive(Debug, Clone)]

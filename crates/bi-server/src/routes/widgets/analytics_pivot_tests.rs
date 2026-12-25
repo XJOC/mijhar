@@ -1,9 +1,8 @@
-use std::time::Duration;
-
 use bi_store::builder::{BuilderDef, generate_pivot_sql};
 use bi_store::repos::widgets::WidgetInput;
 
 use super::*;
+use crate::test_support::queued;
 
 fn pivot_input(board: &Board) -> QuestionInput {
     let visual_config = serde_json::from_value(json!({
@@ -82,18 +81,12 @@ async fn a_public_hit_after_waiting_for_another_visitor_is_checked_too() {
     let id = place(&state, &board, pivot_input(&board)).await.id;
     let token = board.link(&state).await;
     let target = Target::open(&state, &board.admin, id).await.unwrap();
-    let held = state.public_turn.take().await.unwrap();
     let waiting = public_run(&state, &token, id);
     tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .is_err()
-    );
+    queued(|| state.public_turn.take(), waiting.as_mut()).await;
     let mut data = result();
     data["rows"][0] = json!([0, 1, "not-a-total", null, null, 2]);
     warm(&state, &target, data).await;
-    drop(held);
     assert_eq!(waiting.await.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
@@ -142,19 +135,13 @@ async fn a_saved_pivot_changed_in_the_queue_cannot_run_its_old_scope() {
     let input = pivot_input(&board);
     for route in ["run", "export.csv", "export.xlsx", "export.json"] {
         let question = questions::create(&state.pool, &input).await.unwrap();
-        let held = state.slots.take().await.unwrap();
         let path = format!("questions/{}/{route}", question.id);
         let waiting = board.post(&state, &path, json!({"filters":{}}));
         tokio::pin!(waiting);
-        assert!(
-            tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-                .await
-                .is_err()
-        );
+        queued(|| state.slots.take(), waiting.as_mut()).await;
         questions::update(&state.pool, question.id, &board.question())
             .await
             .unwrap();
-        drop(held);
         assert_eq!(waiting.await.status, StatusCode::CONFLICT, "{route}");
     }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());

@@ -1192,7 +1192,7 @@ CREATE INDEX idx_widgets_dashboard ON widgets(dashboard_id);
 
 **`filters_json`:** يضاف إلى `DashboardFilter` حقل اختياري `values_query` فيه `project_id` و`sql`. فلتر محفوظ قبل هذا التغيير يُقرأ بلا استعلام. `allowed_values` غير الفارغة و`values_query` لا يجتمعان.
 
-**`visual_config_json`:** تضاف إلى `VisualConfig` حقول اختيارية (القسم 8): `kpi_mode` و`better` و`goal` و`range` و`lines` و`second_axis`. بطاقة محفوظة قبل هذا التغيير تُقرأ بافتراضاتها.
+**`visual_config_json`:** تضاف إلى `VisualConfig` حقول اختيارية (القسم 8): `kpi_mode` و`better` و`goal` و`range` و`lines` و`second_axis` و`stack`. بطاقة محفوظة قبل هذا التغيير تُقرأ بافتراضاتها.
 
 **المحاور التلقائية (الخطة 2.18):** في رسم يحتاج محاور، `x` فارغ أو `y` قائمة فارغة يعني "تلقائي": المتصفح يختار من أعمدة النتيجة، ولا يتغير شيء في الخادم ولا في المحفوظ.
 * العمود رقمي إن كانت كل خلاياه غير الفارغة أرقاماً أو نصوص أرقام (`DECIMAL` يصل نصاً).
@@ -1987,6 +1987,7 @@ CREATE VIEW questions AS SELECT * FROM questions_all WHERE trashed_at IS NULL;
 | :--- | :--- | :--- | :--- |
 | **Auth** | `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `POST /auth/logout`, `GET /auth/me` | عام / مستخدم | الدخول والخروج والمستخدم الحالي |
 | **Auth** | `GET /auth/methods`, `POST /auth/setup`, `POST /auth/password` | عام | طرق الدخول، والإعداد الأول، والدخول بكلمة مرور (الخطة 2.21) |
+| **Me** | `PUT /me/password` | مستخدم | تغيير كلمة مروره (2.13) |
 | **Workspace** | `GET /workspace/tree` | مستخدم | المشاريع والمجلدات واللوحات المسموحة فقط، و`can_browse_tables` |
 | **Search** | `GET /search/index` | مستخدم | فهرس البحث: المسموح فقط (الخطة 2.30) |
 | **Identity** | `GET /identity`, `GET /identity/logo/:slot` | عام | الهوية وشعاراها (الخطة 2.30) |
@@ -2165,6 +2166,11 @@ CREATE VIEW questions AS SELECT * FROM questions_all WHERE trashed_at IS NULL;
 // PUT /admin/users/:id/password: للمدير. 204 بلا جسم. يحذف جلسات المستخدم إلا جلسة الطالب.
 { "password": "…" }
 // User في /admin/users يضيف: "has_password": true
+
+// PUT /me/password: لصاحب جلسة متصفح. 204 بلا جسم، وتنتهي جلساته الأخرى كلها.
+{ "current": "…", "password": "…" }
+// كلمة حالية خاطئة: 422 wrong_password (لا 401). حساب بلا كلمة: 409 conflict. عدّاد المحاولات هو عدّاد الدخول نفسه.
+// يضيف GET /auth/me ورد الدخول "has_password": true | false.
 ```
 * **كلمة المرور:** من 10 إلى 128 حرفاً (أحرف لا بايتات). أقصر: `422 password_too_short`. أطول: `422 invalid_input`، لأن الحد الأعلى يحمي زمن الـhash.
 * **argon2id:** ذاكرة 9 MiB، و4 دورات، وخيط واحد. عملية hash واحدة في كل لحظة (`Semaphore` بخانة واحدة)، والانتظار عليها 5 ثوانٍ على الأكثر ثم `503 server_busy`، في المسارات الثلاثة التي تحسب hash (`/auth/setup` و`/auth/password` و`PUT /admin/users/:id/password`). يمر بـ`just mem` ومعه طلبات دخول.
@@ -2245,6 +2251,8 @@ CREATE VIEW questions AS SELECT * FROM questions_all WHERE trashed_at IS NULL;
 // filters[].values_query اختياري (غيابه أو null = بلا استعلام): { "project_id": 1, "sql": "SELECT …" }.
 // sql غير فارغ، والمشروع موجود، وallowed_values فارغة معه، وإلا 422 invalid_input.
 // DELETE /admin/dashboards/:id ينقلها إلى المهملات (الخطة 2.37، فقرة "المهملات").
+// POST /admin/dashboards/:id/copy (2.13): { "folder_id": 1, "title": "…" }، ويرد 201 كالإنشاء. يبني في مجلدي الأصل
+// والمقصد، ويملك أن يكتب كل ما ستحمله النسخة، وإلا 403 copy_not_allowed ولا يُنسخ شيء. تغيّرت اللوحة أثناء الفحص: 409 conflict.
 
 // Tab (الخطة 2.17). القائمة في GET /dashboards/:id. كل عملية في معاملة واحدة، وقاعدتها في القسم 6.
 // POST /admin/dashboards/:id/tabs يرد 201 مع التبويب الجديد { "id", "name", "position" }.
@@ -2288,8 +2296,12 @@ CREATE VIEW questions AS SELECT * FROM questions_all WHERE trashed_at IS NULL;
 //   kpi_mode: "single" | "series"، في kpi فقط. الافتراضي "single".
 //             "series" يقرأ عمود تاريخ في x وعمود رقم واحداً في y، ويقارن آخر صف بالذي قبله.
 //   better: "up" | "down"، في kpi وprogress وgauge. الافتراضي "up".
-//   goal: { "value": "500000" } أو { "column": "monthly_target" }، إلزامي في progress وممنوع في غيره.
+//   goal: { "value": "500000" } أو { "column": "monthly_target" }، إلزامي في progress.
 //         value رقم عشري مكتوب نصاً وأكبر من صفر. column اسم عمود غير فارغ.
+//         وفي bar وline وarea وcombo خط اختياري بـvalue وحدها، إلا مع stack: "percent".
+//   stack: "stacked" | "percent"، في bar وarea وcombo: عمودا y على الأقل (في combo غير المرسومين خطوطاً)، أو col_col.
+//   col_col: اسم عمود، إلزامي في pivot (عناوين أعمدته) واختياري في bar وline وarea (كل قيمة فيه سلسلة).
+//            معه x وy واحد، والأسماء الثلاثة مختلفة وغير فارغة. ممنوع في غيرها.
 //   range: { "min": "0", "max": "100", "cuts": ["60", "80"] }، إلزامي في gauge وممنوع في غيره.
 //          أرقام عشرية مكتوبة نصاً، وحدّان بالضبط، وmin < cuts[0] < cuts[1] < max.
 //   lines: ["rate"]، إلزامي في combo وممنوع في غيره: أعمدة من y تُرسم خطوطاً، غير فارغة وليست كل y.
@@ -2558,6 +2570,9 @@ ORDER BY `month` ASC
 //   column: من 1 إلى 64 حرفاً، بلا محرف تحكم. يقتبسه bi-engine بدالة اقتباس المعرّف التي يستعملها المستعرض
 //   (MySQL `…` وPostgreSQL "…"، وعلامة الاقتباس داخل الاسم تُضاعَف)، فلا دالة اقتباس ثانية.
 //   value: نص من 0 إلى 1000 حرف، يُربط (bind) ولا يُلصق في النص. null مرفوض: العلامة الفارغة لا تُنقر.
+// split اختياري، بشكل by وقواعده: قيمة العلامة في col_col حين يكون الرسم مقسّمًا به. يُضاف شرطها بـAND،
+//   فتكون الصفوف هي التي يعدّها رقم العلامة، لا صفوف اليوم كله. مثاله "split": { "column": "status", "value": "paid" }.
+//   سلسلة القيمة الفارغة وسلسلة «أخرى» لا تفتحان صفوفًا: by وحده يعيد صفوف كل السلاسل بجانب رقم يخص واحدة.
 // بطاقة text أو heading: 422 invalid_input. بطاقة بلا rows_sql: 404 not_found.
 // الاستعلام: rows_sql يمر بالقالب بفلاتر الطلب، وتُحذف المسافات و; من آخره، ثم يلفّه bi-engine بلهجة المحرك:
 //   SELECT * FROM (\n<rows_sql>\n) AS mijhar_rows WHERE mijhar_rows.<column> = <علامة المتغير التالية>
@@ -2694,7 +2709,7 @@ ORDER BY `month` ASC
 * **إعادة المحاولة:** فشل الاتصال بالبريد أو بالقاعدة أو المهلة يضع `retry_at` بعد 10 دقائق، مرتين على الأكثر، وكل محاولة تشغيل جديد (`trigger = retry`). فشل المصادقة والإعداد وعمود مفقود لا يُعاد.
 * **حالة التنبيه:** `new` أو `ok` والشرط صحيح: `met` وبريد وحدث `fired`. `met` والشرط صحيح: لا شيء، أو بريد وحدث `reminded` إن كان `repeat = daily` ومضت 24 ساعة على آخر بريد. `met` والشرط خاطئ: `ok` وحدث `recovered` بلا بريد. فشل الفحص: `failed` وحدث `failed` مرة لكل سلسلة فشل، بلا بريد. `failed` ثم نجاح: الحالة الجديدة وحدث `resumed`.
 * **الرقم صفاً صفاً:** الفحص يقرأ الصفوف بـ`fetch` ولا يحفظ إلا ما يلزم: أول صف (kpi وprogress وgauge)، أو آخر قيمة، أو مجموع جارٍ بـ`DECIMAL`، أو أكبر أو أصغر قيمة، أو عدّاد يقف عند 1 (`rows`). يقارن بـ`DECIMAL` لا بـ`f64`. قيمة `NULL`: فشل `alert_value_empty`. عمود غير موجود: `alert_column_missing`.
-* **رسم التقرير صفاً صفاً:** بطاقة الرقم وprogress وgauge: أول صف. bar وhbar وpie وfunnel: أعلى 5 ومجموع جارٍ لـ"أخرى". line وarea وcombo: آخر 7 صفوف في حلقة. table: أول 5 صفوف و4 أعمدة ثم عدّاد حتى `max_rows`. heading: عنوان قسم. text: لا يُرسل. الرسالة في مخزن واحد بحد 256 KB، ومعها نص عادي (`multipart/alternative`). بطاقة فشلت تُذكر بسببها، وكل البطاقات فشلت: `failed` بالرمز `report_all_cards_failed`.
+* **رسم التقرير صفاً صفاً:** بطاقة الرقم وprogress وgauge: أول صف. bar وhbar وpie وfunnel: أعلى 5 ومجموع جارٍ لـ"أخرى". line وarea وcombo: آخر 7 صفوف في حلقة، واسم السطر في رسم له `col_col` يجمع قيمتي العمودين. table: أول 5 صفوف و4 أعمدة ثم عدّاد حتى `max_rows`. heading: عنوان قسم. text: لا يُرسل. الرسالة في مخزن واحد بحد 256 KB، ومعها نص عادي (`multipart/alternative`). بطاقة فشلت تُذكر بسببها، وكل البطاقات فشلت: `failed` بالرمز `report_all_cards_failed`.
 * **رموز الخطة 2.25:** `409 mail_not_configured`، و`503 smtp_unavailable`، و`502 smtp_auth_failed`، و`422 recipient_forbidden`، و`smtp_recipient_rejected` و`report_all_cards_failed` و`alert_column_missing` و`alert_value_empty` (أسباب في التشغيلات والأحداث). لكل رمز سطر `errors.<code>` في `ar.json` و`en.json`.
 
 **مصادر `query_logs` (`enum QuerySource`):** `dashboard` و`explorer` و`editor` و`export` (الإصدار الأول)، و`drill` و`public` (الخطة 2.24)، و`schedule` و`alert` (الخطة 2.25، بلا مستخدم).
@@ -2740,6 +2755,7 @@ ORDER BY `month` ASC
 * `POST /admin/dashboards/:id/tabs`، و`PUT` و`DELETE /admin/tabs/:id`.
 * `POST /admin/metabase-layouts/preview` للمسؤول وحده. يقرأ رابط HTTPS بمفتاح API مؤقت ويعرض حالة كل لوحة وخطة المطابقات المتغيرة. `PUT /admin/metabase-layouts` للمسؤول وحده، يستقبل الخطط المحددة وبصماتها دون مفتاح، ويحفظها بمعاملة واحدة. النجاح 204 والتعارض 409.
 * `PUT /admin/dashboards/:id/arrangement` (الخطة 2.29): ترتيب البطاقات تعديل للوحة بقواعدها وقفلها.
+* `POST /admin/dashboards/:id/copy` (2.13): يبني في مجلدي الأصل والمقصد، ويكتب كل ما تحمله النسخة (SQL البطاقات وأسئلتها المحفوظة واستعلامات الفلاتر ومصادر المقاييس)، وإلا `403 copy_not_allowed`. تُنسخ الفلاتر والتبويبات والبطاقات بأماكنها، ولا تُنسخ الروابط العامة والتنبيهات والتقارير والمفضلة وقفل الحذف.
 * `POST /admin/widgets` لبطاقة استعلام: يلزمه استخدام `project_id`. بطاقة المنشئ: `builder` و`sql_query` فارغ، ويكتب الخادم SQL. بطاقة SQL: `builder: null` و`sql_query` كما كتبه. و`rows_sql` في الاثنتين كما أُرسل. وبطاقة النص والعنوان بلا قاعدة ولا SQL.
 * `PUT /admin/widgets/:id`: إن كان يستخدم قاعدة البطاقة المحفوظة (والجديدة إن تغيّرت): كالإنشاء، و`rows_sql: null` يحذفه. وإلا: `sql_query` فارغ و`rows_sql: null` و`builder` و`project_id` كالمحفوظ، فيبقى المحفوظ، ونوع النقر معه. إرسال SQL: `403 sql_not_allowed`، وتغيير السؤال أو القاعدة: `403 forbidden`. `DELETE /admin/widgets/:id`.
 * **المعاينة:** `POST /projects/:id/preview-sql` يقبل `sql` أو `builder` (واحد منهما بالضبط)، بلا `widget_id`. الواجهة تضع `limit` المعاينة في التعريف، وتقترح القيم بتعريف فيه تقسيم على العمود وحد 200.
@@ -2943,15 +2959,19 @@ ORDER BY `month` ASC
   | `display` في Metabase | في مِجهَر | الإعدادات المقروءة |
   | --- | --- | --- |
   | `row` | `hbar` | `graph.dimensions` و`graph.metrics` |
-  | `combo` | `combo` | `graph.dimensions` و`graph.metrics`. `lines` من `series_settings.<عمود>.display` حين يكون `line` أو `area`، و`second_axis` حين يكون `axis` هو `right` |
+  | `bar` و`line` و`area` ببُعدين | الرسم نفسه، و`col_col` البُعد الثاني | `graph.dimensions`: الأول `x` والثاني `col_col`، وأول مقياس وحده. وسؤال المنشئ بلا أبعاد محفوظة يؤخذ من تجميعَيه، والتاريخ محور |
+  | `combo` و`row` ببُعدين | `bar` بـ`col_col` | كما سبق، ويذكر التقرير ما تُرك |
+  | `bar` و`line` و`area` و`combo` | حسب نوع كل سلسلة | `graph.dimensions` و`graph.metrics`، و`series_settings.<عمود>.display` إن حُفظ وإلا نوع البطاقة. وفي `combo` بلا نوع محفوظ أول سلسلة خط والباقي أعمدة. أعمدة مع خط أو مساحة: `combo`، و`lines` ما ليس أعمدة، و`second_axis` حين يكون `axis` هو `right`. نوع واحد: رسمه. خطوط مع مساحات: `line` |
   | `funnel` | `funnel` | `funnel.dimension` و`funnel.metric` إن وُجدا |
   | `gauge` | `gauge` | `gauge.segments`: `min` من أول شريحة و`max` من آخرها، و`cuts` أول حد داخلي وآخر حد داخلي |
   | `progress` | `progress` | `progress.goal` إلى `goal.value` |
+  | `bar` و`area` و`combo` | كما سبق | `stackable.stack_type`، أو `stackable.stacked` القديم حين يغيب، إلى `stack`. و`area` بلا إعداد محفوظ مكدّسة |
+  | `bar` و`line` و`area` و`combo` | كما سبق | `graph.goal_value` إلى `goal.value` حين `graph.show_goal` |
   | `smartscalar` | `kpi` بـ`kpi_mode: "series"` | `scalar.field`، و`scalar.switch_positive_negative` إلى `better: "down"` |
 
   * إعداد لا يمر بفحص `visual_config` (شرائح أقل من ثلاث، أو هدف غير موجب) يجعل البطاقة `kpi`.
   * فحص `visual_config` وحدود نص البطاقة تنتقل إلى `bi-store` ليستعملها الخادم والأداة معاً، ولا تُنسخ.
-  * مقارنة غير "الفترة السابقة"، والتكديس (`stackable.stack_type`)، والألوان، لا تُنقل. الأنواع `object` و`map` و`pivot` و`sankey` و`scatter` و`waterfall` تبقى جدولاً.
+  * مقارنة غير "الفترة السابقة"، والألوان، لا تُنقل. تكديس أو خط هدف لا يقبله فحص `visual_config` يُترك ويذكره التقرير، ومثله تجميع أكثر مما يعرضه الرسم ومحور أيمن لبعض السلاسل خارج `combo`. الأنواع `object` و`map` و`pivot` و`sankey` و`scatter` و`waterfall` تبقى جدولاً.
 * **مصادر قيم الفلتر:** `values_source_type = static-list` يصير `allowed_values` (القيمة دون تسميتها). فلتر نصي بـ`values_query_type = list` وبلا مصدر، مربوط بعمود واحد، يصير `values_query` بنص `SELECT DISTINCT` على ذلك العمود في مشروع بطاقته. `isMultiSelect: false` يجعله باختيار واحد. في اللوحات الجديدة تُنقل القيم الافتراضية الثابتة الموافقة لنوع الفلتر وقائمته، والفترات النسبية من نوع `date/range` التي تمثّلها صيغ مجهر، من إعداد اللوحة إلى `default_values`. يُشترط توافق ربط الفلتر بين البطاقات واكتمال طرفي الفترة. تشمل الفترات النسبية الأيام السابقة حتى ٣٦٦ يومًا، مع اليوم إن اختير، والأشهر السابقة المكتملة حتى ٢٤ شهرًا، واليوم وأمس والشهر السابق. يذكر التقرير الفترات غير المدعومة والمصادر الديناميكية الصريحة. لا تعدّل إعادة النقل لوحة موجودة.
 * **مترجم الأسئلة المبنية بالواجهة:** يحوّل تعريف السؤال (`stages` بصيغة MBQL 5) إلى نص SQL واحد لـMySQL وMariaDB، فيصير بطاقة SQL كغيرها. **يرفض ولا يخمّن:** ما لا تغطيه القواعد يبقى في التقرير مع أول سبب.
   * **الأسماء والقيم:** كل اسم بين `` ` ``، واسم فيه `` ` `` يُرفض. القيم التي كتبها صاحب السؤال تدخل نصاً حرفياً مهرَّباً أو رقماً مفحوصاً، وقيمة فيها `{{` أو `[[` تُرفض.

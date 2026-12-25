@@ -186,7 +186,7 @@ impl BuildUser {
     }
 
     // A request can check the same dashboard first by id and then for locks.
-    async fn content(&self, pool: &SqlitePool) -> Result<&ContentAccess, AppError> {
+    pub(crate) async fn content(&self, pool: &SqlitePool) -> Result<&ContentAccess, AppError> {
         self.content
             .get_or_try_init(|| ContentAccess::load(pool, self.user.role, &self.perms))
             .await

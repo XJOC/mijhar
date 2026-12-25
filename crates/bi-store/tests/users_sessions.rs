@@ -330,3 +330,38 @@ async fn first_admin_is_created_once_even_when_concurrent() {
     assert_eq!(users::list(&pool).await.unwrap().len(), 1);
     assert!(!users::is_empty(&pool).await.unwrap());
 }
+
+/// The password may be replaced, or the account disabled, while the one that
+/// signs in is being hashed.
+#[tokio::test]
+async fn a_verified_session_takes_the_password_as_it_is_now_and_an_active_account() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
+    let open = async |id: &str, verified: &str| {
+        let created = sessions::create_verified(&pool, id, user.id, verified, in_future(HOUR))
+            .await
+            .unwrap();
+        let found = sessions::find_active(&pool, id).await.unwrap();
+        (created, found.map(|session| session.user.id))
+    };
+    assert_eq!(open("no password yet", "old").await, (false, None));
+    users::set_password_hash(&pool, user.id, "old", None)
+        .await
+        .unwrap();
+    assert_eq!(open("right", "old").await, (true, Some(user.id)));
+    users::set_password_hash(&pool, user.id, "new", None)
+        .await
+        .unwrap();
+    assert_eq!(open("late", "old").await, (false, None));
+    sqlx::query("UPDATE users SET is_active = 0 WHERE id = ?")
+        .bind(user.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(open("disabled", "new").await, (false, None));
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}

@@ -80,7 +80,8 @@ pub struct VisualConfig {
     /// `kpi`, `progress` and `gauge`. Absent means `Up`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub better: Option<Better>,
-    /// `progress` only, and required there.
+    /// Required in `progress`. In `bar`, `line`, `area` and `combo` an
+    /// optional line at a fixed value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal: Option<Goal>,
     /// `gauge` only, and required there.
@@ -96,7 +97,9 @@ pub struct VisualConfig {
     /// Every type but `text` and `heading`. Absent means `Auto`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub click: Option<Click>,
-    /// Pivot row labels come from x. Column labels use a distinct dimension.
+    /// A second dimension, beside `x` and one `y`. Required in `pivot`, whose
+    /// column labels are its values. In `bar`, `line` and `area` each of its
+    /// values is a series.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub col_col: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -118,6 +121,18 @@ pub struct VisualConfig {
     pub pivot_levels: Option<PivotLevels>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<PeriodConfig>,
+    /// `bar`, `area` and the columns of `combo`. Absent means side by side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stack: Option<Stack>,
+}
+
+/// How the series of one category pile up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stack {
+    Stacked,
+    /// Each category as shares of its own total.
+    Percent,
 }
 
 impl VisualConfig {

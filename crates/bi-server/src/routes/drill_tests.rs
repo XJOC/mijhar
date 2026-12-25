@@ -30,6 +30,12 @@ fn body() -> Value {
     json!({ "filters": {}, "by": { "column": "city", "value": "الرياض" } })
 }
 
+fn split(second: Value) -> Value {
+    let mut body = body();
+    body["split"] = second;
+    body
+}
+
 async fn post(state: &AppState, cookie: &str, route: &str, widget: i64, body: Value) -> Sent {
     let uri = format!("/api/v1/widgets/{widget}/{route}");
     call(state, Method::POST, &uri, cookie, Some(body))
@@ -107,6 +113,12 @@ async fn a_body_without_a_valid_by_is_refused_before_anything_runs() {
         json!({ "filters": {}, "by": { "column": "city", "value": "x", "op": "<" } }),
         json!({ "filters": {}, "by": { "column": "city", "value": "x" }, "extra": 1 }),
         json!({ "filters": { "country": ["SA"] }, "by": { "column": "city", "value": "x" } }),
+        json!({ "filters": {}, "split": { "column": "city", "value": "x" } }),
+        split(json!({ "column": "status" })),
+        split(json!({ "column": "status", "value": null })),
+        split(json!({ "column": "", "value": "x" })),
+        split(json!({ "column": "status", "value": long_value })),
+        split(json!([{ "column": "status", "value": "x" }])),
     ];
     for route in ["rows", "rows.csv"] {
         for case in &cases {
@@ -120,6 +132,15 @@ async fn a_body_without_a_valid_by_is_refused_before_anything_runs() {
         }
     }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
+
+    // A mark of a split chart stands for two values, and one of any other for one.
+    for ok in [
+        split(json!({ "column": "status", "value": "x" })),
+        split(Value::Null),
+    ] {
+        let sent = post(&state, &cookie, "rows", widget, ok).await;
+        assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);
+    }
 
     // The ends of both ranges are fine, and an empty value is a value.
     for (column, value) in [

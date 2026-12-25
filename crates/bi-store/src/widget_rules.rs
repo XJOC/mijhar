@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
 use crate::decimal::Decimal;
-use crate::json_fields::{Goal, Range, VisualConfig};
+use crate::json_fields::{Goal, Range, Stack, VisualConfig};
 use crate::models::ChartType;
 use crate::repos::widgets::WidgetInput;
 
@@ -90,20 +90,23 @@ fn settings_fit(chart_type: ChartType, config: &VisualConfig) -> bool {
         && (config.better.is_none() || matches!(chart_type, Kpi | Progress | Gauge | Waterfall))
         && chart_axes_fit(chart_type, config)
         && (config.second_axis.is_none() || chart_type == Combo)
-        && setting_fits(chart_type == Progress, config.goal.as_ref(), goal_is_valid)
+        && goal_fits(chart_type, config)
+        && stack_fits(chart_type, config)
         && setting_fits(chart_type == Gauge, config.range.as_ref(), range_is_valid)
         && setting_fits(chart_type == Combo, config.lines.as_ref(), lines_fit)
 }
 
 fn chart_axes_fit(kind: ChartType, config: &VisualConfig) -> bool {
-    use ChartType::{Map, Pivot, Sankey, Waterfall};
-    if (kind != Pivot && (config.col_col.is_some() || config.totals.is_some()))
+    use ChartType::{Area, Bar, Line, Map, Pivot, Sankey, Waterfall};
+    let two_dimensions = matches!(kind, Pivot | Bar | Line | Area);
+    if (!two_dimensions && config.col_col.is_some())
+        || (kind != Pivot && config.totals.is_some())
         || (kind != Sankey && config.target.is_some())
         || (kind != Waterfall && (config.first_is_total.is_some() || config.end_total.is_some()))
     {
         return false;
     }
-    if !matches!(kind, Pivot | Sankey | Map | Waterfall) {
+    if !matches!(kind, Pivot | Sankey | Map | Waterfall) && config.col_col.is_none() {
         return true;
     }
     let (Some(x), [value]) = (&config.x, config.y.as_slice()) else {
@@ -116,13 +119,41 @@ fn chart_axes_fit(kind: ChartType, config: &VisualConfig) -> bool {
     match kind {
         Pivot => config.col_col.as_ref().is_some_and(distinct),
         Sankey => config.target.as_ref().is_some_and(distinct),
-        _ => true,
+        _ => config.col_col.as_ref().is_none_or(distinct),
     }
 }
 
 /// A setting its type needs is there and valid; one its type does not read is absent.
 fn setting_fits<T>(needed: bool, value: Option<&T>, valid: impl Fn(&T) -> bool) -> bool {
     value.map_or(!needed, |value| needed && valid(value))
+}
+
+/// A progress card cannot be saved without its goal. A chart may carry one as
+/// a line, which needs a fixed value and an axis of amounts, not of shares.
+fn goal_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Area, Bar, Combo, Line, Progress};
+    match &config.goal {
+        None => chart_type != Progress,
+        Some(goal) if chart_type == Progress => goal_is_valid(goal),
+        Some(goal @ Goal::Value { .. }) => {
+            matches!(chart_type, Bar | Line | Area | Combo)
+                && config.stack != Some(Stack::Percent)
+                && goal_is_valid(goal)
+        }
+        Some(Goal::Column { .. }) => false,
+    }
+}
+
+/// Stacking needs two series to pile up: two columns, where the lines of a
+/// combo do not count, or the values of a second dimension.
+fn stack_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Area, Bar, Combo};
+    if config.stack.is_none() {
+        return true;
+    }
+    let lines = config.lines.as_deref().unwrap_or_default();
+    let piled: HashSet<&String> = config.y.iter().filter(|y| !lines.contains(y)).collect();
+    matches!(chart_type, Bar | Area | Combo) && (piled.len() >= 2 || config.col_col.is_some())
 }
 
 fn goal_is_valid(goal: &Goal) -> bool {

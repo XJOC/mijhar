@@ -2,6 +2,8 @@
 //! Unsupported combinations retain the previous fallback (table or KPI).
 
 mod rare;
+mod series;
+mod split;
 
 use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
 use bi_store::models::ChartType;
@@ -59,6 +61,26 @@ pub(crate) fn chart_type(display: &str) -> Option<ChartType> {
 /// `output` is what a translated question returns, which decides the axes;
 /// a SQL question has none.
 pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
+    let mut chart = drawn(card, output);
+    // What the person saw and the chart does not have is said.
+    let options = (shows_goal(card) && chart.config.goal.is_none())
+        || split::is_lost(card, output, &chart.config)
+        || series::loses_a_choice(card, output, &chart);
+    let pile = series::loses_a_pile(card, chart.chart_type, &chart.config.y);
+    for (lost, what) in [(options, Ignored::ChartOptions), (pile, Ignored::Stacking)] {
+        if lost && !chart.ignored.contains(&what) {
+            chart.ignored.push(what);
+        }
+    }
+    chart
+}
+
+fn shows_goal(card: &Card) -> bool {
+    let extra = &card.visualization_settings.extra;
+    extra.get(export::SHOW_GOAL) == Some(&Value::Bool(true))
+}
+
+fn drawn(card: &Card, output: Option<&Output>) -> Chart {
     let mut ignored = ignored(card);
     if let Some((chart_type, config, has_omissions)) = rare::chart(card, output) {
         if has_omissions {
@@ -76,7 +98,7 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
         Some(output) => builder::axes(saved, output),
         None => saved,
     };
-    let Some(chart_type) = chart_type(&card.display) else {
+    let Some(named) = chart_type(&card.display) else {
         return Chart {
             chart_type: ChartType::Table,
             config: base,
@@ -84,8 +106,15 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
             ignored,
         };
     };
-    let config = settings(card, chart_type, base.clone());
+    let (chart_type, config) = split::chart(card, named, &base.y, output).unwrap_or_else(|| {
+        let chart_type = series::chart_type(card, named, &base.y);
+        (chart_type, settings(card, chart_type, base.clone()))
+    });
     if visual_config_fits(chart_type, &config) {
+        let config = with_options(card, chart_type, config);
+        if config.stack.is_some() {
+            ignored.retain(|one| *one != Ignored::Stacking);
+        }
         return Chart {
             chart_type,
             config,
@@ -101,12 +130,41 @@ pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
     }
 }
 
+/// The stacking and goal line of a chart, each only where the check takes it:
+/// neither may cost the card its chart.
+fn with_options(card: &Card, chart_type: ChartType, config: VisualConfig) -> VisualConfig {
+    let stacked = VisualConfig {
+        stack: series::stack(card),
+        ..config.clone()
+    };
+    let config = if visual_config_fits(chart_type, &stacked) {
+        stacked
+    } else {
+        config
+    };
+    let goal = card.visualization_settings.graph_goal_value.as_ref();
+    let line = number(goal).filter(|_| shows_goal(card));
+    // A progress card has its goal already, from its own setting.
+    let Some(value) = line.filter(|_| config.goal.is_none()) else {
+        return config;
+    };
+    let lined = VisualConfig {
+        goal: Some(Goal::Value { value }),
+        ..config.clone()
+    };
+    if visual_config_fits(chart_type, &lined) {
+        lined
+    } else {
+        config
+    }
+}
+
 /// `base` (the axes every chart reads) plus the settings of its own type.
 fn settings(card: &Card, chart_type: ChartType, base: VisualConfig) -> VisualConfig {
     let settings = &card.visualization_settings;
     match chart_type {
         ChartType::Combo => VisualConfig {
-            lines: Some(lines(settings, &base.y)),
+            lines: Some(series::lines(card, &base.y)),
             second_axis: second_axis(settings, &base.y),
             ..base
         },
@@ -135,20 +193,6 @@ fn settings(card: &Card, chart_type: ChartType, base: VisualConfig) -> VisualCon
         },
         _ => base,
     }
-}
-
-/// The `y` columns Metabase draws as a line or an area.
-fn lines(settings: &VisualizationSettings, y: &[String]) -> Vec<String> {
-    let series = |column: &str| settings.series_settings.as_ref()?.get(column);
-    y.iter()
-        .filter(|column| {
-            let display = series(column)
-                .and_then(|s| s.get("display"))
-                .and_then(Value::as_str);
-            matches!(display, Some("line" | "area"))
-        })
-        .cloned()
-        .collect()
 }
 
 fn second_axis(settings: &VisualizationSettings, y: &[String]) -> Option<bool> {
@@ -195,11 +239,7 @@ fn number(value: Option<&Value>) -> Option<String> {
 fn ignored(card: &Card) -> Vec<Ignored> {
     let settings = &card.visualization_settings;
     let mut out = Vec::new();
-    if settings
-        .stack_type
-        .as_ref()
-        .is_some_and(|kind| !kind.is_null())
-    {
+    if series::saved_stack(settings).is_some_and(|saved| !saved.is_null()) {
         out.push(Ignored::Stacking);
     }
     let others = settings
@@ -218,7 +258,7 @@ fn ignored(card: &Card) -> Vec<Ignored> {
 
 #[cfg(test)]
 mod tests {
-    use bi_store::json_fields::{Better, Goal, KpiMode, Range};
+    use bi_store::json_fields::{Better, Goal, KpiMode, Range, Stack};
     use serde_json::{Value, json};
 
     use super::*;
@@ -301,6 +341,106 @@ mod tests {
         );
     }
 
+    fn series(display: &str, extra: Value) -> Chart {
+        let mut settings = json!({"graph.dimensions": ["day"], "graph.metrics": ["a", "b"]});
+        let extra = extra.as_object().unwrap().clone();
+        settings.as_object_mut().unwrap().extend(extra);
+        of(display, settings)
+    }
+
+    #[test]
+    fn stacking_moves_where_the_chart_takes_it_and_is_reported_elsewhere() {
+        for (kind, stack) in [("stacked", Stack::Stacked), ("normalized", Stack::Percent)] {
+            for display in ["bar", "area"] {
+                let chart = series(display, json!({"stackable.stack_type": kind}));
+                assert_eq!(chart.config.stack, Some(stack), "{display} {kind}");
+                assert!(chart.ignored.is_empty(), "{display} {kind}");
+            }
+        }
+        for (display, kind) in [("line", "stacked"), ("row", "stacked"), ("bar", "other")] {
+            let chart = series(display, json!({"stackable.stack_type": kind}));
+            assert_eq!(chart.config.stack, None, "{display} {kind}");
+            assert_eq!(chart.ignored, [Ignored::Stacking], "{display} {kind}");
+            assert_eq!(chart.change, None, "{display} {kind}");
+        }
+        let one = of(
+            "bar",
+            json!({"graph.metrics": ["a"], "stackable.stack_type": "stacked"}),
+        );
+        assert_eq!((one.chart_type, one.config.stack), (ChartType::Bar, None));
+        assert_eq!(one.ignored, [Ignored::Stacking]);
+    }
+
+    #[test]
+    fn an_area_chart_that_saved_no_choice_is_stacked_as_metabase_draws_it() {
+        let unsaved = series("area", json!({}));
+        assert_eq!(unsaved.config.stack, Some(Stack::Stacked));
+        assert!(unsaved.ignored.is_empty());
+        let off = series("area", json!({"stackable.stack_type": null}));
+        assert_eq!(off.config.stack, None);
+        assert!(off.ignored.is_empty());
+        let single = of("area", json!({"graph.metrics": ["a"]}));
+        assert_eq!(single.config.stack, None);
+        assert!(single.ignored.is_empty());
+        for display in ["bar", "line", "combo"] {
+            assert_eq!(series(display, json!({})).config.stack, None, "{display}");
+        }
+    }
+
+    #[test]
+    fn a_shown_goal_that_cannot_be_drawn_is_reported() {
+        let goal = |value: Value| json!({"graph.show_goal": true, "graph.goal_value": value});
+        let mut shares = goal(json!(50));
+        shares["stackable.stack_type"] = json!("normalized");
+        for (display, settings) in [
+            ("bar", shares),
+            ("row", goal(json!(50))),
+            ("table", goal(json!(50))),
+            ("bar", goal(json!(0))),
+            ("line", goal(json!(-1))),
+            ("bar", goal(json!("target"))),
+            ("bar", json!({"graph.show_goal": true})),
+        ] {
+            let chart = series(display, settings.clone());
+            let expected = [Ignored::ChartOptions];
+            assert_eq!(chart.ignored, expected, "{display} {settings}");
+        }
+        for settings in [goal(json!(50)), json!({"graph.goal_value": 0})] {
+            assert!(series("bar", settings).ignored.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_shown_goal_becomes_the_line_of_a_chart_that_takes_one() {
+        let goal = |value: i64| json!({"graph.show_goal": true, "graph.goal_value": value});
+        let expected = Some(Goal::Value {
+            value: "50".to_owned(),
+        });
+        for display in ["bar", "line", "area"] {
+            assert_eq!(series(display, goal(50)).config.goal, expected, "{display}");
+        }
+        for (display, settings) in [
+            ("row", goal(50)),
+            ("bar", goal(0)),
+            ("bar", json!({"graph.goal_value": 50})),
+            (
+                "bar",
+                json!({"graph.show_goal": false, "graph.goal_value": 50}),
+            ),
+        ] {
+            let chart = series(display, settings.clone());
+            assert_eq!(chart.config.goal, None, "{display} {settings}");
+            assert_eq!(chart.change, None, "{display} {settings}");
+        }
+        let mut shares = goal(50);
+        shares["stackable.stack_type"] = json!("normalized");
+        let chart = series("bar", shares);
+        assert_eq!(
+            (chart.config.stack, chart.config.goal),
+            (Some(Stack::Percent), None)
+        );
+    }
+
     #[test]
     fn a_combo_draws_the_line_and_area_series_as_lines() {
         let settings = json!({
@@ -341,20 +481,165 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_combo_without_series_settings_or_with_only_lines_becomes_a_kpi() {
-        let metrics = json!({"graph.dimensions": ["day"], "graph.metrics": ["total", "rate"]});
-        let bare = of("combo", metrics);
-        assert_eq!(
-            (bare.chart_type, bare.change),
-            (ChartType::Kpi, Some(Change::Kpi))
-        );
-        assert_eq!(bare.config.lines, None);
-        let all_lines = json!({
-            "graph.metrics": ["total", "rate"],
-            "series_settings": {"total": {"display": "line"}, "rate": {"display": "line"}}
+    /// A card of `display` whose columns `a`, `b`… saved these kinds.
+    fn kinds(display: &str, kinds: &[Option<&str>], extra: Value) -> Chart {
+        let columns = || ('a'..).map(String::from).zip(kinds);
+        let mut settings = json!({
+            "graph.dimensions": ["day"],
+            "graph.metrics": columns().map(|(column, _)| column).collect::<Vec<_>>(),
+            "series_settings": columns()
+                .map(|(column, kind)| (column, json!({"display": kind})))
+                .collect::<serde_json::Map<_, _>>()
         });
-        assert_eq!(of("combo", all_lines).chart_type, ChartType::Kpi);
+        let extra = extra.as_object().unwrap().clone();
+        settings.as_object_mut().unwrap().extend(extra);
+        of(display, settings)
+    }
+
+    #[test]
+    fn the_kind_of_each_series_decides_the_chart() {
+        use ChartType::{Area, Bar, Combo, Hbar, Line};
+        let (bar, line, area) = (Some("bar"), Some("line"), Some("area"));
+        for (display, saved, expected, lines) in [
+            ("bar", [None, line], Combo, Some("b")),
+            ("line", [bar, None], Combo, Some("b")),
+            ("area", [None, bar], Combo, Some("a")),
+            // A combo that saved nothing starts with a line.
+            ("combo", [None, None], Combo, Some("a")),
+            ("combo", [bar, None], Bar, None),
+            ("combo", [None, line], Line, None),
+            ("combo", [area, area], Area, None),
+            ("bar", [line, line], Line, None),
+            ("line", [area, None], Line, None),
+            ("bar", [Some("scatter"), None], Bar, None),
+            ("row", [line, None], Hbar, None),
+        ] {
+            let chart = kinds(display, &saved, json!({}));
+            let lines = lines.map(|column| strings(&[column]));
+            assert_eq!(
+                (chart.chart_type, chart.config.lines, chart.change),
+                (expected, lines, None),
+                "{display} {saved:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_a_metric_saved_does_not_reach_the_series_of_a_second_dimension() {
+        let settings = json!({"graph.dimensions": ["day", "status"], "graph.metrics": ["total"],
+                              "series_settings": {"total": {"display": "line"}}});
+        for display in ["bar", "combo"] {
+            let chart = of(display, settings.clone());
+            assert_eq!(
+                (chart.chart_type, chart.change, chart.config.lines),
+                (ChartType::Bar, None, None),
+                "{display}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_right_axis_that_only_some_series_have_is_reported_outside_a_combo() {
+        let on = |axes: [Option<&str>; 2]| json!({"series_settings": {"a": {"axis": axes[0]}, "b": {"axis": axes[1]}}});
+        let (left, right) = (Some("left"), Some("right"));
+        for (axes, told) in [
+            ([None, right], true),
+            ([right, left], true),
+            ([right, right], false),
+            ([left, None], false),
+        ] {
+            for display in ["bar", "line", "area"] {
+                let chart = series(display, on(axes));
+                let expected: &[Ignored] = if told { &[Ignored::ChartOptions] } else { &[] };
+                assert_eq!(chart.ignored, expected, "{display} {axes:?}");
+            }
+            assert!(series("combo", on(axes)).ignored.is_empty(), "{axes:?}");
+        }
+        let alone = json!({"graph.metrics": ["a"], "series_settings": {"a": {"axis": "right"}}});
+        assert!(of("bar", alone).ignored.is_empty());
+    }
+
+    #[test]
+    fn a_line_stays_out_of_the_pile_and_a_pile_of_areas_drawn_as_lines_is_reported() {
+        let (bar, line, area) = (Some("bar"), Some("line"), Some("area"));
+        let saved = json!({"stackable.stack_type": "stacked"});
+        let stacked = Some(Stack::Stacked);
+        let told: &[Ignored] = &[Ignored::Stacking];
+        for (display, series, settings, expected, stack, ignored) in [
+            (
+                "bar",
+                vec![bar, bar, line],
+                &saved,
+                ChartType::Combo,
+                stacked,
+                &[][..],
+            ),
+            ("bar", vec![bar, line], &saved, ChartType::Combo, None, told),
+            (
+                "combo",
+                vec![bar, bar, area],
+                &saved,
+                ChartType::Combo,
+                stacked,
+                &[],
+            ),
+            (
+                "combo",
+                vec![bar, bar, area, area],
+                &saved,
+                ChartType::Combo,
+                stacked,
+                told,
+            ),
+            (
+                "area",
+                vec![None, None, line],
+                &json!({}),
+                ChartType::Line,
+                None,
+                told,
+            ),
+            (
+                "area",
+                vec![None, line],
+                &json!({}),
+                ChartType::Line,
+                None,
+                &[],
+            ),
+        ] {
+            let chart = kinds(display, &series, settings.clone());
+            assert_eq!(
+                (chart.chart_type, chart.config.stack),
+                (expected, stack),
+                "{display} {series:?}"
+            );
+            assert_eq!(chart.ignored, ignored, "{display} {series:?}");
+        }
+    }
+
+    #[test]
+    fn the_older_stacking_key_counts_while_the_newer_one_is_absent() {
+        for (saved, stack) in [
+            (json!(true), Stack::Stacked),
+            (json!("stacked"), Stack::Stacked),
+            (json!("normalized"), Stack::Percent),
+        ] {
+            let chart = series("bar", json!({"stackable.stacked": saved}));
+            assert_eq!(chart.config.stack, Some(stack), "{saved}");
+            assert!(chart.ignored.is_empty(), "{saved}");
+        }
+        let newer = json!({"stackable.stacked": true, "stackable.stack_type": null});
+        let off = json!({"stackable.stacked": false});
+        for (display, settings, stack) in [
+            ("area", newer, None),
+            ("bar", off.clone(), None),
+            ("area", off, Some(Stack::Stacked)),
+        ] {
+            let chart = series(display, settings.clone());
+            assert_eq!(chart.config.stack, stack, "{display} {settings}");
+            assert!(chart.ignored.is_empty(), "{display} {settings}");
+        }
     }
 
     #[test]

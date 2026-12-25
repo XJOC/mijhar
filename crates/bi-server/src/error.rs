@@ -67,6 +67,14 @@ pub enum AppError {
     },
     #[error("password is too short")]
     PasswordTooShort,
+    /// A board holds something the person copying it may not write. Not
+    /// `forbidden`, which closes the page they are on.
+    #[error("the board holds what the person may not write")]
+    CopyNotAllowed,
+    /// The current password someone typed to set a new one. Not `401`, which
+    /// signs them out.
+    #[error("current password is wrong")]
+    WrongPassword,
     /// A project password is stored, or being saved, and the server has no
     /// `SECRET_KEY` to encrypt or decrypt it with.
     #[error("secret key is not set")]
@@ -168,6 +176,8 @@ impl AppError {
             Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
             Self::TooManyAttempts { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
             Self::PasswordTooShort => (StatusCode::UNPROCESSABLE_ENTITY, "password_too_short"),
+            Self::CopyNotAllowed => (StatusCode::FORBIDDEN, "copy_not_allowed"),
+            Self::WrongPassword => (StatusCode::UNPROCESSABLE_ENTITY, "wrong_password"),
             Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
             Self::SecretKeyMissing => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_missing"),
             Self::SecretKeyMismatch => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_mismatch"),
@@ -352,6 +362,11 @@ mod tests {
                 "password_too_short",
             ),
             (
+                AppError::WrongPassword,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "wrong_password",
+            ),
+            (
                 AppError::ServerBusy,
                 StatusCode::SERVICE_UNAVAILABLE,
                 "server_busy",
@@ -383,6 +398,11 @@ mod tests {
         let invalid = StatusCode::UNPROCESSABLE_ENTITY;
         let cases = [
             (AppError::BoardShared, StatusCode::CONFLICT, "board_shared"),
+            (
+                AppError::CopyNotAllowed,
+                StatusCode::FORBIDDEN,
+                "copy_not_allowed",
+            ),
             (AppError::PivotMailed, StatusCode::CONFLICT, "pivot_mailed"),
             (AppError::FilterInUse, StatusCode::CONFLICT, "filter_in_use"),
             (AppError::PivotTooLarge, invalid, "pivot_too_large"),

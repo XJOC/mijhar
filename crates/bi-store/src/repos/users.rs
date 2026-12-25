@@ -7,7 +7,7 @@ use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 use crate::error::{StoreError, invalid_reference};
 use crate::models::User;
 use crate::repos::permissions::advance_revision;
-use crate::repos::roles;
+use crate::repos::{roles, sessions};
 
 /// Creates a user holding `role_id`. The email is stored lowercased; the
 /// column is also `COLLATE NOCASE`, so a different case of an existing email
@@ -267,6 +267,47 @@ pub async fn set_password_hash(
     let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
+}
+
+/// What became of a person's own password change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PasswordReplaced {
+    Done,
+    /// The session that asked is over, or its account disabled.
+    SessionEnded,
+    /// The password was set again since it was read.
+    Stale,
+}
+
+/// `set_password_hash` for the holder of `session`, only while the stored hash
+/// is still `verified`: a reset by an admin during the request must win.
+pub async fn replace_password_hash(
+    pool: &SqlitePool,
+    id: i64,
+    verified: &str,
+    hash: &str,
+    session: &str,
+) -> Result<PasswordReplaced, StoreError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let asking = sessions::find_active(&mut *tx, session).await?;
+    if asking.is_none_or(|asking| asking.user.id != id) {
+        return Ok(PasswordReplaced::SessionEnded);
+    }
+    let done = sqlx::query(
+        "UPDATE users SET password_hash = ?, updated_at = datetime('now') \
+         WHERE id = ? AND password_hash = ?",
+    )
+    .bind(hash)
+    .bind(id)
+    .bind(verified)
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Ok(PasswordReplaced::Stale);
+    }
+    end_sessions(&mut tx, id, Some(session)).await?;
+    tx.commit().await?;
+    Ok(PasswordReplaced::Done)
 }
 
 async fn end_sessions(

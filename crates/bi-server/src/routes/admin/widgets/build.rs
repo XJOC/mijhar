@@ -57,7 +57,7 @@ impl<'a> From<&'a Question> for Saved<'a> {
 impl Saved<'_> {
     /// Promotion and placement reuse a question verbatim. Neither operation
     /// can repair a stale or mismatched source by rewriting another card.
-    pub(super) async fn check_pivot(
+    pub(in crate::routes::admin) async fn check_pivot(
         self,
         state: &AppState,
         user: &BuildUser,

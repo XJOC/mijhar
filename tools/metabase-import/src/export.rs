@@ -117,14 +117,25 @@ pub(crate) struct VisualizationSettings {
     pub(crate) scalar_comparisons: Option<Value>,
     #[serde(rename = "scalar.switch_positive_negative")]
     pub(crate) scalar_switch: Option<Value>,
-    #[serde(rename = "stackable.stack_type")]
+    /// `None` when the chart never saved a choice; a saved `null` is one.
+    #[serde(rename = "stackable.stack_type", default, deserialize_with = "saved")]
     pub(crate) stack_type: Option<Value>,
+    /// What versions before `stack_type` saved in its place.
+    #[serde(rename = "stackable.stacked")]
+    pub(crate) stacked: Option<Value>,
     /// Keyed by series (column) name, each with its own `display` and `axis`.
     pub(crate) series_settings: Option<Value>,
     // A column split can also be a list of unresolved field references. Keep
     // its shape until the chart can refuse it without losing the question.
     #[serde(flatten, deserialize_with = "chart_extras")]
     pub(crate) extra: serde_json::Map<String, Value>,
+}
+
+fn saved<'de, D>(deserializer: D) -> Result<Option<Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Value::deserialize(deserializer).map(Some)
 }
 
 pub(crate) const CHART_OPTIONS: &[&str] = &[
@@ -145,13 +156,17 @@ pub(crate) const CHART_OPTIONS: &[&str] = &[
 
 pub(crate) const OMITTED: &str = "mijhar.chart_options_omitted";
 
+/// Whether a chart draws its goal line. Kept with the options of the newer
+/// charts, which have no such line and so report it as left out.
+pub(crate) const SHOW_GOAL: &str = "graph.show_goal";
+
 fn chart_extras<'de, D>(deserializer: D) -> Result<serde_json::Map<String, Value>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let mut extra = serde_json::Map::deserialize(deserializer)?;
     let count = extra.len();
-    extra.retain(|key, _| CHART_OPTIONS.contains(&key.as_str()));
+    extra.retain(|key, _| CHART_OPTIONS.contains(&key.as_str()) || key == SHOW_GOAL);
     if extra.len() != count {
         extra.insert(OMITTED.into(), Value::Bool(true));
     }

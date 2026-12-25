@@ -22,7 +22,7 @@ pub async fn execute_checked<E>(
     check: impl Future<Output = Result<(), E>>,
 ) -> Result<Execution, E> {
     let sink = Sink::Buffer(query.format);
-    run_checked(sources, limiter, project, query, None, sink, check).await
+    run_checked(sources, limiter, project, query, &[], sink, check).await
 }
 
 pub(super) async fn run(
@@ -30,7 +30,7 @@ pub(super) async fn run(
     limiter: &QueryLimiter,
     project: &ProjectSource,
     query: &Query<'_>,
-    by: Option<&RowsBy<'_>>,
+    by: &[RowsBy<'_>],
     sink: Sink<'_>,
 ) -> Execution {
     let check = ready(Ok::<(), Infallible>(()));
@@ -43,7 +43,7 @@ async fn run_checked<E>(
     limiter: &QueryLimiter,
     project: &ProjectSource,
     query: &Query<'_>,
-    by: Option<&RowsBy<'_>>,
+    by: &[RowsBy<'_>],
     sink: Sink<'_>,
     check: impl Future<Output = Result<(), E>>,
 ) -> Result<Execution, E> {
@@ -62,10 +62,10 @@ async fn prepare<'a>(
     limiter: &'a QueryLimiter,
     project: &ProjectSource,
     query: &Query<'_>,
-    by: Option<&RowsBy<'_>>,
+    by: &[RowsBy<'_>],
 ) -> Result<(Rendered, SemaphorePermit<'a>), EngineError> {
     let mut rendered = template::render_for(query.sql, query.vars, project.kind)?;
-    if let Some(by) = by {
+    if !by.is_empty() {
         rendered = drill::wrap(rendered, by, project.kind)?;
     }
     guard::check_for(&rendered.sql, &project.db_name, project.kind)?;

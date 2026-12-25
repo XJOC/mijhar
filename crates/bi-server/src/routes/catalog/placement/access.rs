@@ -35,7 +35,9 @@ pub(super) async fn check_linked(
 pub(super) async fn recheck(
     conn: &mut SqliteConnection,
     browser: &BrowserAccess,
-    revision: i64,
+    // The revision the builder was read at, and the folder they build in: the
+    // board's own, or the one its copy goes to.
+    (revision, folder_id): (i64, i64),
     board: &Dashboard,
     model: &Model,
     source: &Source,
@@ -49,7 +51,7 @@ pub(super) async fn recheck(
         .ok_or(AppError::Unauthenticated)?;
     let builder = BuildUser::load(conn, session.user).await?;
     let question = questions::get(&mut *conn, model.question_id).await?;
-    builder.require_folder(board.folder_id)?;
+    builder.require_folder(folder_id)?;
     if !builder.access().builds(question.folder_id) || !builder.uses(model.project_id) {
         return Err(StoreError::NotFound.into());
     }

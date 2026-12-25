@@ -20,6 +20,8 @@ export interface Me {
   /** The one role they hold. The server always sends both; optional here only so older fixtures still type-check. */
   role_id?: number;
   role_name?: string;
+  /** Whether there is a password to change; optional like the two above. */
+  has_password?: boolean;
 }
 
 /** GET /auth/methods. Provider-only installations also close first-run setup. */
@@ -142,8 +144,10 @@ export interface VisualConfig {
   period?: PeriodConfig;
   /** kpi, progress and gauge. Default "up". */
   better?: Better;
-  /** progress only, and required there. */
+  /** Required in progress; in bar, line, area and combo an optional fixed line. */
   goal?: Goal;
+  /** bar, area and the columns of combo. Absent means side by side. */
+  stack?: 'stacked' | 'percent';
   /** gauge only, and required there. */
   range?: GaugeRange;
   /** combo only, and required there: the columns of `y` drawn as lines; the rest are bars. */
@@ -441,7 +445,7 @@ export type PreviewSource =
 /** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
 export type PreviewSqlBody = PreviewSource & { filters: DashboardFilter[]; values: FilterValues };
 
-/** The mark a rows request is about: the card's category column and the clicked value, sent as text and bound by the server. */
+/** A value of the clicked mark and the column it is in, sent as text and bound by the server. */
 export interface RowsBy {
   column: string;
   value: string;
@@ -450,6 +454,8 @@ export interface RowsBy {
 /** The body of POST /widgets/:id/rows and POST /widgets/:id/rows.csv (PROJECT_PLAN 2.24). The reply is a `QueryResult`. */
 export interface RowsRequest extends RunRequest {
   by: RowsBy;
+  /** The mark's value in `col_col`, on a chart split by it. */
+  split?: RowsBy;
 }
 
 /** Filter values by name, always strings. An absent filter or an empty list means "no value". */

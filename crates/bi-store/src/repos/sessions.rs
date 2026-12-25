@@ -23,6 +23,30 @@ pub async fn create(
     Ok(())
 }
 
+/// `create` for someone who just proved a password, only while its hash is
+/// still `verified` and the account active. One statement, so a new password,
+/// which ends the sessions of the old one, cannot fall between the check and
+/// the insert.
+pub async fn create_verified(
+    pool: &SqlitePool,
+    id: &str,
+    user_id: i64,
+    verified: &str,
+    expires_at: NaiveDateTime,
+) -> Result<bool, StoreError> {
+    let created = sqlx::query(
+        "INSERT INTO sessions (id, user_id, expires_at) \
+         SELECT ?, id, ? FROM users WHERE id = ? AND is_active = 1 AND password_hash = ?",
+    )
+    .bind(id)
+    .bind(expires_at)
+    .bind(user_id)
+    .bind(verified)
+    .execute(pool)
+    .await?;
+    Ok(created.rows_affected() == 1)
+}
+
 const ACTIVE: &str = "SELECT u.*, s.expires_at FROM sessions s JOIN user_accounts u ON u.id = s.user_id \
      WHERE s.id = ? AND s.expires_at > datetime('now') AND u.is_active = 1";
 

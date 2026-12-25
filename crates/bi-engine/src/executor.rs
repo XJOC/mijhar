@@ -75,7 +75,7 @@ pub async fn execute(
     query: &Query<'_>,
 ) -> Execution {
     let sink = Sink::Buffer(query.format);
-    run(sources, limiter, project, query, None, sink).await
+    run(sources, limiter, project, query, &[], sink).await
 }
 
 /// `execute` with the rows written into `sheet`, which keeps them; the
@@ -88,21 +88,21 @@ pub async fn execute_sheet(
     query: &Query<'_>,
     sheet: &mut Sheet,
 ) -> Execution {
-    run(sources, limiter, project, query, None, Sink::Sheet(sheet)).await
+    run(sources, limiter, project, query, &[], Sink::Sheet(sheet)).await
 }
 
 /// `execute` for the rows behind a clicked mark: the query is the card's
-/// rows source, and `by` is the condition wrapped around it after the
+/// rows source, and `by` is the conditions wrapped around it after the
 /// template and before the guard, so the guard reads what the database runs.
 pub async fn execute_by(
     sources: &Sources,
     limiter: &QueryLimiter,
     project: &ProjectSource,
     query: &Query<'_>,
-    by: &RowsBy<'_>,
+    by: &[RowsBy<'_>],
 ) -> Execution {
     let sink = Sink::Buffer(query.format);
-    run(sources, limiter, project, query, Some(by), sink).await
+    run(sources, limiter, project, query, by, sink).await
 }
 
 /// Builds the run's `Execution` and logs it; every query path ends here.
@@ -321,7 +321,7 @@ mod tests {
             &QueryLimiter::new(1),
             &project(),
             &query,
-            &by,
+            &[by],
         )
         .await
     }

@@ -9,6 +9,7 @@ use super::{MAX_ENTRIES, Meaning, Metric, Model, encode_definition};
 use crate::widget_rules::not_blank;
 use crate::{StoreError, json_fields};
 
+pub(crate) use placements::place_metric;
 pub use placements::{MetricPlacement, metric_placements_in, metric_use_in, place_metric_in};
 
 #[derive(FromRow)]

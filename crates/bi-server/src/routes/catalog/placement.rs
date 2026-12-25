@@ -2,6 +2,7 @@
 //! the calculation, so its private question carries no executable content.
 
 mod access;
+mod copy;
 #[cfg(test)]
 mod page_tests;
 #[cfg(test)]
@@ -24,6 +25,7 @@ use bi_store::repos::{edit_reviews, locks, trash};
 use bi_store::widget_rules::{COLUMNS, visual_config_fits};
 use sqlx::{SqliteConnection, SqlitePool};
 
+pub(crate) use self::copy::{CopiedMetric, check_copy, recheck_copy};
 pub(crate) use self::run::{is_metric, run};
 use super::{NewPlacement, Placed, calculation, source};
 use crate::auth::BrowserAccess;
@@ -121,7 +123,8 @@ async fn save(
     // Do not hold the SQLite writer during the live schema check.
     browser.recheck(pool).await?;
     let mut tx = edit_reviews::begin(pool).await?;
-    access::recheck(&mut tx, browser, builder.revision(), board, model, source).await?;
+    let authorized = (builder.revision(), board.folder_id);
+    access::recheck(&mut tx, browser, authorized, board, model, source).await?;
     let placed = insert(&mut tx, board, draft, published).await?;
     // Inserting the reference itself advances access. Do not sign the new
     // widget id under a different authorization that arrives after commit.

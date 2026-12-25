@@ -1,7 +1,7 @@
 //! `POST /widgets/:id/rows` and `POST /widgets/:id/rows.csv`: the rows behind
 //! a clicked mark. The card is opened and its permission judged exactly as
 //! for a run, then its rows source, unless its click is off, is wrapped with
-//! one condition on the clicked column. Never cached: the values are many and
+//! a condition on each clicked column. Never cached: the values are many and
 //! rarely repeat.
 
 use axum::extract::State;
@@ -33,9 +33,22 @@ const VALUE_CHARS: usize = 1000;
 pub struct RowsBody {
     filters: FilterValues,
     by: By,
+    /// The mark's value in the second dimension of a split chart. Without it
+    /// the rows would be more than the ones its figure counts.
+    #[serde(default)]
+    split: Option<By>,
 }
 
-/// The mark that was clicked. The value is text whatever the column holds:
+impl RowsBody {
+    fn conditions(&self) -> Result<Vec<RowsBy<'_>>, AppError> {
+        std::iter::once(&self.by)
+            .chain(&self.split)
+            .map(By::checked)
+            .collect()
+    }
+}
+
+/// A value of the clicked mark. It is text whatever the column holds:
 /// a database compares it with the column, and null is not a value here.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -131,10 +144,10 @@ pub(crate) fn rows_source(widget: &Widget) -> Option<&str> {
 }
 
 /// What a request asks of a card once it is known to be a good one: the
-/// rows source to run and the condition to wrap around it.
+/// rows source to run and the conditions to wrap around it.
 struct Click<'a> {
     sql: &'a str,
-    by: RowsBy<'a>,
+    by: Vec<RowsBy<'a>>,
 }
 
 impl<'a> Click<'a> {
@@ -144,7 +157,7 @@ impl<'a> Click<'a> {
         if !target.allows_rows() {
             return Err(StoreError::NotFound.into());
         }
-        let by = body.by.checked()?;
+        let by = body.conditions()?;
         let sql = rows_source(&target.widget).ok_or(StoreError::NotFound)?;
         Ok(Self { sql, by })
     }

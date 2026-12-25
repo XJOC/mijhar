@@ -75,6 +75,7 @@ pub fn router() -> Router<AppState> {
         .merge(fields::router())
         .merge(layouts::router())
         .route("/dashboards", post(dashboards::create))
+        .route("/dashboards/{id}/copy", post(dashboards::copy))
         .route("/dashboards/{id}/arrangement", put(arrangement::save))
         .route("/dashboards/{id}/tabs", post(tabs::create))
         .route("/tabs/{id}", put(tabs::update).delete(tabs::delete))
@@ -216,6 +217,7 @@ mod tests {
         (Method::POST, "/api/v1/admin/dashboards"),
         (Method::PUT, "/api/v1/admin/dashboards/1"),
         (Method::DELETE, "/api/v1/admin/dashboards/1"),
+        (Method::POST, "/api/v1/admin/dashboards/1/copy"),
         (Method::PUT, "/api/v1/admin/dashboards/1/arrangement"),
         (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
         (Method::PUT, "/api/v1/admin/tabs/1"),
