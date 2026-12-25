@@ -1,12 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 
+import type { Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { widthLabel } from '../../../i18n/list';
 import { WIDTHS } from '../units';
 import { InlineToolbar } from './ArrangeChrome';
 import { slotPosition } from './ArrangeMode';
+import { MatchWidths } from './MatchWidths';
 import { freeSlots, settle, type Box } from './placement';
+import { startSession } from './session';
 
 const card: Box = { id: 2, col: 1, row: 1, width: 7, height: 3, heading: false };
 
@@ -43,5 +46,20 @@ describe('sizing directly on the board', () => {
     expect(heading).toContain(t('arrange.heading_note'));
     expect(heading).not.toContain('<select');
     expect(toolbar(card, true).match(/<select[^>]*disabled/g)).toHaveLength(2);
+  });
+});
+
+describe('one width for every number of the tab', () => {
+  const widgets = [{ id: 1, chart_type: 'kpi' }, { id: 2, chart_type: 'gauge' }, { id: 3, chart_type: 'line' }] as Widget[];
+  const offered = (selected: number | null, gauge: number) => {
+    const boxes = [{ ...card, id: 1, width: 6 }, { ...card, id: 2, width: gauge }, { ...card, id: 3, width: 12 }];
+    return renderToStaticMarkup(<MatchWidths widgets={widgets} session={{ ...startSession(boxes), selected }} onMatch={() => {}} />);
+  };
+
+  test('is offered on a number while another number is wider or narrower', () => {
+    expect(offered(1, 8)).toContain(t('arrange.match'));
+    expect(offered(1, 6)).toBe('');
+    expect(offered(3, 8)).toBe('');
+    expect(offered(null, 8)).toBe('');
   });
 });

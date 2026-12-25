@@ -10,6 +10,7 @@ import { t } from '../../../i18n';
 import { ArrangeTitle, ArrangeToolbar, BottomBar, EmptyArrange, InlineToolbar, SaveBanner, type ChromeProps } from './ArrangeChrome';
 import { ArrangePanel } from './ArrangePanel';
 import { buildLook, KEYS_ID } from './boardLook';
+import { MatchWidths } from './MatchWidths';
 import { boxesOf, changedCount, type Cell } from './placement';
 import type { LookStore } from './store';
 import { useAnnounce } from './useAnnounce';
@@ -103,7 +104,9 @@ export default function ArrangeMode({ dashboard, tab, widgets, layout, store, as
             locked={locked}
             canUndo={chrome.canUndo}
             onUndo={speaker.undo}
-          />
+          >
+            <MatchWidths widgets={widgets} session={session} onMatch={speaker.match} />
+          </InlineToolbar>
         ) : (
           <ArrangeToolbar plan={plan} onPlan={setPlan} canUndo={chrome.canUndo} onUndo={speaker.undo} />
         )}

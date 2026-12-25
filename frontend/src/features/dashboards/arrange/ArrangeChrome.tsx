@@ -1,4 +1,5 @@
 /* The title row, the toolbar, the failure banner and the phone's bottom bar of arrange mode. */
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { errorMessage } from '../../../api/errors';
@@ -87,10 +88,11 @@ interface InlineToolbarProps extends Pick<ChromeProps, 'canUndo' | 'onUndo'> {
   selected: Box | undefined;
   onSize: (id: number, patch: Patch) => void;
   locked: boolean;
+  children?: ReactNode;
 }
 
-/** The board keeps its full width. Selecting a card replaces the hint with its sizes. */
-export function InlineToolbar({ selected, onSize, locked, canUndo, onUndo }: InlineToolbarProps) {
+/** The board keeps its full width. Selecting a card replaces the hint with its sizes, and what else it offers. */
+export function InlineToolbar({ selected, onSize, locked, canUndo, onUndo, children }: InlineToolbarProps) {
   return (
     <div role="group" aria-label={t('arrange.menu')} className="mt-3.5 mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-seam bg-panel px-3 py-2 max-phone:hidden">
       <UndoButton canUndo={canUndo} onUndo={onUndo} />
@@ -104,6 +106,7 @@ export function InlineToolbar({ selected, onSize, locked, canUndo, onUndo }: Inl
           onChange={(change) => onSize(selected.id, change)}
         />
       )}
+      {children}
     </div>
   );
 }

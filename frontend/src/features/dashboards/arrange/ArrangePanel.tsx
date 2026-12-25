@@ -9,12 +9,12 @@ import { APPLE } from '../../../components/platform';
 import { t } from '../../../i18n';
 import { cardListTitle, cardTypeLabel } from '../../editor/cardLabels';
 import { widthLabel } from '../../../i18n/list';
-import { isKpiLike } from '../cardKind';
 import { CardSign } from '../CardSign';
 import { aloneOnPhone, halfOnPhone } from '../grid';
 import { COLUMNS } from '../units';
 import { BoardMap, type MapActions } from './BoardMap';
 import { KEYS_ID } from './boardLook';
+import { MatchWidths } from './MatchWidths';
 import { readingOrder, type Patch } from './placement';
 import type { Session } from './session';
 import { SizeControls } from './SizeControls';
@@ -52,9 +52,7 @@ function Selected({ widgets, session, onSize, onMatch }: Pick<PanelProps, 'widge
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <h3 className="text-title-card font-semibold">{cardListTitle(widget)}</h3>
-          {isKpiLike(widget.chart_type) && widgets.some((item) => isKpiLike(item.chart_type) && session.boxes.some((other) => other.id === item.id && other.width !== box.width)) && (
-            <MatchButton id={box.id} onMatch={onMatch} />
-          )}
+          <MatchWidths widgets={widgets} session={session} onMatch={onMatch} />
         </div>
         <p className="text-label text-muted max-phone:hidden">
           {t(cardTypeLabel(widget))}
@@ -67,10 +65,6 @@ function Selected({ widgets, session, onSize, onMatch }: Pick<PanelProps, 'widge
       <p className="text-label text-muted">{phoneLine(half, index, order.length)}</p>
     </section>
   );
-}
-
-function MatchButton({ id, onMatch }: { id: number; onMatch: PanelProps['onMatch'] }) {
-  return <button type="button" className="min-h-control scroll-mt-[43dvh] scroll-mb-24 text-start text-label font-medium text-accent-text hover:underline" onClick={() => onMatch(id)}>{t('arrange.match')}</button>;
 }
 
 function PhoneList({ widgets, session, onPick }: Pick<PanelProps, 'widgets' | 'session' | 'onPick'>) {
