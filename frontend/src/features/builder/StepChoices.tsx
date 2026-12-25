@@ -3,15 +3,17 @@ import type { ReactNode } from 'react';
 import type { Zone } from './columnActions';
 import * as ops from './defOps';
 import { t, type MessageKey } from '../../i18n';
-import { useBuilderEnv } from './BuilderContext';
+import { useBuilderEnv, type BuilderEnv } from './BuilderContext';
 import { sourceKey, type Missing } from './missing';
 import { MissingNotes } from './MissingNotes';
 import type { PanelState } from './panelState';
-import { AddButton, Pill } from './Pill';
+import { AddButton, Pill, QuickChoice } from './Pill';
 import type { StepProps } from './QuestionSteps';
+import { quickBreakdowns, quickConditions, quickMeasures, type QuickPick } from './quickPicks';
 import { ConditionWords, BreakdownWords, MeasureWords, SortWords } from './PillWords';
 import { sortTargets } from './sortWords';
 import { inOpeningOrder } from './starters';
+import { useStepsFace } from './stepsFace';
 import { Pills, Step } from './Step';
 import { Hint } from './ui';
 
@@ -30,13 +32,18 @@ interface ChoicesProps<T> extends StepProps {
   /** What the picker opens, and its words: with nothing chosen, then after a choice. */
   add: { opens: PanelState; first: MessageKey; another: MessageKey };
   notes: Parameters<typeof MissingNotes>[0]['kinds'];
+  /** What an empty step on a page of steps offers, each one press away. */
+  quick: (env: BuilderEnv) => QuickPick<T>[];
   children?: ReactNode;
 }
 
 /** A step of one kind of choice: a pill for each, and the way to one more. */
-function Choices<T>({ name, items, editor, without, words, removeLabel, add, notes, children, openKey, onOpen, missing }: ChoicesProps<T>) {
+function Choices<T>({ name, items, editor, without, words, removeLabel, add, notes, quick, children, openKey, onOpen, missing }: ChoicesProps<T>) {
   const gone = goneKeys(missing);
   const empty = items.length === 0;
+  const env = useBuilderEnv();
+  const offers = useStepsFace() && empty ? quick(env) : [];
+  const look = offers.length > 0 ? 'words' : 'wide';
   return (
     <Step name={name}>
       <Pills>
@@ -48,7 +55,8 @@ function Choices<T>({ name, items, editor, without, words, removeLabel, add, not
             </Pill>
           );
         })}
-        <AddButton look={empty ? 'wide' : 'mark'} onOpen={(anchor) => onOpen(add.opens, anchor)}>{t(empty ? add.first : add.another)}</AddButton>
+        {offers.map(({ item, def }, index) => <QuickChoice key={index} onPick={() => env.onDef?.(def)}>{words(item, false)}</QuickChoice>)}
+        <AddButton look={empty ? look : 'mark'} onOpen={(anchor) => onOpen(add.opens, anchor)}>{t(empty ? add.first : add.another)}</AddButton>
       </Pills>
       {children}
       <MissingNotes missing={missing} kinds={notes} />
@@ -75,7 +83,7 @@ function ConditionsMode() {
 export function ConditionStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
-    <Choices {...props} name="condition" items={def.conditions} notes={['condition']} removeLabel="desk.remove_condition"
+    <Choices {...props} name="condition" items={def.conditions} notes={['condition']} quick={quickConditions} removeLabel="desk.remove_condition"
       editor={(draft, index) => ({ kind: 'cond', index, draft, join: null })}
       without={(index) => onDef?.(ops.removeCondition(def, index))}
       words={(condition, gone) => <ConditionWords condition={condition} gone={gone} />}
@@ -88,7 +96,7 @@ export function ConditionStep(props: StepProps) {
 export function MeasureStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
-    <Choices {...props} name="measure" items={def.measures} notes={['measure']} removeLabel="desk.remove_measure"
+    <Choices {...props} name="measure" items={def.measures} notes={['measure']} quick={quickMeasures} removeLabel="desk.remove_measure"
       editor={(_, index) => ({ kind: 'measure', index })}
       without={(index) => onDef?.(ops.removeMeasure(def, index))}
       words={(measure, gone) => <MeasureWords measure={measure} gone={gone} />}
@@ -99,7 +107,7 @@ export function MeasureStep(props: StepProps) {
 export function BreakdownStep(props: StepProps) {
   const { def, onDef } = useBuilderEnv();
   return (
-    <Choices {...props} name="breakdown" items={def.breakdowns} notes={['breakdown']} removeLabel="desk.remove_breakdown"
+    <Choices {...props} name="breakdown" items={def.breakdowns} notes={['breakdown']} quick={quickBreakdowns} removeLabel="desk.remove_breakdown"
       editor={(_, index) => ({ kind: 'break', index })}
       without={(index) => onDef?.(ops.removeBreakdown(def, index))}
       words={(breakdown, gone) => <BreakdownWords breakdown={breakdown} gone={gone} />}

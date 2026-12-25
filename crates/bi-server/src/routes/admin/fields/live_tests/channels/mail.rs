@@ -54,9 +54,9 @@ impl Channels {
     }
 
     pub(super) fn check_preview(&self, items: &[Value]) {
-        impact(items, "link", self.link, "revoke", 1);
-        impact(items, "schedule", self.schedule, "stop", 1);
-        impact(items, "alert", self.alert, "stop", 1);
+        impact(items, "link", self.link, "Sales", "revoke", 1);
+        impact(items, "schedule", self.schedule, "Daily", "stop", 1);
+        impact(items, "alert", self.alert, "Rows", "stop", 1);
     }
 
     pub(super) async fn check_storage(&self, live: &Live, stopped: bool) {
