@@ -10,7 +10,7 @@ use bi_store::repos::settings::{self, IdentitySettings};
 use tower::ServiceExt;
 
 use super::{personalise, style};
-use crate::identity::palette;
+use crate::identity::{DEFAULT_NAME, palette};
 use crate::routes::router;
 use crate::state::AppState;
 use crate::test_support;
