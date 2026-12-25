@@ -21,7 +21,7 @@ function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; 
   return (
     <Link to={`/dashboards/${String(dashboard.id)}`} aria-current={current ? 'page' : undefined} title={dashboard.title} className={leafItemClass}>
       <Icon name="grid" size={16} className="shrink-0" />
-      <span className="truncate">{dashboard.title}</span>
+      <span dir="auto" className="truncate">{dashboard.title}</span>
     </Link>
   );
 }
@@ -87,7 +87,7 @@ export function FolderBranch({ folder, context, top = false, parentBuilds = fals
           className={top ? projectItemClass : folderItemClass}
         >
           {top ? <Monogram name={folder.name} /> : <Icon name="folder" size={16} className="shrink-0 text-muted" />}
-          <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+          <span className="flex min-w-0 flex-1"><span dir="auto" className="truncate">{folder.name}</span></span>
           {context.marks && folder.can_build === true && !parentBuilds && <BuildMark />}
           <span className={countClass} aria-label={t('workspace.folder_count')}>
             {dashboardCount(folder)}

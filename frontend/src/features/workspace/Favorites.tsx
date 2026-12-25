@@ -24,7 +24,7 @@ export function Favorites({ projects }: { projects: readonly WorkspaceFolder[] }
           <li key={dashboard.id}>
             <Link to={`/dashboards/${String(dashboard.id)}`} className={navItemClass}>
               <Icon name="star" size={16} fill="currentColor" className="text-accent-text" />
-              <span className="truncate">{dashboard.title}</span>
+              <span dir="auto" className="truncate">{dashboard.title}</span>
             </Link>
           </li>
         ))}

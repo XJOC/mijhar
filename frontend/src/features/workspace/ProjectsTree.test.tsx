@@ -77,7 +77,7 @@ it('gives a chevron to every row with folders or dashboards, open or not, and no
 });
 
 it('counts the dashboards of a folder with those under it', () => {
-  expect(render(two)).toMatch(/Project 1<\/span><span[^>]*>3<\/span>/);
+  expect(render(two)).toMatch(/Project 1(?:<\/span>)+<span[^>]*>3<\/span>/);
 });
 
 it('skips the project level with one project and puts its name over the folders', () => {
