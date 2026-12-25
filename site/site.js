@@ -14,6 +14,8 @@ const orders = [
 const channelNames = { web: t("Web", "الموقع"), shop: t("Shop", "المتجر") };
 const phone = matchMedia("(max-width: 520px)");
 
+let selected = orders[2];
+
 function translate() {
   if (arabic) {
     root.lang = "ar";
@@ -24,6 +26,8 @@ function translate() {
     for (const node of document.querySelectorAll("[data-doc]")) {
       node.href = "https://github.com/XJOC/mijhar/blob/main/" + node.dataset.doc;
     }
+    $("#menu").setAttribute("aria-label", "القائمة");
+    $("#points").setAttribute("aria-label", "الطلبات التجريبية");
     $("#preview").alt = "افتح لوحة المبيعات اليومية حسب المدينة بحجمها الكامل";
     const link = $("#language");
     link.lang = link.hreflang = "en";
@@ -60,6 +64,45 @@ function node(tag, value) {
   return el;
 }
 
+function dayLabel(day) {
+  return t("Apr " + day, day + " أبريل");
+}
+
+function selectOrder(row) {
+  selected = row;
+  for (const button of $("#points").children) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.day) === row?.day));
+  }
+  $("#reading").hidden = !row;
+  if (row) {
+    const place = row.city + " · " + dayLabel(row.day);
+    const price = row.gross + t(" SAR", " ريال");
+    $("#place").textContent = place;
+    $("#price").textContent = price;
+    $("#reading").setAttribute("aria-label", t("View order, ", "عرض الطلب، ") + place + t(", ", "، ") + price);
+    $("tr[aria-current]")?.removeAttribute("aria-current");
+    $('tbody tr[data-day="' + row.day + '"]').setAttribute("aria-current", "true");
+    $("#columns .selected")?.classList.remove("selected");
+    $("#columns").children[row.day - 1].classList.add("selected");
+    $("#dates [aria-current]")?.removeAttribute("aria-current");
+    $("#dates").children[row.day - 1].setAttribute("aria-current", "true");
+  }
+  root.dispatchEvent(new CustomEvent("focus-order", { detail: row?.day }));
+}
+
+function points(rows) {
+  $("#points").replaceChildren();
+  for (const row of rows) {
+    const point = document.createElement("button");
+    point.dataset.day = row.day;
+    point.title = [row.city, dayLabel(row.day), row.gross + t(" SAR", " ريال")].join(" · ");
+    point.setAttribute("aria-label", point.title);
+    point.onclick = () => selectOrder(row);
+    $("#points").append(point);
+  }
+  selectOrder(rows.includes(selected) ? selected : rows[0]);
+}
+
 function salesChart(rows) {
   const days = orders.map(order => rows.find(row => row.day === order.day)?.gross ?? 0);
   const max = Math.max(...days);
@@ -68,7 +111,7 @@ function salesChart(rows) {
   days.forEach((amount, i) => {
     const bar = document.createElement("div");
     bar.style.height = (amount / max * 100) + "%";
-    const date = t("Apr " + (i + 1), (i + 1) + " أبريل");
+    const date = dayLabel(i + 1);
     const label = date + " · " + amount + t(" SAR", " ريال");
     bar.title = label;
     const tick = node("li", date);
@@ -105,6 +148,7 @@ function render(rows) {
   body.replaceChildren();
   for (const row of rows) {
     const tr = body.insertRow();
+    tr.dataset.day = row.day;
     for (const field of [row.day, row.buyer, row.city, channelNames[row.channel], row.gross]) {
       tr.insertCell().textContent = field;
     }
@@ -114,14 +158,17 @@ function render(rows) {
       "اشترى B1 عبر الموقع وفي المتجر. يدخل الطلبان في إجمالي المبيعات ويُحسب المشتري مرة واحدة.")
     : t("Each order here has a different buyer. Select West and all channels to find a repeat buyer.",
       "لكل طلب هنا مشترٍ مختلف. اختر المنطقة الغربية وكل القنوات لتجد مشتريًا تكرّر في الطلبات.");
-  $("#explanation").textContent = t(
+  const summary = node("span", t(
     rows.length + (rows.length === 1 ? " order · " : " orders · ")
       + total + (total === 1 ? " unique buyer · " : " unique buyers · ") + sum + " SAR. ",
     "الطلبات " + rows.length + "، المشترون " + total + "، المبيعات " + sum + " ريال. "
-  ) + message;
+  ));
+  summary.className = "summary";
+  $("#explanation").replaceChildren(summary, message);
 }
 
 function show(state) {
+  if (state !== "results") points([]);
   for (const id of ["loading", "results", "empty", "error"]) {
     $("#" + id).hidden = state !== id;
   }
@@ -134,8 +181,8 @@ function update() {
   if (!rows.length) return show("empty");
   try {
     render(rows);
+    points(rows);
     show("results");
-    root.dispatchEvent(new Event("orders"));
   } catch {
     show("error");
   }
@@ -164,7 +211,24 @@ async function copyCommand() {
   }
 }
 
+function menu(open) {
+  $("#menu").setAttribute("aria-expanded", String(open));
+}
+
 translate();
+$("#menu").onclick = () => menu($("#menu").getAttribute("aria-expanded") !== "true");
+$("#navigation").onclick = () => menu(false);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("#menu").getAttribute("aria-expanded") === "true") {
+    menu(false);
+    $("#menu").focus();
+  }
+});
+$("#reading").onclick = () => {
+  if ($("#records").hidden) toggleRecords();
+  $("#records").focus({ preventScroll: true });
+  $("#records").scrollIntoView({ block: "center" });
+};
 root.classList.remove("no-script");
 $("#theme").onclick = () => {
   const mode = root.dataset.theme === "dark" ? "light" : "dark";

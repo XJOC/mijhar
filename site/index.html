@@ -31,8 +31,11 @@
   <header>
     <div class="wrap row">
       <a class="brand" href="#home" dir="ltr"><svg aria-hidden="true"><use href="#lens"/></svg>MijaScope</a>
-      <nav class="row">
-        <a href="#demo" data-ar="جرّب مِجهَر">Live demo</a>
+      <button id="menu" aria-controls="navigation" aria-expanded="false" aria-label="Menu">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <nav id="navigation" class="row">
+        <a href="#demo" data-ar="التجربة">Demo</a>
         <a href="#product" data-ar="اللوحات">Dashboards</a>
         <a href="#install" data-ar="التثبيت">Install</a>
         <a href="https://github.com/XJOC/mijhar#quick-start" data-doc="README.ar.md#البدء-السريع">
@@ -56,19 +59,22 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="wrap intro">
+    <section class="hero wrap">
+      <div class="intro">
         <h1><span data-ar="استكشف ما">See deeper</span> <span data-ar="وراء الأرقام.">into your data.</span></h1>
-        <div class="pitch">
-          <p class="lead" data-ar="مِجهَر أداة مفتوحة المصدر لبناء لوحات تفاعلية على خادمك. اتصل ببياناتك بصلاحية القراءة فقط واستكشف تفاصيل كل رقم.">Open-source dashboards on your own server. Connect with read-only access and explore the rows behind each chart.</p>
-          <div class="actions row">
-            <a class="button primary" href="#demo"><span data-ar="جرّب اللوحة">Try the demo</span><svg aria-hidden="true"><use href="#down"/></svg></a>
-            <a class="button" href="#install"><svg aria-hidden="true"><use href="#terminal"/></svg><span data-ar="ثبّت عبر Docker">Install with Docker</span></a>
-          </div>
+        <p class="lead" data-ar="مِجهَر أداة مفتوحة المصدر لبناء لوحات تفاعلية على خادمك. تتبّع مصدر كل رقم بصلاحية القراءة فقط.">Build open-source dashboards on your own server. Explore the rows behind each chart with read-only access.</p>
+        <div class="actions row">
+          <a class="button primary" href="#demo"><span data-ar="جرّب اللوحة">Try the demo</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+          <a class="button" href="#install"><svg aria-hidden="true"><use href="#terminal"/></svg><span data-ar="ثبّت عبر Docker">Install with Docker</span></a>
         </div>
       </div>
-      <div class="panorama">
-        <canvas id="glass" aria-hidden="true"></canvas>
+      <div class="scene" hidden>
+        <canvas id="terrain" aria-hidden="true" width="1680" height="1080"></canvas>
+        <div id="points" role="group" aria-label="Sample orders"></div>
+        <button id="reading" aria-controls="records" hidden>
+          <span id="place"></span>
+          <span class="amount"><strong id="price"></strong><svg aria-hidden="true"><use href="#down"/></svg></span>
+        </button>
         <button id="motion" hidden aria-label="Pause animation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 5v14m6-14v14"/><path class="play" d="m8 5 11 7-11 7Z"/></svg>
         </button>
@@ -78,7 +84,7 @@
     <section class="wrap board" id="demo" aria-labelledby="demo-title" tabindex="-1">
       <div class="toolbar row">
         <div>
-          <h2 id="demo-title" data-ar="كم شخصًا اشترى من المتجر؟">How many people bought from the store?</h2>
+          <h2 id="demo-title" data-ar="مبيعات المتجر">Store sales</h2>
           <p class="meta"><span data-ar="بيانات تجريبية">Sample data</span> · <span data-ar="١–٤ أبريل ٢٠٢٥">April 1–4, 2025</span></p>
         </div>
         <div class="filters row">
@@ -111,7 +117,7 @@
         <div class="metrics">
           <div class="metric">
             <h3 data-ar="إجمالي المبيعات">Gross sales</h3>
-            <div class="value" dir="ltr"><span id="gross"></span> <small>SAR</small></div>
+            <div class="value"><span id="gross"></span> <small data-ar="ريال">SAR</small></div>
             <div id="columns" dir="ltr" aria-hidden="true"></div>
             <ul id="dates" dir="ltr"></ul>
           </div>
@@ -145,9 +151,9 @@
 
     <section class="wrap feature" id="product">
       <div>
-        <h2 data-ar="من الرسم إلى تفاصيل المبيعات">From the chart to the orders.</h2>
-        <p data-ar="صمّم لوحتك بمحرّر مرئي أو اكتب استعلامات SQL. اربط كل عمود في الرسم بلوحة تفاصيل تعرض الطلبات في المدينة التي تختارها.">Build a dashboard visually or write SQL. Link each bar in a chart to a detail view, then select a city to see its orders.</p>
-        <p data-ar="في المثال جرّب اختيار الغربية وكل القنوات. افتح الطلبات وقارن رموز المشترين لتعرف من اشترى عبر الموقع وفي المتجر.">Try West with all channels in the demo. Open the orders and compare buyer IDs to see who shopped both online and in store.</p>
+        <h2 data-ar="ثلاثة طلبات ومشتريان فقط؟">Three orders, just two buyers?</h2>
+        <p data-ar="اختر الغربية وكل القنوات في المثال، ثم افتح الطلبات. ستجد رمز المشتري نفسه في طلب من الموقع وآخر من المتجر.">Select West and all channels in the demo. Open the orders to see the same buyer ID on a web order and an in-store purchase.</p>
+        <p data-ar="صمّم لوحتك بمحرّر مرئي أو اكتب استعلامات SQL، ثم اربط كل عمود في الرسم بالطلبات التي يمثّلها.">Build a dashboard visually or write SQL. Link each bar in a chart to a detail view, then select a city to see its orders.</p>
         <a class="link" href="https://github.com/XJOC/mijhar/blob/main/docs/analytics.md" data-doc="docs/analytics.ar.md">
           <span data-ar="طبّق المثال على خادمك">Recreate the example</span><svg aria-hidden="true"><use href="#external"/></svg>
         </a>

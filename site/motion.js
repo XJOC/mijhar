@@ -2,188 +2,208 @@
 
 (() => {
   const page = document.documentElement;
-  const canvas = document.querySelector("#glass");
-  const button = document.querySelector("#motion");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const ctx = canvas.getContext("2d", { alpha: false });
-  const texture = document.createElement("canvas");
-  texture.width = 960;
-  texture.height = 640;
-  const paint = texture.getContext("2d", { alpha: false });
-  let frame, last, columns, theme, elapsed = 0;
-  let visible = false, paused = reduce.matches;
-  let pointer = -1, influence = 0, focus = .5;
-  const ease = "cubic-bezier(.16,1,.3,1)";
+  const canvas = document.querySelector("#terrain");
+  const ctx = canvas.getContext("2d");
+  const scene = canvas.parentElement;
+  const control = document.querySelector("#motion");
+  const reading = document.querySelector("#reading");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const field = document.createElement("canvas");
+  const dots = field.getContext("2d");
+  if (!ctx || !dots) return;
 
-  if (!ctx || !paint) {
-    canvas.parentElement.hidden = true;
-    return;
+  // Both surfaces are bounded at 1680 × 1080, including on high-DPI displays.
+  const width = 840, height = 540;
+  field.width = canvas.width;
+  field.height = canvas.height;
+  const tau = 2 * Math.PI;
+  const clamp = v => Math.min(1, Math.max(0, v));
+  const bell = v => Math.exp(-v * v);
+  let colors, leader, origin, target, current;
+  let frame, last, elapsed = 0, travel = 0;
+  let paused = reduced.matches, visible = false;
+
+  // Depth increases towards the viewer. Rows tighten on the distant ridgeline.
+  function terrain(x, z) {
+    const horizon = 365 - 121 * bell((x - 46) / 148)
+      - 165 * bell((x - 420) / 173) - 60 * bell((x - 748) / 109);
+    const fold = 69 * Math.sin(x / 98 - 2.35 * z + 1) - 32 * Math.cos(x / 135 + 3 * z);
+    return horizon + (593 - horizon) * Math.pow(z, 1.31) + fold * Math.sin(z * Math.PI);
   }
 
-  function colors() {
+  // A day's position is fixed so the same record stays on its ridge through filtering.
+  const stops = [[148, .13], [267, .28], [417, .16], [650, .19]].map(([x, z]) =>
+    ({ x, y: terrain(x, z) }));
+
+  function paintField() {
     const style = getComputedStyle(page);
-    return Object.fromEntries(["bg", "aqua", "blue", "haze", "glint", "ice"].map(key =>
+    colors = Object.fromEntries(["bg", "ink", "blue", "sky", "aqua", "ice", "mark"].map(key =>
       [key, style.getPropertyValue("--" + key).trim()]));
-  }
-
-  // The light source is static. Each glass facet refracts a different slice of it.
-  function makeTexture() {
-    const c = colors();
-    theme = c.bg;
-    const bands = [
-      [0, c.bg], [.10, c.bg], [.16, c.bg], [.27, c.blue], [.32, c.haze], [.405, c.ice],
-      [.43, c.aqua], [.49, c.blue], [.6, c.bg], [.68, c.blue], [.84, c.bg], [1, c.bg]
-    ];
-    const light = paint.createLinearGradient(0, 0, 0, texture.height);
-    bands.forEach(([stop, color]) => light.addColorStop(stop, color));
-    paint.fillStyle = light;
-    paint.fillRect(0, 0, texture.width, texture.height);
-    paint.globalCompositeOperation = "source-atop";
-    const radiance = [
-      [70, 180, 200, c.aqua], [300, 312, 210, c.blue], [480, 270, 192, c.glint],
-      [710, 195, 248, c.haze], [904, 360, 160, c.aqua]
-    ];
-    for (const [x, y, r, color] of radiance) {
-      const glow = paint.createRadialGradient(x, y, 0, x, y, r);
-      glow.addColorStop(0, color);
-      glow.addColorStop(1, color + "00");
-      paint.fillStyle = glow;
-      paint.fillRect(0, 0, texture.width, texture.height);
-    }
-    const gleam = paint.createLinearGradient(0, 0, 0, texture.height);
-    const dark = page.dataset.theme === "dark";
-    const dull = dark ? c.bg : c.blue;
-    const opacity = dark ? "d4" : "9e";
-    const profile = [
-      [0, c.bg], [.157, c.bg], [.22, c.bg + "ed"], [.295, c.bg + "40"],
-      [.324, c.ice + "ce"], [.33, c.haze + "10"], [.355, dull + opacity], [.368, c.glint + "7a"], [.372, c.bg + "d2"],
-      [.382, c.blue + "10"], [.4, c.ice], [.41, c.ice + "09"],
-      [.442, c.bg + "00"], [.49, dull + opacity], [.545, c.bg + "31"],
-      [.585, c.bg + "61"], [.6, c.aqua + "29"], [.64, c.blue + "29"], [.734, c.bg + "e8"], [.82, c.bg]
-    ];
-    profile.forEach(([stop, color]) => gleam.addColorStop(stop, color));
-    paint.fillStyle = gleam;
-    paint.fillRect(0, 0, texture.width, texture.height);
-  }
-
-  function size() {
-    const bounds = canvas.getBoundingClientRect();
-    const ratio = Math.min(devicePixelRatio, 1.6, 1920 / bounds.width);
-    canvas.width = Math.max(1, Math.round(bounds.width * ratio));
-    canvas.height = Math.max(1, Math.round(bounds.height * ratio));
-    columns = Math.min(18, Math.max(7, Math.round(bounds.width / 104)));
-    render();
-  }
-
-  function render() {
-    const w = canvas.width, h = canvas.height;
-    const t = elapsed * .00079;
-    const sin = Math.sin, cos = Math.cos;
-    const wave = sin(t * .58);
-    const depth = cos(t * .48);
-    const scroll = paused ? 0 : Math.min(1, scrollY / innerHeight);
-    const shift = .24 * sin(t * .9);
-    const span = 8.6;
-    ctx.fillStyle = theme;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < columns; i++) {
-      const l = Math.round(i * w / columns), r = Math.round((i + 1) * w / columns);
-      const x = (i + .5) / columns;
-      const phase = x * span - t;
-      const point = influence * Math.exp(-((x - focus) ** 2) * 44);
-      const level = .44 + .20 * sin(phase + wave * .42) + .085 * cos(phase * 1.63 + t * 2)
-        + .16 * sin(x * 4.8 + t * 1.43) - .17 * point;
-      const flood = (.5 + .5 * sin(t * 1.67 - x * 5.8)) ** 3;
-      const length = .92 + .36 * sin(phase * .64 + t * 1.48) + 2.7 * flood + .23 * point;
-      const flex = .34 * sin(phase * 1.1 + t * 1.7) + .12 * depth;
-      const bend = sin(phase * .62 - t * .35);
-      for (let px = l; px < r; px++) {
-        const u = (px - l + .5) / (r - l);
-        const curve = 2 * u - 1;
-        const edge = curve * curve;
-        const lens = .5 * Math.sin(curve * 2.7) + .5 * curve;
-        const s = x + shift + (lens * .12 + bend * .06) / (1 + edge * 2);
-        const ray = Math.min(958, Math.abs(s > 1 ? 2 - s : s) * 958);
-        const height = h * length * (1.18 + .26 * cos(u * 5 + phase + t * .7) + .2 * edge);
-        const center = h * (level + .068 * flex * (1 - 3 * edge) + .045 * Math.pow(edge, 4) * bend
-          + .037 * curve * bend + .038 * sin(phase + t * 1.8 + u * 4.1) + scroll * .15 * bend);
-        const top = center - (.402 + .092 * flood) * height;
-        ctx.drawImage(texture, ray, 0, 1, texture.height, px, top, 1, height);
+    dots.setTransform(2, 0, 0, 2, 0, 0);
+    dots.clearRect(0, 0, width, height);
+    const hue = dots.createRadialGradient(358, 170, 30, 358, 170, 390);
+    hue.addColorStop(0, colors.ice);
+    hue.addColorStop(.23, colors.aqua);
+    hue.addColorStop(.58, colors.sky);
+    hue.addColorStop(1, colors.blue);
+    dots.fillStyle = hue;
+    const step = canvas.clientWidth < 540 ? 8.5 : 6.2;
+    const wide = clamp((canvas.clientWidth - 815) / 90);
+    for (let z = 0; z <= 1; z += step * (.0022 + .00145 * z)) {
+      const spacing = step * (.83 + 1.12 * z);
+      const shift = 150 - z * 180 + 94 * Math.cos(z * 4.2);
+      for (let col = -116; col <= 116; col++) {
+        const u = col * spacing + shift;
+        const x = 355 + u + (46 * Math.sin(u / 92 + z * 4) + 11 * Math.sin(u / 41)) * z;
+        if (x < -5 || x > width) continue;
+        const y = terrain(x, z);
+        if (y > height) continue;
+        const crest = bell((x - 400) / 255) * bell(z * 2);
+        const fade = clamp((width - x) / 180) * clamp((height - y) / 160);
+        dots.globalAlpha = fade * (1 - wide * clamp(1 - x / 138)) * (.74 + .26 * crest);
+        dots.beginPath();
+        dots.arc(x, y, (1.01 + z * 1.96 + crest * .42) * step / 6.6, 0, tau);
+        dots.fill();
       }
     }
-    const dissolve = ctx.createLinearGradient(0, 0, 0, h);
-    dissolve.addColorStop(0, theme);
-    dissolve.addColorStop(.16, theme + "00");
-    dissolve.addColorStop(.85, theme + "00");
-    dissolve.addColorStop(1, theme);
-    ctx.fillStyle = dissolve;
-    ctx.fillRect(0, 0, w, h);
   }
 
-  function draw(now) {
-    if (!last) last = now;
-    const dt = now - last;
-    if (dt >= 1000 / 48) {
-      elapsed += Math.min(55, dt);
-      last = now;
-      influence += ((pointer < 0 ? 0 : 1) - influence) * .12;
-      if (pointer >= 0) focus += (pointer - focus) * .12;
-      render();
+  function arc(x, y, r) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, tau);
+  }
+
+  function rim(r) {
+    ctx.strokeStyle = colors.ink;
+    ctx.globalAlpha = .75;
+    ctx.lineWidth = 1.35;
+    arc(0, 0, r);
+    ctx.stroke();
+    for (let i = 0; i < 100; i++) {
+      const axis = i % 25 === 0;
+      ctx.lineWidth = axis ? 2.5 : 1;
+      ctx.globalAlpha = axis ? 1 : .65;
+      ctx.beginPath();
+      ctx.moveTo(r + (axis ? 10 : -5), 0);
+      ctx.lineTo(r - (axis ? 14 : i % 5 ? 9 : 14), 0);
+      ctx.stroke();
+      ctx.rotate(tau / 100);
     }
-    frame = requestAnimationFrame(draw);
+    ctx.globalAlpha = 1;
+  }
+
+  function magnify(x, y, progress) {
+    const acquire = paused ? 1 : 1 - (1 - clamp(elapsed / 780)) ** 3;
+    const radius = 86 + 32 * acquire + 7 * Math.sin(progress * Math.PI);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.save();
+    arc(0, 0, radius);
+    ctx.clip();
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    const tint = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    tint.addColorStop(0, colors.aqua + "25");
+    tint.addColorStop(.9, colors.sky + "0c");
+    tint.addColorStop(1, colors.sky + "23");
+    ctx.fillStyle = tint;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    const zoom = 1 + .58 * acquire;
+    ctx.drawImage(field, -x * zoom, -y * zoom, width * zoom, height * zoom);
+    ctx.restore();
+    rim(radius);
+    ctx.restore();
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(target.x, target.y);
+    ctx.lineTo(leader.x, leader.y);
+    ctx.stroke();
+  }
+
+  function draw(time) {
+    const dt = last ? Math.min(64, time - last) : 0;
+    last = time;
+    elapsed += dt;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(field, 0, 0, width, height);
+    // Only the moving light and the lens change. The point mesh is rasterized once.
+    const beam = (elapsed % 6800) / 6800 * 1450 - 345;
+    const light = ctx.createLinearGradient(beam - 170, 270, beam + 180, 195);
+    light.addColorStop(0, colors.aqua + "00");
+    light.addColorStop(.52, colors.ice + "92");
+    light.addColorStop(1, colors.aqua + "00");
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "source-over";
+    if (!target || !leader) return;
+    travel = paused || !visible ? 1 : clamp(travel + dt / 470);
+    const p = 1 - (1 - travel) ** 3;
+    current = { x: origin.x + (target.x - origin.x) * p,
+      y: origin.y + (target.y - origin.y) * p - 24 * Math.sin(p * Math.PI) };
+    magnify(current.x, current.y, p);
+  }
+
+  function run(time) {
+    if (!last || travel < 1 || elapsed < 780 || time - last >= 1000 / 40) draw(time);
+    frame = requestAnimationFrame(run);
   }
 
   function sync() {
     cancelAnimationFrame(frame);
     last = 0;
-    if (!paused && visible && !document.hidden) frame = requestAnimationFrame(draw);
+    if (paused) elapsed = Math.max(elapsed, 780);
+    draw(0);
+    if (!paused && visible && !document.hidden) frame = requestAnimationFrame(run);
     const ar = page.lang === "ar";
     const name = paused ? (ar ? "تشغيل الحركة" : "Play animation") : (ar ? "إيقاف الحركة" : "Pause animation");
-    button.title = name;
-    button.setAttribute("aria-label", name);
-    button.classList.toggle("still", paused);
+    control.title = name;
+    control.setAttribute("aria-label", name);
+    control.classList.toggle("still", paused);
   }
 
-  function sequence() {
-    if (paused || !canvas.animate) return;
-    const parts = document.querySelectorAll("h1 span, .pitch");
-    parts.forEach((part, i) => {
-      part.animate([{ transform: "translateY(.25em)", opacity: .48 }, { transform: "none", opacity: 1 }],
-        { duration: 680, easing: ease, delay: i * 65, fill: "backwards" });
-    });
+  function measure() {
+    const bounds = canvas.getBoundingClientRect();
+    const label = reading.getBoundingClientRect();
+    if (!bounds.width || reading.hidden) return;
+    const offset = page.dir === "rtl" ? label.left - bounds.left : bounds.right - label.right;
+    leader = { x: width * offset / bounds.width, y: height * (label.bottom - bounds.top - .5) / bounds.height };
   }
 
-  function bars() {
-    if (reduce.matches || paused || !canvas.animate) return;
-    document.querySelectorAll("#columns div").forEach((bar, i) => {
-      bar.animate([{ transform: "scaleY(.08)" }, { transform: "scaleY(1)" }],
-        { duration: 380, easing: ease, delay: i * 38, fill: "backwards" });
-    });
-    document.querySelectorAll(".track span").forEach(bar => {
-      bar.animate([{ transform: "scaleX(.12)" }, { transform: "scaleX(1)" }], { duration: 380, easing: ease });
-    });
-  }
-
-  button.addEventListener("click", () => {
-    paused = !paused;
+  function focus(event) {
+    for (const point of document.querySelectorAll("#points button")) {
+      const pos = stops[Number(point.dataset.day) - 1];
+      point.style.insetInlineEnd = pos.x / width * 100 + "%";
+      point.style.insetBlockStart = pos.y / height * 100 + "%";
+    }
+    const next = stops[event.detail - 1];
+    if (target === next) return;
+    target = next;
+    origin = current || target;
+    travel = current ? 0 : 1;
+    measure();
     sync();
-  });
-  canvas.addEventListener("pointermove", e => {
-    if (e.pointerType === "mouse") pointer = e.offsetX / canvas.clientWidth;
-  });
-  canvas.addEventListener("pointerleave", () => { pointer = -1; });
-  reduce.addEventListener("change", () => { paused = reduce.matches; sync(); });
+  }
+
+  function resize() {
+    measure();
+    paintField();
+    sync();
+  }
+
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  page.addEventListener("focus-order", focus);
+  page.addEventListener("palette", resize);
+  control.addEventListener("click", () => { paused = !paused; sync(); });
+  reduced.addEventListener("change", () => { paused = reduced.matches; sync(); });
   document.addEventListener("visibilitychange", sync);
-  new IntersectionObserver(entries => {
-    visible = entries[0].isIntersecting;
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
     sync();
   }).observe(canvas);
-  new ResizeObserver(size).observe(canvas);
-  page.addEventListener("orders", bars);
-  page.addEventListener("palette", () => { makeTexture(); size(); sync(); });
-  makeTexture();
-  size();
-  sequence();
-  sync();
-  button.hidden = false;
+  scene.hidden = false;
+  control.hidden = false;
+  new ResizeObserver(resize).observe(scene);
+  new ResizeObserver(() => { measure(); sync(); }).observe(reading);
 })();
