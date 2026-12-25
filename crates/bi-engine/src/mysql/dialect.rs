@@ -28,6 +28,10 @@ const FORBIDDEN_FUNCTIONS: &[&str] = &[
     "SYSTEM_USER",
     "CURRENT_ROLE",
     "LAST_INSERT_ID",
+    // MariaDB takes a sequence of any database here, and the parser a column.
+    "NEXTVAL",
+    "LASTVAL",
+    "SETVAL",
 ];
 
 /// The `@@` variables a query may read: the ones that turn stored times into

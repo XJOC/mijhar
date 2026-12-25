@@ -28,6 +28,7 @@ sudo systemctl restart mijhar
 `/etc/caddy/Caddyfile`:
 ```
 bi.example.com {
+	encode zstd gzip
 	reverse_proxy 127.0.0.1:8080
 }
 ```
@@ -59,6 +60,10 @@ server {
     ssl_certificate     /etc/letsencrypt/live/bi.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/bi.example.com/privkey.pem;
 
+    gzip on;
+    gzip_types application/json text/csv;
+    gzip_min_length 1024;
+
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
@@ -72,6 +77,10 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 الشهادة من مصدرك (مثل certbot). ضع مساري ملفيها في `ssl_certificate` و`ssl_certificate_key`.
+
+## ضغط البيانات
+
+مِجهَر يرسل ملفات JavaScript وCSS مضغوطة، ويرسل البيانات (JSON وCSV) بلا ضغط. السطر `encode` في Caddy وأسطر `gzip` في nginx تضغطها عند الوكيل، فتصل البطاقات والجداول الكبيرة أسرع على الشبكات البطيئة. الملفات المضغوطة أصلًا تمر كما هي.
 
 ## المنفذ الداخلي لا يُفتح للخارج
 * **على الجهاز مباشرة:** اترك `BIND_ADDR` على الافتراضي `127.0.0.1:8080`. للتحقق، هذا الأمر يجب أن يعرض `127.0.0.1:8080` لا `0.0.0.0:8080`:

@@ -17,6 +17,11 @@ import { hbarText } from './readerText';
 import { useFittingRows } from './useFit';
 import { useSize } from './useSize';
 
+// More rows than the tallest card holds, or than anyone scrolls through on the
+// stage. A long ranking is not drawn whole, at every new size, only to find out
+// how few of its rows fit; the table has them all.
+const MOST_ROWS = 200;
+
 interface HBarChartProps {
   result: QueryResult;
   visual: VisualConfig;
@@ -97,11 +102,12 @@ function Body({ hbar, title, rows, marks }: { hbar: HBar; title: string; rows: n
   const { data } = hbar;
   const colors = plotColors(CSS_PALETTE, data, 'bar');
   const { ref: list, rows: fitting } = useFittingRows<HTMLUListElement>(`${String(data.labels.length)}|${String(size?.width)}|${String(size?.height)}`);
-  // A board cell drops the rows it cannot hold; the stage keeps them all and scrolls.
+  // A board cell drops the rows it cannot hold; the stage keeps them and scrolls.
   const stage = useOnStage(ref);
-  const shown = stage ? data.labels.length : (fitting ?? data.labels.length);
+  const drawn = Math.min(data.labels.length, MOST_ROWS);
+  const shown = stage ? drawn : (fitting ?? drawn);
   const dropped = data.labels.length - shown;
-  const figure = Math.max(...data.series.map((series, k) => longestFigure(data.labels.map((_, index) => rowFigure(hbar, index, k)), series.money)));
+  const figure = Math.max(...data.series.map((series, k) => longestFigure(data.labels.slice(0, shown).map((_, index) => rowFigure(hbar, index, k)), series.money)));
   const leading = leadingRow(data.series[0]?.values ?? [], marks.litIndex);
   const more = dropped > 0 ? plural('hbar.more', dropped, formatNumber(dropped)) : '';
   return (

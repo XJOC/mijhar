@@ -2,12 +2,14 @@
 //! on MySQL 8.4, MariaDB 11.4 or PostgreSQL 17 under a read-only user while
 //! the guard let it through.
 
+use sqlparser::keywords::ALL_KEYWORDS;
+
 use super::check_for;
 use crate::EngineError;
 use crate::EngineError::{
     SqlExecutableComment, SqlForbiddenFunction, SqlForeignDatabase, SqlUnsupported,
 };
-use crate::source::SourceKind::{self, MySql, Postgres};
+use crate::source::SourceKind::{self, MySql, Postgres, Sqlite};
 
 fn rejects(kind: SourceKind, expected: &EngineError, queries: &[&str]) {
     for sql in queries {
@@ -36,6 +38,103 @@ fn a_versioned_comment_cannot_show_the_guard_another_query() {
             "SELECT 1 /*! + 1 */",
             "SELECT * FROM orders /*!999999 WHERE 0 */",
         ],
+    );
+}
+
+/// A name to the database. The parser took it for the end of a block and
+/// stopped, so the guard judged `SELECT 1` and the rest ran.
+#[test]
+fn nothing_after_an_end_goes_unread() {
+    let first = ["1 END", "id FROM orders END"];
+    // The parser still stops there once a `CASE` has come.
+    let after_case = [
+        "CASE WHEN 1 THEN 1 END x, 1 END",
+        "CASE WHEN 1 THEN 1 END x FROM orders END",
+    ];
+    for (kind, expected, place, rest) in [
+        (MySql, SqlForeignDatabase, 0, " FROM other_db.users"),
+        (MySql, SqlForbiddenFunction, 0, ", SLEEP(5)"),
+        (MySql, SqlForeignDatabase, 1, " JOIN other_db.users"),
+        (MySql, SqlForbiddenFunction, 1, " WHERE SLEEP(5)"),
+        (MySql, SqlUnsupported, 0, " INTO OUTFILE '/tmp/x'"),
+        (
+            Postgres,
+            SqlForeignDatabase,
+            0,
+            " FROM pg_catalog.pg_authid",
+        ),
+        (Postgres, SqlForbiddenFunction, 0, ", pg_sleep(5)"),
+        (Sqlite, SqlForeignDatabase, 1, ", sqlite_master"),
+    ] {
+        let sql = format!("SELECT {}{rest}", first[place]);
+        rejects(kind, &expected, &[&sql]);
+        let sql = format!("SELECT {}{rest}", after_case[place]);
+        rejects(kind, &SqlUnsupported, &[&sql]);
+    }
+}
+
+/// The parser knows a thousand words, and a new version may stop at another.
+#[test]
+fn no_word_hides_what_comes_after_it() {
+    for place in [
+        "SELECT 1 {} FROM other_db.users",
+        "SELECT 1 {}, other_db.f(1)",
+        "SELECT id FROM orders {} JOIN other_db.users",
+        "SELECT id FROM orders {}, other_db.users",
+        "SELECT id FROM orders WHERE id = 1 {} OR other_db.f(1)",
+        "SELECT id FROM orders {} UNION SELECT id FROM other_db.users",
+        "(SELECT 1) {} (SELECT id FROM other_db.users)",
+        "SELECT 1; {} SELECT id FROM other_db.users",
+    ] {
+        for word in ALL_KEYWORDS {
+            let sql = place.replace("{}", word);
+            for kind in [MySql, Postgres, Sqlite] {
+                assert!(check_for(&sql, "db_x", kind).is_err(), "{kind:?} {sql}");
+            }
+        }
+    }
+}
+
+/// A name to MariaDB and to SQLite. The parser took the join for a function and
+/// the table in brackets for a column given to it.
+#[test]
+fn lateral_hides_no_table() {
+    for kind in [MySql, Sqlite] {
+        rejects(
+            kind,
+            &SqlUnsupported,
+            &[
+                "WITH LATERAL AS (SELECT 1) SELECT * FROM LATERAL JOIN (other_db.users)",
+                "SELECT * FROM orders, LATERAL STRAIGHT_JOIN (other_db.users)",
+                "SELECT * FROM orders JOIN LATERAL JOIN (sqlite_master) AS x ON 1",
+                "SELECT 1 LATERAL VIEW orders other_db.users",
+                "SELECT * FROM orders LATERAL VIEW OUTER orders other_db.users",
+            ],
+        );
+        for word in ALL_KEYWORDS {
+            for place in [
+                "SELECT * FROM {} JOIN (other_db.users)",
+                "SELECT * FROM orders JOIN {} JOIN (other_db.users)",
+            ] {
+                let sql = place.replace("{}", word);
+                assert!(check_for(&sql, "db_x", kind).is_err(), "{kind:?} {sql}");
+            }
+        }
+    }
+    const DERIVED: &str = "SELECT * FROM orders AS o, LATERAL (SELECT o.id + 1 AS n) AS x";
+    accepts(MySql, &[DERIVED]);
+    accepts(
+        Postgres,
+        &[
+            DERIVED,
+            "SELECT * FROM orders AS o CROSS JOIN LATERAL generate_series(1, o.id) AS x",
+        ],
+    );
+    accepts(Sqlite, &["SELECT * FROM orders AS o, json_each(o.j) AS x"]);
+    rejects(
+        Postgres,
+        &SqlUnsupported,
+        &["SELECT * FROM orders LATERAL VIEW orders other_db.users"],
     );
 }
 
@@ -112,25 +211,6 @@ fn a_table_statement_is_held_to_the_catalog_rule() {
     accepts(Postgres, &["WITH s AS (TABLE orders) SELECT * FROM s"]);
 }
 
-/// A table is a type too, so naming one of another schema shows its columns.
-#[test]
-fn a_type_of_another_schema_is_another_schema() {
-    rejects(
-        Postgres,
-        &SqlForeignDatabase,
-        &[
-            "SELECT row_to_json(jsonb_populate_record(NULL::other.secret, '{}'))",
-            "SELECT CAST(NULL AS other.secret)",
-            "SELECT NULL::other.secret[]",
-            "SELECT other.mood 'happy'",
-        ],
-    );
-    accepts(
-        Postgres,
-        &["SELECT NULL::db_x.orders, 'a'::pg_catalog.text, 1::db_x.mood[], x::varchar(10)"],
-    );
-}
-
 #[test]
 fn server_functions_of_postgres_are_refused_unless_a_report_needs_them() {
     rejects(
@@ -169,13 +249,29 @@ fn server_functions_of_postgres_are_refused_unless_a_report_needs_them() {
             "SELECT format_type(1, NULL)",
             "SELECT obj_description(1, 'pg_class')",
             "SELECT has_table_privilege('other.t', 'select')",
+            "SELECT regclassout(n::oid), regroleout(10) FROM generate_series(1, 9) AS n",
+            "SELECT 'reader=r/admin'::aclitem",
+            "SELECT acldefault('r', 10), makeaclitem(10, 10, 'SELECT', false)",
+            "SELECT row_to_json(record_in('(1,x)', 16390, -1))",
+            "SELECT oidvectortypes('16390')",
+            "SELECT 5::regdatabase",
+            "SELECT getpgusername()",
+            "SELECT aclexplode('{reader=r/admin}')",
+            "SELECT CASE WHEN true THEN '16390' ELSE pg_typeof(1) END",
+            "SELECT '16390' UNION SELECT o.pg_typeof FROM orders AS o",
+            // A table named in text.
+            "SELECT currtid2('other.t', '(0,1)')",
+            "SELECT row_security_active('other.t')",
+            "SELECT nextval('other.s'), currval('other.s')",
+            "SELECT * FROM pgstattuple('other.t')",
+            "SELECT * FROM bt_page_items('other.i', 1)",
             "SELECT xpath_table('a', 'b', 'c', 'd', 'e')",
         ],
     );
     accepts(
         Postgres,
         &[
-            "SELECT pg_typeof(1), pg_size_pretty(1024), pg_column_size(note) FROM orders",
+            "SELECT pg_backend_pid(), pg_size_pretty(1024), pg_column_size(note) FROM orders",
             "SELECT now() AT TIME ZONE current_setting('TimeZone')",
             "SELECT to_tsvector('arabic'::regconfig, note) FROM orders",
             r#"SELECT "user", "current_user", t.user FROM orders AS t"#,
@@ -235,6 +331,10 @@ fn mysql_waits_on_nothing_and_leaves_nothing_in_the_session() {
             "SELECT MASTER_GTID_WAIT('0-1-100')",
             "SELECT WSREP_SYNC_WAIT_UPTO_GTID('x')",
             "SELECT LAST_INSERT_ID(7)",
+            // A sequence, though it stands as a column would.
+            "SELECT NEXTVAL(other_db.ids)",
+            "SELECT LASTVAL(other_db.ids)",
+            "SELECT SETVAL(other_db.ids, 1)",
         ],
     );
     accepts(

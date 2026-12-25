@@ -155,6 +155,7 @@ fn status_of(error: &EngineError) -> Status {
     match error {
         SqlEmpty
         | SqlUnsupported
+        | SqlTooLong
         | SqlMultipleStatements
         | SqlNotSelect
         | SqlForeignDatabase

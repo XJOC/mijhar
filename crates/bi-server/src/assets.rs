@@ -177,11 +177,17 @@ fn etag(hash: &[u8; 32], gzip: bool) -> String {
     tag
 }
 
+/// A proxy that compresses a page on its way marks the tag as weak, `W/"..."`,
+/// and the browser sends it back like that. It still names the same page.
 fn matches_etag(request: &HeaderMap, etag: &str) -> bool {
     request
         .get(header::IF_NONE_MATCH)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|tags| tags.split(',').any(|tag| tag.trim() == etag))
+        .is_some_and(|tags| {
+            tags.split(',')
+                .map(str::trim)
+                .any(|tag| tag.strip_prefix("W/").unwrap_or(tag) == etag)
+        })
 }
 
 /// The types of the files Vite emits. `rust-embed` can guess types, but only
@@ -388,5 +394,17 @@ mod tests {
         assert_eq!(again.status, StatusCode::NOT_MODIFIED);
         assert!(again.body.is_empty());
         assert_eq!(again.header(header::ETAG), Some(tag));
+    }
+
+    #[tokio::test]
+    async fn a_tag_a_proxy_marked_as_weak_is_not_modified_either() {
+        let first = get("/").await;
+        let tag = first.header(header::ETAG).unwrap();
+        for sent in [format!("W/{tag}"), format!("\"older\", W/{tag}")] {
+            let again = send(Method::GET, "/", Some(&sent)).await;
+            assert_eq!(again.status, StatusCode::NOT_MODIFIED, "{sent}");
+        }
+        let changed = send(Method::GET, "/", Some("W/\"older\"")).await;
+        assert_index(&changed);
     }
 }

@@ -52,10 +52,10 @@ pub(crate) fn with_cell<R>(
     if value.is_null() {
         return Ok(write(Cell::Null));
     }
-    let storage = value.type_info().name().to_owned();
+    let storage = value.type_info().into_owned();
     let mut buf = String::new();
     let text: Cow<'_, str>;
-    let cell = match storage.as_str() {
+    let cell = match storage.name() {
         "INTEGER" => {
             let number: i64 = decode(value)?;
             match (declared, number) {

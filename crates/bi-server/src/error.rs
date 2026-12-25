@@ -230,6 +230,7 @@ fn engine_status(err: &EngineError) -> StatusCode {
         | OutputTooSmall
         | SqlEmpty
         | SqlUnsupported
+        | SqlTooLong
         | SqlMultipleStatements
         | SqlNotSelect
         | SqlForeignDatabase

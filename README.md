@@ -2,11 +2,11 @@
 
 <img src="docs/assets/logo.svg" width="84" alt="" />
 
-# Mijhar
+# MijaScope
 
-**Lightweight, self-hosted business intelligence.**
+**See deeper into your data.**
 
-A read-only alternative to Metabase that speaks your language, right-to-left included.<br />
+Build interactive dashboards on your own server. Connect to your databases with read-only access and explore the rows behind a chart.<br />
 [Download the latest stable release for Linux](https://github.com/XJOC/mijhar/releases/latest).
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
@@ -32,46 +32,14 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 **Check access first.** Links grant no access. Non-admins need folder access and **All fields** on every protected source a dashboard uses. Browsing selected columns still exposes **all rows**. [Field permissions and safe schema changes](docs/deploy/fields-en.md)
 
-## Mijhar vs Metabase
-
-| Metric | Mijhar | Metabase | Ratio |
-| --- | ---: | ---: | ---: |
-| Server startup | 6 s (2.3) | 227 s | ≈38× |
-| Local Docker image | 48.2 MB (2.8.1) | 1.94 GB | ≈40× |
-| Server memory | 38.1 MiB (2.8.1, after load) | ≈1.6 GB (idle, no dashboards) | ≈40× |
-
-Both startup times and all Metabase readings come from the 10 December 2026 Docker test on an Apple silicon Mac with the Metabase image then tagged `latest`. The ratios divide the reported Metabase reading by the Mijhar reading in the same units. Only the startup row comes from a single side-by-side test. [Docker test report](docs/reports/readme-launch.md)
-
-The Mijhar 2.8.1 image size is the local size shown by `docker image ls` on Linux arm64. MB and GB use decimal units. One MiB is 1,048,576 bytes. [2.8.1 measurement method](docs/reports/readme-281.md)
-
-Mijhar memory is median server RSS on Linux arm64 after 60 seconds of rest following a MySQL load test. The median peak was **88.6 MiB** across three runs. The earlier 2.7.1 test recorded 37.0 MiB after rest. [2.8.1 memory test](docs/reports/readme-281.md) · [2.7.1 memory test](docs/reports/perf-271.md#الذاكرة-وزمن-الاستجابة)
-
-### Linux downloads
-
-| Architecture | 2.8.1 compressed archive | 2.8.1 extracted executable |
-| --- | ---: | ---: |
-| arm64 | 12.50 MB | 23.36 MB |
-| amd64 | 13.16 MB | 26.18 MB |
-
-Archive sizes are for the `.tar.gz` release assets. Extracted sizes are for the executable alone. [Exact sizes and verification](docs/reports/readme-281.md)
-
-### Dashboard opening time
-
-The 2.8.0 frontend candidate was compared with its baseline in Chromium on the same machine, using the same 2.7.1 server and SQLite test data. These medians run from opening a direct link with the browser cache disabled to all visible numbers being drawn. Each cell shows the time in milliseconds before the changes and with the candidate. Mobile results come from simulation. [Benchmark and test conditions](docs/reports/perf-280.md#النتائج)
-
-| Numeric cards | Desktop | Simulated mobile |
-| --- | ---: | ---: |
-| 4 | 160.6 → 147.15 | 1,529.7 → 1,206.15 |
-| 32 | 194.75 → 188.75 | 1,783.45 → 1,454.45 |
-
-Mijhar is [open source](LICENSE) with **no per-user fees**.
-
 ## Quick start
 
-For a new **v2.12.0** installation, check that the tag is available in [Releases](https://github.com/XJOC/mijhar/releases) and start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
+MijaScope is [open source](LICENSE) with **no per-user fees**. The v2.12 app and installation guides still say **Mijhar**. The executable and Docker image keep the name `mijhar`.
+
+To install [v2.12.2](https://github.com/XJOC/mijhar/releases/tag/v2.12.2) locally, start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
 
 ```sh
-docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.0
+docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.2
 ```
 
 1. Open <http://localhost:8080> using that exact address. Create the admin account with your name, email and a password of 10 to 128 characters.
@@ -81,16 +49,16 @@ docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v m
 5. Choose **New → SQL query**. Name your question, select the database and enter a read-only query. Choose **Run**, then **Save question**. With MySQL or MariaDB, **New → Question** also offers a visual builder.
 6. On the saved question page, select **Add to a dashboard**, choose the dashboard and confirm with **Add to dashboard**.
 
-Only this computer can reach Mijhar with these settings. The `mijhar-data` volume keeps its SQLite database and encryption key across restarts. To share your dashboard with your team, [deploy Mijhar on a server](docs/deploy/install.md#2-on-a-server-docker-with-a-settings-file).
+Only this computer can reach MijaScope with these settings. The `mijhar-data` volume keeps its SQLite database and encryption key across restarts. To share your dashboard with your team, [deploy MijaScope on a server](docs/deploy/install.md#2-on-a-server-docker-with-a-settings-file).
 
 ## What you can do
 
 - **Build one dashboard from several databases.** Write SQL for any supported database or use the visual builder for MySQL and MariaDB. Save questions, choose from 15 visualizations and arrange cards across tabs.
 - **Explore a number.** Click a chart to filter the dashboard or inspect its rows. Follow relationships in the table explorer, then send a link with your filters intact.
-- **Use it in any language.** The interface ships complete in English and Arabic, with machine translations in German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese. A new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
+- **Work in your language.** The interface ships complete in English and Arabic, with machine translations in German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese. A new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
 - **Keep the team informed.** Eligible dashboards support email alerts, scheduled reports, public links and exports to Excel, PDF and CSV. [Check sharing limits](docs/analytics.md#sharing-and-revocation)
-- **Run a single executable.** Mijhar stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
-- **Control access.** Each person has one role with folder and database permissions. Select **Builds** for a folder and **Builder** for a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
+- **Run a single executable.** MijaScope stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
+- **Control access.** Each person has one role with folder and database permissions. Select **Builds** for a folder and **Builder** for a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. MijaScope opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
 
 <details>
 <summary>See the dashboard on a phone</summary>
@@ -102,19 +70,25 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
-## Upgrading to v2.12.0
+## Linux downloads and memory
 
-[Back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
+The [v2.12.1 release](https://github.com/XJOC/mijhar/releases/tag/v2.12.1) includes compressed Linux archives of **14.58 MB** for arm64 and **15.38 MB** for amd64. On a Linux arm64 GitHub Actions runner, the server used **13.96 MiB** of resident memory before any dashboard queries. This is the median of five fresh starts, measured one second after the first successful health check.
+
+[Measurements by release](docs/releases/history.md) · [Earlier MySQL load test](docs/reports/readme-281.md) · [Historical Docker comparison with Metabase](docs/reports/readme-launch.md)
+
+## Upgrading to v2.12
+
+[2.12.2](docs/releases/v2.12.2.md#mijhar-v2122) opens dashboards sooner and holds about half the memory after a busy period. [2.12.1](docs/releases/v2.12.1.md#mijhar-v2121) closes gaps in how SQL queries are checked, and keeps a very long or complex one from stopping the server. Upgrading from 2.12.0 or 2.12.1 needs no migration. From an earlier version, [back up the application database](docs/deploy/install.md#9-what-to-back-up) and save the key and settings separately before starting the server or trying an import. Both can apply migration 030. [2.12.0 upgrade and rollback](docs/releases/v2.12.0.md#mijhar-v2120) · [2.11.0](docs/releases/v2.11.0.md) · [2.10.0](docs/releases/v2.10.0.md) · [Earlier versions](docs/releases/history.md)
 
 ## Draft questions and dashboards with your assistant
 
-The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in Mijhar before publishing. Upgrade both ends together and retire any password-based connector settings. Use Node.js 22.13 or later.
+The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in MijaScope before publishing. Upgrade both ends together and retire any password-based connector settings. Use Node.js 22.13 or later.
 
 Open **Connect an AI assistant** from your account menu. Set up the local client, then separately approve the names to share. Keep the one-time private file out of chat and client configuration. Linking requires a role sharing policy, folder Build permission, SQL access and all fields on a protected source. Losing eligibility revokes the link. Publishing checks every viewer’s access to protected sources again, even when the audience size stays the same.
 
 For separate manual drafting, the [authoring guide](frontend/public/llms.txt) includes a synthetic example. Only disclose information approved for the assistant provider. Keep credentials, private rows, results and connection details out of chat.
 
-> Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Return one importable Mijhar JSON file with the SQL questions, dashboard and card placements. Leave the folder and database selection to me.
+> Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Return one JSON file in the import format from the guide, including the SQL questions, dashboard and card placements. Leave the folder and database selection to me.
 
 Choose **New → Import a dashboard draft**. Open the file or paste its JSON, choose one folder and a database for each source, then review each question. Preview checks the draft without running SQL. Approval saves the questions and dashboard together and opens the dashboard to run the queries. If your version lacks this option, save each question in the SQL editor and add it to a dashboard.
 
@@ -126,9 +100,9 @@ Preview the import from the running container. Replace the example URL with your
 docker exec -it mijhar mijhar import-metabase --url https://metabase.example.com
 ```
 
-Review the report before adding `--apply`. Mijhar understands `{{variable}}` and `[[optional block]]` templates. In one migration, the importer converted **70 of 81** visual questions to SQL for MySQL and MariaDB.
+Review the report before adding `--apply`. MijaScope understands `{{variable}}` and `[[optional block]]` templates. In one migration, the importer converted **70 of 81** visual questions to SQL for MySQL and MariaDB.
 
-- **Automatic setup** works for sources labeled `mysql` with valid connection details. Mijhar reuses a matching host, port and database, or creates a connection without a password. Enter missing passwords after import.
+- **Automatic setup** works for sources labeled `mysql` with valid connection details. MijaScope reuses a matching host, port and database, or creates a connection without a password. Enter missing passwords after import.
 - **Manual mapping** links a source to an existing connection. For example, `--map 2=shop` selects the connection named `shop` for database ID `2`. Mapping is required for PostgreSQL, SQLite and incomplete connection details. It does not translate SQL dialects.
 - **After import**, review permissions. Alerts and scheduled reports arrive paused. Keep them paused for protected dashboards and [review pivot totals](docs/deploy/metabase-en.md#pivot-table-totals) on new imports.
 
@@ -136,15 +110,15 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 
 ## Roadmap
 
-| Milestone | Status on `main` |
+| Area | Status on `main` |
 | --- | --- |
 | Database support | MySQL and MariaDB share a driver. PostgreSQL and SQLite have dedicated drivers. [Connect a database](docs/deploy/install.md) |
-| Selected Metabase features | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase-en.md#1-preview-a-content-import) |
+| Dashboards and reports | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase-en.md#1-preview-a-content-import) |
 | Installation and access | Docker and Linux binaries, browser setup, password and Google sign-in, and role-based access for folders and databases. |
 | Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. Draft dashboards across databases and tabs. [2.10.0 release notes](docs/releases/v2.10.0.md) |
-| Dashboard performance | 32 numeric cards finished in a median 150.3 ms on desktop against a 150 ms target. [Benchmark results](docs/reports/board-speed.md) |
+| Dashboard performance | See [desktop and simulated mobile tests](docs/reports/board-speed.md) for 4 and 32 cards on the v2.8.1 server. |
 
-Mijhar is designed for self-hosted, read-only access to your data. Row-level security and multi-tenancy are outside its scope.
+MijaScope is designed for self-hosted, read-only access to your data. Row-level security and multi-tenancy are outside its scope.
 
 <details>
 <summary><b>For developers</b></summary>
@@ -163,13 +137,13 @@ The plan is in [PROJECT_PLAN.md](PROJECT_PLAN.md), the coding rules in [AGENTS.m
 
 </details>
 
-## Translate Mijhar
+## Translate MijaScope
 
-The interface ships complete in English and Arabic. German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese are machine translations that await review by native speakers, so corrections are welcome. A browser language Mijhar does not list falls back to English. Adding a language takes one JSON file and one line, with no code change. Partial translations are welcome. See [Translating Mijhar](docs/translating.md).
+The interface ships complete in English and Arabic. German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese are machine translations that await review by native speakers, so corrections are welcome. A browser language MijaScope does not list falls back to English. Adding a language takes one JSON file and one line, with no code change. Partial translations are welcome. See [Translating MijaScope](docs/translating.md).
 
 ## Contributing
 
-[Report a bug or suggest a feature](https://github.com/XJOC/mijhar/issues), or [add a translation](docs/translating.md). If Mijhar helped you, [star the repository](https://github.com/XJOC/mijhar) and share it with another team.
+[Report a bug or suggest a feature](https://github.com/XJOC/mijhar/issues), or [add a translation](docs/translating.md). If MijaScope helped you, [star the repository](https://github.com/XJOC/mijhar) and share it with another team.
 
 ## License
 

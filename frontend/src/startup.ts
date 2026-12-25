@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { matchPath } from 'react-router';
 
+import { checkEarly } from './features/auth/useMe';
+
 export const DASHBOARD_PATH = '/dashboards/:id/arrange?';
 
 // Only fetch the route being opened. Keep its skeleton until the module resolves,
@@ -41,6 +43,8 @@ if (typeof window !== 'undefined') {
     // Let the current task start the language request before the route takes
     // the remaining connections. The mounted screen handles a failed import.
     setTimeout(() => {
+      // Login is the one of these screens that has no session to ask about.
+      if (name !== 'login') checkEarly();
       warmDashboardFont(name);
       void screens[name]().catch(() => undefined);
     }, 0);

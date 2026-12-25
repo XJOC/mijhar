@@ -53,6 +53,10 @@ mem-linux quiet="60" cases="arena2":
 upgrade-linux:
     scripts/upgrade-linux.sh
 
+# مكدس حارس SQL في بناء الإصدار: ما يأخذه كل مستوى يتغير مع المترجم و`sqlparser` وطريقة البناء، ولا يظهر في بناء التطوير
+test-stack:
+    cargo test --release --locked -p bi-engine --lib guard::nesting
+
 # اختبارات المحرك الحية على MySQL 8 وMariaDB 11 في Docker، ثم تُحذف الحاويتان
 test-db *args:
     scripts/test-db.sh {{args}}

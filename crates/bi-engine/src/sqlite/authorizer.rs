@@ -3,7 +3,7 @@
 //! else, and limits below SQLite's own defaults, so a statement the guard let
 //! through by mistake is refused by the engine that would have run it.
 //!
-//! This is the only module with `unsafe`: `sqlx` lends the raw handle of a
+//! This is the only module here with `unsafe`: `sqlx` lends the raw handle of a
 //! connection but has no call for either, so they go to SQLite's C API
 //! directly, on that handle and nothing else.
 

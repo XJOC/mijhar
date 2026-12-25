@@ -157,7 +157,7 @@ pub async fn logged(
     run: RunContext,
     execution: Execution,
 ) -> Result<Output, AppError> {
-    log::write(&state.pool, run, &execution).await;
+    state.logs.write(run, &execution).await;
     into_output(execution)
 }
 

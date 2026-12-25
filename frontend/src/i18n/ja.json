@@ -305,6 +305,7 @@
   "errors.unavailable": "サーバーを再起動しています。しばらくしてから、もう一度お試しください",
   "errors.sql_empty": "クエリが空です。クエリを入力してください",
   "errors.sql_unsupported": "クエリを解釈できませんでした。構文を確認してください",
+  "errors.sql_too_long": "クエリが長すぎるか複雑すぎます。短くするか分割してください",
   "errors.sql_multiple_statements": "クエリは1つだけ書いてください",
   "errors.sql_not_select": "読み取りクエリのみ許可されています。データの変更はできません",
   "errors.sql_foreign_database": "このカードのデータベース以外から読み取ろうとしています。このデータベースのテーブルのみ読み取ってください",

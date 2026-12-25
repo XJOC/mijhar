@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-import { rowWindow } from '../../../components/DataTableWindow';
+import { rowWindow, scrolledTo } from '../../../components/DataTableWindow';
 import { Icon } from '../../../components/icons';
 import { plural, t } from '../../../i18n';
 import { useMarks, type Marks } from '../drillContext';
@@ -26,6 +26,8 @@ interface Props {
   totals: { rows: boolean; cols: boolean };
 }
 
+// Rows drawn beyond each edge of the view in a long table.
+const OVERSCAN_ROWS = 8;
 // The outer cells stand on the card's own padding, and what is pinned covers the cells that pass under it, whose colour
 // dissolves at its edge. The gradients are physical, so each direction has its own.
 const FIRST =
@@ -181,7 +183,7 @@ export function PivotGrid(props: Props) {
   const virtual = pivot.rows.length > 100;
   const limit = Math.max(0, pivot.rows.length * view.rowHeight - view.height);
   const offset = virtual ? Math.min(view.offset, limit) : 0;
-  const range = rowWindow({ ...view, offset }, pivot.rows.length, virtual ? 8 : 100);
+  const range = rowWindow({ ...view, offset }, pivot.rows.length, virtual ? OVERSCAN_ROWS : 100);
   const cols = pivot.cols.length + 1 + Number(totals.rows);
   const { first = 0, last = pivot.cols.length - 1, from = 0, to } = columns.view ?? {};
   return (
@@ -200,7 +202,8 @@ export function PivotGrid(props: Props) {
         if (!virtual) return;
         const el = event.currentTarget;
         const height = el.querySelector('tbody tr[aria-rowindex]')?.getBoundingClientRect().height || 44;
-        setView({ offset: Math.max(0, el.scrollTop - (el.querySelector('thead')?.offsetHeight ?? 0)), height: el.clientHeight, rowHeight: height });
+        const top = Math.max(0, el.scrollTop - (el.querySelector('thead')?.offsetHeight ?? 0));
+        setView(scrolledTo({ offset: top, height: el.clientHeight, rowHeight: height }, pivot.rows.length, OVERSCAN_ROWS));
       }}
     >
       <table className="min-w-full border-separate border-spacing-0 whitespace-nowrap text-control" aria-rowcount={2 + pivot.rows.length + Number(totals.cols)}>
