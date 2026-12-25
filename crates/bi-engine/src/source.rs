@@ -181,8 +181,7 @@ impl Sources {
     }
 
     /// The project's catalog: the kept copy while it is fresh, else read
-    /// through the project's pool. Expired copies of every project are
-    /// dropped here, so they do not stay in memory.
+    /// through the project's pool.
     pub(crate) async fn catalog(
         &self,
         project: &ProjectSource,
@@ -201,24 +200,24 @@ impl Sources {
             return Ok(catalog);
         }
         let catalog = Arc::new(pool.catalog(&project.db_name, deadline).await?);
-        let mut entries = self.lock();
-        let read_at = Instant::now();
-        for entry in entries.values_mut() {
-            if entry
-                .catalog
-                .as_ref()
-                .is_some_and(|(at, _)| read_at.duration_since(*at) >= CATALOG_TTL)
-            {
-                entry.catalog = None;
-            }
-        }
-        if let Some(entry) = entries.get_mut(&project.id)
+        if let Some(entry) = self.lock().get_mut(&project.id)
             && entry.opened == opened
         {
-            entry.catalog = Some((read_at, Arc::clone(&catalog)));
+            entry.catalog = Some((Instant::now(), Arc::clone(&catalog)));
             entry.failed_at = None;
         }
         Ok(catalog)
+    }
+
+    /// Frees the catalogs no caller would be given any more. The server calls
+    /// this every few seconds, so they do not wait in memory for the next read.
+    pub fn drop_expired_catalogs(&self) {
+        let now = Instant::now();
+        for entry in self.lock().values_mut() {
+            entry
+                .catalog
+                .take_if(|(read_at, _)| now.duration_since(*read_at) >= CATALOG_TTL);
+        }
     }
 
     /// `catalog`, remembering a failure. The memory is part of the project's
@@ -485,6 +484,30 @@ mod tests {
         assert_eq!(read().await, Ok(None));
         sources.invalidate(source.id).await;
         assert_eq!(read().await, unavailable);
+    }
+
+    #[tokio::test]
+    async fn only_catalogs_past_their_time_are_dropped() {
+        let sources = Sources::new();
+        for id in [1, 2] {
+            let source = ProjectSource {
+                id,
+                ..with_fields(Some("password"))
+            };
+            assert!(sources.pool(&source).is_ok());
+        }
+        let keep = |id, read_at| {
+            let catalog = Arc::new(Catalog { tables: Vec::new() });
+            sources.lock().get_mut(&id).unwrap().catalog = Some((read_at, catalog));
+        };
+        keep(1, Instant::now());
+        keep(2, Instant::now().checked_sub(CATALOG_TTL).unwrap());
+
+        sources.drop_expired_catalogs();
+
+        let entries = sources.lock();
+        assert!(entries[&1].catalog.is_some());
+        assert!(entries[&2].catalog.is_none());
     }
 
     #[tokio::test]

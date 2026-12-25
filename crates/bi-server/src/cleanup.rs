@@ -1,20 +1,23 @@
 //! Periodic deletes from section 6: expired sessions and query logs older
-//! than 90 days, alert events and report runs older than 90 days, at startup and then every hour. And expired results leave
-//! the result cache every few seconds, so a quiet server gives back what a
-//! busy minute kept.
+//! than 90 days, alert events and report runs older than 90 days, at startup
+//! and then every hour. And expired results and catalogs leave memory every
+//! few seconds, so a quiet server gives back what a busy minute kept.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use bi_engine::source::Sources;
 use bi_store::repos::cleanup;
 use sqlx::SqlitePool;
 use tokio::time::MissedTickBehavior;
 
+use crate::heap;
 use crate::query::cache::ResultCache;
 
 const INTERVAL: Duration = Duration::from_secs(3600);
 /// Well under the cache's 60-second lifetime, so an entry is freed soon
 /// after it expires.
-const CACHE_INTERVAL: Duration = Duration::from_secs(10);
+const SWEEP_INTERVAL: Duration = Duration::from_secs(10);
 
 /// A task on the existing runtime, not a thread of its own.
 pub fn spawn(pool: SqlitePool) {
@@ -30,10 +33,13 @@ pub fn spawn(pool: SqlitePool) {
 }
 
 /// A task on the existing runtime, like `spawn`.
-pub fn spawn_cache_sweep(cache: ResultCache) {
+pub fn spawn_memory_sweep(cache: ResultCache, sources: Arc<Sources>) {
     tokio::spawn(async move {
         loop {
-            tokio::time::sleep(cache.sweep(CACHE_INTERVAL)).await;
+            let delay = cache.sweep(SWEEP_INTERVAL);
+            sources.drop_expired_catalogs();
+            heap::give_back();
+            tokio::time::sleep(delay).await;
         }
     });
 }

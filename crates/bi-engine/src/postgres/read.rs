@@ -9,11 +9,14 @@ use futures_util::TryStreamExt;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::{PgArguments, PgDatabaseError, PgPool, PgTypeInfo};
 use sqlx::types::chrono::NaiveDate;
-use sqlx::{Arguments, AssertSqlSafe, Column, Executor, Postgres, Row, SqlSafeStr, Statement};
+use sqlx::{
+    Arguments, AssertSqlSafe, Column, Executor, Postgres, Row, SqlSafeStr, Statement, Type,
+};
 use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
 use crate::executor::{Fetched, Sink};
+use crate::lending::waiting;
 use crate::limits::Limits;
 use crate::postgres::{session, types};
 use crate::template::{BindValue, Rendered};
@@ -48,7 +51,7 @@ pub(crate) async fn acquire(
     pool: &PgPool,
     deadline: Instant,
 ) -> Result<PoolConnection<Postgres>, EngineError> {
-    match timeout_at(deadline, pool.acquire()).await {
+    match timeout_at(deadline, waiting(pool.acquire())).await {
         Ok(Ok(conn)) => Ok(conn),
         Ok(Err(error)) => Err(unavailable(&error)),
         Err(_) => Err(EngineError::SourceUnavailable),
@@ -113,12 +116,14 @@ async fn read_rows(
     })
 }
 
+/// The types `sqlx` knows by number. One given by its name is looked up on the
+/// server first, by every new connection.
 fn declared_type(bind: &BindValue) -> PgTypeInfo {
     match bind {
-        BindValue::Text(_) => PgTypeInfo::with_name("text"),
-        BindValue::Int(_) => PgTypeInfo::with_name("int8"),
-        BindValue::Float(_) => PgTypeInfo::with_name("float8"),
-        BindValue::Date(_) => PgTypeInfo::with_name("date"),
+        BindValue::Text(_) => <str as Type<Postgres>>::type_info(),
+        BindValue::Int(_) => <i64 as Type<Postgres>>::type_info(),
+        BindValue::Float(_) => <f64 as Type<Postgres>>::type_info(),
+        BindValue::Date(_) => <NaiveDate as Type<Postgres>>::type_info(),
     }
 }
 

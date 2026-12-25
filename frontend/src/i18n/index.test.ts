@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { chooseLanguage, plural, withFallback } from '.';
+import { chooseLanguage, plural } from '.';
+import { LANGUAGES, withFallback } from './languages';
 
 describe('plural', () => {
   const rows = (count: number) => plural('explorer.rows_about', count, String(count));
@@ -40,5 +41,22 @@ describe('withFallback', () => {
   it('shows English for a key the language lacks', () => {
     const merged = withFallback({ a: 'one', b: 'two' }, { a: 'uno' });
     expect(merged).toEqual({ a: 'uno', b: 'two' });
+  });
+});
+
+const files = import.meta.glob<Record<string, string>>('./*.json', { import: 'default' });
+
+describe('a language file as the page loads it', () => {
+  it.each(LANGUAGES.map(({ code }) => code))('%s has a text for every key', async (code) => {
+    const english = Object.keys((await files['./en.json']?.()) ?? {});
+    const loaded = (await files[`./${code}.json`]?.()) ?? {};
+    // A language may hold more plural forms than English has.
+    expect(english.filter((key) => !Object.hasOwn(loaded, key))).toEqual([]);
+    expect(english.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the words a partial language does have', async () => {
+    const german = await files['./de.json']?.();
+    expect(german?.['action.home']).not.toBe((await files['./en.json']?.())?.['action.home']);
   });
 });

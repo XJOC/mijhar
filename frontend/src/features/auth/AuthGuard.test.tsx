@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import { queryClient as client } from '../../api/queryClient';
 import { endSession } from '../../api/session';
 import { ValueListFilter } from '../dashboards/ValueListFilter';
+import { IDENTITY_KEY } from '../identity/brand';
 import type { Me } from '../../api/types';
 import { AuthGuard } from './AuthGuard';
 import { ME_QUERY_KEY, watchReturn } from './useMe';
@@ -45,6 +46,18 @@ test.each([{ id: 2 }, { access_revision: 'two' }, { role_id: 3 }])('new access c
   expect(abort).toHaveBeenCalledOnce();
   expect(client.getQueryState(values)).toBeUndefined();
   expect(client.getQueryData(ME_QUERY_KEY)).toEqual({ ...me, ...change });
+});
+
+test('the public identity outlives the first check and a change of access, even while it loads', () => {
+  const abort = vi.fn();
+  void client.fetchQuery({
+    queryKey: IDENTITY_KEY,
+    queryFn: ({ signal }) => new Promise<string>(() => signal.addEventListener('abort', () => abort())),
+  }).catch(() => undefined);
+  client.setQueryData(ME_QUERY_KEY, me);
+  client.setQueryData(ME_QUERY_KEY, { ...me, access_revision: 'two' });
+  expect(abort).not.toHaveBeenCalled();
+  expect(client.getQueryState(IDENTITY_KEY)?.fetchStatus).toBe('fetching');
 });
 
 test('a denied refresh drops warm answers and stops the page without logging out or replaying', async () => {

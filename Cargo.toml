@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/bi-engine", "crates/bi-store", "crates/bi-server", "tools/metabase-import"]
 
 [workspace.package]
-version = "2.12.1"
+version = "2.12.2"
 edition = "2024"
 publish = false
 
@@ -82,7 +82,18 @@ incremental = false
 
 [profile.release]
 strip = "symbols"
-lto = "thin"
+# The whole program as one unit: 9% smaller than with "thin", at the same speed.
+# Only the last build step pays, with more time and about 2.5 GB of memory.
+lto = "fat"
 codegen-units = 1
 # `panic` stays "unwind" on purpose: "abort" barely changes resident memory,
 # and unwinding keeps a panic inside a dependency from killing every request.
+
+# Small before fast where nobody waits for it. Checking the SQL of a usual
+# question takes 4 microseconds more, and its query takes milliseconds.
+[profile.release.package.sqlparser]
+opt-level = "s"
+
+# An import waits for the network and the disk.
+[profile.release.package.metabase-import]
+opt-level = "s"

@@ -157,6 +157,14 @@ docker build -t mijhar .
 
 Use it like the image in sections 1 and 2, with `mijhar` in place of `ghcr.io/xjoc/mijhar:latest`.
 
+Both ways end by compiling the whole program as one unit, which takes several minutes and about 2.5 GB of memory. The ready image and the release archives need neither.
+
+On an ARM Linux server, `just release` needs 5 GB unless you turn off one step of the compiler first, as the image build does. The resulting file has the same size:
+
+```sh
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C llvm-args=-enable-machine-outliner=never"
+```
+
 A server built without `frontend/dist` (for example plain `cargo build --release`) still runs and serves only `/api`. It logs this at startup:
 
 ```text
@@ -202,7 +210,7 @@ After signing in as admin and [testing the database connection](#1-on-your-own-c
 
 ## 7. HTTPS
 
-The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and forwards every path to `127.0.0.1:8080`, passing the `Host` header unchanged. The server does not compress files, so turn on gzip or brotli in the proxy for `text/javascript`, `text/css` and `application/json`. See `docs/deploy/https.md`.
+The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and forwards every path to `127.0.0.1:8080`, passing the `Host` header unchanged. The server sends its scripts and styles already compressed and the data as it is, so turn on gzip in the proxy for `application/json` and `text/csv`. See `docs/deploy/https.md`.
 
 ## 8. Sign-in with OIDC
 

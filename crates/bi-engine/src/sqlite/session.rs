@@ -104,6 +104,9 @@ pub(crate) fn pool(options: SqliteConnectOptions, max_connections: u32) -> Sqlit
         .min_connections(0)
         .max_lifetime(MAX_LIFETIME)
         .idle_timeout(IDLE_TIMEOUT)
+        // A file does not hang up between two queries, and asking first would
+        // cost each one a trip to the connection's thread.
+        .test_before_acquire(false)
         // After the pragmas above ran, which the authorizer would refuse, and
         // before the pool gives the connection to anyone.
         .after_connect(|conn, _meta| Box::pin(authorizer::install(conn)))

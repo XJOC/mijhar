@@ -125,6 +125,14 @@ test('horizontal bars give a long label whole in its title, cut by the layout', 
   expect(html).toContain('truncate');
 });
 
+test('horizontal bars draw a bounded number of rows to measure, and still count and total them all', () => {
+  const many = result(['city', 'orders'], Array.from({ length: 3_000 }, (_, i) => [`city ${String(i)}`, 1]));
+  const html = renderToStaticMarkup(<HBarChart result={many} visual={{ x: 'city', y: ['orders'], money: [] }} title="x" rows={2} />);
+  expect(html.split('data-row').length - 1).toBe(200);
+  expect(html).toContain('2,800');
+  expect(html).toContain('3,000');
+});
+
 const steps = result(
   ['step', 'sessions'],
   [['زيارة المتجر', 48200], ['مشاهدة منتج', 29940], ['الإضافة إلى السلة', 8410], ['بدء الدفع', 3120], ['إتمام الشراء', 1930]],

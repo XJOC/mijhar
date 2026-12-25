@@ -247,9 +247,10 @@ fn numeric(bytes: &[u8], buf: &mut String) -> Result<(), EngineError> {
         let mut written = 0;
         let mut place = -1;
         while written < scale {
-            let digits = format!("{:04}", group(place));
+            let start = buf.len();
+            write!(buf, "{:04}", group(place)).map_err(|_| unreadable())?;
             let take = (scale - written).min(4);
-            buf.push_str(digits.get(..take).ok_or_else(unreadable)?);
+            buf.truncate(start + take);
             written += take;
             place -= 1;
         }
