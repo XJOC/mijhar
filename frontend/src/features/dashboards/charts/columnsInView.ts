@@ -53,12 +53,10 @@ function measured(region: HTMLElement) {
   return { rtl, columns: Array.from(region.querySelectorAll('[data-column-name]'), edges), from: names === null ? 0 : edges(names).end, to };
 }
 
-// How far in from an edge a cut column dissolves at most.
-const DISSOLVE = 48;
-
 /**
- * Lays the dissolving edges beside `region` over what shows of the cut columns, between the names and the totals of the
- * columns. Set on the elements themselves: a scroll moves them at every step, and nothing else is drawn again.
+ * Lays the dissolving edges beside `region` over all that shows of the cut columns, whose words are not written, between
+ * the names and the totals of the columns. Set on the elements themselves: a scroll moves them at every step, and nothing
+ * else is drawn again.
  */
 function layEdges(region: HTMLElement, columns: readonly Edges[], view: ColumnsInView | null) {
   const cut = cutColumns(columns, view);
@@ -66,7 +64,7 @@ function layEdges(region: HTMLElement, columns: readonly Edges[], view: ColumnsI
   const foot = region.querySelector('tfoot')?.offsetHeight ?? 0;
   for (const side of ['start', 'end'] as const) {
     const edge = region.parentElement?.querySelector<HTMLElement>(`[data-edge="${side}"]`);
-    const width = Math.min(cut[side], DISSOLVE);
+    const width = cut[side];
     if (!edge) continue;
     edge.style.insetInlineStart = `${String(side === 'start' ? (view?.from ?? 0) : (view?.to ?? 0) - width)}px`;
     edge.style.inlineSize = `${String(width)}px`;
