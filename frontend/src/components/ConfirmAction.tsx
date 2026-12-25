@@ -43,21 +43,28 @@ export function ConfirmAction({
       </div>
     );
   }
+  function leave() {
+    setLeft(true);
+    setAsking(false);
+  }
   return (
-    <div role="group" className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${danger ? 'border-down-line' : 'border-seam-strong'}`}>
+    <div
+      role="group"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || pending) return;
+        // Escape answers no to this question alone; the sheet or the dialog it stands in stays open.
+        event.preventDefault();
+        event.stopPropagation();
+        leave();
+      }}
+      className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${danger ? 'border-down-line' : 'border-seam-strong'}`}
+    >
       <span className="text-control text-ink">{question}</span>
       <Button variant={variant} aria-disabled={pending} className={WAITING} onClick={() => !pending && onConfirm()}>
         {confirmLabel}
       </Button>
       {/* The question takes the place of the button that was pressed, so the focus moves to its safe answer. */}
-      <Button
-        autoFocus
-        disabled={pending}
-        onClick={() => {
-          setLeft(true);
-          setAsking(false);
-        }}
-      >
+      <Button autoFocus disabled={pending} onClick={leave}>
         {t('action.cancel')}
       </Button>
       <RequestError error={error} />
