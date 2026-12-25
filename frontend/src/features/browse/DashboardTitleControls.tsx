@@ -26,8 +26,8 @@ interface DashboardMenuProps {
   dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'> & DashboardLocks;
   /** The dashboard screen's own items, above the rest. */
   leading?: ((close: () => void) => ReactNode) | undefined;
-  /** Opens arrange mode. */
-  onArrange: () => void;
+  /** Opens arrange mode, where the row has no button for it. */
+  onArrange: (() => void) | undefined;
 }
 
 function Menu({ dashboard, leading, onArrange }: DashboardMenuProps) {

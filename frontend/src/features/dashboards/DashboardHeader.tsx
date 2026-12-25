@@ -4,8 +4,8 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
-import { buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { useIsPhone } from '../../components/useIsPhone';
 import { t } from '../../i18n';
 import { ExportPanel } from '../export/ExportPanel';
 import { ReceiptStrip } from '../export/ReceiptStrip';
@@ -16,11 +16,12 @@ import { MenuRow } from '../browse/RowMenu';
 import { newCardAddress } from '../create/newChoices';
 import { useShell } from '../workspace/shell';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { ActionWords } from './ActionWords';
 import { isPrivateCard } from './AnalyticCard';
 import { isQueryCard } from './cardKind';
 import type { ArrangeTarget } from './arrange/useArrangeEntry';
 import { BoardRefresh } from './BoardRefresh';
-import { NAMED_ACTION, NAMED_ACTIONS, nameRoom } from './cardTools';
+import { LEADING_ACTION, MORE_ACTION, NAME_ROOM, NAMED_ACTION, NAMED_ACTIONS } from './cardTools';
 import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
@@ -56,7 +57,7 @@ function useCopyLink(tab: Tab | null) {
   };
 }
 
-/** "تعديل اللوحة" and "أضف بطاقة", or the lock on a dashboard that holds a builder. Not on phones. */
+/** "تعديل اللوحة" and "أضف بطاقة", or the lock on a dashboard that holds a builder: a phone says it under the name alone. */
 function EditActions({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | null }) {
   const location = useLocation();
   if (dashboard.lock !== null) {
@@ -68,13 +69,13 @@ function EditActions({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | 
   }
   return (
     <>
-      <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass('primary')} no-underline max-phone:hidden`}>
+      <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} aria-label={t('board.edit')} className={LEADING_ACTION}>
         <Icon name="build" />
-        {t('board.edit')}
+        <ActionWords full={t('board.edit')} short={t('action.edit')} />
       </Link>
-      <Link to={newCardAddress(dashboard.id, location)} className={`${NAMED_ACTION} max-phone:hidden`}>
+      <Link to={newCardAddress(dashboard.id, location)} aria-label={t('board.add_card')} className={NAMED_ACTION}>
         <Icon name="plus" />
-        {t('board.add_card')}
+        <ActionWords full={t('board.add_card')} short={t('board.short_card')} />
       </Link>
     </>
   );
@@ -103,15 +104,14 @@ interface ActionsProps extends HeaderProps {
   onShareOpen: (open: boolean) => void;
 }
 
-/** What is used monthly or less, behind "…". */
-function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard }: ActionsProps & { copy: ReturnType<typeof useCopyLink> }) {
+/** What is used monthly or less, behind "…"; on a phone arranging too, which has no room in the row there. */
+function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard, phone }: ActionsProps & { copy: ReturnType<typeof useCopyLink>; phone: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const matchLayouts = () => void navigate(`/settings/metabase-layouts?dashboard=${String(dashboard.id)}`);
   const canReport = !privateBoard && dashboard.widgets.some(widget => isQueryCard(widget) && !widget.visual_config.pivot_levels);
   return (
-    // The menu's own trigger is sized for a tile; here it is one of the row's actions.
-    <div className="flex justify-center [&>div>button]:size-10 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full">
+    <div className={MORE_ACTION}>
       <DashboardMenu
         dashboard={dashboard}
         leading={(close) => (
@@ -126,7 +126,7 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard }: 
             )}
           </>
         )}
-        onArrange={() => onArrange('map')}
+        onArrange={phone ? () => onArrange('map') : undefined}
       />
     </div>
   );
@@ -136,6 +136,7 @@ function MoreMenu({ dashboard, admin, applied, onArrange, copy, privateBoard }: 
 function HeaderActions(props: ActionsProps) {
   const { dashboard, admin, tab, running, applied, saved, onArrange, exporter, shareOpen, onShareOpen, privateBoard } = props;
   const copy = useCopyLink(tab);
+  const phone = useIsPhone();
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-2 max-phone:w-full">
       <span role="status" className="self-center text-label text-up empty:absolute">
@@ -144,7 +145,7 @@ function HeaderActions(props: ActionsProps) {
       {copy.notice}
       <div role="group" aria-label={t('dashboard.actions')} className={NAMED_ACTIONS}>
         {dashboard.can_build && <EditActions dashboard={dashboard} tab={tab} />}
-        {dashboard.can_build && dashboard.lock === null && (
+        {dashboard.can_build && dashboard.lock === null && !phone && (
           <button type="button" aria-label={t('arrange.menu')} title={t('arrange.menu')} onClick={() => onArrange('board')} className={NAMED_ACTION}>
             <Icon name="grid" />
             {t('board.arrange')}
@@ -159,7 +160,7 @@ function HeaderActions(props: ActionsProps) {
         {!privateBoard && <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} triggerClassName={NAMED_ACTION} />}
         {admin && !privateBoard && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} triggerClassName={NAMED_ACTION} />}
         {running.length > 0 && <BoardRefresh widgets={running} tabbed={tab !== null} />}
-        {dashboard.can_build && <MoreMenu {...props} copy={copy} />}
+        {dashboard.can_build && <MoreMenu {...props} copy={copy} phone={phone} />}
       </div>
     </div>
   );
@@ -177,7 +178,8 @@ export function BoardCrumbs({ dashboardId }: { dashboardId: number }) {
 }
 
 export function BoardDescription({ dashboard }: { dashboard: DashboardView }) {
-  return dashboard.description === '' ? null : <p className="mt-1 text-label text-pretty text-muted">{dashboard.description}</p>;
+  // As wide as what is beside it: a long description does not push the actions off the name's line.
+  return dashboard.description === '' ? null : <p className="mt-1 w-0 min-w-full text-label text-pretty text-muted">{dashboard.description}</p>;
 }
 
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
@@ -195,12 +197,14 @@ function BoardHeader(props: HeaderProps & { privateBoard: boolean }) {
     <>
       <BoardCrumbs dashboardId={dashboard.id} />
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        <div className={nameRoom(dashboard.title)}>
+        <div className={NAME_ROOM}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {/* A name on two lines keeps its star beside it. */}
-            <div className="flex min-w-0 items-center gap-x-3">
-              <h1 className="page-title min-w-0 wrap-anywhere">{dashboard.title}</h1>
-              <DashboardStar dashboard={dashboard} />
+            {/* The star follows the name's last word, also where the name takes two lines. */}
+            <div className="page-title min-w-0">
+              <h1 className="inline wrap-anywhere">{dashboard.title}</h1>
+              <span className="-my-2 ms-3 inline-block align-middle">
+                <DashboardStar dashboard={dashboard} />
+              </span>
             </div>
             {admin && !privateBoard && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>

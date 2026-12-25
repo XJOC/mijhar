@@ -1,4 +1,5 @@
 import type { CardAlerts, Widget } from '../../api/types';
+import { buttonClass } from '../../components/Button';
 import type { IconName } from '../../components/icons';
 import { t } from '../../i18n';
 import type { FileFormat } from '../export/receipt';
@@ -95,21 +96,29 @@ export interface CardToolState {
 const ACTION =
   'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm border border-transparent font-medium text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-nav-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
 
-/**
- * A named action in a page's row of them (a dashboard's head, a question's, the enlarged card's): icon and word,
- * quiet until hover; on phones an equal column with the icon over its word.
- */
-export const NAMED_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-center max-phone:text-label max-phone:whitespace-normal`;
+// On phones an action is a column of its row, the icon over its word.
+const COLUMN =
+  'max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-center max-phone:text-label max-phone:whitespace-normal';
 
-/** A row of them: on a phone one line of columns as wide as their words, which wrap before they leave the page. */
+/** A named action in a page's row of them (a dashboard's head, a question's, the enlarged card's): icon and word, quiet until hover. */
+export const NAMED_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control ${COLUMN}`;
+
+/** The one action that leads such a row: the page's primary. */
+export const LEADING_ACTION = `${buttonClass('primary')} me-1.5 no-underline max-phone:me-0 ${COLUMN}`;
+
+/** Around a menu's "…" in such a row: its own trigger is sized for a tile or a list, and here it is one of the actions. */
+export const MORE_ACTION =
+  'flex justify-center [&>div>button]:size-10 max-phone:min-w-11 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full';
+
+/**
+ * A row of them: on a phone one line of columns as wide as their words, which wrap before they leave the page. Six of
+ * them leave "refresh" no room to write its time, which its name still says.
+ */
 export const NAMED_ACTIONS =
-  'flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(0,auto)] max-phone:grid-flow-col max-phone:items-stretch';
+  'flex flex-wrap items-center gap-0.5 max-phone:grid max-phone:w-full max-phone:auto-cols-[minmax(0,auto)] max-phone:grid-flow-col max-phone:items-stretch max-phone:has-[>:nth-child(6)]:[&_time]:hidden';
 
-/**
- * The room a page's name asks for beside its actions, which keep their place while it has it. A long name would stand
- * in three lines in what a laptop leaves, so it asks for more and takes a line of its own there.
- */
-export const nameRoom = (name: string) => `min-w-0 grow ${name.length > 28 ? 'basis-96' : 'basis-60'}`;
+/** The room a page's name takes beside its actions: its own length on one line, past which the actions go under it. */
+export const NAME_ROOM = 'min-w-0 max-w-full grow';
 
 /** The same alone beside a title, or as one of a few choices: its icon and word stay on one line on phones too. */
 export const LINE_ACTION = `${ACTION} h-10 gap-1.75 px-2.75 text-control max-phone:h-11`;

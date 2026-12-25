@@ -71,13 +71,14 @@ function Panel({ dashboard, tab, arranging, children }: { dashboard: DashboardVi
     return <>{children}</>;
   }
   return (
-    // Arrange mode has no tab strip to be labelled by, and has the room above the board in its toolbar.
+    // Arrange mode has no tab strip to be labelled by. It has the room above the board in its toolbar, as filters have it
+    // under them; a strip that ends the bar has none.
     <div
       id={TAB_PANEL_ID}
       role="tabpanel"
       aria-labelledby={arranging ? undefined : tabButtonId(tab.id)}
       aria-label={`${dashboard.title}: ${tab.name}`}
-      className={arranging ? '' : 'mt-3.5'}
+      className={arranging || dashboard.filters.length > 0 ? '' : 'mt-3.5'}
     >
       {children}
     </div>
@@ -137,6 +138,8 @@ function ViewHead({ dashboard, shown, tab, missing, applied, linked, onApply, ad
         <HeadUntilChecked dashboard={dashboard} />
       )}
       <BoardBar title={dashboard.title}>
+        {tab !== null && !applied && <SkeletonBar className="h-field w-60" />}
+        {applied && tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} className={SPLIT_TABS} />}
         {dashboard.filters.length > 0 && (
           <FilterBar
             key={dashboard.id}
@@ -147,7 +150,6 @@ function ViewHead({ dashboard, shown, tab, missing, applied, linked, onApply, ad
             onApply={onApply}
           />
         )}
-        {applied && tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} className={SPLIT_TABS} />}
       </BoardBar>
       {dashboard.filters.length === 0 && tab === null && <div className="h-4.5" />}
       {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}

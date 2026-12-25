@@ -8,7 +8,7 @@ export const CHIP = `relative ${READ_ONLY_CHIP}`;
 /** A dashboard's own filter: taller on phones, where its name stands over its value (`ChipWords`). */
 export const FILTER_CHIP = `${CHIP} max-phone:h-13`;
 
-/** On phones two filters share a row, and one left over takes the whole of it. */
-export const FILTER_PLACE = 'min-w-0 max-phone:flex-[1_1_calc(50%-0.25rem)]';
+/** On phones as many share a row as their words allow, three of short ones, and what each row leaves is shared out. */
+export const FILTER_PLACE = 'min-w-0 max-phone:max-w-full max-phone:min-w-[30%] max-phone:grow';
 
 export const CHIP_VALUE = 'min-w-0 max-w-full truncate font-semibold';

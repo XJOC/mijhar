@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router';
 
 import type { Question } from '../../api/types';
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
-import { buttonClass } from '../../components/Button';
 import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
 import { showToast } from '../../components/toast';
@@ -11,7 +10,8 @@ import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { RowMenu } from '../browse/RowMenu';
 import { modelSetupPath } from '../catalog/catalogRoute';
-import { NAMED_ACTION, NAMED_ACTIONS, nameRoom } from '../dashboards/cardTools';
+import { ActionWords } from '../dashboards/ActionWords';
+import { LEADING_ACTION, MORE_ACTION, NAME_ROOM, NAMED_ACTION, NAMED_ACTIONS } from '../dashboards/cardTools';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { LockButton, LockLine } from '../dashboards/Lock';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -38,32 +38,19 @@ function useMayAdd(question: Question): boolean {
 
 const lockReason = (question: Question) => t(question.lock === 'alerts' ? 'question.lock_alerts' : 'question.lock_public_link');
 
-/** A phone has room for one word under the icon. The control's name stays whole either way. */
-function Words({ full, short }: { full: string; short: string }) {
-  return (
-    <>
-      <span className="max-phone:hidden">{full}</span>
-      <span className="phone:hidden">{short}</span>
-    </>
-  );
-}
-
-// The primary button in the shape the row's other actions take on phones: the icon over its word.
-const PRIMARY = `${buttonClass('primary')} me-1.5 no-underline max-phone:me-0 max-phone:h-auto max-phone:min-h-12 max-phone:w-full max-phone:flex-col max-phone:gap-0.5 max-phone:px-1 max-phone:text-label`;
-
 /** "تعديل السؤال", the page's one primary, or its lock when a public link or an alert holds the question. */
 function EditAction({ question }: { question: Question }) {
   if (question.lock !== null) {
     return (
       <LockButton reason={lockReason(question)} className={`${NAMED_ACTION} text-muted`}>
-        <Words full={t('question.edit')} short={t('question.short_edit')} />
+        <ActionWords full={t('question.edit')} short={t('question.short_edit')} />
       </LockButton>
     );
   }
   return (
-    <Link to={`/questions/${String(question.id)}/edit`} aria-label={t('question.edit')} className={PRIMARY}>
+    <Link to={`/questions/${String(question.id)}/edit`} aria-label={t('question.edit')} className={LEADING_ACTION}>
       <Icon name="build" />
-      <Words full={t('question.edit')} short={t('question.short_edit')} />
+      <ActionWords full={t('question.edit')} short={t('question.short_edit')} />
     </Link>
   );
 }
@@ -102,8 +89,7 @@ function More({ question, onReview, onRemove }: Pick<ActionsProps, 'question' | 
   const navigate = useNavigate();
   const setup = useModelSetup(question);
   return (
-    // The menu's own trigger is sized for a row of a list; here it is one of the page's actions.
-    <div className="flex justify-center [&>div>button]:size-10 max-phone:items-stretch max-phone:[&>div]:w-full max-phone:[&>div>button]:h-full max-phone:[&>div>button]:w-full">
+    <div className={MORE_ACTION}>
       <RowMenu
         label={t('browse.actions_of').replace('{name}', question.title)}
         groups={[[
@@ -126,13 +112,13 @@ function Actions({ question, result, onAdd, onRemove, onReview }: ActionsProps) 
       {mayAdd && (
         <button type="button" aria-label={t('question.add_to_board')} onClick={onAdd} className={NAMED_ACTION}>
           <Icon name="gridPlus" />
-          <Words full={t('question.add_to_board')} short={t('question.short_add')} />
+          <ActionWords full={t('question.add_to_board')} short={t('question.short_add')} />
         </button>
       )}
       {result}
       <button type="button" aria-label={t('question.copy_link')} onClick={() => void copyLink()} className={NAMED_ACTION}>
         <Icon name="link" />
-        <Words full={t('question.copy_link')} short={t('question.short_link')} />
+        <ActionWords full={t('question.copy_link')} short={t('question.short_link')} />
       </button>
       {question.can_build && <More question={question} onReview={onReview} onRemove={onRemove} />}
     </div>
@@ -151,7 +137,7 @@ export function QuestionHeader({ question, result }: HeaderProps) {
         <Breadcrumbs items={crumbs} />
       </div>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        <h1 className={`page-title wrap-anywhere ${nameRoom(question.title)}`}>{question.title}</h1>
+        <h1 className={`page-title wrap-anywhere ${NAME_ROOM}`}>{question.title}</h1>
         <Actions question={question} result={result} onAdd={() => setActive('add')} onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
       </div>
       {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}

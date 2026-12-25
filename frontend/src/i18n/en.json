@@ -1017,6 +1017,7 @@
   "board.updated": "Updated",
   "board.edit": "Edit dashboard",
   "board.add_card": "Add card",
+  "board.short_card": "Card",
   "board.arrange": "Arrange",
   "board.share": "Share",
   "board.copy_link": "Copy link",
