@@ -1,9 +1,9 @@
-import type { BuilderCondition, BuilderJoin, BuilderSort } from '../../api/builder';
+import type { BuilderCondition, BuilderJoin } from '../../api/builder';
 import type { ColumnAction } from './columnActions';
 
 /**
- * Which picker or editor is open. An editor keeps its own copy of the choice until "تم", so closing it any
- * other way changes nothing. `join` is the related table a new condition's column came from: it joins the question
+ * Which picker or editor is open. What is picked in an editor changes the question at once. What is typed or ticked
+ * waits for "تم", so closing it any other way drops that alone. `join` is the related table a new condition's column came from: it joins the question
  * with the condition.
  */
 export type PanelState =
@@ -17,7 +17,8 @@ export type PanelState =
   | { kind: 'cond'; index: number | null; draft: BuilderCondition; join: BuilderJoin | null }
   | { kind: 'measure'; index: number }
   | { kind: 'break'; index: number }
-  | { kind: 'sort'; index: number | null; draft: BuilderSort }
+  | { kind: 'sort-add' }
+  | { kind: 'sort'; index: number }
   | { kind: 'limit' };
 
 /** The pill a panel belongs to, so that pill shows the open ring. */
@@ -41,7 +42,7 @@ export function pillKeyOf(state: PanelState | null): string | null {
     case 'break':
       return `breakdown:${String(state.index)}`;
     case 'sort':
-      return state.index === null ? null : `sort:${String(state.index)}`;
+      return `sort:${String(state.index)}`;
     case 'limit':
       return 'limit';
     default:

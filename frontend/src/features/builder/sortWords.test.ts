@@ -42,3 +42,11 @@ test('two of a kind are told apart by name, and an order by something gone keeps
   expect(sortWords({ by: column('created_at'), dir: 'desc' }, plain)).toBe(t('builder.first_newest'));
   expect(sortWords({ by: column('total'), dir: 'desc' }, plain)).toBe(`Order amount: ${t('builder.first_largest')}`);
 });
+
+test('an answer is ordered from its largest number, and along its months and names', () => {
+  const byMonth = saveBreakdown(summed, null, { column: column('created_at'), bucket: 'month', as: 'month' });
+  expect(sortTargets(env(byMonth)).map(({ key, dir }) => [key, dir])).toEqual([['r:sum', 'desc'], ['r:month', 'asc']]);
+  const starts = new Map(sortTargets(env(rows)).map(({ key, dir }) => [key, dir]));
+  expect(starts.get('c:orders.created_at')).toBe('desc');
+  expect(starts.get('c:orders.status')).toBe('asc');
+});

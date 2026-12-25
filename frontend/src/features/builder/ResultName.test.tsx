@@ -16,11 +16,11 @@ vi.mock('./Panel', async (original) => ({
 }));
 
 const nothing = () => undefined;
-const closed = { anchor: null, index: 0, onSave: nothing, onRemove: nothing, onClose: nothing };
+const closed = { anchor: null, index: 0, onChange: nothing, onRemove: nothing, onClose: nothing };
 const editor = (def: BuilderDef, panel: ReactNode) => renderToStaticMarkup(inBuilder(def, panel));
-const measured = (measure: BuilderMeasure) => editor({ ...bareDef(), measures: [measure] }, <MeasurePanel {...closed} initial={measure} />);
+const measured = (measure: BuilderMeasure) => editor({ ...bareDef(), measures: [measure] }, <MeasurePanel {...closed} measure={measure} />);
 const split = (breakdown: BuilderBreakdown, more: Partial<BuilderDef> = {}) =>
-  editor({ ...bareDef(), breakdowns: [breakdown], ...more }, <BreakdownPanel {...closed} initial={breakdown} />);
+  editor({ ...bareDef(), breakdowns: [breakdown], ...more }, <BreakdownPanel {...closed} breakdown={breakdown} />);
 
 const total = { table: 'orders', name: 'total' };
 const day = { table: 'orders', name: 'created_at' };

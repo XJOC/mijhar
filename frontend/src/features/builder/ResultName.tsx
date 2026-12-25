@@ -9,14 +9,17 @@ import { textProblem } from './fieldProblems';
 import { Field, FieldError } from './Options';
 
 /** "الاسم في النتيجة": what the answer calls a choice. It says the choice's own words until somebody writes others. */
-export function useResultName(initial: BuilderMeasure | BuilderBreakdown, words: string, taken: readonly string[]) {
+export function useResultName(choice: BuilderMeasure | BuilderBreakdown, words: string, taken: readonly string[]) {
   const { kept } = useBuilderEnv();
-  const [text, setText] = useState(isWritten(initial) ? initial.as : null);
+  const written = isWritten(choice) ? choice.as : null;
+  const [text, setText] = useState(written);
   const typed = text?.trim() ?? '';
   const problem = typed === '' ? null : taken.includes(typed) ? 'builder.err.duplicate' : textProblem('name', typed);
   return {
     ready: problem === null,
-    toSave: (byDefault: string) => nameToSave(typed, initial, byDefault, kept),
+    toSave: (byDefault: string) => nameToSave(typed, choice, byDefault, kept),
+    /** The name it goes by while other things about it are picked: what is typed here waits for "تم". */
+    standing: (byDefault: string) => nameToSave(written ?? '', choice, byDefault, kept),
     field: (
       <>
         <Field label={t('builder.result_name')}>

@@ -1030,7 +1030,6 @@
   "builder.sort_by": "Ölçüt",
   "builder.sort_desc": "Azalan",
   "builder.sort_dir": "Yön",
-  "builder.sort_hint": "Sınırla birlikte \"ilk 10\" haline gelir: azalan şekilde sıralayın, ardından 10 ile sınırlayın.",
   "builder.sort_none": "Sıralanacak bir şey yok.",
   "builder.sort_title": "Sırala",
   "builder.source_filter": "Bir pano filtresinden",

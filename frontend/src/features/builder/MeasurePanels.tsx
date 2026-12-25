@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import type { BuilderMeasure, ColumnMeasure, ColumnRef } from '../../api/builder';
 import { t } from '../../i18n';
 import { useBuilderEnv, type BuilderEnv } from './BuilderContext';
@@ -46,8 +44,8 @@ export function MeasureFnPanel({ anchor, onPick, onClose }: MeasureFnProps) {
 interface MeasurePanelProps {
   anchor: HTMLElement | null;
   index: number;
-  initial: BuilderMeasure;
-  onSave: (measure: BuilderMeasure) => void;
+  measure: BuilderMeasure;
+  onChange: (measure: BuilderMeasure) => void;
   onRemove: () => void;
   onClose: () => void;
 }
@@ -64,12 +62,13 @@ export function keptColumn(options: readonly ColumnRef[], current: ColumnRef | u
 
 function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; current: ColumnRef; onPick: (ref: ColumnRef) => void }) {
   const { def, labels } = useBuilderEnv();
+  const at = options.findIndex((ref) => sameRef(ref, current));
   return (
     <Field label={t('builder.measure_column')}>
       {(id) => (
         <select
           id={id}
-          value={options.findIndex((ref) => sameRef(ref, current))}
+          value={at < 0 ? '' : at}
           onChange={(event) => {
             const picked = options[Number(event.target.value)];
             if (picked !== undefined) {
@@ -78,6 +77,7 @@ function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; cur
           }}
           className={SELECT_CLASS}
         >
+          {at < 0 && <option value="" disabled />}
           {options.map((ref, position) => (
             <option key={position} value={position}>
               {refWords(ref, def, labels)}
@@ -89,26 +89,31 @@ function MeasureColumn({ options, current, onPick }: { options: ColumnRef[]; cur
   );
 }
 
-/** The editor of a measure: the function, the column, and what the answer calls it. */
-export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onClose }: MeasurePanelProps) {
+/** The editor of a measure: the function and the column, which change the answer as they are picked, and its name in it. */
+export function MeasurePanel({ anchor, index, measure, onChange, onRemove, onClose }: MeasurePanelProps) {
   const env = useBuilderEnv();
   const taken = takenResultNames(env.def, { measure: index });
-  const [measure, setMeasure] = useState<BuilderMeasure>(initial);
-  const name = useResultName(initial, measureWords(measure, env.def, env), taken);
-  const options = measure.fn === 'count' ? [] : columnOptions(env, measure.fn);
-  const ready = name.ready && (measure.fn === 'count' || options.some((ref) => sameRef(ref, measure.column)));
+  const name = useResultName(measure, measureWords(measure, env.def, env), taken);
+  const current = 'column' in measure ? measure.column : undefined;
+  // One that no column here fits is not offered.
+  const fns = MEASURE_FNS.filter((fn) => fn === 'count' || fn === measure.fn || columnOptions(env, fn).length > 0);
+  const pick = (next: BuilderMeasure) => onChange({ ...next, as: name.standing(defaultMeasureName(next, taken)) });
   const changeFn = (fn: MeasureFn) => {
-    const column = fn === 'count' ? undefined : keptColumn(columnOptions(env, fn), 'column' in measure ? measure.column : undefined);
-    setMeasure(fn === 'count' || column === undefined ? { fn: 'count', as: measure.as } : { fn, column, as: measure.as });
+    const column = fn === 'count' ? undefined : keptColumn(columnOptions(env, fn), current);
+    pick(fn === 'count' || column === undefined ? { fn: 'count', as: measure.as } : { fn, column, as: measure.as });
   };
-  const done = () => ready && onSave({ ...measure, as: name.toSave(defaultMeasureName(measure, taken)) });
+  const done = () => {
+    if (!name.ready) return;
+    onChange({ ...measure, as: name.toSave(defaultMeasureName(measure, taken)) });
+    onClose();
+  };
   return (
     <Panel title={t(STEP_TITLE.measure)} anchor={anchor} onClose={onClose} onDone={done}>
       <PanelBody>
         <Field label={t('builder.measure_fn')}>
           {(id) => (
             <select id={id} value={measure.fn} onChange={(event) => changeFn(event.target.value as MeasureFn)} className={SELECT_CLASS}>
-              {MEASURE_FNS.map((fn) => (
+              {fns.map((fn) => (
                 <option key={fn} value={fn}>
                   {fnWord(fn)}
                 </option>
@@ -116,10 +121,10 @@ export function MeasurePanel({ anchor, index, initial, onSave, onRemove, onClose
             </select>
           )}
         </Field>
-        {measure.fn !== 'count' && <MeasureColumn options={options} current={measure.column} onPick={(column) => setMeasure({ ...measure, column })} />}
+        {measure.fn !== 'count' && <MeasureColumn options={columnOptions(env, measure.fn)} current={measure.column} onPick={(column) => pick({ ...measure, column })} />}
         {name.field}
       </PanelBody>
-      <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!ready} />
+      <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!name.ready} />
     </Panel>
   );
 }

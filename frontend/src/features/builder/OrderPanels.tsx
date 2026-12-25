@@ -3,47 +3,62 @@ import { useState } from 'react';
 import type { BuilderSort } from '../../api/builder';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
-import { Field, FieldError, FullSegmented, MONO_INPUT, SELECT_CLASS } from './Options';
+import { Field, FieldError, FullSegmented, MONO_INPUT, OptionRow, SELECT_CLASS } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
-import { firstWord, sortKey, sortTargets } from './sortWords';
+import { firstWord, sortKey, sortTargets, type SortTarget } from './sortWords';
+import { UsedMark } from './ui';
 import { LIMITS } from './validateText';
 
-interface SortPanelProps {
+interface SortPickProps {
   anchor: HTMLElement | null;
-  /** null for a new sort. */
-  index: number | null;
-  initial: BuilderSort;
-  onSave: (sort: BuilderSort) => void;
-  onRemove?: () => void;
+  onPick: (target: SortTarget) => void;
   onClose: () => void;
 }
 
-/** One sort: by a result of the summary (or a column), in one direction. "Top 10" is a descending sort and a limit. */
-export function SortPanel({ anchor, index, initial, onSave, onRemove, onClose }: SortPanelProps) {
+/** What the results can be put in order by, the numbers first. The one picked orders them at once. */
+export function SortPickPanel({ anchor, onPick, onClose }: SortPickProps) {
   const env = useBuilderEnv();
-  const targets = sortTargets(env);
-  // A new sort starts on the first thing it can be by.
-  const [draft, setDraft] = useState<BuilderSort>(() =>
-    targets.some((target) => target.key === sortKey(initial.by)) ? initial : { ...initial, by: targets[0]?.by ?? initial.by },
-  );
-  const chosen = targets.find((target) => target.key === sortKey(draft.by));
-  const done = () => chosen !== undefined && onSave(draft);
+  const used = env.def.sort.map((sort) => sortKey(sort.by));
   return (
-    <Panel title={t('builder.sort_title')} anchor={anchor} onClose={onClose} onDone={done}>
+    <Panel title={`${t('shelf.sort')}…`} anchor={anchor} onClose={onClose}>
+      <PanelBody>
+        <div>
+          {sortTargets(env).map((target) => (
+            <OptionRow key={target.key} onPick={() => onPick(target)}>
+              <span className="min-w-0 flex-1 wrap-anywhere">{target.text}</span>
+              {used.includes(target.key) && <UsedMark />}
+            </OptionRow>
+          ))}
+        </div>
+      </PanelBody>
+    </Panel>
+  );
+}
+
+interface SortPanelProps {
+  anchor: HTMLElement | null;
+  sort: BuilderSort;
+  onChange: (sort: BuilderSort) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}
+
+/** One order: by a result of the summary (or a column), from one of its ends. Each pick orders the answer at once. */
+export function SortPanel({ anchor, sort, onChange, onRemove, onClose }: SortPanelProps) {
+  const targets = sortTargets(useBuilderEnv());
+  const chosen = targets.find((target) => target.key === sortKey(sort.by));
+  const changeBy = (key: string) => {
+    const next = targets.find((target) => target.key === key);
+    if (next !== undefined) onChange({ by: next.by, dir: next.dir });
+  };
+  return (
+    <Panel title={t('builder.sort_title')} anchor={anchor} onClose={onClose}>
       <PanelBody>
         <Field label={t('builder.sort_by')}>
           {(id) => (
-            <select
-              id={id}
-              value={chosen?.key ?? ''}
-              onChange={(event) => {
-                const next = targets.find((target) => target.key === event.target.value);
-                if (next !== undefined) {
-                  setDraft({ ...draft, by: next.by });
-                }
-              }}
-              className={SELECT_CLASS}
-            >
+            <select id={id} value={chosen?.key ?? ''} onChange={(event) => changeBy(event.target.value)} className={SELECT_CLASS}>
+              {/* What it was by is gone, and no other stands in for it until one is picked. */}
+              {chosen === undefined && <option value="" disabled />}
               {targets.map((target) => (
                 <option key={target.key} value={target.key}>
                   {target.text}
@@ -52,16 +67,17 @@ export function SortPanel({ anchor, index, initial, onSave, onRemove, onClose }:
             </select>
           )}
         </Field>
-        <FullSegmented
-          label={t('builder.sort_dir')}
-          value={draft.dir}
-          options={(['desc', 'asc'] as const).map((dir) => ({ value: dir, label: firstWord(chosen?.kind ?? 'other', dir) }))}
-          onChange={(dir) => setDraft({ ...draft, dir })}
-        />
-        <p className="px-3 text-label text-muted text-pretty">{t('builder.sort_hint')}</p>
-        {index !== null && targets.length === 0 && <FieldError>{t('builder.sort_none')}</FieldError>}
+        {chosen !== undefined && (
+          <FullSegmented
+            label={t('builder.sort_dir')}
+            value={sort.dir}
+            options={(['desc', 'asc'] as const).map((dir) => ({ value: dir, label: firstWord(chosen.kind, dir) }))}
+            onChange={(dir) => onChange({ ...sort, dir })}
+          />
+        )}
+        {targets.length === 0 && <FieldError>{t('builder.sort_none')}</FieldError>}
       </PanelBody>
-      <PanelFooter {...(onRemove === undefined ? {} : { onRemove })} onDone={done} doneDisabled={chosen === undefined} />
+      <PanelFooter onRemove={onRemove} onDone={onClose} />
     </Panel>
   );
 }

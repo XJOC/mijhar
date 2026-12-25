@@ -124,7 +124,7 @@ export function SortStep({ openKey, onOpen, missing }: StepProps) {
         {def.sort.map((sort, index) => {
           const key = `sort:${String(index)}`;
           return (
-            <Pill key={key} select linkKey={key} open={openKey === key} bad={gone.has(key)} onOpen={(anchor) => onOpen({ kind: 'sort', index, draft: sort }, anchor)}>
+            <Pill key={key} select linkKey={key} open={openKey === key} bad={gone.has(key)} onOpen={(anchor) => onOpen({ kind: 'sort', index }, anchor)}>
               <SortWords sort={sort} gone={gone.has(key)} />
             </Pill>
           );
@@ -135,7 +135,7 @@ export function SortStep({ openKey, onOpen, missing }: StepProps) {
           </Pill>
         )}
         {more && (
-          <AddButton look={def.sort.length > 0 ? 'mark' : 'words'} onOpen={(anchor) => onOpen({ kind: 'sort', index: null, draft: { by: { result: '' }, dir: 'desc' } }, anchor)}>
+          <AddButton look={def.sort.length > 0 ? 'mark' : 'words'} onOpen={(anchor) => onOpen(ops.hasSummary(def) ? { kind: 'sort-add' } : { kind: 'pick', action: { zone: 'sort', more: true } }, anchor)}>
             {t(def.sort.length > 0 ? 'desk.sort_another' : 'builder.sort_add')}
           </AddButton>
         )}

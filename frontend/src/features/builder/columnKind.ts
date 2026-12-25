@@ -19,6 +19,11 @@ export function columnKind(typeName: string): ColumnKind {
   return DATES.includes(name) ? 'date' : 'other';
 }
 
+/** The end an order by such a column starts from: the largest, the newest, and names from their first letter. */
+export function firstDir(kind: ColumnKind): 'asc' | 'desc' {
+  return kind === 'text' ? 'asc' : 'desc';
+}
+
 /** `DECIMAL` columns hold amounts of money in this product; floats do not. */
 export function isDecimal(typeName: string): boolean {
   const name = typeName.trim().toLowerCase();

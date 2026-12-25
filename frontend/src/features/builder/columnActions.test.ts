@@ -52,6 +52,18 @@ describe('applyColumnAction', () => {
     expect('def' in average && average.def.measures.map((measure) => measure.fn)).toEqual(['sum', 'avg']);
   });
 
+  it('sorts from the end a person looks at first, and turns an order the question already has', () => {
+    const sorted = (name: string) => applyColumnAction(orders, schema, own(name), { zone: 'sort' });
+    const by = (name: string, dir: 'asc' | 'desc') => ({ def: { ...orders, sort: [{ by: own(name).ref, dir }] } });
+    expect(sorted('total')).toEqual(by('total', 'desc'));
+    expect(sorted('status')).toEqual(by('status', 'asc'));
+    const named = by('status', 'asc').def;
+    expect(applyColumnAction(named, schema, own('status'), { zone: 'sort' })).toEqual({ open: { kind: 'sort', index: 0 } });
+    // Another column is the order now, and one more settles the ties of the first.
+    expect(applyColumnAction(named, schema, own('total'), { zone: 'sort' })).toEqual(by('total', 'desc'));
+    expect(applyColumnAction(named, schema, own('total'), { zone: 'sort', more: true })).toEqual({ def: { ...named, sort: [...named.sort, ...by('total', 'desc').def.sort] } });
+  });
+
   it('asks for the value of a condition and changes nothing yet', () => {
     const result = applyColumnAction(orders, schema, own('status'), { zone: 'condition' });
     expect('open' in result && result.open.kind).toBe('cond');

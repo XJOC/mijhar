@@ -11,8 +11,9 @@ import { ConditionPanel } from './ConditionPanel';
 import * as ops from './defOps';
 import { JoinAddPanel, JoinEditPanel } from './JoinPanels';
 import { MeasureFnPanel, MeasurePanel } from './MeasurePanels';
-import { LimitPanel, SortPanel } from './OrderPanels';
+import { LimitPanel, SortPanel, SortPickPanel } from './OrderPanels';
 import type { PanelState } from './panelState';
+import { sortKey, type SortTarget } from './sortWords';
 import { rowsOf } from './starters';
 import { TablePanel } from './TablePanel';
 import type { ValueSuggestions } from './useValueSuggestions';
@@ -27,7 +28,7 @@ export interface OpenState {
 interface RouterProps {
   open: OpenState;
   setOpen: Dispatch<SetStateAction<OpenState | null>>;
-  /** The question changed: a panel's "تم" or its "إزالة". */
+  /** The question changed: a pick, a panel's "تم" or its "إزالة". */
   onDef: (def: BuilderDef) => void;
   suggestions: ValueSuggestions;
 }
@@ -35,13 +36,19 @@ interface RouterProps {
 /** What the panels of one flow share: how to move to another panel from the same pill, and how to finish. */
 function useFlow({ open, setOpen, onDef }: RouterProps) {
   const env = useBuilderEnv();
+  const change = (next: BuilderDef) => {
+    // "تم" over what nobody touched is no step to undo.
+    if (JSON.stringify(next) !== JSON.stringify(env.def)) onDef(next);
+  };
   return {
     env,
     anchor: open.anchor,
     go: (state: PanelState) => setOpen({ state, anchor: open.anchor }),
     close: () => setOpen(null),
+    /** The answer follows, and the panel stays for more. */
+    change,
     done: (next: BuilderDef) => {
-      onDef(next);
+      change(next);
       setOpen(null);
     },
   };
@@ -134,7 +141,7 @@ function DataPanels(props: RouterProps) {
 
 /** The editors of a condition, a measure and a breakdown. */
 function ChoicePanels(props: RouterProps) {
-  const { env, anchor, go, close, done } = useFlow(props);
+  const { env, anchor, go, close, change, done } = useFlow(props);
   const { def } = env;
   const { state } = props.open;
   switch (state.kind) {
@@ -159,8 +166,8 @@ function ChoicePanels(props: RouterProps) {
         <MeasurePanel
           anchor={anchor}
           index={index}
-          initial={measure}
-          onSave={(next) => done(ops.saveMeasure(def, index, next))}
+          measure={measure}
+          onChange={(next) => change(ops.saveMeasure(def, index, next))}
           onRemove={() => done(ops.removeMeasure(def, index))}
           onClose={close}
         />
@@ -173,8 +180,8 @@ function ChoicePanels(props: RouterProps) {
         <BreakdownPanel
           anchor={anchor}
           index={index}
-          initial={breakdown}
-          onSave={(next, reading) => done(ops.withReading(ops.saveBreakdown(def, index, next), reading))}
+          breakdown={breakdown}
+          onChange={(next, reading) => change(ops.withReading(ops.saveBreakdown(def, index, next), reading))}
           onRemove={() => done(ops.removeBreakdown(def, index))}
           onClose={close}
         />
@@ -187,20 +194,22 @@ function ChoicePanels(props: RouterProps) {
 
 /** The sort and the limit of the last step. */
 function OrderingPanels(props: RouterProps) {
-  const { env, anchor, close, done } = useFlow(props);
+  const { env, anchor, go, close, change, done } = useFlow(props);
   const { def } = env;
   const { state } = props.open;
+  if (state.kind === 'sort-add') {
+    const pick = ({ key, by, dir }: SortTarget) => {
+      const index = def.sort.findIndex((sort) => sortKey(sort.by) === key);
+      if (index < 0) done(ops.saveSort(def, null, { by, dir }));
+      else go({ kind: 'sort', index });
+    };
+    return <SortPickPanel anchor={anchor} onPick={pick} onClose={close} />;
+  }
   if (state.kind === 'sort') {
-    const index = state.index;
-    return (
-      <SortPanel
-        anchor={anchor}
-        index={index}
-        initial={state.draft}
-        onSave={(sort) => done(ops.saveSort(def, index, sort))}
-        {...(index === null ? {} : { onRemove: () => done(ops.removeSort(def, index)) })}
-        onClose={close}
-      />
+    const { index } = state;
+    const sort = def.sort[index];
+    return sort === undefined ? null : (
+      <SortPanel anchor={anchor} sort={sort} onChange={(next) => change(ops.saveSort(def, index, next))} onRemove={() => done(ops.removeSort(def, index))} onClose={close} />
     );
   }
   if (state.kind === 'limit') {

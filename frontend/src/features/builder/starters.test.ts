@@ -32,18 +32,18 @@ test('a table opens on its newest rows, unless it has no date or is too large to
   expect(rowsOf('orders', schema).sort).toEqual([]);
 });
 
-test('the first order somebody asks for takes the place of the opening one, and a later one joins it', () => {
+test('an order somebody asks for takes the place of the opening one, and one more joins it', () => {
   const schema = shopSchema();
   const opened = rowsOf('orders', schema);
-  const by = (def: typeof opened, name: string) => {
-    const next = applyColumnAction(def, schema, { ref: { table: 'orders', name }, join: null }, { zone: 'sort' });
+  const by = (def: typeof opened, name: string, more = false) => {
+    const next = applyColumnAction(def, schema, { ref: { table: 'orders', name }, join: null }, { zone: 'sort', more });
     return 'def' in next ? next.def : def;
   };
   expect(inOpeningOrder(opened, schema)).toBe(true);
   const once = by(opened, 'total');
   expect(once.sort).toEqual([{ by: { table: 'orders', name: 'total' }, dir: 'desc' }]);
   expect(inOpeningOrder(once, schema)).toBe(false);
-  expect(by(once, 'status').sort).toHaveLength(2);
+  expect(by(once, 'status', true).sort).toHaveLength(2);
   // A number put in place of the rows takes their order along.
   expect(saveMeasure(opened, null, { fn: 'count', as: 'n' }).sort).toEqual([]);
 });

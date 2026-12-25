@@ -1030,7 +1030,6 @@
   "builder.sort_by": "Nach",
   "builder.sort_desc": "Absteigend",
   "builder.sort_dir": "Richtung",
-  "builder.sort_hint": "Mit dem Limit wird daraus eine „Top 10“: absteigend sortieren, dann auf 10 limitieren.",
   "builder.sort_none": "Es gibt nichts zum Sortieren.",
   "builder.sort_title": "Sortieren",
   "builder.source_filter": "Aus einem Dashboard-Filter",

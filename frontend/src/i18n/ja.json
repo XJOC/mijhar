@@ -1005,7 +1005,6 @@
   "builder.sort_by": "並べ替え基準：",
   "builder.sort_desc": "降順",
   "builder.sort_dir": "順序",
-  "builder.sort_hint": "上限と組み合わせると「上位10件」になります（降順に並べ替えて10件に制限）。",
   "builder.sort_none": "並べ替えの対象がありません。",
   "builder.sort_title": "並べ替え",
   "builder.source_filter": "ダッシュボードフィルターから",

@@ -1,12 +1,12 @@
 import type { BuilderBreakdown, BuilderDef, BuilderJoin, ColumnMeasure, ColumnRef } from '../../api/builder';
 import type { Schema } from '../../api/types';
 import { columnInfo, type ColumnInfo } from './columnInfo';
+import { firstDir } from './columnKind';
 import { defaultCondition } from './conditionModel';
 import { defaultBreakdownName, defaultMeasureName } from './defaultNames';
 import { hasSummary, saveBreakdown, saveJoin, saveMeasure, saveSort, takenResultNames } from './defOps';
 import type { PanelState } from './panelState';
 import { isTableColumnRef, sameRef } from './refs';
-import { inOpeningOrder } from './starters';
 
 // What a column does when a step picks it and when its head is pressed over the rows. Both read this one table, so
 // the two ways never disagree.
@@ -18,7 +18,8 @@ export type ColumnAction =
   | { zone: 'measure'; fn: ColumnMeasure['fn'] }
   | { zone: 'breakdown' }
   | { zone: 'condition' }
-  | { zone: 'sort' };
+  /** `more` settles the ties of the orders the question has. Any other takes their place. */
+  | { zone: 'sort'; more?: boolean };
 
 /** A column the person picked, with the join that must come with it when its table is only related. */
 export interface PickedColumn {
@@ -85,9 +86,7 @@ function chosenEditor(def: BuilderDef, column: PickedColumn, action: ColumnActio
   const index = chosenAt(def, column, action);
   if (index < 0) return null;
   if (action.zone === 'measure') return { kind: 'measure', index };
-  if (action.zone === 'breakdown') return { kind: 'break', index };
-  const sort = def.sort[index];
-  return sort === undefined ? null : { kind: 'sort', index, draft: sort };
+  return { kind: action.zone === 'breakdown' ? 'break' : 'sort', index };
 }
 
 /** A count reads no column, so nothing is left to pick. */
@@ -116,7 +115,6 @@ export function applyColumnAction(def: BuilderDef, schema: Schema, column: Picke
     case 'condition':
       return { open: { kind: 'cond', index: null, draft: defaultCondition(ref, kind), join } };
     case 'sort':
-      // The first order anyone asks for takes the place of the one the rows opened in, or it would only settle ties.
-      return { def: saveSort(inOpeningOrder(def, schema) ? { ...joined, sort: [] } : joined, null, { by: ref, dir: 'desc' }) };
+      return { def: saveSort(action.more === true ? joined : { ...joined, sort: [] }, null, { by: ref, dir: firstDir(kind) }) };
   }
 }

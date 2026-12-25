@@ -1055,7 +1055,6 @@
   "builder.sort_by": "Por",
   "builder.sort_desc": "Descendente",
   "builder.sort_dir": "Dirección",
-  "builder.sort_hint": "Con el límite se convierte en un «top 10»: ordene de forma descendente y limite a 10.",
   "builder.sort_none": "No hay nada por lo que ordenar.",
   "builder.sort_title": "Ordenación",
   "builder.source_filter": "Desde un filtro del panel",

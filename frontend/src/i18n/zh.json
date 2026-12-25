@@ -1005,7 +1005,6 @@
   "builder.sort_by": "排序依据",
   "builder.sort_desc": "降序",
   "builder.sort_dir": "方向",
-  "builder.sort_hint": "配合行数限制可实现“前 10 项”：按降序排序，然后限制为 10 行。",
   "builder.sort_none": "没有可排序的项。",
   "builder.sort_title": "排序",
   "builder.source_filter": "来自仪表板筛选器",

@@ -21,9 +21,10 @@ interface ColumnPanelProps {
   onClose: () => void;
 }
 
-/** The sentence the picked column ends: "مجموع…", "قسّم حسب…". */
+/** The sentence the picked column ends: "مجموع…", "قسّم حسب…", "رتّب حسب…". */
 function sentence(action: ColumnAction): string {
-  return `${action.zone === 'measure' ? fnWord(action.fn) : t(STEP_TITLE[action.zone])}…`;
+  if (action.zone === 'measure') return `${fnWord(action.fn)}…`;
+  return `${t(action.zone === 'sort' ? 'shelf.sort' : STEP_TITLE[action.zone])}…`;
 }
 
 interface ColumnsProps extends Pick<ColumnPanelProps, 'action' | 'onPick'> {

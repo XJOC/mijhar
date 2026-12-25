@@ -1055,7 +1055,6 @@
   "builder.sort_by": "Par",
   "builder.sort_desc": "Décroissant",
   "builder.sort_dir": "Sens",
-  "builder.sort_hint": "Avec la limite, cela devient un « top 10 » : tri décroissant, puis limite à 10.",
   "builder.sort_none": "Aucun élément sur lequel trier.",
   "builder.sort_title": "Tri",
   "builder.source_filter": "Depuis un filtre de tableau de bord",

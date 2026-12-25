@@ -1080,7 +1080,6 @@
   "builder.sort_by": "По",
   "builder.sort_desc": "По убыванию",
   "builder.sort_dir": "Направление",
-  "builder.sort_hint": "С лимитом получается «топ-10»: сортировка по убыванию с ограничением в 10 строк.",
   "builder.sort_none": "Нет столбцов для сортировки.",
   "builder.sort_title": "Сортировка",
   "builder.source_filter": "Из фильтра дашборда",

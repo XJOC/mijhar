@@ -1760,7 +1760,6 @@
   "builder.first_a": "من أ إلى ي",
   "builder.first_z": "من ي إلى أ",
   "builder.sort_dir": "الاتجاه",
-  "builder.sort_hint": "مع حدّ للنتائج يصير «أعلى 10» مثلاً: الأكبر أولاً، ثم أول 10.",
   "builder.sort_none": "لا شيء يُرتَّب به.",
   "builder.sort_title": "الترتيب",
   "builder.source_filter": "من فلتر اللوحة",
