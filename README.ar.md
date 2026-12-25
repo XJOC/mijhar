@@ -36,10 +36,10 @@
 
 مِجهَر [مفتوح المصدر](LICENSE) و**مجاني مهما كان عدد المستخدمين**. ما زال الاسم الإنجليزي Mijhar يظهر في واجهة الإصدار ٢٫١٢ وأدلة التثبيت. يبقى اسم الملف التنفيذي وصورة Docker هو `mijhar`.
 
-لتثبيت [الإصدار ٢٫١٢٫٢](https://github.com/XJOC/mijhar/releases/tag/v2.12.2) على جهازك، شغّل [Docker Desktop](https://www.docker.com/products/docker-desktop/). إذا كانت قاعدتك **MySQL أو MariaDB** فنفّذ الأمر أدناه. مع [SQLite](docs/deploy/install.md#11-sqlite-databases) استخدم أمر الدليل لإتاحة الملف للحاوية وتمرير مساره عند التشغيل. مع [PostgreSQL](docs/deploy/install.md#3-settings-file) ضع رابط الاتصال في متغيّر البيئة `SALES_DB_URL` وأضف `-e SALES_DB_URL` قبل اسم الصورة في الأمر.
+لتثبيت [الإصدار ٢٫١٢٫٣](https://github.com/XJOC/mijhar/releases/tag/v2.12.3) على جهازك، شغّل [Docker Desktop](https://www.docker.com/products/docker-desktop/). إذا كانت قاعدتك **MySQL أو MariaDB** فنفّذ الأمر أدناه. مع [SQLite](docs/deploy/install.md#11-sqlite-databases) استخدم أمر الدليل لإتاحة الملف للحاوية وتمرير مساره عند التشغيل. مع [PostgreSQL](docs/deploy/install.md#3-settings-file) ضع رابط الاتصال في متغيّر البيئة `SALES_DB_URL` وأضف `-e SALES_DB_URL` قبل اسم الصورة في الأمر.
 
 ```sh
-docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.2
+docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:v2.12.3
 ```
 
 1. افتح <http://localhost:8080> بالعنوان نفسه. أنشئ حساب المدير باسمك وبريدك وكلمة مرور من 10 إلى 128 حرفًا.
@@ -78,7 +78,7 @@ docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v m
 
 ## الترقية إلى ٢٫١٢
 
-[٢٫١٢٫٢](docs/releases/v2.12.2.md) تفتح اللوحات أسرع، وتبقى ذاكرتها بعد الحمل عند نحو نصف ما كانت. و[٢٫١٢٫١](docs/releases/v2.12.1.md) تسد ثغرات في فحص استعلامات SQL، وتمنع استعلامًا طويلًا أو معقدًا من إيقاف الخادم. الترقية من ٢٫١٢٫٠ أو ٢٫١٢٫١ بلا ترحيل. من إصدار أقدم: [انسخ قاعدة التطبيق احتياطيًا](docs/deploy/backup.md) واحفظ مفتاح التشفير والإعدادات على حدة قبل تشغيل الخادم أو تجربة الاستيراد. كلاهما قد يطبّق الترحيل ٠٣٠. [الترقية إلى ٢٫١٢٫٠ والرجوع](docs/releases/v2.12.0.md) · [٢٫١١٫٠](docs/releases/v2.11.0.md) · [٢٫١٠٫٠](docs/releases/v2.10.0.md) · [الإصدارات الأقدم](docs/releases/history.md)
+[٢٫١٢٫٣](docs/releases/v2.12.3.md) تُبقي أعمدة الجدول المخفية خارج البريد وملفات PDF، وتصلح محرر التنبيه ومراجعة المسودات. و[٢٫١٢٫٢](docs/releases/v2.12.2.md) تفتح اللوحات أسرع، وتبقى ذاكرتها بعد الحمل عند نحو نصف ما كانت. و[٢٫١٢٫١](docs/releases/v2.12.1.md) تسد ثغرات في فحص استعلامات SQL، وتمنع استعلامًا طويلًا أو معقدًا من إيقاف الخادم. الترقية من أي إصدار ٢٫١٢ بلا ترحيل. من إصدار أقدم: [انسخ قاعدة التطبيق احتياطيًا](docs/deploy/backup.md) واحفظ مفتاح التشفير والإعدادات على حدة قبل تشغيل الخادم أو تجربة الاستيراد. كلاهما قد يطبّق الترحيل ٠٣٠. [الترقية إلى ٢٫١٢٫٠ والرجوع](docs/releases/v2.12.0.md) · [٢٫١١٫٠](docs/releases/v2.11.0.md) · [٢٫١٠٫٠](docs/releases/v2.10.0.md) · [الإصدارات الأقدم](docs/releases/history.md)
 
 ## كتابة الأسئلة واللوحات بمساعدك
 

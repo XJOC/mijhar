@@ -8,7 +8,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::error::StoreError;
-pub use crate::table_columns::TableColumn;
+use crate::models::ChartType;
+pub use crate::table_columns::{TableColumn, shown_columns};
 
 mod analytics;
 
@@ -107,7 +108,8 @@ pub struct VisualConfig {
     pub first_is_total: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_total: Option<bool>,
-    /// Display only. SQL, sorting, exported values and drill keys keep the original names.
+    /// Display only, for the page and for what pictures it: a message and a PDF. SQL, sorting,
+    /// data files and drill keys keep the original names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_columns: Vec<TableColumn>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -116,6 +118,18 @@ pub struct VisualConfig {
     pub pivot_levels: Option<PivotLevels>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<PeriodConfig>,
+}
+
+impl VisualConfig {
+    /// What a card of `kind` does to the columns of its result: only a table
+    /// shows these settings, and a card keeps them when its type changes.
+    pub fn column_settings(&self, kind: ChartType) -> &[TableColumn] {
+        if kind == ChartType::Table {
+            &self.table_columns
+        } else {
+            &[]
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

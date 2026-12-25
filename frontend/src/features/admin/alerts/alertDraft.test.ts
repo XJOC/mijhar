@@ -1,9 +1,14 @@
-import { expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import type { Alert, VisualConfig } from '../../../api/types';
 import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, sentLimit, toBody, underWithToday, type CardRef } from './alertDraft';
 
 const VISUAL: VisualConfig = { x: 'day', y: ['revenue'], money: ['revenue'] };
+
+const SAVED: Alert = {
+  id: 3, widget_id: 41, card_title: 'c', dashboard_id: 100, filter_labels: {}, name: 'a', value: {}, op: 'gt', limit: '10.500', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
+  recipients: [], paused: false, state: 'ok', state_since: null, last_value: null, last_checked_at: null, last_error_code: null, next_check_at: null,
+};
 
 function card(chart_type: CardRef['chart_type'], title = 'الطلبات الملغاة'): CardRef {
   return { id: 41, dashboard_id: 11, project_id: 1, title, chart_type, visual_config: VISUAL };
@@ -63,6 +68,44 @@ test('the limit is a decimal after thousands separators, spaces and Arabic-Indic
   expect(isLimit('')).toBe(false);
   expect(isLimit('1e3')).toBe(false);
   expect(isLimit('abc')).toBe(false);
+});
+
+test('a decimal sign of another language is read as one where no thousands follow it', () => {
+  for (const typed of ['1250,5', '1.250,5', '1,250.5', '1250.5', '\u0661\u0662\u0665\u0660\u066b\u0665']) {
+    expect(normalizeLimit(typed), typed).toBe('1250.5');
+  }
+  expect(normalizeLimit('0,500')).toBe('0.500');
+  expect(normalizeLimit('-0,500')).toBe('-0.500');
+  expect(normalizeLimit('\u22121,250')).toBe('-1250');
+  expect(normalizeLimit('12,50,000')).toBe('1250000');
+  // One comma before three digits separates thousands in Arabic and English; a point there never does.
+  expect(normalizeLimit('1,250')).toBe('1250');
+  expect(normalizeLimit('1.250')).toBe('1.250');
+  expect(isLimit('1.2.3')).toBe(false);
+  expect(isLimit('1.250.000')).toBe(false);
+});
+
+describe('on a German page', () => {
+  afterEach(() => {
+    vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+    vi.resetModules();
+  });
+
+  test('the limit field reads and writes the signs German uses', async () => {
+    vi.stubGlobal('navigator', { languages: ['de'], language: 'de' });
+    vi.resetModules();
+    const german = await import('./alertDraft');
+    expect(german.normalizeLimit('1.250')).toBe('1250');
+    expect(german.normalizeLimit('1.250,50')).toBe('1250.50');
+    expect(german.normalizeLimit('1250.5')).toBe('1250.5');
+    expect(german.normalizeLimit('1,250')).toBe('1.250');
+    expect(german.isLimit('1,250,000')).toBe(false);
+    expect(german.groupLimit('-1250000,5')).toBe('-1.250.000,5');
+    // The server's own "10.500" is ten and a half, never ten thousand five hundred.
+    const draft = german.draftFromAlert(SAVED);
+    expect(draft.limit).toBe('10,500');
+    expect(german.sentLimit(draft)).toBe('10.500');
+  });
 });
 
 test('the name is written from the condition until the person writes their own', () => {

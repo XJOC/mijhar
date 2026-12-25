@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { t } from '../../../i18n';
 import {
@@ -202,6 +202,23 @@ test('an average is drawn with the digits that are read of it, and a small ratio
 test('a column of plain numbers is grouped as it is, never rounded to a scale', () => {
   expect(formatFixed(76454.6, null)).toBe('76,454.6');
   expect(formatFixed(-3, null)).toBe('\u22123');
+});
+
+afterEach(() => {
+  vi.stubGlobal('navigator', { languages: ['ar'], language: 'ar' });
+  vi.resetModules();
+});
+
+test('a German page writes decimal text, plain numbers and shares with the same signs', async () => {
+  vi.stubGlobal('navigator', { languages: ['de'], language: 'de' });
+  vi.resetModules();
+  const german = await import('./format');
+  expect(german.formatNumber('86871.32')).toBe('86.871,32');
+  expect(german.formatNumber(86871.32)).toBe('86.871,32');
+  expect(german.formatNumber('-1234567.50')).toBe('\u22121.234.567,50');
+  expect(german.formatShare(0.8624)).toBe('86,2\u00a0%');
+  // What the server sent is still read with its own point.
+  expect(german.toNumber('86871.32')).toBe(86871.32);
 });
 
 test('a share is an unsigned percentage with one decimal', () => {

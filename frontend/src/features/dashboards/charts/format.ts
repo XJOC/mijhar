@@ -18,6 +18,8 @@ export function groupSeparator(locale: string): string {
 }
 
 const GROUP = groupSeparator(NUMBER_LOCALE);
+/** The page's decimal sign: "." in Arabic and English, "," in German and French. */
+export const POINT = new Intl.NumberFormat(NUMBER_LOCALE).formatToParts(0.5).find((part) => part.type === 'decimal')?.value ?? '.';
 // U+2212: the minus sign of typesetting, as wide as the plus and the digits.
 const MINUS = '\u2212';
 
@@ -25,6 +27,7 @@ const numberFormat = new Intl.NumberFormat(NUMBER_LOCALE);
 const NUMBER_PLACES = numberFormat.resolvedOptions().maximumFractionDigits ?? 3;
 const smallNumber = new Intl.NumberFormat(NUMBER_LOCALE, { maximumSignificantDigits: 3 });
 const PERCENT = { style: 'percent', signDisplay: 'exceptZero' } as const;
+const shareFormat = new Intl.NumberFormat(NUMBER_LOCALE, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, { ...PERCENT, maximumFractionDigits: 1 });
 const smallPercent = new Intl.NumberFormat(NUMBER_LOCALE, { ...PERCENT, maximumSignificantDigits: 1 });
 
@@ -82,7 +85,7 @@ export function formatNumber(value: number | `${number}`): string {
     return value;
   }
   const [, sign = '', whole = '', fraction = ''] = match;
-  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, GROUP)}${fraction}`;
+  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, GROUP)}${fraction.replace('.', POINT)}`;
 }
 
 const fixedFormats = new Map<number, Intl.NumberFormat>();
@@ -166,7 +169,7 @@ export function formatChange(ratio: number): string {
 
 /** A ratio as an unsigned percentage with one decimal ("86.2%"): the share of a goal or of a funnel's first step. */
 export function formatShare(ratio: number): string {
-  return vanishes(ratio * 100, 1) ? formatChange(ratio) : `${(ratio * 100).toFixed(1)}%`;
+  return vanishes(ratio * 100, 1) ? formatChange(ratio) : shareFormat.format(ratio);
 }
 
 // Largest first; below 10,000 an axis keeps plain numbers (DESIGN.md, Chart axes).

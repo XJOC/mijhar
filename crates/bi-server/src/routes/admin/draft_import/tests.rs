@@ -3,7 +3,7 @@ use bi_store::models::Role;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
-use crate::test_support::{self, Sent, call, fixtures, roles, signed_in};
+use crate::test_support::{self, Sent, call, fixtures, locks, roles, signed_in};
 
 const PREVIEW: &str = "/api/v1/admin/drafts/preview";
 
@@ -85,6 +85,24 @@ async fn preview_needs_no_source_and_only_an_unchanged_import_writes_once() {
     assert!(saved.body["question_ids"][0].is_number());
     assert_eq!(w.post(&w.admin, &path, w.draft()).await.body, saved.body);
     assert_eq!(w.counts().await, (1, 1, 1));
+}
+
+#[tokio::test]
+async fn a_link_a_report_and_an_alert_leave_both_requests_open() {
+    let w = World::new().await;
+    let pool = &w.state.pool;
+    let (admin, writer) = signed_in(pool, "b@x.com", Role::Admin, 3600).await.unwrap();
+    let board = fixtures::dashboard(pool, w.folder, "Shared").await.id;
+    let card = fixtures::widget(pool, board, w.project, "Total", 0)
+        .await
+        .id;
+    locks::public_link(pool, board, admin.id).await;
+    locks::schedule_on(pool, board, admin.id).await;
+    locks::alert_on(pool, card, admin.id).await;
+    let path = reviewed_path(&w, &writer, w.draft()).await;
+    let saved = w.post(&writer, &path, w.draft()).await;
+    assert_eq!(saved.status, StatusCode::OK, "{saved:?}");
+    assert!(saved.body["dashboard_id"].is_number());
 }
 
 #[tokio::test]

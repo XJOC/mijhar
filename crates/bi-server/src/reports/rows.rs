@@ -10,6 +10,7 @@ use bi_store::json_fields::{Goal, KpiMode, VisualConfig};
 use bi_store::models::ChartType;
 
 use super::blocks::{Bars, Body, LAST, Number, Pair, TABLE_COLUMNS, TABLE_ROWS, TOP, Table};
+use crate::mail::Columns;
 use crate::mail::format::clip;
 use crate::mail::frame::MAX_CELL_CHARS;
 use crate::query::scan::{Cell, Handlers, scan};
@@ -51,17 +52,6 @@ fn several_numbers(kind: ChartType, config: &VisualConfig, columns: &[String]) -
         && !names_one
 }
 
-/// What the person calls a column on the card, or its own name.
-fn written_name(config: &VisualConfig, column: &str) -> String {
-    config
-        .table_columns
-        .iter()
-        .find(|setting| setting.name == column)
-        .and_then(|setting| setting.label.as_deref())
-        .unwrap_or(column)
-        .to_owned()
-}
-
 fn label_column(columns: &[String], config: &VisualConfig) -> usize {
     config
         .x
@@ -90,9 +80,12 @@ enum Keep {
 }
 
 struct Reader<'a> {
+    kind: ChartType,
     single: bool,
     config: &'a VisualConfig,
     columns: Vec<String>,
+    /// The columns of a table that the message lists.
+    listed: Columns<'a>,
     keep: Keep,
 }
 
@@ -115,14 +108,7 @@ pub fn body_of<B: AsRef<[u8]>>(
         chunks,
         Handlers {
             on_columns: |names: Vec<String>| {
-                let mut reader = reader.try_borrow_mut().map_err(|_| ())?;
-                if several_numbers(kind, config, &names) {
-                    reader.keep = Keep::Table {
-                        rows: Vec::with_capacity(1),
-                        count: 0,
-                    };
-                }
-                reader.columns = names;
+                reader.try_borrow_mut().map_err(|_| ())?.columns(names);
                 Ok(())
             },
             on_row: |cells: Vec<Cell>| {
@@ -163,14 +149,31 @@ impl<'a> Reader<'a> {
             },
         };
         Self {
+            kind,
             single: matches!(
                 kind,
                 ChartType::Kpi | ChartType::Progress | ChartType::Gauge
             ),
             config,
             columns: Vec::new(),
+            listed: Columns::default(),
             keep,
         }
+    }
+
+    fn columns(&mut self, names: Vec<String>) {
+        // A card of several numbers names, orders and hides them as a table does its columns.
+        let settings = if several_numbers(self.kind, self.config, &names) {
+            self.keep = Keep::Table {
+                rows: Vec::with_capacity(1),
+                count: 0,
+            };
+            &self.config.table_columns
+        } else {
+            self.config.column_settings(self.kind)
+        };
+        self.listed = Columns::of(settings, &names, TABLE_COLUMNS);
+        self.columns = names;
     }
 
     fn row(&mut self, cells: &[Cell]) {
@@ -213,7 +216,13 @@ impl<'a> Reader<'a> {
                 }
                 *count += 1;
                 if rows.len() < TABLE_ROWS {
-                    rows.push(cells.iter().take(TABLE_COLUMNS).map(shown).collect());
+                    let texts = self.listed.cells(cells);
+                    rows.push(
+                        texts
+                            .iter()
+                            .map(|text| clip(text, MAX_CELL_CHARS))
+                            .collect(),
+                    );
                 }
             }
         }
@@ -252,27 +261,18 @@ impl<'a> Reader<'a> {
                 others: others.map(|(sum, count)| (sum.to_string(), count)),
             }),
             Keep::Series(points) => Body::Series(points.into_iter().collect()),
-            Keep::Table { rows, count } => {
-                let shown = self.columns.len().min(TABLE_COLUMNS);
-                Body::Table(Table {
-                    columns: self
-                        .columns
-                        .iter()
-                        .take(shown)
-                        .map(|name| written_name(self.config, name))
-                        .collect(),
-                    more_columns: self.columns.len() > TABLE_COLUMNS,
-                    rows,
-                    count,
-                    cut: truncated && !self.single,
-                    money: self
-                        .columns
-                        .iter()
-                        .take(shown)
-                        .map(|name| self.config.money.contains(name))
-                        .collect(),
-                })
-            }
+            Keep::Table { rows, count } => Body::Table(Table {
+                columns: self.listed.titles(),
+                more_columns: self.listed.more,
+                rows,
+                count,
+                cut: truncated && !self.single,
+                money: self
+                    .listed
+                    .iter()
+                    .map(|column| self.config.money.contains(&column.name))
+                    .collect(),
+            }),
         };
         Read { body, money }
     }
@@ -402,14 +402,15 @@ mod tests {
 
     #[test]
     fn a_number_card_of_several_columns_keeps_every_number_by_its_name() {
-        let json =
-            r#"{"columns":["sales","n"],"rows":[["7744821.69",41],["1",2]],"truncated":true}"#;
+        let json = r#"{"columns":["cost","n","sales"],"rows":[["5.5",41,"7744821.69"],["6",2,"1"]],"truncated":true}"#;
         let mut cfg = config(None, &["sales", "n"]);
         cfg.money = vec!["sales".to_owned()];
-        cfg.table_columns = vec![
-            serde_json::from_value(serde_json::json!({"name": "sales", "label": "المبيعات"}))
-                .unwrap(),
-        ];
+        // In the card's order, without the one it hides.
+        cfg.table_columns = serde_json::from_value(serde_json::json!([
+            {"name": "sales", "label": "المبيعات"},
+            {"name": "cost", "hidden": true},
+        ]))
+        .unwrap();
         let Body::Table(table) = read(json, ChartType::Kpi, &cfg).body else {
             panic!("expected every number of the row")
         };
@@ -586,6 +587,31 @@ mod tests {
             assert_eq!(table.rows[1], ["1", "name 1", "", "true"]);
             assert_eq!(table.money, [false, true, false, false]);
         }
+    }
+
+    #[test]
+    fn a_table_is_mailed_as_its_card_shows_it() {
+        let json = r#"{"columns":["id","phone","total","status"],"rows":[[7,"0500","12.50",1]],"truncated":false}"#;
+        let mut cfg = config(None, &[]);
+        cfg.money = vec!["total".to_owned()];
+        cfg.table_columns = serde_json::from_value(serde_json::json!([
+            {"name": "total", "label": "المبلغ"},
+            {"name": "phone", "hidden": true},
+            {"name": "status", "values": {"1": "مكتمل"}},
+        ]))
+        .unwrap();
+        let Body::Table(table) = read(json, ChartType::Table, &cfg).body else {
+            panic!()
+        };
+        assert_eq!(table.columns, ["المبلغ", "status", "id"]);
+        assert_eq!(table.rows, [["12.50", "مكتمل", "7"]]);
+        assert_eq!(table.money, [true, false, false]);
+        assert!(!table.more_columns);
+        // A chart that a message can only write as a table draws from every column of its result.
+        let Body::Table(table) = read(json, ChartType::Waterfall, &cfg).body else {
+            panic!()
+        };
+        assert_eq!(table.columns, ["id", "phone", "total", "status"]);
     }
 
     #[test]

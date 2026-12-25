@@ -64,7 +64,7 @@ pub fn compose(
                 .iter()
                 .any(|m| m == name)
         }),
-        Shape::Rows => false,
+        Shape::Rows { .. } => false,
     };
     AlertMail {
         alert_name: about.name.to_owned(),
