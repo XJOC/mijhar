@@ -18,6 +18,7 @@ use crate::EngineError;
 use crate::source::SourceKind;
 use crate::{mysql, postgres, sqlite};
 
+mod attribute;
 mod lexical;
 mod linked;
 mod nesting;
@@ -87,8 +88,14 @@ fn guarded_statement(
     if statements.next().is_some() {
         return Err(EngineError::SqlMultipleStatements);
     }
-    match statement.visit(&mut Guard { project_db, kind }) {
+    let mut guard = Guard {
+        project_db,
+        kind,
+        seen: attribute::Seen::default(),
+    };
+    match statement.visit(&mut guard) {
         ControlFlow::Break(error) => Err(error),
+        ControlFlow::Continue(()) if guard.seen.is_call() => Err(EngineError::SqlForbiddenFunction),
         ControlFlow::Continue(()) => Ok(statement),
     }
 }
@@ -111,6 +118,7 @@ fn names_catalog_type(token: &TokenWithSpan) -> bool {
 struct Guard<'a> {
     project_db: &'a str,
     kind: SourceKind,
+    seen: attribute::Seen,
 }
 
 impl Visitor for Guard<'_> {
@@ -160,6 +168,7 @@ impl Visitor for Guard<'_> {
 
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<EngineError> {
         self.check_column_types(factor)?;
+        self.note_table(factor);
         match factor {
             // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
             TableFactor::Table {
@@ -205,11 +214,15 @@ impl Visitor for Guard<'_> {
             Expr::Collate { collation, .. } => self.check_schema_of(collation),
             Expr::BinaryOp { op, .. } => self.check_operator(op),
             // `db.table.column`; two parts are `table.column`.
-            Expr::CompoundIdentifier(parts) => match parts.as_slice() {
-                [_] | [_, _] => ControlFlow::Continue(()),
-                [db, _, _] => self.check_database(db),
-                _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
-            },
+            Expr::CompoundIdentifier(parts) => {
+                self.note_column(parts);
+                match parts.as_slice() {
+                    [_] | [_, _] => ControlFlow::Continue(()),
+                    [db, _, _] => self.check_database(db),
+                    _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
+                }
+            }
+            Expr::CompoundFieldAccess { access_chain, .. } => self.check_fields(access_chain),
             _ => ControlFlow::Continue(()),
         }
     }
@@ -703,7 +716,7 @@ mod tests {
             accepts("SELECT date_trunc('month', created_at), created_at::date FROM orders");
             accepts("SELECT count(*) FILTER (WHERE paid) FROM orders");
             accepts("SELECT * FROM generate_series(1, 10) AS g(n)");
-            accepts("SELECT pg_typeof(1), pg_size_pretty(1024)");
+            accepts("SELECT pg_column_size(1), pg_size_pretty(1024)");
             accepts("SELECT * FROM orders -- comment\n");
             accepts("SELECT j #> '{a}' FROM orders");
         }

@@ -30,6 +30,13 @@ const FORBIDDEN_FUNCTIONS: &[&str] = &[
     "shobj_description",
     "acldefault",
     "makeaclitem",
+    // Each reads the roles in a text such as `{reader=r/admin}`.
+    "aclcontains",
+    "aclexplode",
+    "aclinsert",
+    "aclremove",
+    "hash_aclitem",
+    "hash_aclitem_extended",
     "array_in",
     "domain_in",
     "enum_in",
@@ -72,11 +79,21 @@ const SESSION_NAMES: &[&str] = &[
     "system_user",
 ];
 
+/// The other functions that need no parentheses, even where a table stands.
+const BARE_FUNCTIONS: &[&str] = &[
+    "current_catalog",
+    "current_date",
+    "current_schema",
+    "current_time",
+    "current_timestamp",
+    "localtime",
+    "localtimestamp",
+];
+
 /// The only `pg_` functions a query may call. The rest read other sessions'
 /// SQL, the server's settings and files, or the catalog, or act on the
 /// server, and new ones arrive with each version.
 const REPORT_FUNCTIONS: &[&str] = &[
-    "pg_typeof",
     "pg_size_pretty",
     "pg_size_bytes",
     "pg_column_size",
@@ -88,9 +105,12 @@ const REPORT_FUNCTIONS: &[&str] = &[
 /// cast to one names what is in any schema. `regconfig` and `regdictionary`
 /// stay, since full text search is written with them.
 const CATALOG_TYPES: &[&str] = &[
+    // Gives a `regtype`, and a string beside one is read as another.
+    "pg_typeof",
     "aclitem",
     "regclass",
     "regcollation",
+    "regdatabase",
     "regnamespace",
     "regoper",
     "regoperator",
@@ -158,10 +178,22 @@ pub(crate) fn is_forbidden_function(name: &str) -> bool {
         || (name.starts_with("has_") && name.ends_with("_privilege"))
 }
 
+/// `s.name`, read as `name(s)`. The session's names take no value, so a column
+/// may still be called `user`.
+pub(crate) fn is_forbidden_attribute(name: &str) -> bool {
+    is_forbidden_function(name) && !is_session_name(name)
+}
+
 pub(crate) fn is_session_name(name: &str) -> bool {
     SESSION_NAMES
         .iter()
         .any(|keyword| keyword.eq_ignore_ascii_case(name))
+}
+
+pub(crate) fn is_bare_function(name: &str) -> bool {
+    BARE_FUNCTIONS
+        .iter()
+        .any(|function| function.eq_ignore_ascii_case(name))
 }
 
 /// `name` as written, quoted or not; `_regclass` is the array of `regclass`.
