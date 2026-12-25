@@ -1,6 +1,5 @@
 import type { Alert, DashboardFilter } from '../../../api/types';
 import { fill } from '../../dashboards/drill';
-import { codeMessage } from '../../../api/errors';
 import { t } from '../../../i18n';
 import { shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
@@ -49,11 +48,8 @@ export function sentenceOf(alert: Alert): Part[] {
   });
 }
 
-/** What a manual check found, said under the number: the value and whether the condition holds, or why it failed. */
-export function checkResult(alert: Pick<Alert, 'state' | 'last_value' | 'last_error_code'>): string {
-  if (alert.state === 'failed') {
-    return fill(t('alert.check_failed_result'), { cause: codeMessage(alert.last_error_code) });
-  }
+/** What a manual check found, said under the number: the value and whether the condition holds. */
+export function checkResult(alert: Pick<Alert, 'state' | 'last_value'>): string {
   const verdict = alert.state === 'met' ? t('alert.verdict_holds') : t('alert.verdict_not');
   return fill(t('alert.check_result'), { value: shownNumber(alert.last_value ?? ''), verdict });
 }

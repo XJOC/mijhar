@@ -15,8 +15,8 @@ test('a number past its limit shows the distance in words with the track as one 
   expect(html).toContain('57، والحد فوق 50، الشرط متحقق');
 });
 
-test('a check that failed draws no number and no track, so an old value cannot look live', () => {
-  const html = draw({ failed: true });
+test('an alert that was never checked draws no number and no track', () => {
+  const html = draw({ value: null });
   expect(html).not.toContain('role="img"');
   expect(html).toContain(t('alert.no_number'));
   expect(html).not.toContain('فوق الحد بـ');

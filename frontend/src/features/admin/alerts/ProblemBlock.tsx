@@ -61,6 +61,8 @@ export function blockOf(alert: AlertDetail): Block | null {
 
 interface ProblemBlockProps {
   alert: AlertDetail;
+  /** When the last check was, which is all that a manual check changes here when it fails like the one before. */
+  checked: string;
   onRemove: (userId: number) => void;
   removing: boolean;
 }
@@ -99,7 +101,7 @@ function CardConnection({ alert }: { alert: AlertDetail }) {
 }
 
 /** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. Checking again is with the alert's own actions, over this. */
-export function ProblemBlock({ alert, onRemove, removing }: ProblemBlockProps) {
+export function ProblemBlock({ alert, checked, onRemove, removing }: ProblemBlockProps) {
   const block = blockOf(alert);
   if (block === null) {
     return null;
@@ -108,10 +110,13 @@ export function ProblemBlock({ alert, onRemove, removing }: ProblemBlockProps) {
   const rejected = rejectedPeople(alert);
   return (
     <section role="status" aria-label={t(block.heading)} className={`mx-4 flex flex-col gap-2 rounded-md px-3.5 py-3 ${tone}`}>
-      <h3 className={`flex items-center gap-1.5 text-control font-semibold ${block.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
-        <Icon name="warn" size={16} />
-        {t(block.heading)}
-      </h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className={`flex items-center gap-1.5 text-control font-semibold ${block.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
+          <Icon name="warn" size={16} />
+          {t(block.heading)}
+        </h3>
+        {block.tone === 'failed' && <span className="text-label text-ink-2">{checked}</span>}
+      </div>
       <p className="text-label text-ink-2 text-pretty">{block.cause}</p>
       {block.silent && <p className="text-label font-medium text-ink text-pretty">{t('alert.no_message_until_fixed')}</p>}
       {block.fix !== null && (

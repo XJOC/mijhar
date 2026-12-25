@@ -10,6 +10,7 @@ import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { inside, plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { displayState } from '../../mail/alertState';
 import { cadenceWords } from '../../mail/alertText';
 import { agoLabel, whenLabel } from '../../mail/alertTime';
 import { bodyFromAlert } from './alertDraft';
@@ -127,23 +128,21 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
     );
   }
   const alert = detail.data;
+  const checked = alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.checked_ago'), { ago: inside(agoLabel(alert.last_checked_at, now)) });
 
   return (
     <div className="flex animate-swap flex-col gap-4 py-4" key={alert.id}>
       <InspectorHead alert={alert} place={place} onClose={onClose} />
-      <div className="mx-4">
-        <NumberPanel
-          value={alert.last_value}
-          op={alert.op}
-          limit={alert.limit}
-          failed={alert.state === 'failed' && !alert.paused}
-          note={alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.checked_ago'), { ago: inside(agoLabel(alert.last_checked_at, now)) })}
-          result={check.result}
-        />
-      </div>
+      {/* A failed check leaves no number to trust, and the problem block says so. */}
+      {displayState(alert) !== 'failed' && (
+        <div className="mx-4">
+          <NumberPanel value={alert.last_value} op={alert.op} limit={alert.limit} note={checked} result={check.result} />
+        </div>
+      )}
       <InspectorActions alert={alert} mailOn={mailOn} checking={check.checking} onCheckStart={check.start} onChecked={check.end} />
       <ProblemBlock
         alert={alert}
+        checked={checked}
         removing={actions.update.isPending}
         onRemove={(userId) => actions.update.mutate({ id: alert.id, body: bodyFromAlert(alert, { recipients: alert.recipients.map((person) => person.user_id).filter((other) => other !== userId) }) })}
       />

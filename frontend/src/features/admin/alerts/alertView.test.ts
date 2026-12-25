@@ -39,7 +39,6 @@ test('the sentence names the set filters with the labels the alert carries', () 
 });
 
 test('a manual check says what it found', () => {
-  expect(checkResult({ state: 'met', last_value: '59', last_error_code: null })).toBe('فُحص الآن: 59. الشرط متحقق.');
-  expect(checkResult({ state: 'ok', last_value: '41', last_error_code: null })).toBe('فُحص الآن: 41. الشرط غير متحقق.');
-  expect(checkResult({ state: 'failed', last_value: null, last_error_code: 'alert_value_empty' })).toBe('تعذّر الفحص: لم ترجع البطاقة رقماً يقرؤه التنبيه');
+  expect(checkResult({ state: 'met', last_value: '59' })).toBe('فُحص الآن: 59. الشرط متحقق.');
+  expect(checkResult({ state: 'ok', last_value: '41' })).toBe('فُحص الآن: 41. الشرط غير متحقق.');
 });

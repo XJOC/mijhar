@@ -7,7 +7,7 @@ import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { whenAt, withWhen } from '../../mail/alertTime';
-import type { AlertDraft } from './alertDraft';
+import { sentLimit, type AlertDraft } from './alertDraft';
 import { distanceWords } from './alertView';
 import { NumberPanel } from './NumberPanel';
 
@@ -23,11 +23,11 @@ interface NumberNowProps {
 }
 
 /** Whether the condition holds for the number just fetched; for rows, any row at all. */
-export function holdsNow(draft: Pick<AlertDraft, 'op' | 'limit'>, value: string): boolean {
+function holdsNow(draft: Pick<AlertDraft, 'op' | 'limit'>, value: string): boolean {
   if (draft.op === 'rows') {
     return Number(value) > 0;
   }
-  return distanceWords({ op: draft.op, limit: draft.limit, last_value: value })?.holds ?? false;
+  return distanceWords({ op: draft.op, limit: sentLimit(draft), last_value: value })?.holds ?? false;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -79,7 +79,7 @@ export function NumberNow({ query, idle, draft, firstCheck, now, offset }: Numbe
         surface="panel"
         value={query.data.value}
         op={draft.op}
-        limit={draft.op === 'rows' ? null : draft.limit}
+        limit={sentLimit(draft)}
         note={holds ? withWhen(t('alert.now_holds'), whenAt(firstCheck, now, offset)) : t('alert.now_not')}
       />
     </Shell>

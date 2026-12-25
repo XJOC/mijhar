@@ -13,8 +13,6 @@ interface NumberPanelProps {
   value: string | null;
   op: 'gt' | 'lt' | 'rows';
   limit: string | null;
-  /** The last check failed: there is no number to trust, and a track from an old one would look live. */
-  failed?: boolean;
   /** What stands under the number besides the distance: when it was checked, or when a message would go. */
   note: ReactNode;
   /** What a manual check just found, under a seam. */
@@ -23,11 +21,10 @@ interface NumberPanelProps {
   surface?: 'panel' | 'bg';
 }
 
-function Figure({ value, op, failed }: { value: string | null; op: NumberPanelProps['op']; failed: boolean }) {
-  const none = value === null || failed;
+function Figure({ value, op }: Pick<NumberPanelProps, 'value' | 'op'>) {
   return (
-    <span dir="ltr" className={`font-figure text-figure-kpi font-bold ${none ? 'text-muted' : ''}`}>
-      {none ? t('alert.no_number') : op === 'rows' ? plural('alert.ev.rows', Number(value), shownNumber(value)) : shownNumber(value)}
+    <span dir="ltr" className={`font-figure text-figure-kpi font-bold ${value === null ? 'text-muted' : ''}`}>
+      {value === null ? t('alert.no_number') : op === 'rows' ? plural('alert.ev.rows', Number(value), shownNumber(value)) : shownNumber(value)}
     </span>
   );
 }
@@ -37,14 +34,14 @@ function Figure({ value, op, failed }: { value: string | null; op: NumberPanelPr
  * line that says the distance in words with the amber glyph while the condition holds (The Limit Track Rule).
  * The inspector and the editor's "الرقم الآن" draw it the same way.
  */
-export function NumberPanel({ value, op, limit, failed = false, note, result = null, surface = 'bg' }: NumberPanelProps) {
+export function NumberPanel({ value, op, limit, note, result = null, surface = 'bg' }: NumberPanelProps) {
   const direction = op === 'gt' ? 'gt' : 'lt';
-  const numeric = value !== null && !failed && op !== 'rows' && limit !== null && Number.isFinite(Number(value)) && Number.isFinite(Number(limit));
+  const numeric = value !== null && op !== 'rows' && limit !== null && Number.isFinite(Number(value)) && Number.isFinite(Number(limit));
   const distance = distanceWords({ op, limit, last_value: value });
   return (
     <section aria-label={t('alert.number_panel')} className={surface === 'bg' ? 'rounded-md bg-bg px-3.5 pt-3 pb-3.5' : undefined}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
-        <Figure value={value} op={op} failed={failed} />
+        <Figure value={value} op={op} />
         <span className="text-label whitespace-nowrap text-muted">{op === 'rows' || limit === null ? t('alert.limit_none') : fill(t('alert.limit_of'), { limit: limitWords({ op, limit }) })}</span>
       </div>
       {numeric && limit !== null && (
@@ -60,7 +57,7 @@ export function NumberPanel({ value, op, limit, failed = false, note, result = n
         </div>
       )}
       <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 text-label text-ink-2 text-pretty">
-        {distance !== null && !failed && (
+        {distance !== null && (
           <span className={`flex items-center gap-1 ${distance.holds ? 'font-medium text-warn' : ''}`}>
             {distance.holds && <Icon name="warn" size={14} />}
             {distance.text}

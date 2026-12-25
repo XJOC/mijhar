@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Alert, VisualConfig } from '../../../api/types';
-import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, toBody, underWithToday, type CardRef } from './alertDraft';
+import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, sentLimit, toBody, underWithToday, type CardRef } from './alertDraft';
 
 const VISUAL: VisualConfig = { x: 'day', y: ['revenue'], money: ['revenue'] };
 
@@ -129,6 +129,12 @@ test('the limit gets its thousands separators when the field loses focus, and an
   expect(groupLimit('abc')).toBe('abc');
   expect(groupLimit('')).toBe('');
   expect(normalizeLimit(groupLimit('1250000.5'))).toBe('1250000.5');
+});
+
+test('a limit is worth the same with its separators and without, and rows appear has none', () => {
+  expect(sentLimit({ op: 'lt', limit: groupLimit('500000') })).toBe('500000');
+  expect(sentLimit({ op: 'gt', limit: '٥٠٠٬٠٠٠' })).toBe('500000');
+  expect(sentLimit({ op: 'rows', limit: '77' })).toBeNull();
 });
 
 test('"below" with today in a date filter is the case the editor warns about', () => {

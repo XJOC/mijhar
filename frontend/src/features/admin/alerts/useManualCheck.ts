@@ -19,7 +19,8 @@ export function useManualCheck() {
     },
     end: (checked: Alert | null) => {
       setChecking(false);
-      setResult(checked === null ? null : checkResult(checked));
+      // A check that failed found nothing: the problem block says why.
+      setResult(checked === null || checked.state === 'failed' ? null : checkResult(checked));
     },
   };
 }

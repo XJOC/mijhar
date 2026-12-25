@@ -13,7 +13,7 @@ import { draftSentence } from './alertView';
 import { folderOf } from '../../workspace/treeModel';
 import type { CardPlace, DashboardPlace } from './cardIndex';
 import { EditorSettings } from './EditorSettings';
-import { NumberNow, holdsNow } from './NumberNow';
+import { NumberNow } from './NumberNow';
 import { useAlertPreview } from './useAlertPreview';
 import { useEditorModel } from './useEditorModel';
 import { useEditorSave } from './useEditorSave';
@@ -60,7 +60,6 @@ interface PreviewColumnProps {
 
 /** The right side: the number now, then the email. In a narrow editor it is the second tab. */
 function PreviewColumn({ preview, draft, now, offset, onTest, testing, canTest }: PreviewColumnProps) {
-  const value = preview.query.data?.value;
   return (
     <>
       <NumberNow
@@ -73,7 +72,7 @@ function PreviewColumn({ preview, draft, now, offset, onTest, testing, canTest }
       />
       <EmailPreview
         message={preview.query.data}
-        note={value !== undefined && !holdsNow(draft, value) ? t('alert.preview_note_not') : t('alert.preview_note')}
+        note={t('alert.preview_note')}
         updating={preview.waiting || preview.query.isFetching}
         testLabel={t('alert.test_send')}
         onTest={onTest}

@@ -23,7 +23,7 @@ export interface AlertDraft {
   column: string;
   pick: AlertPick;
   op: Op;
-  /** As typed; `normalizeLimit` cleans it when the field loses focus and when it is sent. */
+  /** As the field shows it, separators and all; `sentLimit` is what it is worth. */
   limit: string;
   filters: FilterValues;
   frequency: Alert['frequency'];
@@ -114,6 +114,11 @@ export function draftFromAlert(alert: Alert): AlertDraft {
   };
 }
 
+/** The limit a number is held against, as the server reads it; "rows appear" has none. */
+export function sentLimit(draft: Pick<AlertDraft, 'op' | 'limit'>): string | null {
+  return draft.op === 'rows' ? null : normalizeLimit(draft.limit);
+}
+
 /** The request body. A field the card or the condition does not use is left out, which the server requires. */
 export function toBody(draft: AlertDraft, card: CardRef): AlertBody {
   return {
@@ -121,7 +126,7 @@ export function toBody(draft: AlertDraft, card: CardRef): AlertBody {
     name: draft.name.trim(),
     value: isNumberCard(card.chart_type) || draft.op === 'rows' ? {} : { column: draft.column.trim(), pick: draft.pick },
     op: draft.op,
-    limit: draft.op === 'rows' ? null : normalizeLimit(draft.limit),
+    limit: sentLimit(draft),
     filters: draft.filters,
     frequency: draft.frequency,
     hour: draft.frequency === 'daily' ? draft.hour : null,
