@@ -5,17 +5,26 @@ import type { Me } from './types';
 import { ME_QUERY_KEY } from '../features/auth/useMe';
 import { loginPageUrl } from '../features/auth/loginUrls';
 
+// Long enough for the sign-in page to take over. Still here after it: the person chose to stay with unsaved work.
+const LEAVING_MS = 3000;
+let leaving = false;
+
 /**
  * The one way a session ends in the UI: after logout, and after any request
  * the server answers with 401. `returnTo` is the page to come back to after
  * the next sign-in; logout passes none, because leaving was the user's choice.
  */
 export function endSession(client: QueryClient, returnTo?: string): void {
+  // The page on screen asks again while the sign-in page loads. Each refusal
+  // would cancel that load and start another, or repeat the browser's question.
+  if (leaving) return;
+  leaving = true;
   // Cached answers belong to the user who just left; the next one must not see them.
   client.clear();
   // A full page load, not router navigation: this also runs from the query
   // cache, outside any component, where no router is at hand.
   window.location.replace(loginPageUrl(returnTo));
+  setTimeout(() => { leaving = false; }, LEAVING_MS);
 }
 
 const meHash = hashKey(ME_QUERY_KEY);
