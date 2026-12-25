@@ -22,6 +22,7 @@ mod lexical;
 mod linked;
 mod nesting;
 mod schema;
+mod words;
 
 pub use linked::{LinkedFilters, linked_filters};
 
@@ -62,13 +63,11 @@ fn guarded_statement(
     let mut tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
+    lexical::check_cuts(sql, &tokens, kind)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
         return Err(EngineError::SqlForbiddenFunction);
     }
-    if kind == SourceKind::Sqlite && tokens.iter().any(is_split_bracket_name) {
-        return Err(EngineError::SqlUnsupported);
-    }
-    nesting::avoid_copies(&mut tokens, kind);
+    words::settle(&mut tokens, kind);
     let mut parser = Parser::new(dialect(kind))
         .with_recursion_limit(nesting::levels(&tokens)?)
         .with_tokens_with_locations(tokens);
@@ -105,15 +104,6 @@ fn unsupported(error: impl Display) -> EngineError {
 /// `regclass 'x'` and a column definition all name the type.
 fn names_catalog_type(token: &TokenWithSpan) -> bool {
     matches!(&token.token, Token::Word(word) if postgres::dialect::is_catalog_type(&word.value))
-}
-
-/// `[a]]b]` is one name to `sqlparser`, which doubles a closing bracket as it
-/// does a quote, and `[a]` followed by a stray `]` to SQLite, which has no such
-/// escape and refuses the query. Both end in a refusal today; a name with a
-/// bracket in it is refused here so that no later reading of it can differ.
-fn is_split_bracket_name(token: &TokenWithSpan) -> bool {
-    matches!(&token.token, Token::Word(word)
-        if word.quote_style == Some('[') && word.value.contains(']'))
 }
 
 /// Walks the whole AST, so a rule holds in every clause, subquery, CTE and
@@ -170,33 +160,28 @@ impl Visitor for Guard<'_> {
 
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<EngineError> {
         self.check_column_types(factor)?;
-        match (self.kind, factor) {
-            // `LATERAL` is a name to MariaDB and SQLite: `FROM LATERAL JOIN (t1)`
-            // reads `t1` there, and the parser takes it for a call. No function
-            // of MySQL makes a table, and SQLite has no `LATERAL` of its own.
-            (
-                SourceKind::MySql,
-                TableFactor::Table { args: Some(_), .. } | TableFactor::Function { .. },
-            )
-            | (
-                SourceKind::Sqlite,
-                TableFactor::Derived { lateral: true, .. }
-                | TableFactor::Function { lateral: true, .. },
-            ) => ControlFlow::Break(EngineError::SqlUnsupported),
+        match factor {
             // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
-            (
-                _,
-                TableFactor::Table {
-                    name,
-                    args: Some(_),
-                    ..
-                }
-                | TableFactor::Function { name, .. },
-            ) => self.check_function(name),
+            TableFactor::Table {
+                name,
+                args: Some(_),
+                ..
+            }
+            | TableFactor::Function { name, .. } => self.check_function(name),
             _ => ControlFlow::Continue(()),
         }
     }
 
+    fn pre_visit_ident(&mut self, name: &Ident) -> ControlFlow<EngineError> {
+        if words::is_misread(name) {
+            return ControlFlow::Break(EngineError::SqlUnsupported);
+        }
+        ControlFlow::Continue(())
+    }
+
+    // The walk goes one call deeper for every link of a chain. Inside that call
+    // this would make each of them larger, by what the compiler chooses.
+    #[inline(never)]
     fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<EngineError> {
         match expr {
             Expr::Function(function) if self.reads_time_zone(function) => ControlFlow::Continue(()),
@@ -963,5 +948,7 @@ mod tests {
 mod boundary_tests;
 #[cfg(test)]
 mod linked_tests;
+#[cfg(test)]
+mod reading_tests;
 #[cfg(test)]
 mod sqlite_tests;

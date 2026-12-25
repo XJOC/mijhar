@@ -47,7 +47,8 @@ fn backslash_escapes(bytes: &[u8], start: usize, kind: SourceKind) -> bool {
     }
 }
 
-fn is_identifier_byte(byte: u8) -> bool {
+/// What a name or a number goes on with, for every engine.
+pub(crate) fn is_identifier_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || byte >= 0x80
 }
 

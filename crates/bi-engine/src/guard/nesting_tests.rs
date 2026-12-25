@@ -5,9 +5,9 @@ use sqlparser::keywords::ALL_KEYWORDS;
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{TokenWithSpan, Tokenizer};
 
-use super::{LEVEL, MAX_STACK, MIN_LEVELS, avoid_copies, chains};
+use super::{LEVEL, MAX_STACK, MIN_LEVELS, chains};
 use crate::EngineError;
-use crate::guard::{MAX_BYTES, check_for, dialect};
+use crate::guard::{MAX_BYTES, check_for, dialect, words};
 use crate::source::SourceKind::{self, MySql, Postgres, Sqlite};
 
 /// A worker has 2 MiB, and this much is left for the guard whatever calls it.
@@ -72,7 +72,7 @@ fn longest(shape: Shape, kind: SourceKind) -> Option<usize> {
     let size = |n| {
         let sql = text(shape, n);
         let mut tokens = tokens(&sql, kind)?;
-        avoid_copies(&mut tokens, kind);
+        words::settle(&mut tokens, kind);
         let chains = chains(&tokens);
         // As many as the parser needs to say what it says at the most.
         let levels = on_a_stack(AMPLE_KIB, &sql, || {

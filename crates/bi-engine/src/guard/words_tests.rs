@@ -4,7 +4,7 @@ use sqlparser::ast::{BinaryOperator, Expr, Statement, visit_expressions_mut};
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{TokenWithSpan, Tokenizer};
 
-use super::avoid_copies;
+use super::settle;
 use crate::guard::{check_for, dialect};
 use crate::source::SourceKind::{self, MySql, Sqlite};
 
@@ -46,7 +46,7 @@ fn a_query_read_without_copies_makes_the_same_tree() {
             let words = Tokenizer::new(dialect(kind), &sql).tokenize_with_location();
             let words = words.unwrap();
             let mut read = words.clone();
-            avoid_copies(&mut read, kind);
+            settle(&mut read, kind);
             let mut expected = parse(words.clone(), kind);
             let _ = visit_expressions_mut(&mut expected, |expr| {
                 if let Expr::BinaryOp { left, op, right } = expr {

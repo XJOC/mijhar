@@ -4,51 +4,118 @@
 //! with the template's lexer, which follows the server on where a string, a
 //! quoted name or a comment ends.
 
+use sqlparser::tokenizer::{Token, TokenWithSpan, Whitespace};
+
 use crate::EngineError;
 use crate::mysql;
 use crate::source::SourceKind;
-use crate::template::{comment_end, quoted_end};
+use crate::template::{comment_end, is_identifier_byte, quoted_end};
 
 pub(super) fn check(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
-    if kind == SourceKind::Sqlite {
-        return check_sqlite(sql);
+    // SQLite reads a query up to its first NUL byte and `sqlparser` reads past
+    // it, so one of them would see a text that the other does not.
+    if sql.contains('\0') {
+        return Err(EngineError::SqlUnsupported);
     }
-    let postgres = kind == SourceKind::Postgres;
+    let check_code: fn(&str) -> Result<(), EngineError> = match kind {
+        SourceKind::MySql => check_mysql_code,
+        SourceKind::Postgres => check_postgres_code,
+        SourceKind::Sqlite => return Ok(()),
+    };
     let mut i = 0;
     while let Some(rest) = sql.get(i..).filter(|rest| !rest.is_empty()) {
-        if let Some(end) = quoted_end(sql, i, kind) {
-            if postgres {
-                check_dollar_tag(sql.get(i..end).unwrap_or_default())?;
-            }
-            i = end;
+        i = if let Some(end) = quoted_end(sql, i, kind) {
+            end
         } else if let Some(end) = comment_end(sql, i, kind) {
-            if !postgres {
+            if kind == SourceKind::MySql {
                 check_comment(sql.get(i..end).unwrap_or_default())?;
             }
-            i = end;
+            end
         } else {
-            if postgres {
-                check_postgres_code(rest)?;
-            } else {
-                check_mysql_code(rest)?;
-            }
-            i += rest.chars().next().map_or(1, char::len_utf8);
+            check_code(rest)?;
+            i + rest.chars().next().map_or(1, char::len_utf8)
+        };
+    }
+    Ok(())
+}
+
+/// `sqlparser` cuts the text once more, by rules of its own: it takes `>--` for
+/// an operator and `1.FROM` for a name, and then judges a query that the server
+/// does not run. So a text that the two cut in different places is refused.
+pub(super) fn check_cuts(
+    sql: &str,
+    tokens: &[TokenWithSpan],
+    kind: SourceKind,
+) -> Result<(), EngineError> {
+    let mut line_and_column = (1, 1);
+    let mut places = sql.char_indices().map(|(at, c)| {
+        line_and_column = match (c, line_and_column) {
+            ('\n', (line, _)) => (line + 1, 1),
+            (_, (line, column)) => (line, column + 1),
+        };
+        (line_and_column, at + c.len_utf8())
+    });
+    let mut start = 0;
+    for TokenWithSpan { token, span } in tokens {
+        let end = places.find(|(place, _)| *place == (span.end.line, span.end.column));
+        match end {
+            Some((_, end)) if is_cut_alike(sql, start, end, token, kind) => start = end,
+            _ => return Err(EngineError::SqlUnsupported),
         }
     }
     Ok(())
 }
 
-/// SQLite reads a query up to its first NUL byte and `sqlparser` reads past it,
-/// so the text after one is a query the guard saw and SQLite never runs, or the
-/// other way round. No report writes a NUL, so none is let in. Nothing else
-/// here: SQLite has no executable comment, and `--` and `/* */` end where the
-/// parser ends them.
-fn check_sqlite(sql: &str) -> Result<(), EngineError> {
-    if sql.contains('\0') {
-        Err(EngineError::SqlUnsupported)
-    } else {
-        Ok(())
+/// Whether the server too takes what lies from `start` to `end` for one text,
+/// quoted name or comment if it is one, and for one word if it is not.
+fn is_cut_alike(sql: &str, start: usize, end: usize, token: &Token, kind: SourceKind) -> bool {
+    let quoted = (start..end).find_map(|at| Some((at, cut_end(sql, at, kind)?)));
+    match token {
+        // The line feed is a part of the comment to one of them.
+        Token::Whitespace(Whitespace::SingleLineComment { .. }) => {
+            quoted == Some((start, end)) || quoted == Some((start, end + 1))
+        }
+        Token::Whitespace(Whitespace::MultiLineComment(_)) | Token::DollarQuotedString(_) => {
+            quoted == Some((start, end))
+        }
+        _ => match quoted {
+            Some((_, quoted_end)) => quoted_end == end,
+            None => is_one_word(token, kind) && !splits_a_word(sql.as_bytes(), start),
+        },
     }
+}
+
+fn is_one_word(token: &Token, kind: SourceKind) -> bool {
+    match token {
+        // `1.FROM` is a number and a word. A byte order mark starts a name to
+        // `sqlparser` and is a space to SQLite.
+        Token::Word(word) => {
+            let name = word.value.trim_start_matches('@');
+            name.bytes().all(is_identifier_byte) && !name.starts_with('\u{feff}')
+        }
+        // `$1FROM` is a marker and a word up to PostgreSQL 14.
+        Token::Placeholder(marker) if kind == SourceKind::Postgres => {
+            marker.bytes().skip(1).all(|b| b.is_ascii_digit())
+        }
+        _ => true,
+    }
+}
+
+/// `0x1FROM` is one name to MySQL, and `0x1F` and `ROM` to `sqlparser`.
+fn splits_a_word(bytes: &[u8], at: usize) -> bool {
+    let is_in_word = |at| bytes.get(at).copied().is_some_and(is_identifier_byte);
+    is_in_word(at) && at.checked_sub(1).is_some_and(is_in_word)
+}
+
+/// The index just past the text, the quoted name or the comment that the server
+/// starts at `at`.
+fn cut_end(sql: &str, at: usize, kind: SourceKind) -> Option<usize> {
+    // No bracket is doubled in SQLite: `[a]]b]` is `[a]` and more. The template
+    // keeps its own `[[` apart, so its lexer knows no such name.
+    if kind == SourceKind::Sqlite && sql.as_bytes().get(at) == Some(&b'[') {
+        return sql.get(at..)?.find(']').map(|length| at + length + 1);
+    }
+    quoted_end(sql, at, kind).or_else(|| comment_end(sql, at, kind))
 }
 
 /// MySQL runs the body of `/*! ... */` and MariaDB that of `/*M! ... */`,
@@ -56,20 +123,6 @@ fn check_sqlite(sql: &str) -> Result<(), EngineError> {
 fn check_comment(comment: &str) -> Result<(), EngineError> {
     if comment.starts_with("/*!") || comment.starts_with("/*M!") {
         Err(EngineError::SqlExecutableComment)
-    } else {
-        Ok(())
-    }
-}
-
-/// PostgreSQL takes any byte above ASCII in a `$tag$`; `sqlparser` takes
-/// letters and digits, and would read the string's end somewhere else.
-fn check_dollar_tag(quoted: &str) -> Result<(), EngineError> {
-    let tag = quoted
-        .strip_prefix('$')
-        .and_then(|rest| rest.split('$').next());
-    let readable = |tag: &str| tag.chars().all(|c| c.is_alphanumeric() || c == '_');
-    if tag.is_some_and(|tag| !readable(tag)) {
-        Err(EngineError::SqlUnsupported)
     } else {
         Ok(())
     }
@@ -89,12 +142,6 @@ fn check_postgres_code(rest: &str) -> Result<(), EngineError> {
 }
 
 fn check_mysql_code(rest: &str) -> Result<(), EngineError> {
-    // `sqlparser` reads a comment after `--` and a no-break or other wide
-    // space; MySQL reads two minus signs and a name that starts with it.
-    let after_dashes = rest.strip_prefix("--").and_then(|r| r.chars().next());
-    if after_dashes.is_some_and(|c| !c.is_ascii() && c.is_whitespace()) {
-        return Err(EngineError::SqlUnsupported);
-    }
     match rest.strip_prefix("@@") {
         Some(variable) => check_variable(variable),
         None => Ok(()),

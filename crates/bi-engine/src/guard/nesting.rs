@@ -11,7 +11,6 @@ use sqlparser::keywords::Keyword;
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 
 use crate::EngineError;
-use crate::source::SourceKind;
 
 /// What a statement may take of the 2 MiB a worker has. The rest is for what
 /// called the guard, and for the first call of each kind.
@@ -34,29 +33,6 @@ const JOIN: usize = 7_000;
 
 /// Any other keyword or operator.
 const LINK: usize = 100;
-
-/// `sqlparser` copies all that stands on the left of these operators, and a
-/// copy takes twenty-five times the stack of a walk. So each is read as one of
-/// the same rank that it only moves. The tree is the same, and the guard judges
-/// what stands on both sides and not the operator.
-pub(super) fn avoid_copies(tokens: &mut [TokenWithSpan], kind: SourceKind) {
-    let mut after_period = false;
-    for TokenWithSpan { token, .. } in tokens {
-        let is_name = std::mem::replace(&mut after_period, *token == Token::Period);
-        let Token::Word(word) = token else { continue };
-        match (kind, word.keyword) {
-            // MySQL keeps this word for itself, but not in `t1.div`.
-            (SourceKind::MySql, Keyword::DIV) if is_name => word.keyword = Keyword::NoKeyword,
-            (SourceKind::MySql, Keyword::DIV) => *token = Token::Div,
-            // SQLite has one rule for the four, and each may be a name too, so
-            // the word keeps its text.
-            (SourceKind::Sqlite, Keyword::GLOB | Keyword::MATCH | Keyword::REGEXP) => {
-                word.keyword = Keyword::LIKE;
-            }
-            _ => {}
-        }
-    }
-}
 
 /// How many levels deep the parser may go into a statement.
 pub(super) fn levels(tokens: &[TokenWithSpan]) -> Result<usize, EngineError> {
@@ -109,9 +85,6 @@ fn links_of(token: &Token) -> usize {
     }
 }
 
-#[cfg(test)]
-#[path = "copies_tests.rs"]
-mod copies_tests;
 #[cfg(test)]
 #[path = "nesting_tests.rs"]
 mod tests;
