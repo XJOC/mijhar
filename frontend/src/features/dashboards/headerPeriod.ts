@@ -24,7 +24,10 @@ function headerUnit(type: ChartType, visual: VisualConfig, result: QueryResult):
   if (!checked.ok) {
     return null;
   }
-  const { series } = checked.data;
+  const { series, stack } = checked.data;
+  if (stack === 'percent') {
+    return null;
+  }
   const money = series.length > 0 && series.every((one) => one.money);
   const carried = series.length === 1 && (type !== 'bar' || drawsBarList(type, visual, result));
   return money && !carried ? t('chart.in_riyals') : null;

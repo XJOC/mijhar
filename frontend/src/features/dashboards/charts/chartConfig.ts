@@ -332,7 +332,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         },
       },
     },
-    plugins: [...axisPlugins(type, theme, face, drill), ...(data.goal === undefined ? [] : [goalLine(theme, data.goal)])],
+    plugins: [...(data.goal === undefined ? [] : [goalLine(theme, data.goal)]), ...axisPlugins(type, theme, face, drill)],
   };
 }
 

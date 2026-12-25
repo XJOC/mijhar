@@ -61,9 +61,11 @@ function paintedAcross(ctx: CanvasRenderingContext2D, { width, top, foot }: { wi
 export function columnWords(theme: ChartTheme, face: PlotFace): Plugin<AxisType> {
   return {
     id: 'columnWords',
-    afterDatasetDraw(chart, { meta, index: at }) {
-      const words = written.get(chart.data.datasets[at] ?? {});
-      if (words === undefined || meta.type !== 'bar') {
+    // After every dataset and the goal's line, which the values are read over.
+    afterDatasetsDraw(chart) {
+      const meta = chart.getDatasetMeta(0);
+      const words = written.get(chart.data.datasets[0] ?? {});
+      if (words === undefined) {
         return;
       }
       const { ctx, width: across } = chart;
@@ -82,9 +84,14 @@ export function columnWords(theme: ChartTheme, face: PlotFace): Plugin<AxisType>
         ctx.font = wordFont(theme, false);
         ctx.fillStyle = face === 'flat' ? strong : theme.text;
         footName(ctx, words.names[index] ?? '', x, foot, face !== 'flat');
-        ctx.fillStyle = theme.ink;
         const width = amount(ctx, theme, words, index, null);
-        amount(ctx, theme, words, index, { x: x - width / 2, y: Math.min(y, base) - WORD_GAP });
+        const at = { x: x - width / 2, y: Math.min(y, base) - WORD_GAP };
+        if (width > 0) {
+          ctx.fillStyle = theme.panel;
+          ctx.fillRect(at.x - 4, at.y - theme.fontSize, width + 8, theme.fontSize + 4);
+        }
+        ctx.fillStyle = theme.ink;
+        amount(ctx, theme, words, index, at);
       });
       ctx.restore();
     },

@@ -57,7 +57,7 @@ function AxisMark({ combo, kind, colors }: { combo: Combo; kind: SeriesKind; col
   return (
     <span className="flex items-center gap-1.5 text-label text-muted">
       <Swatch kind={kind} color={colors[index]} />
-      {series?.money === true && <RiyalSymbol />}
+      {series?.money === true && !(kind === 'bar' && combo.data.stack === 'percent') && <RiyalSymbol />}
     </span>
   );
 }
