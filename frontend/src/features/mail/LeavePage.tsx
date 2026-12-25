@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { fetchLeaveName, leaveAlert } from '../../api/alerts';
 import { ApiError } from '../../api/client';
 import { fetchReportLeaveName, leaveReport } from '../../api/reports';
-import { Button, buttonClass } from '../../components/Button';
+import { Button, buttonClass, WAITING } from '../../components/Button';
 import { RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
@@ -73,7 +73,7 @@ export function LeavePage({ kind }: { kind: LeaveKind }) {
         glyph={<Icon name="bell" className="text-muted" />}
         actions={
           <>
-            <Button variant="primary" disabled={leave.isPending} onClick={() => leave.mutate()}>
+            <Button variant="primary" aria-disabled={leave.isPending} className={WAITING} onClick={() => { if (!leave.isPending) leave.mutate(); }}>
               {leave.isPending ? t('form.saving') : t('leave.confirm')}
             </Button>
             <HomeLink label={t('action.cancel')} />
