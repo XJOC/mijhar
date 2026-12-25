@@ -43,6 +43,28 @@ describe('the quiet period', () => {
   });
 });
 
+describe('a text already on the stage', () => {
+  it('is not asked for twice, unless its answer was cleared since, also while it ran', async () => {
+    const db = fakeDatabase(1000);
+    const scheduler = new PreviewScheduler(db.send);
+    const ask = async (text: string, ms: number) => {
+      scheduler.schedule(text, `p|${text}`);
+      await wait(AUTO_PREVIEW_DELAY_MS + ms);
+    };
+    await ask('A', 1000);
+    await ask('A', 1000);
+    expect(db.log.sent).toEqual(['A']);
+    scheduler.forget();
+    await ask('A', 1000);
+    expect(db.log.sent).toEqual(['A', 'A']);
+    await ask('B', 500);
+    scheduler.forget();
+    await wait(1000);
+    await ask('B', 1000);
+    expect(db.log.sent).toEqual(['A', 'A', 'B', 'B']);
+  });
+});
+
 describe('one request at a time', () => {
   it('holds a change made during a run, then sends only the newest of those', async () => {
     const db = fakeDatabase(1000);

@@ -74,12 +74,16 @@ export function useBuilderPreview({ sql, question, whole, projectId, filters, va
 
   // A pivot binds the full definition and its scope, even when the flat SQL has not changed.
   useEffect(() => {
+    if (sql === null) {
+      scheduler.current?.forget();
+      return;
+    }
     if (key === null || newest.current === null || !runnable || !auto) {
       scheduler.current?.cancelWaiting();
       return;
     }
     scheduler.current?.schedule(newest.current, key);
-  }, [key, runnable, auto]);
+  }, [sql, key, runnable, auto]);
 
   return {
     /** "تشغيل": sent at once, even when the text matches the last preview. */

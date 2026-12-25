@@ -20,6 +20,8 @@ export class PreviewScheduler<R> {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private waiting: Waiting<R> | null = null;
   private lastGood: string | null = null;
+  /** What is in flight was cleared before it came. */
+  private cleared = false;
   private stopped = false;
 
   constructor(
@@ -49,6 +51,13 @@ export class PreviewScheduler<R> {
   cancelWaiting(): void {
     this.clearTimer();
     this.waiting = null;
+  }
+
+  /** The answer was taken off the stage, so the text it was of has to run again when it comes back. */
+  forget(): void {
+    this.cancelWaiting();
+    this.lastGood = null;
+    this.cleared = this.inFlight;
   }
 
   /** The editor is open (again): React runs an effect's setup, cleanup and setup once in development. */
@@ -86,7 +95,8 @@ export class PreviewScheduler<R> {
     void this.send(next.request).then((ok) => {
       this.inFlight = false;
       // A failure forgets the key: the card shows the error, so the same text must be able to run again.
-      this.lastGood = ok ? next.key : null;
+      this.lastGood = ok && !this.cleared ? next.key : null;
+      this.cleared = false;
       // A change that came during the run and whose quiet period is over goes now; one still inside it
       // is sent by its own timer.
       if (this.timer === null) {
