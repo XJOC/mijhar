@@ -105,7 +105,6 @@ pub fn body_of<B: AsRef<[u8]>>(
 
 impl<'a> Reader<'a> {
     fn new(kind: ChartType, config: &'a VisualConfig) -> Self {
-        let split = config.col_col.is_some();
         let keep = match kind {
             ChartType::Kpi if config.kpi_mode == Some(KpiMode::Series) => {
                 Keep::Latest(VecDeque::with_capacity(2))
@@ -115,19 +114,21 @@ impl<'a> Reader<'a> {
                 goal: None,
                 rows: 0,
             },
-            ChartType::Line | ChartType::Area | ChartType::Combo if !split => {
+            ChartType::Line | ChartType::Area | ChartType::Combo => {
                 Keep::Series(VecDeque::with_capacity(LAST))
             }
-            ChartType::Bar | ChartType::Hbar | ChartType::Pie | ChartType::Funnel if !split => {
-                Keep::Bars {
-                    top: Vec::with_capacity(TOP + 1),
-                    others: None,
-                }
-            }
-            // A ranked or recent summary would lose the second dimension or the order of changes.
-            _ => Keep::Table {
+            // A ranked bar summary would lose the second dimension or the order of changes.
+            ChartType::Table
+            | ChartType::Pivot
+            | ChartType::Waterfall
+            | ChartType::Sankey
+            | ChartType::Map => Keep::Table {
                 rows: Vec::with_capacity(TABLE_ROWS),
                 count: 0,
+            },
+            _ => Keep::Bars {
+                top: Vec::with_capacity(TOP + 1),
+                others: None,
             },
         };
         Self {
@@ -143,8 +144,13 @@ impl<'a> Reader<'a> {
 
     fn row(&mut self, cells: &[Cell]) {
         let value_at = value_column(&self.columns, self.config, self.single);
-        let label_at = label_column(&self.columns, self.config);
         let value_cell = value_at.and_then(|at| cells.get(at));
+        let named = || {
+            Some(Pair {
+                label: label(&self.columns, self.config, cells)?,
+                value: shown(value_cell?),
+            })
+        };
         match &mut self.keep {
             Keep::Number { first, goal, rows } => {
                 *rows += 1;
@@ -160,19 +166,17 @@ impl<'a> Reader<'a> {
                 latest.push_back(value_cell.map_or(Cell::Null, copy));
             }
             Keep::Bars { top, others } => {
-                let (Some(cell), Some(label)) = (value_cell, cells.get(label_at)) else {
-                    return;
-                };
-                add_bar(top, others, pair(label, cell));
+                if let Some(bar) = named() {
+                    add_bar(top, others, bar);
+                }
             }
             Keep::Series(points) => {
-                let (Some(cell), Some(label)) = (value_cell, cells.get(label_at)) else {
-                    return;
-                };
-                if points.len() == LAST {
-                    points.pop_front();
+                if let Some(point) = named() {
+                    if points.len() == LAST {
+                        points.pop_front();
+                    }
+                    points.push_back(point);
                 }
-                points.push_back(pair(label, cell));
             }
             Keep::Table { rows, count } => {
                 *count += 1;
@@ -258,11 +262,16 @@ fn shown(cell: &Cell) -> String {
     clip(&cell.text(), MAX_CELL_CHARS)
 }
 
-fn pair(label: &Cell, value: &Cell) -> Pair {
-    Pair {
-        label: shown(label),
-        value: shown(value),
-    }
+/// What a row is called: its label, and its value in the second dimension of
+/// a split chart, as several rows share one label there.
+fn label(columns: &[String], config: &VisualConfig, cells: &[Cell]) -> Option<String> {
+    let first = shown(cells.get(label_column(columns, config))?);
+    let split = config.col_col.as_ref();
+    let split = split.and_then(|name| columns.iter().position(|column| column == name));
+    Some(match split.and_then(|at| cells.get(at)) {
+        Some(second) => format!("{first} · {}", shown(second)),
+        None => first,
+    })
 }
 
 fn fixed_goal(config: &VisualConfig) -> Option<String> {
@@ -522,22 +531,29 @@ mod tests {
     }
 
     #[test]
-    fn a_chart_split_by_a_second_column_keeps_both_columns() {
+    fn a_split_chart_names_both_columns_of_each_row_it_keeps() {
         let json = r#"{"columns":["day","status","total"],
             "rows":[["d1","paid",5],["d1","late",9],["d2","paid",7]],"truncated":false}"#;
         let mut cfg = config(Some("day"), &["total"]);
-        for kind in [ChartType::Bar, ChartType::Line, ChartType::Area] {
-            cfg.col_col = None;
-            let whole = read(json, kind, &cfg).body;
-            assert!(!matches!(whole, Body::Table(_)), "{kind:?}");
-            cfg.col_col = Some("status".to_owned());
-            let Body::Table(table) = read(json, kind, &cfg).body else {
-                panic!("expected the rows of {kind:?}")
+        cfg.col_col = Some("status".to_owned());
+        let Body::Bars(bars) = read(json, ChartType::Bar, &cfg).body else {
+            panic!()
+        };
+        let ranked = [("d1 · late", "9"), ("d2 · paid", "7"), ("d1 · paid", "5")];
+        assert_eq!(bars.top, pairs(&ranked));
+        for kind in [ChartType::Line, ChartType::Area] {
+            let Body::Series(points) = read(json, kind, &cfg).body else {
+                panic!()
             };
-            assert_eq!(table.columns, ["day", "status", "total"]);
-            assert_eq!(table.rows[1], ["d1", "late", "9"]);
-            assert_eq!(table.count, 3);
+            let recent = [("d1 · paid", "5"), ("d1 · late", "9"), ("d2 · paid", "7")];
+            assert_eq!(points, pairs(&recent), "{kind:?}");
         }
+        // A result that no longer has the second column still has its labels.
+        cfg.col_col = Some("gone".to_owned());
+        let Body::Series(points) = read(json, ChartType::Line, &cfg).body else {
+            panic!()
+        };
+        assert_eq!(points[2].label, "d2");
     }
 
     #[test]
