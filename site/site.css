@@ -129,7 +129,7 @@ tr[aria-current] td:last-child { color: var(--mark); font-weight: 600; }
 #columns div.selected { background: var(--mark); }
 #dates [aria-current] { color: var(--mark); text-decoration: underline; text-underline-offset: var(--xs); }
 table { border-collapse: collapse; width: 100%; text-align: start; font-size: var(--label); }
-caption { font-weight: 600; text-align: start; margin-block-end: var(--s); }
+caption { padding-block-start: var(--m); font-weight: 600; text-align: start; margin-block-end: var(--s); }
 th, td { text-align: start; padding: var(--s); border-block-end: 1px solid var(--seam); }
 th { background: var(--hover); font-weight: 500; color: var(--body); }
 :is(th,td):last-child { text-align: end; }
