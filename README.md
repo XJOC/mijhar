@@ -7,7 +7,7 @@
 **See deeper into your data.**
 
 Build interactive dashboards on your own server. Connect to your databases with read-only access and explore the rows behind a chart.<br />
-[Download the latest stable release for Linux](https://github.com/XJOC/mijhar/releases/latest).
+[Build your first dashboard with sample orders](docs/try-store.md) · [Download the latest stable release for Linux](https://github.com/XJOC/mijhar/releases/latest)
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
