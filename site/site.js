@@ -51,56 +51,7 @@ function theme(mode) {
   $("#theme").title = label;
   $("#theme").setAttribute("aria-label", label);
   preview();
-  drawTerrain();
-}
-
-function drawTerrain() {
-  const canvas = $("#terrain");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const palette = getComputedStyle(root);
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  ctx.clearRect(0, 0, 720, 480);
-  ctx.fillStyle = palette.getPropertyValue("--dot");
-  ctx.strokeStyle = ctx.fillStyle;
-  const peak = (x, z) => Math.exp(-x * x - z * z);
-  function elevation(x, z) {
-    return 182 * peak((x - 440) / 125, (z - 120) / 83)
-      + 87 * peak((x - 185) / 102, (z - 40) / 80)
-      + 79 * peak((x - 630) / 114, (z - 180) / 58)
-      + 15 * Math.sin(x / 48 - z / 41);
-  }
-  const y = (x, z) => 173 + z * .91 - elevation(x, z);
-  for (let z = 0; z <= 304; z += 5) {
-    for (let x = 0; x < 720; x += 6) {
-      const px = x + (z % 10) * .6;
-      const py = y(px, z);
-      const fade = Math.min(1, x / 110, (720 - x) / 90, (310 - z) / 85, (z + 15) / 60);
-      const gain = Math.max(0, elevation(px, z) / 200);
-      ctx.globalAlpha = fade * (.32 + gain * .65);
-      ctx.beginPath();
-      ctx.arc(px, py, 1.1 + gain * .7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  const cx = 432, cy = y(cx, 145);
-  ctx.translate(cx, cy);
-  ctx.globalAlpha = .64;
-  ctx.beginPath();
-  ctx.arc(0, 0, 112, 0, 2 * Math.PI);
-  ctx.stroke();
-  ctx.beginPath();
-  for (let i = 0; i < 60; i++) {
-    ctx.moveTo(116, 0);
-    ctx.lineTo(i % 15 === 0 ? 134 : i % 5 === 0 ? 125 : 119, 0);
-    ctx.rotate(Math.PI / 30);
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = palette.getPropertyValue("--point");
-  ctx.beginPath();
-  ctx.arc(0, 0, 5, 0, 2 * Math.PI);
-  ctx.fill();
+  root.dispatchEvent(new Event("palette"));
 }
 
 function node(tag, value) {
@@ -184,6 +135,7 @@ function update() {
   try {
     render(rows);
     show("results");
+    root.dispatchEvent(new Event("orders"));
   } catch {
     show("error");
   }
@@ -213,6 +165,7 @@ async function copyCommand() {
 }
 
 translate();
+root.classList.remove("no-script");
 $("#theme").onclick = () => {
   const mode = root.dataset.theme === "dark" ? "light" : "dark";
   theme(mode);

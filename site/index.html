@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr" data-theme="dark">
+<html class="no-script" lang="en" dir="ltr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -15,20 +15,25 @@
   <link rel="alternate" hreflang="ar" href="https://mijascope.pages.dev/?lang=ar">
   <link rel="icon" href="../docs/assets/logo.svg">
   <link rel="stylesheet" href="site.css">
-  <noscript><style>#loading, .filters, #copy, #theme, #language { display: none; }</style></noscript>
+  <script defer src="motion.js"></script>
   <script defer src="site.js"></script>
 </head>
-<body>
+<body id="home">
   <svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lens" viewBox="0 0 32 32">
+      <circle cx="13" cy="13" r="10.5" stroke-width="3"/><path d="m21 21 8 8" stroke-width="3"/>
+      <circle class="pupil" cx="13" cy="13" r="4" stroke="none"/>
+    </symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
     <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
   </svg>
   <header>
     <div class="wrap row">
-      <a class="brand" href="#home" dir="ltr"><img src="../docs/assets/logo.svg" width="36" height="36" alt="">MijaScope</a>
+      <a class="brand" href="#home" dir="ltr"><svg aria-hidden="true"><use href="#lens"/></svg>MijaScope</a>
       <nav class="row">
-        <a href="#demo" data-ar="التجربة">Demo</a>
+        <a href="#demo" data-ar="جرّب مِجهَر">Live demo</a>
+        <a href="#product" data-ar="اللوحات">Dashboards</a>
         <a href="#install" data-ar="التثبيت">Install</a>
         <a href="https://github.com/XJOC/mijhar#quick-start" data-doc="README.ar.md#البدء-السريع">
           <span data-ar="الدليل">Docs</span><svg aria-hidden="true"><use href="#external"/></svg>
@@ -50,24 +55,30 @@
     </div>
   </header>
 
-  <main id="home">
-    <section class="wrap hero">
-      <div class="intro">
-        <p class="kicker" data-ar="مِجهَر · تحليلات مفتوحة المصدر">Open-source business intelligence</p>
-        <h1><span data-ar="استكشف ما">See deeper</span><br><span data-ar="وراء ">into your </span><em data-ar="الأرقام.">data.</em></h1>
-        <p class="lead" data-ar="ابنِ لوحات تفاعلية على خادمك مع مِجهَر. اتصل بقواعد بياناتك بصلاحية القراءة فقط، وانتقل من الرسم إلى الصفوف التي تفسّر الرقم.">Build interactive dashboards on your own server. Connect with read-only access and explore the rows behind each chart.</p>
-        <div class="actions row">
-          <a class="button primary" href="#demo"><span data-ar="جرّب اللوحة">Try the demo</span><svg aria-hidden="true"><use href="#down"/></svg></a>
-          <a class="button" href="#install"><svg aria-hidden="true"><use href="#terminal"/></svg><span data-ar="ثبّت عبر Docker">Install with Docker</span></a>
+  <main>
+    <section class="hero">
+      <div class="wrap intro">
+        <h1><span data-ar="استكشف ما">See deeper</span> <span data-ar="وراء الأرقام.">into your data.</span></h1>
+        <div class="pitch">
+          <p class="lead" data-ar="مِجهَر أداة مفتوحة المصدر لبناء لوحات تفاعلية على خادمك. اتصل ببياناتك بصلاحية القراءة فقط واستكشف تفاصيل كل رقم.">Open-source dashboards on your own server. Connect with read-only access and explore the rows behind each chart.</p>
+          <div class="actions row">
+            <a class="button primary" href="#demo"><span data-ar="جرّب اللوحة">Try the demo</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+            <a class="button" href="#install"><svg aria-hidden="true"><use href="#terminal"/></svg><span data-ar="ثبّت عبر Docker">Install with Docker</span></a>
+          </div>
         </div>
       </div>
-      <canvas width="1440" height="960" id="terrain" aria-hidden="true"></canvas>
+      <div class="panorama">
+        <canvas id="glass" aria-hidden="true"></canvas>
+        <button id="motion" hidden aria-label="Pause animation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 5v14m6-14v14"/><path class="play" d="m8 5 11 7-11 7Z"/></svg>
+        </button>
+      </div>
     </section>
 
     <section class="wrap board" id="demo" aria-labelledby="demo-title" tabindex="-1">
       <div class="toolbar row">
         <div>
-          <h2 id="demo-title" data-ar="مبيعات المتجر">Store sales</h2>
+          <h2 id="demo-title" data-ar="كم شخصًا اشترى من المتجر؟">How many people bought from the store?</h2>
           <p class="meta"><span data-ar="بيانات تجريبية">Sample data</span> · <span data-ar="١–٤ أبريل ٢٠٢٥">April 1–4, 2025</span></p>
         </div>
         <div class="filters row">
@@ -132,12 +143,11 @@
       <noscript><a href="https://github.com/XJOC/mijhar/blob/main/docs/analytics.md">Read the four-order example on GitHub</a></noscript>
     </section>
 
-    <section class="wrap feature">
+    <section class="wrap feature" id="product">
       <div>
-        <p class="kicker" data-ar="داخل مِجهَر">Inside MijaScope</p>
-        <h2 data-ar="من أين جاء هذا الرقم؟">Where did that number come from?</h2>
-        <p data-ar="اشترى عميل عبر الموقع وفي المتجر. افتح الطلبات في المثال أعلاه وطابق رموز المشترين لتعرف لماذا يُحسب مرة واحدة.">One customer bought online and in the store. Open the orders above and match the buyer IDs to see why that customer counts once.</p>
-        <p data-ar="في مِجهَر، صمّم لوحتك بمحرّر مرئي أو اكتب استعلامات SQL. اربط أعمدة الرسم بلوحة التفاصيل ليتتبّع فريقك المبيعات حسب المدينة.">In MijaScope, build a dashboard visually or write SQL. Link the bars in a chart to a detail view so your team can trace sales by city.</p>
+        <h2 data-ar="من الرسم إلى تفاصيل المبيعات">From the chart to the orders.</h2>
+        <p data-ar="صمّم لوحتك بمحرّر مرئي أو اكتب استعلامات SQL. اربط كل عمود في الرسم بلوحة تفاصيل تعرض الطلبات في المدينة التي تختارها.">Build a dashboard visually or write SQL. Link each bar in a chart to a detail view, then select a city to see its orders.</p>
+        <p data-ar="في المثال جرّب اختيار الغربية وكل القنوات. افتح الطلبات وقارن رموز المشترين لتعرف من اشترى عبر الموقع وفي المتجر.">Try West with all channels in the demo. Open the orders and compare buyer IDs to see who shopped both online and in store.</p>
         <a class="link" href="https://github.com/XJOC/mijhar/blob/main/docs/analytics.md" data-doc="docs/analytics.ar.md">
           <span data-ar="طبّق المثال على خادمك">Recreate the example</span><svg aria-hidden="true"><use href="#external"/></svg>
         </a>
@@ -155,8 +165,7 @@
 
     <section class="install" id="install" aria-labelledby="start" tabindex="-1">
       <div class="wrap">
-        <p class="kicker" data-ar="التثبيت المحلي">Local installation</p>
-        <h2 id="start" data-ar="شغّل مِجهَر على جهازك">Run MijaScope locally</h2>
+        <h2 id="start" data-ar="شغّل مِجهَر على جهازك">Run MijaScope locally.</h2>
         <p data-ar="شغّل Docker ثم نفّذ الأمر التالي مع MySQL أو MariaDB. يحتفظ التطبيق وصورة Docker بالاسم mijhar.">Start Docker, then run this command for MySQL or MariaDB. The app and Docker image still use the name mijhar.</p>
         <div class="command">
           <code dir="ltr">docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest</code>
@@ -176,7 +185,7 @@
     </section>
   </main>
   <footer class="wrap row">
-    <a class="brand" dir="ltr" href="#home"><img src="../docs/assets/logo.svg" width="32" height="32" alt="">MijaScope</a>
+    <a class="brand" dir="ltr" href="#home"><svg aria-hidden="true"><use href="#lens"/></svg>MijaScope</a>
     <a href="https://github.com/XJOC/mijhar">GitHub</a>
     <a href="https://github.com/XJOC/mijhar/blob/main/LICENSE" data-ar="رخصة MIT">MIT License</a>
     <a href="https://github.com/XJOC/mijhar/issues" data-ar="أبلغ عن مشكلة">Report an issue</a>
