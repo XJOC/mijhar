@@ -387,7 +387,7 @@ Direction: the page is RTL. The SQL block, result previews, keyboard hints, and 
 
 ## Elevation & Depth
 
-The only `box-shadow` uses are inset rings that mark state (selection and the pressed segment) and a panel-coloured halo around a chart dot. **What floats is the page's own white** (`FLOATING` in `components/menu.ts`): menus, popovers, value lists, side panels and chart tooltips are panel behind a 1px strong seam with 10px corners. A menu is as wide as its rows, up to 20rem (`Popover`); the menus of the top bar and of a page's actions are bottom sheets over a dimmed page on phones. A menu's rows are 44px, an icon and its words, and light with `nav-hover`; focus goes back to the button that opened it. A bottom sheet, a dialog and the drawer separate from the page with a scrim. The toast alone is ink with panel text, because it speaks over any ground.
+The only `box-shadow` uses are inset rings that mark state (selection and the pressed segment) and a panel-coloured halo around a chart dot. **What floats is the page's own white** (`FLOATING` in `components/menu.ts`): menus, popovers, value lists, side panels and chart tooltips are panel behind a 1px strong seam with 10px corners. A menu is as wide as its rows, up to 20rem (`Popover`). On phones every menu stands over a dimmed page, where a press closes it and presses nothing else, and the menus of the top bar and of a page's actions are bottom sheets. A menu's rows are 44px, an icon and its words, and light with `nav-hover`; focus goes back to the button that opened it. A bottom sheet, a dialog and the drawer separate from the page with a scrim. The toast alone is ink with panel text, because it speaks over any ground.
 
 ### Named Rules
 **The Tone-Not-Line Rule.** A card has no border and no shadow. Depth and separation come from tone (frame, panel, raised panel) and space, or one shared hairline. Lines separate rows and joined cells, and outline controls and floating panels.
@@ -418,6 +418,7 @@ A button is a bordered label until it is the one primary action.
   - A refused form puts the focus in its first wrong field.
   - A question asked in the page (delete, remove) takes the focus on its safe answer, and Escape answers no.
   - A menu takes the focus as it opens and answers the arrows; Escape gives it back (`menuFocus.ts`).
+  - What a step still waits for is ringed when its button leads there, also after a press of the mouse (`data-wanted`): the group of choices, the tick with its words, or the button.
   - The first Tab of a page starts at its top.
 - **A page's row of actions** (`NAMED_ACTIONS`, a dashboard's head, a question's page and the rows page): for somebody who builds, under 1190px the words shorten (`short-words`) and a long row drops the refresh time, which the button's name still says; under 990px and on phones each icon stands over its word (`stacked`). A reader's few actions stay as they are on wide screens. The page's name stands on one line before the actions keep its side (`NAME_ROOM`); past that they go under it.
 - **Transitions:** colour, 150ms.
@@ -658,7 +659,7 @@ Each new type follows the board's four states, with skeletons in its own shape: 
 - **Lists of tables** (a database's page, the tables beside the SQL): those a person named first, then those that hold rows, then the empty ones, each by name (`usefulFirst`).
 
 ### Coloured table
-One measure over two breakdowns is a table whose cells carry the measure's strength: `accent` from 5% to 38% of the way to the highest over panel, the one highest cell in the full accent, blanks and negatives without colour (`matrix.ts`). Cells are 4px apart with 5px corners. The names of both axes and the totals stay in sight while it scrolls, and the column side's name stands over its names; the unit is said by the card's title. A column cut at the edge dissolves over up to 48px and drops its words. A line over the names says how many columns are out of view on each side and leads to them (`columnsInView.ts`). Rows and columns keep the question's order, dates in their own. A name a filter knows has a light dotted underline and is pressed for the filter; the cells are not pressed one by one. Totals stand only under values that make one.
+One measure over two breakdowns is a table whose cells carry the measure's strength: `accent` from 5% to 38% of the way to the highest over panel, the one highest cell in the full accent, blanks and negatives without colour (`matrix.ts`). Cells are 4px apart with 5px corners. The names of both axes and the totals stay in sight while it scrolls, and the column side's name stands over its names; the unit is said by the card's title. A column cut at the edge drops its words, and all that shows of it dissolves. A line over the names says how many columns are out of view on each side and leads to them (`columnsInView.ts`). Rows and columns keep the question's order, dates in their own. A name a filter knows has a light dotted underline and is pressed for the filter; the cells are not pressed one by one. Totals stand only under values that make one.
 
 ### Pivot in levels
 The design is `docs/design/pivot-levels.md`. It is drawn as the other tables, without colour. The table scrolls inside its own frame, at most 24rem tall. The column names stay at its top, and in a frame of 16rem or more the row names stay at its side, so no figure is read without both. A row opens and closes with a button 44px tall.
@@ -1142,9 +1143,12 @@ One role per person holds every permission: folder grants ("يشاهد" or "يب
 ### Table and column permissions
 For MySQL and MariaDB, on a page under the database ("صلاحيات الجداول والأعمدة").
 - **State first:** whether protection is off, on or suspended, and what that means for the people who read, heads the sheet.
-- **Roles:** one row each, saying what it sees now and what is chosen; one is open at a time. Its three choices are "كل الجداول والأعمدة", "أعمدة مختارة" and "لا شيء", each with a sentence. A role that does not use the database is named under the list.
+- **Roles:** one row each, saying what it sees now and what is chosen; one is open at a time. Its three choices are "كل الجداول والأعمدة", "أعمدة مختارة" and "لا شيء", each with a sentence. A role that does not use the database is named under the list, and one that still waits for a choice beside the review's button, which leads to it.
 - **Picker:** tables, then a table's columns, each with search.
-- **Impact:** "معاينة الأثر" shows the whole effect on one page, grouped by role, and the save at its end waits for two ticks. A role loses also when only a dashboard or a question it holds closes, the admin's role included.
+- **Impact:** "معاينة الأثر" shows the whole effect on one page, and the save at its end waits for two ticks.
+  - The roles come first, those who lose on top. What is lost is always named, what is kept is counted. A role loses also when only a dashboard or a question it holds closes, the admin's role included. When a suspended database is opened again, a role is held against what it had before.
+  - Under them stands why a whole dashboard goes, then each public link (by its dashboard), report and alert that stops, by name.
+- **Taking columns away:** the ticked names are struck, and their ticks are coral.
 - **After a save** one line beside the state says so, once: not again when the page is read again.
 
 ### Query log
