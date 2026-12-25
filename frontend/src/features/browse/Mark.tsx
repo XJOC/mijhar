@@ -1,7 +1,6 @@
 import type { MarkKind } from './miniMarks';
 
-// How far bars and rules stand from the cell's sides; a cell with padding of its own sets it to nothing.
-const SIDES = 'absolute inset-0 flex flex-col justify-center px-(--mark-x,10%)';
+const SIDES = 'absolute inset-0 flex flex-col justify-center px-[10%]';
 
 /** The mark of a kind of card, as large as the cell that holds it: a picture of its shape, never of its numbers. */
 export function Mark({ kind }: { kind: MarkKind }) {
@@ -22,7 +21,7 @@ export function Mark({ kind }: { kind: MarkKind }) {
       );
     case 'columns':
       return (
-        <span className="absolute inset-0 flex items-end gap-[4%] px-(--mark-x,10%) pt-(--mark-x,6%)">
+        <span className="absolute inset-0 flex items-end gap-[4%] px-[10%] pt-[6%]">
           <span className="h-[34%] flex-1 rounded-t-hair bg-pale" />
           <span className="h-[52%] flex-1 rounded-t-hair bg-pale" />
           <span className="h-[44%] flex-1 rounded-t-hair bg-pale" />

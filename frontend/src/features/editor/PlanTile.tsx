@@ -6,8 +6,6 @@ import type { Layout, Widget } from '../../api/types';
 import { ChartTypeIcon } from '../../components/ChartTypeIcon';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { Mark } from '../browse/Mark';
-import { markOf, type MarkKind } from '../browse/miniMarks';
 import type { Cell } from '../dashboards/arrange/placement';
 import { cardOf } from '../dashboards/cardKind';
 import { cardEditorPath } from '../dashboards/cardTools';
@@ -51,9 +49,17 @@ export function CardName({ widget, className }: { widget: Widget; className: str
   );
 }
 
+interface CardKindProps {
+  widget: Widget;
+  foreign: boolean;
+  /** The tile shows the kind's sign large, except on a phone. */
+  signed: boolean;
+}
+
 /** Its kind, and what a builder should know before opening it: a saved question, an alert's lock, a database not theirs. */
-function CardKind({ widget, foreign }: { widget: Widget; foreign: boolean }) {
+function CardKind({ widget, foreign, signed }: CardKindProps) {
   const card = cardOf(widget);
+  const place = signed ? 'phone:hidden' : '';
   const notes = [
     widget.shared_metric ? t('cardSafety.metric') : null,
     !widget.shared_metric && (widget.question ?? null) !== null ? t('question.saved') : null,
@@ -61,7 +67,7 @@ function CardKind({ widget, foreign }: { widget: Widget; foreign: boolean }) {
   ].filter((note) => note !== null);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label-small text-muted">
-      {card.kind === 'query' ? <ChartTypeIcon type={card.widget.chart_type} size={16} /> : <Icon name={card.widget.chart_type} size={16} />}
+      {card.kind === 'query' ? <ChartTypeIcon type={card.widget.chart_type} size={16} className={place} /> : <Icon name={card.widget.chart_type} size={16} />}
       {t(cardTypeLabel(widget))}
       {notes.map((note) => (
         <span key={note} className="before:me-1.5 before:content-['·']">
@@ -70,19 +76,6 @@ function CardKind({ widget, foreign }: { widget: Widget; foreign: boolean }) {
       ))}
     </span>
   );
-}
-
-// A picture of the drawing's shape in the plan's own greys: in colour it would pass for the card's numbers.
-const PICTURE =
-  'relative col-span-2 mt-2 me-2 mb-1 min-h-0 min-w-0 text-seam-strong [--mark-x:0px] [--color-accent:var(--color-seam-strong)] [--color-pale:var(--color-seam)] max-phone:hidden';
-
-/** What a tile of two rows or more draws. A number alone has no shape, and one over time has its line. */
-function pictureOf(widget: Widget): MarkKind | null {
-  const mark = markOf(widget.chart_type);
-  if (mark !== 'figure') {
-    return mark;
-  }
-  return widget.visual_config.kpi_mode === 'series' ? 'line' : null;
 }
 
 export interface PlanTileProps {
@@ -99,7 +92,8 @@ export interface PlanTileProps {
 
 export function PlanTile({ widget, layout, place, lead, foreign, tools }: PlanTileProps) {
   const placed = placedProps(place);
-  const picture = widget.height > 1 ? pictureOf(widget) : null;
+  const card = cardOf(widget);
+  const signed = widget.height > 1 && card.kind === 'query';
   return (
     <li
       style={placed.style}
@@ -107,12 +101,9 @@ export function PlanTile({ widget, layout, place, lead, foreign, tools }: PlanTi
     >
       <CardName widget={widget} className="line-clamp-2 text-control leading-snug" />
       {tools}
-      <CardKind widget={widget} foreign={foreign} />
-      {picture !== null && (
-        <span aria-hidden="true" className={PICTURE}>
-          <Mark kind={picture} />
-        </span>
-      )}
+      <CardKind widget={widget} foreign={foreign} signed={signed} />
+      {/* A sign and not a picture: grey bars, or a ring with one dark side, would pass for a card that is still loading. */}
+      {signed && <ChartTypeIcon type={card.widget.chart_type} size={36} className="col-span-2 place-self-center text-muted opacity-60 max-phone:hidden" />}
     </li>
   );
 }
