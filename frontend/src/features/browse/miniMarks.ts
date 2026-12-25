@@ -1,7 +1,7 @@
 import type { OutlineCard } from '../../api/navigation';
 
 /** The one quiet mark a cell of the miniature carries, by the kind of card (DESIGN.md, Navigation). */
-export type MarkKind = 'figure' | 'line' | 'bars' | 'ring' | 'rules';
+export type MarkKind = 'figure' | 'line' | 'columns' | 'bars' | 'ring' | 'rules';
 
 export function markOf(type: OutlineCard[2]): MarkKind {
   switch (type) {
@@ -14,8 +14,9 @@ export function markOf(type: OutlineCard[2]): MarkKind {
     case 'combo':
       return 'line';
     case 'bar':
-    case 'hbar':
     case 'waterfall':
+      return 'columns';
+    case 'hbar':
     case 'sankey':
     case 'funnel':
       return 'bars';

@@ -65,6 +65,8 @@ describe('markOf', () => {
     expect(markOf('kpi')).toBe('figure');
     expect(markOf('gauge')).toBe('figure');
     expect(markOf('area')).toBe('line');
+    expect(markOf('bar')).toBe('columns');
+    expect(markOf('hbar')).toBe('bars');
     expect(markOf('funnel')).toBe('bars');
     expect(markOf('pie')).toBe('ring');
     expect(markOf('text')).toBe('rules');
