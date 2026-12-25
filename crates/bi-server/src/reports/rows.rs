@@ -265,13 +265,18 @@ fn shown(cell: &Cell) -> String {
 /// What a row is called: its label, and its value in the second dimension of
 /// a split chart, as several rows share one label there.
 fn label(columns: &[String], config: &VisualConfig, cells: &[Cell]) -> Option<String> {
-    let first = shown(cells.get(label_column(columns, config))?);
+    let first = cells.get(label_column(columns, config))?;
     let split = config.col_col.as_ref();
     let split = split.and_then(|name| columns.iter().position(|column| column == name));
-    Some(match split.and_then(|at| cells.get(at)) {
-        Some(second) => format!("{first} · {}", shown(second)),
-        None => first,
-    })
+    let Some(second) = split.and_then(|at| cells.get(at)) else {
+        return Some(shown(first));
+    };
+    // Half the length each: a long first name would push the second out.
+    let half = |cell: &Cell| match cell {
+        Cell::Null => "—".to_owned(),
+        cell => clip(&cell.text(), MAX_CELL_CHARS / 2 - 2),
+    };
+    Some(format!("{} · {}", half(first), half(second)))
 }
 
 fn fixed_goal(config: &VisualConfig) -> Option<String> {
@@ -554,6 +559,26 @@ mod tests {
             panic!()
         };
         assert_eq!(points[2].label, "d2");
+    }
+
+    #[test]
+    fn a_long_or_an_absent_name_leaves_the_other_one_in_the_line() {
+        let long = "ب".repeat(200);
+        let json = format!(
+            r#"{{"columns":["city","status","total"],"rows":[["{long}","paid",3],
+                ["Riyadh","{long}",2],["Riyadh",null,1]],"truncated":false}}"#
+        );
+        let mut cfg = config(Some("city"), &["total"]);
+        cfg.col_col = Some("status".to_owned());
+        let Body::Series(points) = read(&json, ChartType::Line, &cfg).body else {
+            panic!()
+        };
+        assert!(points[0].label.ends_with("… · paid"));
+        assert!(points[1].label.starts_with("Riyadh · ب"));
+        assert_eq!(points[2].label, "Riyadh · —");
+        for point in points {
+            assert!(point.label.chars().count() <= MAX_CELL_CHARS);
+        }
     }
 
     #[test]
