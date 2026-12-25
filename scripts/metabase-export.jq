@@ -95,7 +95,7 @@ def card_settings($rare):
    "map.type", "map.region", "map.dimension", "map.metric"] as $extra
   | . as $before
   | keep(["graph.dimensions", "graph.metrics", "pie.dimension", "pie.metric", "scalar.field",
-          "stackable.stack_type", "graph.show_goal", "graph.goal_value",
+          "stackable.stack_type", "stackable.stacked", "graph.show_goal", "graph.goal_value",
           "funnel.dimension", "funnel.metric", "funnel.type", "gauge.segments", "progress.goal",
           "scalar.comparisons", "scalar.switch_positive_negative",
           "column_settings", "series_settings"] + (if $rare then $extra else [] end))

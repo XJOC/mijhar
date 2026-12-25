@@ -120,6 +120,9 @@ pub(crate) struct VisualizationSettings {
     /// `None` when the chart never saved a choice; a saved `null` is one.
     #[serde(rename = "stackable.stack_type", default, deserialize_with = "saved")]
     pub(crate) stack_type: Option<Value>,
+    /// What versions before `stack_type` saved in its place.
+    #[serde(rename = "stackable.stacked")]
+    pub(crate) stacked: Option<Value>,
     /// Keyed by series (column) name, each with its own `display` and `axis`.
     pub(crate) series_settings: Option<Value>,
     // A column split can also be a list of unresolved field references. Keep
