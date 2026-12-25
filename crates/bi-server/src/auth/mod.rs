@@ -69,6 +69,8 @@ pub(super) struct MeResponse {
     /// The one role the user holds.
     role_id: i64,
     role_name: String,
+    /// Whether there is a password of their own to change.
+    has_password: bool,
 }
 
 impl From<User> for MeResponse {
@@ -80,6 +82,7 @@ impl From<User> for MeResponse {
             role: user.role.into(),
             role_id: user.role_id,
             role_name: user.role_name,
+            has_password: user.password_hash.is_some(),
         }
     }
 }
@@ -212,7 +215,8 @@ mod tests {
                 "name": "Test",
                 "role": "admin",
                 "role_id": user.role_id,
-                "role_name": "مدير"
+                "role_name": "مدير",
+                "has_password": false
             })
         );
     }
@@ -226,7 +230,7 @@ mod tests {
         let (viewer, cookie) = roles::holder(&state.pool, "v@x.com", role).await;
         let expected = serde_json::json!({
             "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer",
-            "role_id": role, "role_name": "المبيعات"
+            "role_id": role, "role_name": "المبيعات", "has_password": false
         });
         let sent = send(&state, me_request(Some(&cookie))).await.unwrap();
         let mut current = expected.clone();
@@ -238,6 +242,8 @@ mod tests {
         users::set_password_hash(&state.pool, viewer.id, &hash, None)
             .await
             .unwrap();
+        let mut expected = expected;
+        expected["has_password"] = true.into();
         let body = serde_json::json!({ "email": "v@x.com", "password": "correct horse" });
         let request = api_request(Method::POST, "/api/v1/auth/password", None, Some(body));
         let sent = send(&state, request).await.unwrap();

@@ -20,6 +20,8 @@ export interface Me {
   /** The one role they hold. The server always sends both; optional here only so older fixtures still type-check. */
   role_id?: number;
   role_name?: string;
+  /** Whether there is a password to change; optional like the two above. */
+  has_password?: boolean;
 }
 
 /** GET /auth/methods. Provider-only installations also close first-run setup. */

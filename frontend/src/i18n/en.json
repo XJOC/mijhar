@@ -821,6 +821,7 @@
   "errors.invalid_credentials": "The email or password is not correct",
   "errors.too_many_attempts": "Too many failed attempts. Wait 15 minutes and try again",
   "errors.password_too_short": "The password is too short. Use at least 10 characters",
+  "errors.wrong_password": "The current password is wrong. Type it again.",
   "errors.server_busy": "The server is busy right now. Try again in a moment.",
   "errors.internal": "A server error occurred. Try again in a moment",
   "errors.oidc_not_configured": "Sign-in is not set up on this server yet. Contact an admin",

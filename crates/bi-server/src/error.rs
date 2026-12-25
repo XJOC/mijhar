@@ -67,6 +67,10 @@ pub enum AppError {
     },
     #[error("password is too short")]
     PasswordTooShort,
+    /// The current password someone typed to set a new one. Not `401`, which
+    /// signs them out.
+    #[error("current password is wrong")]
+    WrongPassword,
     /// A project password is stored, or being saved, and the server has no
     /// `SECRET_KEY` to encrypt or decrypt it with.
     #[error("secret key is not set")]
@@ -168,6 +172,7 @@ impl AppError {
             Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
             Self::TooManyAttempts { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
             Self::PasswordTooShort => (StatusCode::UNPROCESSABLE_ENTITY, "password_too_short"),
+            Self::WrongPassword => (StatusCode::UNPROCESSABLE_ENTITY, "wrong_password"),
             Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
             Self::SecretKeyMissing => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_missing"),
             Self::SecretKeyMismatch => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_mismatch"),
@@ -350,6 +355,11 @@ mod tests {
                 AppError::PasswordTooShort,
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "password_too_short",
+            ),
+            (
+                AppError::WrongPassword,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "wrong_password",
             ),
             (
                 AppError::ServerBusy,

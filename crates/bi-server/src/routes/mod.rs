@@ -93,6 +93,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         )
         .route("/identity", get(identity::get))
         .route("/identity/logo/{slot}", get(identity::logo::get))
+        .route("/me/password", put(me::password::change))
         .route("/me/recent", get(me::recent))
         .route(
             "/me/favorites/{dashboard_id}",

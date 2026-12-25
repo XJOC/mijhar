@@ -1,5 +1,6 @@
 //! Favorites and recent views are scoped to the signed-in user.
 
+pub(crate) mod password;
 mod selected;
 
 use axum::Json;
