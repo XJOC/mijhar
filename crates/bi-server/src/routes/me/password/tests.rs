@@ -54,7 +54,7 @@ async fn stored_hash(state: &AppState, id: i64) -> Option<String> {
 }
 
 fn code(sent: &Sent) -> (StatusCode, &str) {
-    (sent.status, sent.body["code"].as_str().unwrap_or(""))
+    (sent.status, sent.body["code"].as_str().unwrap_or_default())
 }
 
 #[tokio::test]
