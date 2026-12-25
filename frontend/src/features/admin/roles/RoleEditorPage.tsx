@@ -2,10 +2,10 @@ import { useParams } from 'react-router';
 
 import type { WrittenRole } from '../../../api/types';
 import { NotFound } from '../../../components/ErrorState';
+import { FailedBox } from '../../../components/FailedBox';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { SettingLine, SettingSheet } from '../SettingLine';
-import { FailedBox } from './FailedBox';
 import { RoleEditor } from './RoleEditor';
 import { AssistantLine } from './RoleLines';
 import { roleLabel } from './roleName';
@@ -73,7 +73,7 @@ export function RoleEditorPage() {
   }
   if (loaded.status === 'error') {
     return (
-      <div className="max-w-290">
+      <div className="flex max-w-290 flex-col gap-4">
         <RoleTrail />
         <FailedBox title={t('roles.editor_failed_title')} text={t('roles.editor_failed')} onRetry={loaded.retry} />
       </div>

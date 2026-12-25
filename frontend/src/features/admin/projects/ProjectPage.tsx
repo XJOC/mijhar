@@ -6,23 +6,34 @@ import type { Project, ProjectFields } from '../../../api/types';
 import { Button, buttonClass, WAITING } from '../../../components/Button';
 import { NotFound } from '../../../components/ErrorState';
 import { QueryView } from '../../../components/QueryView';
-import { Skeleton } from '../../../components/Skeleton';
+import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
 import { AdminPage } from '../AdminPage';
 import { adminKeys, useAdminMutation, useProjects } from '../adminQueries';
+import { RowsLoading } from '../RowsLoading';
 import { projectAddress } from './address';
 import { ProjectForm } from './ProjectForm';
 import { projectToForm } from './projectInput';
 import { ProjectLines } from './ProjectLines';
 import { TestResult, useConnectionTest } from './TestResult';
 
+/** The name's place, then the sheet under it. */
+function Loading() {
+  return (
+    <div className="flex max-w-5xl flex-col gap-5">
+      <SkeletonBar className="mt-1.5 h-6 w-60 max-w-full" />
+      <RowsLoading />
+    </div>
+  );
+}
+
 /** There is no GET for one project, so the page reads it from the list it shares with the projects screen. */
 export function ProjectPage() {
   const id = Number(useParams().id);
   const projects = useProjects();
   return (
-    <QueryView query={projects} loading={<Skeleton lines={8} />}>
+    <QueryView query={projects} loading={<Loading />} failed={t('projects.failed_title')}>
       {(data) => {
         const project = data.find((item) => item.id === id);
         return project === undefined ? (

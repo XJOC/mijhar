@@ -1,7 +1,7 @@
-import { errorMessage } from '../../../api/errors';
-import { Button } from '../../../components/Button';
-import { Icon } from '../../../components/icons';
-import { t } from '../../../i18n';
+import { canRetry, errorMessage } from '../api/errors';
+import { t } from '../i18n';
+import { Button } from './Button';
+import { Icon } from './icons';
 
 interface FailedBoxProps {
   title: string;
@@ -11,19 +11,18 @@ interface FailedBoxProps {
   onRetry: () => void;
 }
 
-/** A screen that could not be read: what failed, why, and a way to ask again. */
+/** A page's content that could not be read, on the sheet it would have stood on: what failed, why, and a way to ask again. */
 export function FailedBox({ title, text, error, onRetry }: FailedBoxProps) {
   return (
-    <div role="alert" className="mt-4 flex flex-col items-start gap-2 rounded-sheet bg-panel px-5 py-7">
+    <div role="alert" className="flex flex-col items-start gap-2 rounded-sheet bg-panel px-5 py-7 max-phone:px-4">
       <h2 className="flex items-center gap-2 text-title font-semibold">
         <Icon name="warn" className="text-down" />
         {title}
       </h2>
       <p className="max-w-[60ch] text-control text-ink-2 text-pretty">{text ?? errorMessage(error)}</p>
-      <Button onClick={onRetry}>
-        <Icon name="refresh" />
-        {t('action.retry')}
-      </Button>
+      {canRetry(error) && (
+        <Button className="mt-1" onClick={onRetry}>{t('action.retry')}</Button>
+      )}
     </div>
   );
 }

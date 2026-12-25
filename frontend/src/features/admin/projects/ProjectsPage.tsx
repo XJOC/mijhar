@@ -9,9 +9,9 @@ import { t, type MessageKey } from '../../../i18n';
 import { Monogram } from '../../workspace/Monogram';
 import { AdminPage } from '../AdminPage';
 import { useProjects } from '../adminQueries';
-import { RowNote } from '../RowNote';
 import { revealSourceLink } from '../roles/ProtectedDatabase';
-import { RowsLoading } from '../roles/RowsLoading';
+import { RowNote } from '../RowNote';
+import { RowsLoading } from '../RowsLoading';
 import { projectAddress } from './address';
 
 function AddLink() {
@@ -69,7 +69,7 @@ export function ProjectsPage() {
   const some = projects.data !== undefined && projects.data.length > 0;
   return (
     <AdminPage title={t('admin.projects')} lede={t('projects.lede')} action={some && <AddLink />}>
-      <QueryView query={projects} loading={<RowsLoading label={t('state.loading')} />}>
+      <QueryView query={projects} loading={<RowsLoading />} failed={t('projects.failed_title')}>
         {(data) => data.length === 0 ? (
           <EmptyBlock title={t('projects.empty')}>
             <AddLink />

@@ -4,11 +4,11 @@ import { apiSend } from '../../../api/client';
 import type { Project, ProjectFields } from '../../../api/types';
 import { buttonClass } from '../../../components/Button';
 import { QueryView } from '../../../components/QueryView';
-import { Skeleton } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
 import { AdminPage } from '../AdminPage';
 import { adminKeys, useAdminMutation, useProjects } from '../adminQueries';
+import { RowsLoading } from '../RowsLoading';
 import { ProjectForm } from './ProjectForm';
 import { EMPTY_PROJECT } from './projectInput';
 
@@ -41,7 +41,7 @@ export function NewProjectPage() {
   const projects = useProjects();
   return (
     <AdminPage title={t('projects.add')}>
-      <QueryView query={projects} loading={<Skeleton lines={8} />}>
+      <QueryView query={projects} loading={<RowsLoading />} failed={t('projects.failed_title')}>
         {(data) => <NewProject others={data} />}
       </QueryView>
     </AdminPage>

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { FailedBox } from '../../../components/FailedBox';
 import { t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
-import { FailedBox } from '../roles/FailedBox';
 import { roleLabel } from '../roles/roleName';
-import { RowsLoading } from '../roles/RowsLoading';
 import { useRoleData, type RoleData } from '../roles/useRoleData';
+import { RowsLoading } from '../RowsLoading';
 import { AddPerson } from './AddPerson';
 import { PersonAccess } from './PersonAccess';
 import { PersonRow } from './PersonRow';

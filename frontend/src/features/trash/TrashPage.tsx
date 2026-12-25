@@ -3,7 +3,7 @@ import { useRef } from 'react';
 
 import { trashQuery, type TrashList } from '../../api/trash';
 import type { WorkspaceFolder } from '../../api/types';
-import { ErrorState } from '../../components/ErrorState';
+import { FailedBox } from '../../components/FailedBox';
 import { ShowColumnButton } from '../../components/ShowColumnButton';
 import { SkeletonBar } from '../../components/Skeleton';
 import { Icon } from '../../components/icons';
@@ -80,7 +80,7 @@ export function TrashPage() {
         <p className="mt-0.5 text-control text-muted text-pretty">{t('trash.desc')}</p>
       </header>
       {trash.isPending && <Loading />}
-      {trash.isError && <ErrorState error={trash.error} onRetry={() => void trash.refetch()} />}
+      {trash.isError && <FailedBox title={t('trash.failed_title')} error={trash.error} onRetry={() => void trash.refetch()} />}
       {trash.isSuccess && <Items list={trash.data} projects={tree.data?.projects ?? []} onGone={() => heading.current?.focus()} />}
     </section>
   );

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { canRetry, errorMessage } from '../../../api/errors';
 import { Button, buttonClass } from '../../../components/Button';
+import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
@@ -76,8 +77,9 @@ export function NoRuns({ view, onClear, onLongest }: { view: LogView; onClear: (
 }
 
 export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const title = <span className="flex items-center gap-2"><Icon name="warn" className="text-down" />{t('querylog.error_title')}</span>;
   return (
-    <Message alert title={t('querylog.error_title')} actions={canRetry(error) ? <Button onClick={onRetry}>{t('action.retry')}</Button> : null}>
+    <Message alert title={title} actions={canRetry(error) ? <Button onClick={onRetry}>{t('action.retry')}</Button> : null}>
       <p>{errorMessage(error)}</p>
     </Message>
   );

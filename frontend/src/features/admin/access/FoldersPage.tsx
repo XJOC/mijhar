@@ -2,16 +2,16 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { WrittenRole } from '../../../api/types';
+import { FailedBox } from '../../../components/FailedBox';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { useWorkspaceTree } from '../../workspace/useWorkspaceTree';
 import { useRoles } from '../adminQueries';
-import { FailedBox } from '../roles/FailedBox';
 import { indexFolders, type FolderIndex } from '../roles/folderIndex';
 import { FolderName } from '../roles/FolderName';
-import { RowsLoading } from '../roles/RowsLoading';
 import { SearchField } from '../roles/SearchField';
 import { quoted } from '../roles/sentence';
+import { RowsLoading } from '../RowsLoading';
 import { FolderRoles } from './FolderRoles';
 import { folderRows, type FolderListRow } from './folderRows';
 

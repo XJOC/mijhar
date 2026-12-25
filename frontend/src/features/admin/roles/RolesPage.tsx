@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { Button, buttonClass } from '../../../components/Button';
+import { FailedBox } from '../../../components/FailedBox';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
-import { FailedBox } from './FailedBox';
+import { RowsLoading } from '../RowsLoading';
 import { grantsOf } from './grants';
 import { RoleListRow } from './RoleListRow';
-import { RowsLoading } from './RowsLoading';
 import { oneLine, quoted } from './sentence';
 import { useRoleData, type RoleData } from './useRoleData';
 

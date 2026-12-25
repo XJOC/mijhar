@@ -1,8 +1,8 @@
 import { QueryView } from '../../../components/QueryView';
-import { Skeleton } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { AdminPage } from '../AdminPage';
 import { useSignIn } from '../adminQueries';
+import { RowsLoading } from '../RowsLoading';
 import { SettingSheet } from '../SettingLine';
 import { AllowedEmail } from './AllowedEmail';
 import { NewPeople } from './NewPeople';
@@ -14,7 +14,7 @@ export function SignInPage() {
   const settings = useSignIn();
   return (
     <AdminPage title={t('signin.title')} lede={t('signin.desc')}>
-      <QueryView query={settings} loading={<Skeleton lines={6} />}>
+      <QueryView query={settings} loading={<RowsLoading />} failed={t('signin.failed_title')}>
         {(data) => (
           <SettingSheet>
             <PasswordMethod settings={data} />
