@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 use crate::state::AppState;
 use crate::test_support::{self, call, fixtures, signed_in};
 
+mod goal_and_stack;
+
 const URI: &str = "/api/v1/admin/widgets";
 
 /// Every type that is a chart, which is every type but text and heading.
@@ -155,67 +157,6 @@ async fn the_second_axis_is_for_combo_cards_only() {
         status(&state, &cookie, body).await,
         StatusCode::UNPROCESSABLE_ENTITY
     );
-}
-
-#[tokio::test]
-async fn a_goal_is_required_in_progress_and_refused_elsewhere() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, dashboard) = seed(&state).await;
-    let goals = [
-        json!({ "value": "500000" }),
-        json!({ "column": "monthly_target" }),
-    ];
-    for goal in goals {
-        only_in(&state, &cookie, dashboard, "goal", goal, &["progress"]).await;
-    }
-
-    let mut without = card(dashboard, "progress", json!({}));
-    without["visual_config"]
-        .as_object_mut()
-        .unwrap()
-        .remove("goal");
-    assert_eq!(
-        status(&state, &cookie, without).await,
-        StatusCode::UNPROCESSABLE_ENTITY
-    );
-}
-
-#[tokio::test]
-async fn a_goal_value_is_a_decimal_above_zero_and_a_column_is_named() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, dashboard) = seed(&state).await;
-    let good = [
-        json!({ "value": "0.5" }),
-        json!({ "value": "500000.25" }),
-        json!({ "value": "0001" }),
-        json!({ "value": "10000000000000000000000000000.000000001" }),
-    ];
-    let bad = [
-        json!({ "value": "0" }),
-        json!({ "value": "0.00" }),
-        json!({ "value": "-5" }),
-        json!({ "value": "" }),
-        json!({ "value": " 5" }),
-        json!({ "value": "5." }),
-        json!({ "value": ".5" }),
-        json!({ "value": "1e3" }),
-        json!({ "value": "abc" }),
-        json!({ "value": "5,5" }),
-        json!({ "value": "٥" }),
-        json!({ "value": 5 }),
-        json!({ "column": "" }),
-        json!({ "column": "  " }),
-        json!({ "value": "5", "column": "target" }),
-        json!({}),
-        json!({ "value": "5", "unit": "sar" }),
-    ];
-    for (goal, expected) in good.into_iter().map(|g| (g, StatusCode::CREATED)).chain(
-        bad.into_iter()
-            .map(|g| (g, StatusCode::UNPROCESSABLE_ENTITY)),
-    ) {
-        let body = card(dashboard, "progress", json!({ "goal": goal.clone() }));
-        assert_eq!(status(&state, &cookie, body).await, expected, "{goal}");
-    }
 }
 
 #[tokio::test]

@@ -64,7 +64,7 @@
 - `crates/bi-server/src/error.rs`: الرمزان `wrong_password` و`copy_not_allowed`
 - `crates/bi-server/src/routes/admin/dashboards.rs` و`crates/bi-server/src/routes/admin/dashboards/copy.rs` (جديد) واختباراته
 - `crates/bi-server/src/routes/build.rs`: إتاحة قراءة صلاحيات المحتوى المحفوظة للطلب
-- `crates/bi-server/src/routes/visual_config_tests.rs`: عقد الهدف والتكديس من المسار
+- `crates/bi-server/src/routes/visual_config_tests.rs` و`visual_config_tests/goal_and_stack.rs` (جديد): عقد الهدف والتكديس من المسار
 - `crates/bi-server/src/routes/admin/widgets/` و`crates/bi-server/src/routes/catalog/placement.rs` وملفاته: إتاحة فحص موجود لا نسخه
 - `crates/bi-store/src/repos/users.rs`، و`crates/bi-store/src/repos/dashboards/copy.rs` (جديد) و`crates/bi-store/src/repos/dashboards.rs`، و`crates/bi-store/src/repos/widgets/`، و`crates/bi-store/src/repos/catalog/metrics/placements.rs`، و`crates/bi-store/src/repos/tabs.rs`
 - `crates/bi-store/src/json_fields.rs` و`crates/bi-store/src/widget_rules.rs`، واختباراتهما في `crates/bi-store/tests/`
